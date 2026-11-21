@@ -10,13 +10,16 @@ authors = [
     {name = "Daniel Lassiter", email = "daniel.lassiter@outlook.com"},
 ]
 requires-python = ">= 3.11"
-# The scan's set: `numpy` and `snakemake` are the only third-party imports under `src/`. The `numpy`
-# constraint is the floor the install check installs (`--resolution lowest-direct`) and the closing one a
-# major bump would cross; `snakemake` stays pinned to the engine version the workflow command starts.
-# `pandas` and `xarray` are the test environment's, declared in the `test` group below: no module under
-# `src/` imports either, and a runtime declaration that carries them installs two libraries a user of this
-# package never imports.
-dependencies = ["numpy>=2,<3", "snakemake==9.15.0"]
+# The scan's set: `matplotlib`, `numpy`, `pandas` and `snakemake` are the only third-party imports under `src/`.
+# `matplotlib` is imported by `observed_record_assembly/figures.py` alone, the one module that draws; `pandas`
+# by `observed_record_assembly/source_inputs.py`, whose product tables are pandas frames; `numpy` by
+# `run_configuration/seed_contract.py`. Each floor is the version the suite and the stored reference values were
+# computed under (the `test` group pins them). The `numpy` constraint is also the floor the install check installs
+# (`--resolution lowest-direct`) and the closing one a major bump would cross; `snakemake` stays pinned to the
+# engine version the workflow command starts. `xarray` is the test environment's, declared in the `test` group
+# below: no module under `src/` imports it, and a runtime declaration that carries it installs a library a user of
+# this package never imports.
+dependencies = ["matplotlib>=3.11.2,<4", "numpy>=2,<3", "pandas>=2.3.3,<3", "snakemake==9.15.0"]
 readme = "README.md"
 # NOTE: do NOT add a `License :: ...` trove classifier. With PEP 639
 # `license = "AGPL-3.0-or-later"` + setuptools>=77, a legacy License

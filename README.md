@@ -16,7 +16,7 @@ pip install multidriver-swg
 import multidriver_swg
 ```
 
-The package does not yet contain the weather generator described above. Its public surface is the eight modules and subpackages the root `multidriver_swg.__all__` declares: `conformance`, `dispatch`, `divergence_ledger`, `divergence_report`, `pairs`, `run_configuration`, `side_record` and `workflow`. Its two submodules record how new code relates to the pre-refactor scripts in `_old_code_to_refactor/`: `multidriver_swg.pairs` pairs each new function with the legacy function it replaces (`pair_side`, `registered_pairs`), and `multidriver_swg.divergence_ledger` reads and checks the record of deliberate departures from legacy behaviour (`load`, `validate`).
+The package does not yet contain the weather generator described above. Its public surface is the nine modules and subpackages the root `multidriver_swg.__all__` declares: `conformance`, `dispatch`, `divergence_ledger`, `divergence_report`, `observed_record_assembly`, `pairs`, `run_configuration`, `side_record` and `workflow`. Its two submodules record how new code relates to the pre-refactor scripts in `_old_code_to_refactor/`: `multidriver_swg.pairs` pairs each new function with the legacy function it replaces (`pair_side`, `registered_pairs`), and `multidriver_swg.divergence_ledger` reads and checks the record of deliberate departures from legacy behaviour (`load`, `validate`). The subpackage `multidriver_swg.observed_record_assembly` holds the declared form in which a rainfall or water-level record is delivered and the adaptors that put the five legacy files into it (`DeliveredProduct`, `read_legacy_product`, `to_record_units`), and the radar rainfall figure drawn from it.
 
 ## Documentation
 

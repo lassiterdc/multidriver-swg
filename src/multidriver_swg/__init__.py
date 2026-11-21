@@ -7,6 +7,7 @@ __all__ = [
     "dispatch",
     "divergence_ledger",
     "divergence_report",
+    "observed_record_assembly",
     "pairs",
     "run_configuration",
     "side_record",

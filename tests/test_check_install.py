@@ -14,8 +14,9 @@ index. The sdist arm is therefore exercised here as well as on the runner, which
 criterion asks for and costs one fixture.
 
 Two tests are not scheduled around a synthetic artifact. One reads `pyproject.toml` and asserts the
-declaration is `numpy>=2,<3` with `pandas` and `xarray` carried by the `test` group instead, which is
-the change this chunk makes and the arm that reds if a later edit reinstates them. The other reads
+declaration names `matplotlib`, `numpy`, `pandas` and `snakemake`, with the test group pinning the versions
+the declared floors came from and `xarray`, which no module imports, carried by that group alone; it reds if a
+later edit drops one. The other reads
 every module under `src/` with `ast` and asserts each third-party import is named by the declaration,
 so a new import that nothing declares reds the suite on that push rather than at a user's install.
 """
@@ -455,32 +456,36 @@ def test_an_unrecognized_resolution_is_a_usage_error(tmp_path):
     assert "--resolution" in result.stderr
 
 
-def test_the_runtime_declaration_is_the_numpy_floor_and_the_test_group_carries_the_rest():
-    """The declaration is `numpy>=2,<3`, and `pandas` and `xarray` are the test group's, not a user's install.
+def test_the_runtime_declaration_names_the_imports_and_the_test_group_pins_the_versions_they_run_under():
+    """The declaration names `matplotlib`, `numpy`, `pandas` and `snakemake`, and the test group pins each floor's version.
 
-    Class: REGRESSION -- red on the tree this chunk starts from, whose declaration is
-    `["numpy", "pandas", "xarray"]` with no bound.
-    Why: both halves are one claim. Removing a dependency from the declaration is only correct while
-    the group the suite installs still carries it, and dropping it from both fails every suite job.
-    What kills it: reinstating either library in the declaration, or removing one from the test group.
+    Class: REGRESSION -- red on the tree the observed-record assembly's first module starts from, whose
+    declaration is `["numpy>=2,<3", "snakemake==9.15.0"]` and whose pandas and matplotlib imports it forbids.
+    Why: both halves are one claim. A declared floor is only the version the suite ran under while the
+    group the suite installs pins it, and dropping a pin from the group fails every suite job.
+    What kills it: dropping any of the four from the declaration, or removing a pin from the test group.
     Second implementation: a declaration written as a tuple or with another order reds the exact list,
     and that is deliberate: this test states the declaration the chunk ships, not its shape.
     """
     project = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))
 
-    assert project["project"]["dependencies"] == ["numpy>=2,<3", "snakemake==9.15.0"], project["project"][
-        "dependencies"
-    ]
+    assert project["project"]["dependencies"] == [
+        "matplotlib>=3.11.2,<4",
+        "numpy>=2,<3",
+        "pandas>=2.3.3,<3",
+        "snakemake==9.15.0",
+    ], project["project"]["dependencies"]
     group = " ".join(project["dependency-groups"]["test"])
-    for named in ("pandas==", "xarray=="):
+    for named in ("matplotlib==", "pandas==", "xarray=="):
         assert named in group, (named, group)
 
 
 def test_every_third_party_import_under_src_is_named_by_the_declaration():
     """Each third-party import under `src/` is a distribution the declaration names, and no other is imported.
 
-    Class: REGRESSION -- red on the tree this chunk starts from, whose `seed_contract.py` imports
-    `numpy` and whose declaration names three distributions, two of which nothing imports.
+    Class: REGRESSION -- red on the tree the observed-record assembly's first module starts from, whose
+    `src/` imports `numpy` and `snakemake` only, so a declaration that adds `pandas` and `matplotlib`
+    reds the equality before a module imports them.
     Why: the script compares a BUILT artifact, which needs a build; this holds the same claim on every
     push, over the sources the build would package.
     What kills it: a new third-party import with no declaration, which is the defect the ground refuses.
@@ -508,8 +513,8 @@ def test_every_third_party_import_under_src_is_named_by_the_declaration():
         if name not in sys.stdlib_module_names and name not in {"__future__", "multidriver_swg"}
     }
 
-    assert third_party == {"numpy", "snakemake"}, (
+    assert third_party == {"matplotlib", "numpy", "pandas", "snakemake"}, (
         f"src/ imports {sorted(third_party)} and the declaration names {sorted(declared)}; "
         "declare a new dependency or import the declared one"
     )
-    assert {"numpy"} <= declared, declared
+    assert {"matplotlib", "numpy", "pandas"} <= declared, declared

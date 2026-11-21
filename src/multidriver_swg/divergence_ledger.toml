@@ -17,6 +17,57 @@ statement = "One entry per deliberate departure from the legacy code: a pair ent
 # fingerprint = { callable = "{registration module}:{function}", combined = "...", functions = { ... } }   # absent until registered
 # future_pair = "{pair id}"        # finding-4 only
 
+[[pair]]
+id = "observed-record-assembly.gauge-missing-hour"
+pre_refactor = { function = "multidriver_swg.observed_record_assembly.source_inputs:marked_hour_as_zero", combined = "canon-ast:1:2c3aac405153ee3c2098b6b85f51bbeaf1d6f3f50757c893aa8af87ab9625cc8", functions = { "multidriver_swg.observed_record_assembly.source_inputs:marked_hour_as_zero" = "canon-ast:1:a21b213934c7fefbd4eeeb4ffeb9ff22e282b2ab9af8b6876a059121a7d35b08" } }
+current = { function = "multidriver_swg.observed_record_assembly.source_inputs:marked_hour_as_missing", combined = "canon-ast:1:bcb41c1420c7ec956c55635292cb2b3ae22d062f34797715d3d9c5ba033429a1", functions = { "multidriver_swg.observed_record_assembly.source_inputs:marked_hour_as_missing" = "canon-ast:1:1f1c556d44ad14ba31ded317fc0cff8aed7af6f35aa4884e8c2415d67a2a9978" } }
+diverges = true
+changed = "An hour the gauge file marks as missing (an hourly precipitation of 999.99) is delivered as a missing value; the legacy code replaced it by zero rain."
+why = "A marked hour is an hour the gauge did not measure, and a zero would state that no rain fell. Filling a missing hour is a choice a run makes deliberately by selecting the legacy side, never by default."
+judged_correct_when = "Every hour whose precipitation is 999.99 is missing in the delivered series, every other hour keeps its reading, the index is unchanged, and a run that selects the legacy side reads 0.0 for each marked hour."
+
+[[pair]]
+id = "observed-record-assembly.product-calendar"
+pre_refactor = { function = "multidriver_swg.observed_record_assembly.calendar:product_calendar_by_index_presence", combined = "canon-ast:1:273768bb415fe4eca10d1871369062fe39cefb772aa57f7a837a5851600830ad", functions = { "multidriver_swg.observed_record_assembly.calendar:product_calendar_by_index_presence" = "canon-ast:1:f1e94953d02d2a2de39adbe9c73d45998ce4fc65ec2509a08d884018aaf968ad", "multidriver_swg.observed_record_assembly.calendar:_readable_columns" = "canon-ast:1:22cf7e3e968071fd00203713c491f6beb3d2d0237ec47f2e2eeeee0a2047a98f" } }
+current = { function = "multidriver_swg.observed_record_assembly.calendar:product_calendar", combined = "canon-ast:1:d4f1e23b8b4dc721c5d3ccd89ec7e909d237ecb250beecd078a7285c6075e406", functions = { "multidriver_swg.observed_record_assembly.calendar:product_calendar" = "canon-ast:1:43c857d19ef46ebbaf570b7321ff7b1bdec31c2d12e3f8f7098106e1756b9de2", "multidriver_swg.observed_record_assembly.calendar:_readable_columns" = "canon-ast:1:22cf7e3e968071fd00203713c491f6beb3d2d0237ec47f2e2eeeee0a2047a98f" } }
+diverges = true
+changed = "A day on which a product holds only rows of missing values is not covered, and the calendar starts at the first row day even when that day holds no reading; the legacy calendar marked every day with any row covered, a row of missing values included."
+why = "A day holding only missing values is a day without a reading, and counting it covered would admit a year on the strength of rows that carry nothing. Reading the index instead of the readings makes the calendar depend on what was done to the series before it was asked, so a change of time step that adds a row to every day marks every day covered."
+judged_correct_when = "A day is covered exactly when at least one row of it holds every named value column not missing, the calendar spans the first to the last day the product holds a row, and a run that selects the legacy side marks a day covered whenever the table has any row on it."
+
+[[pair]]
+id = "observed-record-assembly.joint-calendar"
+pre_refactor = { function = "multidriver_swg.observed_record_assembly.calendar:joint_calendar_by_rainfall_union", combined = "canon-ast:1:5445fe22d7caa204851c59f6db6fe20d1052389d27dbf87eaa2e1799068ceb0d", functions = { "multidriver_swg.observed_record_assembly.calendar:joint_calendar_by_rainfall_union" = "canon-ast:1:5e56c82de03499707cf323321580637d8b2d08022e27facb632855966cefeece", "multidriver_swg.observed_record_assembly.calendar:_require_rainfall" = "canon-ast:1:454a9ed5818712830d943c40925f0a4b4fd480c34cb5782f7af7079d11d16436", "multidriver_swg.observed_record_assembly.calendar:_union_span" = "canon-ast:1:e7bb7c07d0eda45234e5b950e10c5668f3299083b2e59ed2b85b34766221db41", "multidriver_swg.observed_record_assembly.calendar:_covered_days" = "canon-ast:1:7e0f2a8f38bb24a834cc4a1b74440500bab33fa2fc31b8a178a9008cfc5a3428" } }
+current = { function = "multidriver_swg.observed_record_assembly.calendar:joint_calendar", combined = "canon-ast:1:43f9d9d581ffb468662f0057c8ae01e6af9095dfe49709d37dc40087ad27f4bc", functions = { "multidriver_swg.observed_record_assembly.calendar:joint_calendar" = "canon-ast:1:16429307e90410826dd1da90f5ae7ef851cdeb750b5d12656e314f159f345d59", "multidriver_swg.observed_record_assembly.calendar:_require_rainfall" = "canon-ast:1:454a9ed5818712830d943c40925f0a4b4fd480c34cb5782f7af7079d11d16436", "multidriver_swg.observed_record_assembly.calendar:_union_span" = "canon-ast:1:e7bb7c07d0eda45234e5b950e10c5668f3299083b2e59ed2b85b34766221db41", "multidriver_swg.observed_record_assembly.calendar:_over" = "canon-ast:1:bb0f35f2781939222c7c0b4cb686081a36d061f7bc3f67cefe9cd4350c472846" } }
+diverges = false
+
+[[pair]]
+id = "observed-record-assembly.water-level-fill"
+pre_refactor = { function = "multidriver_swg.observed_record_assembly.alignment:unbounded_water_level_fill", combined = "canon-ast:1:df2dcbf5de6f04e011a53c321e184f1727f87add5ea73491df541add5d61ea74", functions = { "multidriver_swg.observed_record_assembly.alignment:unbounded_water_level_fill" = "canon-ast:1:8ebde0771fc78769bc868a6f5c1787af782816fe6c9d700e80c97b1fb81b4003" } }
+current = { function = "multidriver_swg.observed_record_assembly.alignment:bounded_water_level_fill", combined = "canon-ast:1:d8fb5924303c34729be40286853fcdb480b83a6ff29ee69c971041d82b13f7fd", functions = { "multidriver_swg.observed_record_assembly.alignment:bounded_water_level_fill" = "canon-ast:1:f7eced6749ceb75b1f1b140a4f8f59e53e4bdaeacbb4fb1d86ae63d8c09949a5", "multidriver_swg.observed_record_assembly.alignment:_run_steps" = "canon-ast:1:be896877357fdbd58cfe0f312dd5dd6bb6f4081eca51ac0589842e4579e9c471", "multidriver_swg.observed_record_assembly.alignment:water_level_fill_steps" = "canon-ast:1:b711080f96109156921e111e3e48e41b47f4c7e34f4a2325a7fe456569968c24", "multidriver_swg.observed_record_assembly.alignment:_run_step" = "canon-ast:1:6d21f733d378ff3091f40e81ca900a16488d9cc4331c9f651c4dbc71e3976d8d", "multidriver_swg.observed_record_assembly.alignment:_mean" = "canon-ast:1:5ffcc46c05ed6e84c7b23bb3202dc4865689d0d925f2c3cfe19814530b172dc1" } }
+diverges = true
+changed = "A water-level reading is carried forward across the minutes of its own source step only, 59 one-minute values for the hourly record and 5 for the 6-minute record, and a longer gap is left missing; the legacy code carried a reading forward across a gap of any length."
+why = "A value carried across a gap longer than the reading's own source step is a surge no gauge recorded, and it reaches surge event selection as if it were measured."
+judged_correct_when = "Every five-minute step whose minutes all lie beyond the carried minutes of the last reading is missing, every other step equals the legacy value, a record with no gap longer than its source step gives the legacy table, and a run that selects the legacy side reproduces the legacy fill."
+
+[[pair]]
+id = "observed-record-assembly.gauge-end-pad"
+pre_refactor = { function = "multidriver_swg.observed_record_assembly.alignment:pad_with_one_zero_step", combined = "canon-ast:1:1d95efe1e9ef7adc6e7db7e56d4aee335e2103bc13f924adcd83d2023303cda9", functions = { "multidriver_swg.observed_record_assembly.alignment:pad_with_one_zero_step" = "canon-ast:1:85fe3d60ee28e1c562f878c15a08408bdd5ff77cb2f105989a8a6d72f8eda889" } }
+current = { function = "multidriver_swg.observed_record_assembly.alignment:extend_to_last_source_step", combined = "canon-ast:1:29be570fc9b5b1a5aeb8ac3dfc4b261f46b7c9fcc63695a6fbd85a27e3d16637", functions = { "multidriver_swg.observed_record_assembly.alignment:extend_to_last_source_step" = "canon-ast:1:eedc861871dd8143d61f426a6000ecccf7a463411166d68701c3d835f1cea0b5" } }
+diverges = true
+changed = "The gauge series is extended by the rest of its last source step, each added step holding the last reading, and nothing is written after that step; the legacy code added a reading of zero one source step after the last reading."
+why = "The legacy pad writes zero rain at a step no gauge recorded, one radar step after the last reading's hour."
+judged_correct_when = "The last stamp of the aligned series is the last source step's final target step, every step of that last source step holds the last reading, no step is written after it, and a run that selects the legacy side reproduces the zero reading one source step after the last."
+
+[[pair]]
+id = "observed-record-assembly.nearest-surge"
+pre_refactor = { function = "multidriver_swg.observed_record_assembly.alignment:nearest_at_any_distance", combined = "canon-ast:1:32cf77ecd28f667893377794dd395e71a4101be747d017049b1390652ee298b4", functions = { "multidriver_swg.observed_record_assembly.alignment:nearest_at_any_distance" = "canon-ast:1:62d130a8e8faf899fff200a11a0fa6fa67c15b28c68d534779efc0144de56e57" } }
+current = { function = "multidriver_swg.observed_record_assembly.alignment:nearest_within_half_step", combined = "canon-ast:1:1bc7c5e544bda272ab36a81010f51aed4e9de3414e46c446decbe6842112b2e9", functions = { "multidriver_swg.observed_record_assembly.alignment:nearest_within_half_step" = "canon-ast:1:0c6442cd8d9330135d897c8ec67cd4d968bc91f7a52367c8f930d44525d2c303" } }
+diverges = true
+changed = "An hourly step takes the nearest reading only when one lies within half the target step and is otherwise missing; the legacy code took the nearest reading at any distance."
+why = "Across a gap of absent rows the legacy form fills every hour from the gap's edge, so an hour with no reading within half an hour carries a surge measured a day or more away."
+judged_correct_when = "Every hourly step with a reading within half the target step equals the legacy value, every other step is missing, and a run that selects the legacy side reproduces the legacy nearest reading at any distance."
+
 [[departure]]
 unit = "__ref_ams_functions.py:111-214"
 site = 158

@@ -482,7 +482,12 @@ def declare_radar_rainfall_loading_cell(fixtures):
 
 @declares_lift(unit="_b3_event_analysis.py:52-61", fixtures=["ora_mrms"], draws="none")
 def declare_radar_rainfall_chart_cell(fixtures):
-    """Run the cell that charts the radar rainfall depth series from 2015 on; reduce to what the figure holds."""
+    """Run the cell that charts the series it is given as `s_mrms_rainfall_mm` from 2015 on; reduce to what the figure holds.
+
+    This lift binds the radar fixture's rate column (`rain_mean`, millimetres per hour) as that series. The legacy pipeline
+    passes the cell the depth per step that `_b3_event_analysis.py:50` computes, the rate times the step in hours, so the
+    unit's equivalence test compares the drawing of the rate and not of the depth.
+    """
     import matplotlib
     import numpy
     import xarray
@@ -505,6 +510,7 @@ def declare_radar_rainfall_chart_cell(fixtures):
             """Refuse any other attribute: a drawing call this stand-in does not model must not pass unseen."""
             raise AttributeError(f"the lift's plt stand-in does not model plt.{name}")
 
+    # The rate, not the depth per step the legacy pipeline binds here; the docstring above says why.
     depth = fixtures["ora_mrms"]["rain_mean"].copy()
     depth.name = "mm"
 
