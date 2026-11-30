@@ -245,9 +245,17 @@ def test_the_radar_figure_returns_a_figure_and_registers_nothing_with_pyplot():
     assert figure.get_dpi() == 300 and tuple(figure.get_size_inches()) == (6.0, 4.0)
 
 
-def test_only_the_figure_module_imports_a_plotting_library():
+def test_every_module_importing_a_plotting_library_is_a_drawing_module():
+    """Every module that imports a plotting library is one of the drawing modules the design names.
+
+    The three are the record's figure module and the combined-event package's two chart modules, and each is named by its
+    path under the package, which tells two modules of one basename apart. A module of another name importing a plotting
+    library is refused, and the scan asserts it reached at least one drawing module so a path or parse that found
+    nothing cannot pass as agreement.
+    """
     importers = set()
-    for path in (ROOT / "src" / "multidriver_swg").rglob("*.py"):
+    package = ROOT / "src" / "multidriver_swg"
+    for path in package.rglob("*.py"):
         for node in ast.walk(ast.parse(path.read_text())):
             names = []
             if isinstance(node, ast.Import):
@@ -255,8 +263,13 @@ def test_only_the_figure_module_imports_a_plotting_library():
             elif isinstance(node, ast.ImportFrom) and node.module:
                 names = [node.module]
             if any(name.split(".")[0] in {"matplotlib", "seaborn", "plotly"} for name in names):
-                importers.add(path.name)
-    assert importers == {"figures.py"}
+                importers.add(path.relative_to(package).as_posix())
+    assert importers, "the scan reached no importer of a plotting library, so it judges none of the drawing modules"
+    assert importers <= {
+        "observed_record_assembly/figures.py",
+        "combined_event_identification/statistics.py",
+        "combined_event_identification/surge_selection.py",
+    }
 
 
 def test_no_computing_module_of_the_subpackage_imports_dispatch_or_a_star():

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import ast
 import hashlib
+import importlib
 import textwrap
 from pathlib import Path
 
@@ -37,6 +38,7 @@ from multidriver_swg.observed_record_assembly import (
 from multidriver_swg.observed_record_assembly.alignment import apply
 from multidriver_swg.observed_record_assembly.source_inputs import LEGACY_FORMS
 from multidriver_swg.run_configuration.path_resolver import PathKey
+from tests.correspondence import pair_scan
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 ALIGNMENT_SOURCE = REPO_ROOT / "src" / "multidriver_swg" / "observed_record_assembly" / "alignment.py"
@@ -515,6 +517,11 @@ def test_the_expected_pair_count_equals_the_pairs_this_chunk_registers_with_the_
     Class: NEW CAPABILITY -- the count is raised in the change that registers a pair.
     What kills it: registering a pair without raising the count, or raising it by more.
     """
+    package = Path(pairs.__file__).resolve().parent
+    scan = pair_scan.scan_pairs(package)
+    for name in pair_scan.scanned_modules(scan, package):
+        importlib.import_module(name)
+
     registered = {pair for pair in pairs.registered_pairs() if pair.startswith("observed-record-assembly.")}
 
     assert registered >= {

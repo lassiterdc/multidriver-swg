@@ -3,6 +3,7 @@
 __version__ = "0.2.0.dev0"
 
 __all__ = [
+    "combined_event_identification",
     "conformance",
     "dispatch",
     "divergence_ledger",

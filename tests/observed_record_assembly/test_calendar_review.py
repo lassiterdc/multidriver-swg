@@ -7,6 +7,7 @@ reading of the definition or against the legacy statements themselves, without r
 from __future__ import annotations
 
 import ast
+import importlib
 import re
 import tomllib
 from pathlib import Path
@@ -27,6 +28,7 @@ from multidriver_swg.observed_record_assembly import (
     rejected_periods_all_figure,
 )
 from multidriver_swg.observed_record_assembly import calendar as calendar_module
+from tests.correspondence import pair_scan
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "src" / "multidriver_swg" / "observed_record_assembly"
@@ -185,12 +187,21 @@ def _entry(pair_id: str) -> dict:
     return entry
 
 
-def test_the_two_calendar_pairs_are_registered_with_both_sides_and_the_finished_system_holds_six_pairs():
-    assert pairs.EXPECTED_PAIR_COUNT == 6
-    registered = pairs.registered_pairs() if hasattr(pairs, "registered_pairs") else None
-    if registered is not None:
-        assert {PRODUCT_PAIR, JOINT_PAIR} <= set(registered)
-    assert len(_ledger()["pair"]) == 6
+def test_the_two_calendar_pairs_are_registered_with_both_sides_and_the_system_holds_the_declared_pair_count():
+    """The registry holds every pair the source declares, so the declared count and the ledger's entry count agree.
+
+    The registry fills as the modules carrying a `pair_side` declaration are imported, so the modules the scan finds are
+    imported here: a check that read the registry without them would compare the count with whichever pairs the other
+    modules of this session happened to import.
+    """
+    package = ROOT / "src" / "multidriver_swg"
+    scan = pair_scan.scan_pairs(package, "multidriver_swg")
+    for name in pair_scan.scanned_modules(scan, package):
+        importlib.import_module(name)
+
+    assert {PRODUCT_PAIR, JOINT_PAIR} <= set(pairs.registered_pairs())
+    assert len(pairs.registered_pairs()) == pairs.EXPECTED_PAIR_COUNT
+    assert len(_ledger()["pair"]) == pairs.EXPECTED_PAIR_COUNT
 
 
 @pytest.mark.parametrize(

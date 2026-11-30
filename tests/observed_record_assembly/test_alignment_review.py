@@ -9,6 +9,7 @@ legacy statement itself.
 from __future__ import annotations
 
 import ast
+import importlib
 import inspect
 import tomllib
 from pathlib import Path
@@ -32,6 +33,7 @@ from multidriver_swg.observed_record_assembly.alignment import (
     unbounded_water_level_fill,
 )
 from multidriver_swg.observed_record_assembly.source_inputs import LEGACY_FORMS, LegacyProduct
+from tests.correspondence import pair_scan
 
 ROOT = Path(__file__).resolve().parents[2]
 MINUTE = pd.Timedelta(minutes=1)
@@ -319,6 +321,11 @@ def test_a_nearest_step_cannot_be_run_among_the_steps_of_another_operation():
 
 
 def test_each_pair_registers_both_sides_and_the_selection_returns_the_function_of_the_side_it_names():
+    package = Path(pairs.__file__).resolve().parent
+    scan = pair_scan.scan_pairs(package)
+    for name in pair_scan.scanned_modules(scan, package):
+        importlib.import_module(name)
+
     registered = pairs.registered_pairs()
     for pair, (current_name, legacy_name) in PAIRS.items():
         assert set(registered[pair]) == {"current", "pre_refactor"}

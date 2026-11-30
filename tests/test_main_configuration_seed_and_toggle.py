@@ -38,11 +38,6 @@ from multidriver_swg.run_configuration.main_configuration import (
 # for a null value would be the same input.
 _ABSENT = object()
 
-# The count the package declares for the pairs it registers today. The registry check compares both
-# the registry and the declared count with it, so an unregistered pair and a stale declaration are
-# each visible rather than cancelling out.
-_REGISTERED_PAIR_COUNT = 6
-
 # One pair identifier the toolkit registers, for the checks that need a name the registry holds.
 A_REGISTERED_PAIR = "observed-record-assembly.joint-calendar"
 
@@ -277,7 +272,7 @@ def test_the_toggle_is_refused_when_a_key_is_of_the_wrong_kind(tmp_path: Path, v
 
 
 def test_the_pair_registry_is_empty_until_the_walk_fills_it(tmp_path: Path) -> None:
-    """Property: a fresh interpreter that imports the configuration module alone holds no registered pair, and the walk then fills all six.
+    """Property: a fresh interpreter that imports the configuration module alone holds no registered pair, and the walk then fills every pair the package declares.
 
     Class: a child interpreter importing nothing but the package's pair registry and this module, then
     the same process after `require_registered_pairs`.
@@ -287,8 +282,8 @@ def test_the_pair_registry_is_empty_until_the_walk_fills_it(tmp_path: Path) -> N
     configuration would make the check vacuous.
     What kills it: importing the modules that register pairs at the top of the configuration module, or
     checking an override before the walk.
-    Second correct implementation: a walk that imports each module by name in any order; the same six
-    pairs and the same empty registry before it.
+    Second correct implementation: a walk that imports each module by name in any order; the declared
+    count of pairs and the same empty registry before it.
     """
     source_root = Path(main_configuration.__file__).resolve().parents[2]
     child = subprocess.run(
@@ -310,8 +305,7 @@ def test_the_pair_registry_is_empty_until_the_walk_fills_it(tmp_path: Path) -> N
     configuration = MainConfiguration.load(_written(tmp_path, _document()))
     require_registered_pairs(configuration.side_selection())
 
-    assert pairs.EXPECTED_PAIR_COUNT == _REGISTERED_PAIR_COUNT
-    assert len(pairs.registered_pairs()) == _REGISTERED_PAIR_COUNT
+    assert len(pairs.registered_pairs()) == pairs.EXPECTED_PAIR_COUNT
 
 
 def test_an_override_naming_a_registered_pair_is_accepted_and_one_naming_no_pair_is_refused(tmp_path: Path) -> None:

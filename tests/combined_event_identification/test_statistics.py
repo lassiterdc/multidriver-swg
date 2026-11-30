@@ -1,0 +1,397 @@
+"""Tests of the per-event statistics: the windows they are read over, the omitted depth, and the legacy side beside them.
+
+Every series here is built at its own step from its own values, and a gap is stated the way the record states one: as a
+row holding a missing value. The statistics pair's two sides are called directly, and the legacy side's table is rebuilt
+from its result the way the equivalence test rebuilds it, so what these tests check is what a registration reads.
+"""
+
+from __future__ import annotations
+
+import ast
+import importlib
+import inspect
+import tomllib
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+from multidriver_swg import dispatch, pairs
+from multidriver_swg.combined_event_identification import (
+    DurationStepError,
+    Event,
+    EventStatistics,
+    StatisticKey,
+    UnofferedAggregationError,
+    annual_events_figure,
+    event_statistics,
+    legacy_event_statistics,
+    require_whole_steps,
+)
+from tests.correspondence import pair_scan
+
+ROOT = Path(__file__).resolve().parents[2]
+SOURCE = ROOT / "src" / "multidriver_swg" / "combined_event_identification"
+PAIR = "combined-event-identification.event-statistics"
+START = pd.Timestamp("2020-01-01 00:00")
+HOUR = pd.Timedelta(hours=1)
+DAY = pd.Timedelta(hours=24)
+
+
+def _series(values: list[float], *, start: pd.Timestamp = START, step: pd.Timedelta = HOUR) -> pd.Series:
+    """A series at `step` from `values`, a `NaN` being a step the record holds no reading for."""
+    return pd.Series(values, index=pd.date_range(start, periods=len(values), freq=step), dtype=float)
+
+
+def _event(series: pd.Series, first: int, last: int, *, step: pd.Timedelta = HOUR) -> Event:
+    """The event spanning positions `first` to `last` of `series`, its end one step after its last stamp."""
+    return Event(series.index[first], series.index[last] + step)
+
+
+def _padded(values: list[float], *, before: int = 30, after: int = 30) -> tuple[pd.Series, int]:
+    """`values` on a record padded with dry steps either side, and the position the event's first step sits at."""
+    return _series([0.0] * before + values + [0.0] * after), before
+
+
+def test_the_window_of_a_short_rain_event_reads_the_shower_beside_it_and_records_the_omitted_depth():
+    """A 10-hour event of 10 then nine 1s with a 0.3 mm shower the hour before reads (19 + 0.3) / 24, omitting 0.3 mm."""
+    record, first = _padded([10.0] + [1.0] * 9)
+    record.iloc[first - 1] = 0.3
+    event = _event(record, first, first + 9)
+
+    result = event_statistics(record, (event,), [DAY], variable="rain", aggregation="mean")
+    mean, depth = StatisticKey("window_mean", DAY), StatisticKey("window_depth", DAY)
+
+    assert result.value(event.start, mean) == pytest.approx((19 + 0.3) / 24)
+    assert result.value(event.start, depth) == pytest.approx(19.3)
+    assert result.omitted_depth(event.start, mean) == pytest.approx(0.3)
+    assert result.omitted_depth(event.start, depth) == pytest.approx(0.3)
+
+
+def test_the_same_event_without_the_shower_omits_no_depth_and_is_read_further_from_the_record():
+    """Without the shower the statistic is 19 / 24 and the omitted depth is zero."""
+    record, first = _padded([10.0] + [1.0] * 9)
+    event = _event(record, first, first + 9)
+
+    result = event_statistics(record, (event,), [DAY], variable="rain", aggregation="mean")
+    mean = StatisticKey("window_mean", DAY)
+
+    assert result.value(event.start, mean) == pytest.approx(19 / 24)
+    assert result.omitted_depth(event.start, mean) == pytest.approx(0.0)
+
+
+def test_a_window_spanning_a_short_event_ends_with_the_event_and_starts_the_series_one_step_later():
+    """The window that spans the event ends at the event's end, and its time step is that right edge."""
+    record, first = _padded([10.0] + [1.0] * 9)
+    event = _event(record, first, first + 9)
+
+    result = event_statistics(record, (event,), [DAY], variable="rain", aggregation="mean")
+
+    assert result.step(event.start, StatisticKey("window_mean", DAY)) == event.end
+
+
+def test_an_event_longer_than_the_duration_keeps_a_full_window_inside_it_and_records_no_omitted_depth():
+    """A 30-hour event of 10 then twenty-nine 1s reads 33 / 24, and a flat one of 2 reads 2.0."""
+    rising, first = _padded([10.0] + [1.0] * 29)
+    long_event = _event(rising, first, first + 29)
+
+    result = event_statistics(rising, (long_event,), [DAY], variable="rain", aggregation="mean")
+    mean = StatisticKey("window_mean", DAY)
+
+    assert result.value(long_event.start, mean) == pytest.approx(33 / 24)
+    assert result.omitted_depth(long_event.start, mean) is None
+
+    flat, flat_first = _padded([2.0] * 30)
+    flat_event = _event(flat, flat_first, flat_first + 29)
+    flat_result = event_statistics(flat, (flat_event,), [DAY], variable="rain", aggregation="mean")
+
+    assert flat_result.value(flat_event.start, mean) == pytest.approx(2.0)
+    assert flat_result.omitted_depth(flat_event.start, mean) is None
+
+
+def test_the_legacy_side_reads_the_partial_window_at_the_event_start_and_returns_ten():
+    """The pre-refactor side returns 10.0 for both the 10-hour and the 30-hour event, and 2.0 for the flat one."""
+    for values, expected in (([10.0] + [1.0] * 9, 10.0), ([10.0] + [1.0] * 29, 10.0), ([2.0] * 30, 2.0)):
+        series = _series(values)
+        series.name = "mm_per_hour"
+        result = legacy_event_statistics(series, None, [DAY], variable="rain", aggregation="mean")
+
+        assert result.value("mm_per_hour", StatisticKey("trailing_mean", DAY)) == pytest.approx(expected)
+
+
+def test_a_window_holding_a_missing_step_is_undefined_and_the_same_event_without_the_gap_is_defined():
+    """A candidate window holding a step with no reading has no total to compare, so the statistic is undefined."""
+    record, first = _padded([2.0] * 10)
+    event = _event(record, first, first + 9)
+    gapped = record.copy()
+    gapped.iloc[first + 3] = float("nan")
+
+    undefined = event_statistics(gapped, (event,), [DAY], variable="rain", aggregation="mean")
+    defined = event_statistics(record, (event,), [DAY], variable="rain", aggregation="mean")
+    mean = StatisticKey("window_mean", DAY)
+
+    assert undefined.value(event.start, mean) is None
+    assert undefined.step(event.start, mean) is None
+    assert StatisticKey("peak") not in undefined.undefined(event.start)
+    assert set(undefined.undefined(event.start)) == set(undefined.keys) - {StatisticKey("peak")}
+    assert defined.value(event.start, mean) == pytest.approx(20 / 24)
+    assert defined.undefined(event.start) == ()
+
+
+def test_a_trailing_statistic_whose_window_holds_a_missing_step_is_undefined():
+    """The trailing statistic is undefined where its window holds a gap, and defined over the same event without one."""
+    record, first = _padded([3.0] * 12)
+    event = _event(record, first, first + 11)
+    gapped = record.copy()
+    gapped.iloc[first + 6] = float("nan")
+    key = StatisticKey("trailing_mean", pd.Timedelta(hours=4))
+
+    assert event_statistics(record, (event,), [pd.Timedelta(hours=4)], variable="surge", aggregation="mean").value(
+        event.start, key
+    ) == pytest.approx(3.0)
+    assert (
+        event_statistics(gapped, (event,), [pd.Timedelta(hours=4)], variable="surge", aggregation="mean").value(
+            event.start, key
+        )
+        is None
+    )
+
+
+def test_the_trailing_statistic_of_a_short_event_reads_the_record_before_it():
+    """A trailing window ends inside the event and reaches back over the record, so a short event states one."""
+    record, first = _padded([1.0] * 6 + [4.0] * 6)
+    event = _event(record, first, first + 11)
+    short_event = _event(record, first + 6, first + 9)
+    key = StatisticKey("trailing_mean", pd.Timedelta(hours=6))
+
+    result = event_statistics(
+        record, (event, short_event), [pd.Timedelta(hours=6)], variable="surge", aggregation="mean"
+    )
+
+    assert result.value(event.start, key) == pytest.approx(4.0)
+    assert result.step(event.start, key) == event.end
+    assert result.value(short_event.start, key) == pytest.approx(18 / 6)
+    assert result.step(short_event.start, key) == short_event.end
+
+
+def test_of_two_equal_windows_the_time_step_is_the_earliest_ones_right_edge():
+    """Two windows that tie for the largest total are read at the earlier one, whose right edge is the statistic's step."""
+    record, first = _padded([2.0] * 20)
+    event = _event(record, first, first + 19)
+    four_hours = pd.Timedelta(hours=4)
+
+    result = event_statistics(record, (event,), [four_hours], variable="rain", aggregation="mean")
+
+    assert result.step(event.start, StatisticKey("window_mean", four_hours)) == event.start + four_hours
+
+
+def test_require_whole_steps_refuses_ninety_minutes_over_an_hour_and_accepts_two_hours():
+    """A duration holding a part of a step names no window of steps, and the refusal names both durations."""
+    with pytest.raises(DurationStepError) as refusal:
+        require_whole_steps([pd.Timedelta(minutes=90)], HOUR)
+
+    assert "90min" in str(refusal.value) and "1h" in str(refusal.value)
+    require_whole_steps([pd.Timedelta(hours=2)], HOUR)
+
+
+def test_event_statistics_refuses_a_duration_that_is_not_a_whole_number_of_the_series_steps():
+    """The entry point asks the question before any window is read, so a 90-minute duration over an hourly series raises."""
+    record, first = _padded([2.0] * 5)
+    event = _event(record, first, first + 4)
+
+    with pytest.raises(DurationStepError):
+        event_statistics(record, (event,), [pd.Timedelta(minutes=90)], variable="rain", aggregation="mean")
+
+
+def test_a_statistic_key_states_its_text_form_and_parses_it_back():
+    """`trailing_mean@24h` reads as a name and a duration, `peak` alone reads the one-step statistic, and the rest is refused."""
+    assert StatisticKey.parse("trailing_mean@24h") == StatisticKey("trailing_mean", DAY)
+    assert str(StatisticKey("trailing_mean", DAY)) == "trailing_mean@24h"
+    assert str(StatisticKey.parse("peak")) == "peak"
+    assert str(StatisticKey("window_mean", pd.Timedelta(minutes=90))) == "window_mean@90min"
+
+    for refused in ("tm@24h", "trailing_mean", "peak@1h"):
+        with pytest.raises(ValueError) as refusal:
+            StatisticKey.parse(refused)
+
+        assert refused in str(refusal.value), refused
+
+
+def test_a_name_outside_the_closed_set_and_a_duration_a_name_cannot_hold_are_refused():
+    """A key names one of four statistics, and only a window or trailing statistic carries a duration."""
+    with pytest.raises(ValueError):
+        StatisticKey("trailing_max", DAY)
+    with pytest.raises(ValueError):
+        StatisticKey("peak", DAY)
+    with pytest.raises(ValueError):
+        StatisticKey("window_mean")
+
+
+def test_the_current_side_refuses_the_maximum_aggregation_where_the_legacy_side_accepts_it():
+    """`event_statistics` offers a mean over a window, and refuses `max` with the error that names the side's own."""
+    record, first = _padded([2.0] * 5)
+    event = _event(record, first, first + 4)
+
+    with pytest.raises(UnofferedAggregationError) as refusal:
+        event_statistics(record, (event,), [HOUR], variable="rain", aggregation="max")
+
+    assert "max" in str(refusal.value)
+    assert legacy_event_statistics(
+        _series([2.0] * 5).rename("mm_per_hour"), None, [HOUR], variable="rain", aggregation="max"
+    )
+
+
+def test_the_legacy_side_rebuilds_the_single_event_table_its_lift_runs_with_the_maximum_aggregation():
+    """The single-event frame's table holds one row labelled by its column, ten columns, and the peak at one stamp."""
+    frame = pd.DataFrame({"surge_ft": [0.5, 3.073, 1.2]}, index=pd.date_range(START, periods=3, freq=HOUR))
+
+    result = legacy_event_statistics(frame, None, [HOUR, DAY], variable="surge", aggregation="max")
+
+    assert result.events == ("surge_ft",)
+    assert [str(key) for key in result.keys] == ["trailing_mean@1h", "trailing_mean@24h"]
+    for key in result.keys:
+        assert result.value("surge_ft", key) == pytest.approx(3.073)
+        assert result.step("surge_ft", key) == START + HOUR
+
+
+def test_the_legacy_side_reads_its_event_labels_and_stamps_from_the_frames_own_index_levels():
+    """A per-event frame's labels are its event level's, in sorted order, and its time steps are the stamps of its maxima."""
+    index = pd.MultiIndex.from_product([[2, 1], pd.date_range(START, periods=2, freq=HOUR)], names=["event_id", "when"])
+    frame = pd.Series([1.0, 5.0, 2.0, 9.0], index=index, name="mm_per_hour")
+
+    result = legacy_event_statistics(frame, None, [HOUR], variable="rain", aggregation="mean")
+
+    assert result.events == (1, 2)
+    assert result.value(1, StatisticKey("trailing_mean", HOUR)) == pytest.approx(9.0)
+    assert result.value(2, StatisticKey("trailing_mean", HOUR)) == pytest.approx(5.0)
+    assert result.step(1, StatisticKey("trailing_mean", HOUR)) == START + HOUR
+
+
+def test_the_peak_is_the_events_largest_reading_at_the_right_edge_of_its_earliest_step():
+    """The one-step statistic is the event's largest reading, and a step it holds no reading for is skipped."""
+    record, first = _padded([1.0, 7.0, 7.0, float("nan"), 2.0])
+    event = _event(record, first, first + 4)
+
+    result = event_statistics(record, (event,), [HOUR], variable="surge", aggregation="mean")
+    peak = StatisticKey("peak")
+
+    assert result.value(event.start, peak) == pytest.approx(7.0)
+    assert result.step(event.start, peak) == record.index[first + 1] + HOUR
+
+
+def test_a_surge_result_holds_no_window_depth_and_a_rain_result_holds_one():
+    """Each variable states the window names it offers, and a key it does not offer is absent from its result."""
+    record, first = _padded([2.0] * 5)
+    event = _event(record, first, first + 4)
+
+    rain = event_statistics(record, (event,), [HOUR], variable="rain", aggregation="mean")
+    surge = event_statistics(record, (event,), [HOUR], variable="surge", aggregation="mean")
+
+    assert StatisticKey("window_depth", HOUR) in rain.keys
+    assert StatisticKey("window_depth", HOUR) not in surge.keys
+    with pytest.raises(KeyError):
+        surge.value(event.start, StatisticKey("window_depth", HOUR))
+
+
+def test_the_event_set_refuses_an_event_the_record_does_not_state_and_a_repeated_duration():
+    """An event outside the series and a duration stated twice are refusals rather than a silently empty statistic."""
+    record, first = _padded([2.0] * 5)
+    event = _event(record, first, first + 4)
+    outside = Event(START - DAY, START - DAY + HOUR)
+
+    with pytest.raises(ValueError):
+        event_statistics(record, (event, outside), [HOUR], variable="rain", aggregation="mean")
+    with pytest.raises(ValueError):
+        event_statistics(record, (event,), [HOUR, HOUR], variable="rain", aggregation="mean")
+
+
+def test_a_statistic_set_refuses_records_that_miss_one_of_its_events_or_keys():
+    """An `EventStatistics` states one statistic for each event and key, so a missing entry cannot be read as undefined."""
+    key = StatisticKey("peak")
+    with pytest.raises(ValueError):
+        EventStatistics(variable="rain", aggregation="mean", keys=(key,), events=(1,), records={})
+
+
+def test_the_pair_is_registered_with_both_sides_and_the_declared_count_equals_the_registry():
+    """The pair joins the registry, the declared count equals the registered pairs, and each side answers for its name.
+
+    The registry fills as the modules carrying a `pair_side` declaration are imported, so the modules the scan finds are
+    imported here: a check that read the registry without them would compare the count with whichever pairs the other
+    tests of this session happened to import.
+    """
+    package = Path(pairs.__file__).resolve().parent
+    scan = pair_scan.scan_pairs(package)
+    for name in pair_scan.scanned_modules(scan, package):
+        importlib.import_module(name)
+
+    assert len(pairs.registered_pairs()) == pairs.EXPECTED_PAIR_COUNT
+    assert set(pairs.registered_pairs()[PAIR]) == set(pairs.SIDES)
+    assert dispatch.function_for(PAIR, dispatch.SideSelection()) is event_statistics
+    assert dispatch.function_for(PAIR, dispatch.SideSelection(default_side="pre_refactor")) is legacy_event_statistics
+
+
+def test_the_two_sides_of_the_pair_take_one_argument_list():
+    """Both sides take the series, the spans, the durations and the two named arguments, as the pair's contract states."""
+    assert list(inspect.signature(event_statistics).parameters) == list(
+        inspect.signature(legacy_event_statistics).parameters
+    )
+
+
+def test_the_ledger_holds_the_statistics_pair_and_names_each_departure_the_contract_lists():
+    """The pair's ledger entry diverges and names the window, the partial window, the omitted depth and the undefined statistic."""
+    ledger = tomllib.loads((ROOT / "src" / "multidriver_swg" / "divergence_ledger.toml").read_text(encoding="utf-8"))
+    (entry,) = [entry for entry in ledger["pair"] if entry["id"] == PAIR]
+
+    assert entry["diverges"] is True
+    for departure in ("per-event window", "partial window", "omitted depth", "undefined statistic"):
+        assert departure in entry["changed"], departure
+    assert entry["why"].strip() and entry["judged_correct_when"].strip()
+
+
+def test_the_chart_draws_a_bar_per_year_labelled_and_captioned_with_the_selection():
+    """The chart draws one bar per year of start instants, labels the axes, and captions the count, years, rate and threshold."""
+    starts = pd.Series(pd.to_datetime(["2020-03-01", "2020-07-01", "2021-01-02"]), name="rain_event_start")
+    record = _series([1.0] * 24, start=pd.Timestamp("2020-01-01"))
+
+    figure = annual_events_figure(starts, record, 55.0, 1.5, units="mm")
+    axes = figure.axes[0]
+
+    assert [bar.get_height() for bar in axes.patches] == [2.0, 1.0]
+    assert [tick.get_text() for tick in axes.get_xticklabels()] == ["2020", "2021"]
+    assert axes.get_xlabel() == "rain_event_start"
+    assert axes.get_ylabel() == "N events"
+    (caption,) = [text.get_text() for text in figure.texts]
+    assert caption.startswith("The 3 largest events were selected from 1 years of data")
+    assert "an arrival rate of 1.50 storms per year." in caption
+    assert "is 55.0 mm" in caption
+
+
+def test_the_chart_titles_the_figure_only_when_a_title_is_given():
+    """A caller that gives a title gets it as the figure's text, and one that gives none gets no title."""
+    starts = pd.Series(pd.to_datetime(["2020-03-01"]), name="rain_event_start")
+    record = _series([1.0] * 4, start=pd.Timestamp("2020-01-01"))
+
+    titled = annual_events_figure(starts, record, 55.0, 1.5, title="Rain events")
+    untitled = annual_events_figure(starts, record, 55.0, 1.5)
+
+    assert [text.get_text() for text in titled.texts][-1] == "Rain events"
+    assert len(untitled.texts) == 1
+
+
+def _imports(path: Path) -> set[str]:
+    """Every module `path` imports, by name."""
+    names: set[str] = set()
+    for node in ast.walk(ast.parse(path.read_text())):
+        if isinstance(node, ast.Import):
+            names.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            names.add(node.module or "")
+    return names
+
+
+def test_the_statistics_module_draws_a_figure_without_the_global_pyplot_state():
+    """The chart is built on a figure of its own, so the module imports `matplotlib.figure` and never `pyplot`."""
+    names = _imports(SOURCE / "statistics.py")
+
+    assert "matplotlib.figure" in names
+    assert not [name for name in names if name.startswith("matplotlib.pyplot")]

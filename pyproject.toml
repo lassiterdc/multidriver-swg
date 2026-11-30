@@ -11,8 +11,9 @@ authors = [
 ]
 requires-python = ">= 3.11"
 # The scan's set: `matplotlib`, `numpy`, `pandas` and `snakemake` are the only third-party imports under `src/`.
-# `matplotlib` is imported by `observed_record_assembly/figures.py` alone, the one module that draws; `pandas`
-# by `observed_record_assembly/source_inputs.py`, whose product tables are pandas frames; `numpy` by
+# `matplotlib` is imported by `observed_record_assembly/figures.py`, `combined_event_identification/statistics.py`
+# and `combined_event_identification/surge_selection.py`;
+# `pandas` by `observed_record_assembly/source_inputs.py`, whose product tables are pandas frames; `numpy` by
 # `run_configuration/seed_contract.py`. Each floor is the version the suite and the stored reference values were
 # computed under (the `test` group pins them). The `numpy` constraint is also the floor the install check installs
 # (`--resolution lowest-direct`) and the closing one a major bump would cross; `snakemake` stays pinned to the
