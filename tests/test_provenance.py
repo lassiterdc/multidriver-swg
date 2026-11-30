@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import ast
 import dataclasses
+import importlib.metadata
 import inspect
 import json
 import typing
@@ -31,12 +32,16 @@ import multidriver_swg.run_configuration.provenance as provenance
 from multidriver_swg.run_configuration import (
     IdentityDeclaration,
     ImplementationIdentity,
+    PersistedIdentity,
     ProvenanceError,
     ProvenanceRecord,
+    SeedOrigin,
     capture,
     persist_identity,
     read_identity,
     require_complete,
+    resolve_package_versions,
+    seeded_generator,
 )
 
 # The two statements the ruling is made of, as the module docstring states them: the
@@ -60,7 +65,18 @@ RECORD_BUILDING_CALLS = (RECORD_NAME, "capture")
 
 def _identity(system: str = "swg") -> ImplementationIdentity:
     """One declared identity, so a test states which system it is proving something about."""
-    return ImplementationIdentity(system=system, implementation="vine-copula", code_version="0.2.0.dev0")
+    return ImplementationIdentity(
+        system=system,
+        implementation="vine-copula",
+        code_version="0.2.0.dev0",
+        package_versions=(("numpy", "2.4.6"),),
+    )
+
+
+def _origin() -> SeedOrigin:
+    """One drawing rule's origin, built the way a drawing rule builds it: the generator's own constructor."""
+    _, origin = seeded_generator(24, "fit_marginals", {})
+    return origin
 
 
 def _dotted(node: ast.expr) -> str:
@@ -129,19 +145,20 @@ def _inputs_only_functions(source: str) -> set[str]:
     }
 
 
-def test_the_identity_is_frozen_and_carries_the_three_fields():
-    """Property: `ImplementationIdentity` has exactly the fields `system`, `implementation` and `code_version`; constructing it with all three succeeds; assigning to a field raises `FrozenInstanceError`.
+def test_the_identity_is_frozen_and_carries_the_four_fields():
+    """Property: `ImplementationIdentity` has exactly the fields `system`, `implementation`, `code_version` and `package_versions`; constructing it with all four succeeds; assigning to a field raises `FrozenInstanceError`.
 
     Class: NEW CAPABILITY. The plausible wrong implementation is an identity built as a plain
     mutable class or a `dict`, which a system could mutate after declaring it, so a record would hold
     whatever the system last wrote rather than what it declared. The check is red under it at the
     `FrozenInstanceError` arm, which a mutable class does not raise.
     Reachability: the input class is any construction of the identity, and the admit arm below
-    constructs one with the three fields, so the frozen arm is shown to be reading a type that does
+    constructs one with the four fields, so the frozen arm is shown to be reading a type that does
     construct rather than one nothing can build.
     Both-states anchor: the assertions turn on `dataclasses.fields` and on whether assignment raises,
     both properties of the declaration rather than wording this test introduces.
-    Killed by: unfreezing the dataclass, renaming a field, or adding a fourth field.
+    Killed by: unfreezing the dataclass, renaming a field, dropping `package_versions`, or adding a fifth
+    field.
     Second correct implementation: `attrs` with `frozen=True`, or a `NamedTuple` — a `NamedTuple`
     assigns through `object.__setattr__` only and raises `AttributeError` on a plain assignment, so
     it passes the fields arm and is refused only by the `FrozenInstanceError` arm; a tuple-backed
@@ -152,12 +169,14 @@ def test_the_identity_is_frozen_and_carries_the_three_fields():
         "system",
         "implementation",
         "code_version",
+        "package_versions",
     ]
 
     identity = _identity()
     assert identity.system == "swg"
     assert identity.implementation == "vine-copula"
     assert identity.code_version == "0.2.0.dev0"
+    assert identity.package_versions == (("numpy", "2.4.6"),)
 
     with pytest.raises(dataclasses.FrozenInstanceError):
         identity.system = "other"
@@ -219,11 +238,11 @@ def test_the_record_is_frozen_and_carries_the_three_fields_and_capture_assembles
     place this test constrains the implementation.
     """
 
-    record = capture(inputs={"mrms": "path"}, seeds={"rainfall": 24}, identities={"swg": _identity()})
+    record = capture(inputs={"mrms": "path"}, seeds={"fit_marginals": _origin()}, identities={"swg": _identity()})
 
     assert [field.name for field in dataclasses.fields(ProvenanceRecord)] == ["inputs", "seeds", "identities"]
     assert record.inputs == {"mrms": "path"}
-    assert record.seeds == {"rainfall": 24}
+    assert record.seeds == {"fit_marginals": _origin()}
     assert record.identities == {"swg": _identity()}
     assert isinstance(record, ProvenanceRecord)
 
@@ -256,12 +275,12 @@ def test_require_complete_refuses_a_missing_identity_and_admits_a_complete_recor
 
     complete = capture(
         inputs={},
-        seeds={"rainfall": 24},
+        seeds={"fit_marginals": _origin()},
         identities={"swg": _identity("swg"), "triton": _identity("triton")},
     )
     assert require_complete(complete, ["swg", "triton"]) is None
 
-    partial = capture(inputs={}, seeds={"rainfall": 24}, identities={"swg": _identity("swg")})
+    partial = capture(inputs={}, seeds={"fit_marginals": _origin()}, identities={"swg": _identity("swg")})
     with pytest.raises(provenance.ProvenanceError) as missing:
         require_complete(partial, ["swg", "triton", "ssfha"])
 
@@ -290,7 +309,7 @@ def test_a_record_naming_only_inputs_and_seeds_is_rejected():
     comprehension form both refuse here.
     """
 
-    record = capture(inputs={"mrms": "path"}, seeds={"rainfall": 24}, identities={})
+    record = capture(inputs={"mrms": "path"}, seeds={"fit_marginals": _origin()}, identities={})
 
     with pytest.raises(provenance.ProvenanceError) as incomplete:
         require_complete(record, ["swg"])
@@ -466,6 +485,8 @@ def _identity_record(tmp_path: Path, **fields: object) -> Path:
         "system": "swg",
         "implementation": "stub",
         "code_version": "0" * 40,
+        "package_versions": {"numpy": "2.4.6"},
+        "seed_origin": None,
     }
     for key, value in fields.items():
         if value is _ABSENT:
@@ -477,33 +498,49 @@ def _identity_record(tmp_path: Path, **fields: object) -> Path:
     return path
 
 
-def test_the_persisted_form_round_trips_and_carries_exactly_its_four_fields(tmp_path: Path):
-    """Property: `persist_identity` writes one JSON object whose keys are exactly the form's four, `read_identity` returns an equal identity, and the format is the literal `implementation-identity:1`.
+def test_the_persisted_form_round_trips_and_carries_exactly_its_six_fields(tmp_path: Path):
+    """Property: `persist_identity` writes one JSON object whose keys are exactly the form's six, `read_identity` returns an equal `PersistedIdentity`, the format is the literal `implementation-identity:2`, the package versions are one object of distribution to version and the origin is `null` for a rule that drew nothing.
 
-    Class: any identity with three non-empty fields, written once and read back.
-    Why it is required: the persisted form exists so a consumer can name the producer of an output
-    later, which requires a round trip through the file and a format a later reader can recognise
-    without a second parser. A file carrying a fifth key, or a format this code does not name, would be
-    a record its own reader refused.
-    Reachability: the write and the read are both exercised on the same temporary path, so the
-    assertion is shown against a file that exists rather than against an absent one.
-    Both-states anchor: the equality and the key set are properties of what the writer wrote; the
-    format literal is the module's own constant, not a value this test introduces.
-    Killed by: writing the record without the `format` key, writing it with a different format, adding
-    a field, or rendering it without an indent-independent JSON parse.
-    Second correct implementation: one that serialises with `sort_keys=True` and no indent, or writes
-    the keys in another order — the test parses the file, so neither ordering nor spacing decides it.
+    Class: any identity with three non-empty text fields and a tuple of distribution/version pairs, with
+    an origin and with none, written once and read back.
+    Why it is required: the persisted form exists so a consumer can name the producer of an output later,
+    which requires a round trip through the file and a format a later reader can recognise without a second
+    parser. A file carrying a seventh key, a format this code does not name, package versions in a form
+    other than one object, or an origin of neither shape, would be a record its own reader refused.
+    Reachability: the write and the read are both exercised on the same temporary path, so the assertion is
+    shown against a file that exists rather than against an absent one.
+    Both-states anchor: the equality and the key set are properties of what the writer wrote; the format
+    literal is the module's own constant, not a value this test introduces.
+    Killed by: writing the record without the `format` key, writing it with a different format, omitting
+    `package_versions` or `seed_origin`, writing the pairs as an array of arrays, adding a field, or
+    rendering it without an indent-independent JSON parse.
+    Second correct implementation: one that serialises with `sort_keys=True` and no indent, or writes the
+    keys in another order — the test parses the file, so neither ordering nor spacing decides it.
     """
-    identity = ImplementationIdentity(system="swg", implementation="stub", code_version="0" * 40)
+    identity = ImplementationIdentity(
+        system="swg",
+        implementation="stub",
+        code_version="0" * 40,
+        package_versions=(("matplotlib", "3.9.0"), ("pandas", "2.2.3")),
+    )
     path = tmp_path / "implementation_identity.json"
 
-    persist_identity(path, identity)
+    persist_identity(path, identity, seed_origin=None)
 
-    assert provenance.IDENTITY_RULE == "implementation-identity:1"
-    assert read_identity(path) == identity
+    assert provenance.IDENTITY_RULE == "implementation-identity:2"
+    assert read_identity(path) == PersistedIdentity(identity=identity, seed_origin=None)
     document = json.loads(path.read_text(encoding="utf-8"))
-    assert set(document) == {"format", "system", "implementation", "code_version"}
+    assert set(document) == {
+        "format",
+        "system",
+        "implementation",
+        "code_version",
+        "package_versions",
+        "seed_origin",
+    }
     assert document["format"] == provenance.IDENTITY_RULE
+    assert document["package_versions"] == {"matplotlib": "3.9.0", "pandas": "2.2.3"}
+    assert document["seed_origin"] is None
     assert path.read_text(encoding="utf-8").endswith("\n")
 
 
@@ -511,7 +548,7 @@ def test_a_document_that_is_not_one_json_object_is_refused(tmp_path: Path):
     """Property: `read_identity` refuses a file that is not valid JSON, and one whose document is an array or a scalar.
 
     Class: malformed JSON text, a JSON array, and a JSON string.
-    Why it is required: the form is ONE object carrying four fields, so a document of another shape has
+    Why it is required: the form is ONE object carrying six fields, so a document of another shape has
     no producer field to read; letting a `TypeError` or an `AttributeError` escape would report the
     module's internal access rather than the file's defect.
     Reachability: all three files exist and are read, so the refusal is shown against present content
@@ -561,7 +598,7 @@ def test_the_persisted_form_refuses_a_producer_field_that_is_absent_empty_or_not
 @pytest.mark.parametrize(
     "overrides",
     [
-        pytest.param({"format": "implementation-identity:2"}, id="another-version"),
+        pytest.param({"format": "implementation-identity:3"}, id="another-version"),
         pytest.param({"format": _ABSENT}, id="absent-format"),
         pytest.param({"producer": "swg"}, id="unnamed-key"),
     ],
@@ -574,7 +611,7 @@ def test_the_persisted_form_refuses_a_wrong_format_and_an_unnamed_key(tmp_path: 
     the producer believed was read while no reader reads it — the defect a mistyped `Implementation` key
     produces.
     Reachability: three written files, each read through the public reader.
-    Both-states anchor: the round-trip test's document carries the literal and exactly four keys, so the
+    Both-states anchor: the round-trip test's document carries the literal and exactly six keys, so the
     refusals are shown against an admitted document.
     Killed by: accepting any `implementation-identity:N`, or checking only the three producer fields.
     Second correct implementation: a closed-key-set check and a literal comparison in either order; the
@@ -584,6 +621,41 @@ def test_the_persisted_form_refuses_a_wrong_format_and_an_unnamed_key(tmp_path: 
 
     with pytest.raises(ProvenanceError):
         read_identity(path)
+
+
+@pytest.mark.parametrize(
+    "packages",
+    [
+        pytest.param(_ABSENT, id="absent"),
+        pytest.param(["numpy", "2.4.6"], id="an-array-of-names"),
+        pytest.param({"numpy": 246}, id="a-version-that-is-not-text"),
+        pytest.param({"numpy": ""}, id="an-empty-version"),
+    ],
+)
+def test_the_persisted_form_refuses_package_versions_it_cannot_compare(tmp_path: Path, packages: object) -> None:
+    """Property: `package_versions` is refused when it is absent, when it is not one object, when a version is not text and when a version is empty — and one object of distribution to version is admitted.
+
+    Class: the four shapes a writer could produce for the field, plus the admitted one the round trip
+    writes.
+    Why it is required: the field is the half of the compared identity that names the libraries an output
+    was produced under. A reader that admitted an array or a numeric version would build an identity whose
+    pairs are not the strings the form states, so the comparison the field exists for would be made
+    between values of two kinds without saying so.
+    Reachability: every member is a file this test writes and reads, and the admitted member is the base
+    document the other members are derived from.
+    Both-states anchor: the four refused members differ from the admitted one in exactly this one field,
+    so the refusal is attributable to it and not to the document.
+    Killed by: defaulting an absent field to `()`, reading the object's values without testing their kind,
+    or checking emptiness only on the text fields.
+    Second correct implementation: validating into a list of tuples first and sorting after, or testing the
+    object's values with a comprehension over `items()`; the same four documents are refused.
+    """
+    path = _identity_record(tmp_path, package_versions=packages)
+
+    with pytest.raises(ProvenanceError) as caught:
+        read_identity(path)
+
+    assert "package_versions" in str(caught.value)
 
 
 def test_persist_identity_refuses_something_that_is_not_an_identity(tmp_path: Path):
@@ -606,8 +678,56 @@ def test_persist_identity_refuses_something_that_is_not_an_identity(tmp_path: Pa
     record = ProvenanceRecord(inputs={}, seeds={}, identities={})
     for value in (record, {}, "swg"):
         with pytest.raises(TypeError):
-            persist_identity(path, value)  # type: ignore[arg-type]
+            persist_identity(path, value, seed_origin=None)  # type: ignore[arg-type]
         assert not path.exists()
+
+
+def test_persist_identity_refuses_an_identity_naming_one_distribution_twice(tmp_path: Path):
+    """Property: `persist_identity` raises `ProvenanceError` naming the repeated distribution, writes no file, and the same identity with each name once writes and reads back equal.
+
+    Class: two entries for one distribution (the resolver's own output for a declaration that repeats a
+    name), then the same value with the repetition removed.
+    Why it is required: the field is one JSON object keyed by distribution, so two entries for one name
+    cannot both be written; a writer that let `dict` keep the last would return an identity UNEQUAL to the
+    declared one with no refusal saying so, and the mixed-version comparison would then be made on a value
+    the producer never declared. This is the one value the form cannot represent, which is why it is
+    refused here rather than in the resolver: the resolver reports the declaration it was given.
+    Reachability: the refused value is built the way a producer builds it, from `resolve_package_versions`
+    over a repeated name, and the admitted control is the same distribution named once.
+    Both-states anchor: the admitted member differs from the refused one in the repetition alone, so the
+    refusal is attributable to the duplicate and not to the field being populated.
+    Killed by: `dict(...)` over the pairs with no duplicate check, or deduplicating silently.
+    Second correct implementation: counting the pairs into a `Counter` and refusing a count above one; the
+    test asserts the class, the named distribution and the absence of the file.
+    """
+    repeated = resolve_package_versions(["numpy", "numpy"])
+    assert repeated == (("numpy", importlib.metadata.version("numpy")),) * 2
+    path = tmp_path / "identity.json"
+
+    with pytest.raises(ProvenanceError) as refused:
+        persist_identity(
+            path,
+            ImplementationIdentity(
+                system="swg",
+                implementation="stub",
+                code_version="0" * 40,
+                package_versions=repeated,
+            ),
+            seed_origin=None,
+        )
+
+    assert "numpy" in str(refused.value), str(refused.value)
+    assert not path.exists()
+
+    once = ImplementationIdentity(
+        system="swg",
+        implementation="stub",
+        code_version="0" * 40,
+        package_versions=(("numpy", importlib.metadata.version("numpy")),),
+    )
+    persist_identity(path, once, seed_origin=None)
+
+    assert read_identity(path) == PersistedIdentity(identity=once, seed_origin=None)
 
 
 def test_the_persisted_form_admits_a_whitespace_only_field(tmp_path: Path):
@@ -624,12 +744,12 @@ def test_the_persisted_form_admits_a_whitespace_only_field(tmp_path: Path):
     Second correct implementation: none beyond testing the field for truthiness; the same record is
     admitted.
     """
-    identity = ImplementationIdentity(system="swg", implementation=" ", code_version="0" * 40)
+    identity = ImplementationIdentity(system="swg", implementation=" ", code_version="0" * 40, package_versions=())
     path = tmp_path / "identity.json"
 
-    persist_identity(path, identity)
+    persist_identity(path, identity, seed_origin=None)
 
-    assert read_identity(path) == identity
+    assert read_identity(path) == PersistedIdentity(identity=identity, seed_origin=None)
 
 
 def test_the_module_docstring_states_the_persisted_form():
@@ -646,6 +766,6 @@ def test_the_module_docstring_states_the_persisted_form():
     """
     docstring = provenance.__doc__ or ""
 
-    assert "implementation-identity:1" in docstring
+    assert "implementation-identity:2" in docstring
     assert "persist_identity" in docstring
     assert "read_identity" in docstring

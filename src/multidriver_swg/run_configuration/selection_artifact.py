@@ -71,18 +71,25 @@ identity. `parse` is the one place a dotted spelling becomes an identifier, so n
 of its own, and `__str__` renders the spelling `parse` accepts, so every identifier round-trips through
 text.
 
-The DOCUMENT's own contract is four top-level keys and one version literal. `SELECTION_RULE` names the
-form the document was written against, and it is compared as a LITERAL rather than parsed and refused
+The DOCUMENT's own contract is five named top-level keys and one version literal. `SELECTION_RULE` names
+the form the document was written against, and it is compared as a LITERAL rather than parsed and refused
 rather than migrated: the header's whole job is to make a later change to the document's fields loud, so
 a header this code does not recognise names a document written against another form, and reading it
-optimistically is exactly the silent misread the header exists to prevent. The four keys are `rule`,
-`selection`, `dependence` and `stamp`, and a fifth is refused because an unnamed key is a field its
-writer believes is live while nothing reads it. The closed set is drawn over the keys a CONFORMING
+optimistically is exactly the silent misread the header exists to prevent. The five keys are `rule`,
+`pooling`, `selection`, `dependence` and `stamp`, and a sixth is refused because an unnamed key is a field
+its writer believes is live while nothing reads it. The closed set is drawn over the keys a CONFORMING
 DOCUMENT carries, which is a separate question from whether a given key's CONTENTS are checked: an
 unnamed-key refusal asks only whether the writer used a key the form names, so a named key whose own
-refusal lives in another helper of this module is admitted here. The `selection` array is refused when it is absent, empty, or
-carries a non-text entry, and the entries are then parsed in the document's order into identifiers, with
-a repeated identifier refused rather than merged.
+refusal lives in another helper of this module is admitted here.
+
+A DOCUMENT NEED NOT HOLD A SELECTION, and that is the freedom the fifth key buys. `selection` and
+`dependence` are ABSENT TOGETHER or present together, and a document carrying neither loads: it is a
+document of rulings alone, holding a `pooling` table and no model, which is the state a pooling decision
+is in before any model is chosen. A document carrying exactly one of the two is refused, because the
+joint half references the marginal half and half of a selection says nothing about the other half. The
+`selection` array, when present, is refused if it is empty or carries a non-text entry, and the entries
+are then parsed in the document's order into identifiers, with a repeated identifier refused rather than
+merged.
 
 The MULTIVARIATE half is HELD here rather than named by an identifier, and that is the closure clause's
 other bound. The identifier grammar has one `statistic` slot, so a joint fit — a vine's structure, the
@@ -103,7 +110,27 @@ The STAMP is the document's third part — the run's provenance record carried I
 than beside it, so the artifact is auditable and versioned rather than merely versioned. Its three
 sections are frozen at every depth before the record is assembled, because a read-only proxy at the top
 level alone admits a write into a nested table and an append to an array: the proxy holds the parsed
-document's own objects, so those two writes reach the document as well as the record.
+document's own objects, so those two writes reach the document as well as the record. Each `identities`
+entry carries the four fields of the persisted identity — `system`, `implementation`, `code_version` and
+`package_versions`, the last a table of distribution name to installed version — so the selection says
+which libraries produced it and not only which code did. Its `seeds` table carries one seed-origin object
+per drawing rule, read through `SeedOrigin.from_document`, so the selection says what each rule's stream
+replays from; that table may be EMPTY, because only a drawing rule records an origin and a hand-written
+selection has none to name. `identities` names at least one system when the document holds a selection,
+and may be empty in a document of rulings alone, because a hand-written ruling has no producing
+implementation and names its writer in the ruling itself. A document in the
+previous form, `modelled-selection:1`, is refused with its repair named: re-writing it through the
+selection session, because its stamp could not say which package versions produced the selection.
+
+The POOLING table is the document's fourth part: one ruling per statistic, keyed by the statistic alone,
+each carrying the decision's own words, the writer who took it, and optionally the ground it rests on.
+The key is the statistic and not the event class because the decision is how the samples of one statistic
+are pooled, while the licence a stage reads names an entry as an event class and a statistic; keying the
+ruling by the pair would write one decision once per event class. The ruling holds no test statistic and
+no fitted quantity, for the reason a marginal fit holds no goodness-of-fit value: a value that changes on
+a re-fit is not part of a decision. This is the one thing the run's stop reads — a required entry is met
+when its statistic has a ruling — so the table is what turns "the run cannot proceed" into a decision
+someone recorded, and the absence of a ruling is the honest state of a decision not yet taken.
 
 Deliberately NOT a list of event classes, statistics, distribution families or chains: that vocabulary
 is the emission surface's, and a toolkit-side enumeration would be a second source that drifts when the
@@ -112,9 +139,9 @@ family no emitter would offer, such as `atlantis.junk.gamma.identity`, is WELL-F
 a run may select it is its consumer's judgement.
 
 Not established: that the emission surface writes identifiers in the spelling this module accepts, that
-it writes a dependence block whose family positions follow the consumer's convention, or that a named
-family or chain denotes the model its consumer expects. This module checks the form of a selection and
-nothing about its substance.
+it writes a dependence block whose family positions follow the consumer's convention, that a named
+family or chain denotes the model its consumer expects, or that a ruling's writer names a procedure that
+exists. This module checks the form of a selection and nothing about its substance.
 """
 
 from __future__ import annotations
@@ -131,6 +158,7 @@ from multidriver_swg.run_configuration.provenance import (
     ProvenanceRecord,
     capture,
 )
+from multidriver_swg.run_configuration.seed_propagation import SeedOrigin, SeedOriginError
 
 
 class SelectionArtifactError(Exception):
@@ -339,26 +367,51 @@ class FitIdentifier:
 # The document-contract half starts here, after the identifier type because it cannot start before it: a
 # document's `selection` entry is parsed INTO a `FitIdentifier`, so the type that refuses a malformed
 # spelling must exist before the helpers that read a document can delegate to it.
-SELECTION_RULE = "modelled-selection:1"
+SELECTION_RULE = "modelled-selection:2"
 
-# The four top-level keys the form names, and the closed set the unnamed-key refusal is drawn over. The
+# The literal of the form this code replaced. It is named so the refusal can describe the document it is
+# looking at and the repair that applies to it, rather than reporting only that the header is unrecognised:
+# a reader holding a `:1` document learns that re-writing it through the selection session is the recovery.
+_PREVIOUS_SELECTION_RULE = "modelled-selection:1"
+
+# The five top-level keys the form names, and the closed set the unnamed-key refusal is drawn over. The
 # set is closed over the keys a CONFORMING DOCUMENT carries, which is a separate question from whether a
 # key's CONTENTS are checked: refusing an UNNAMED key asks only whether the writer used a key the form
 # names, so a named key whose own refusal lives in another helper of this module is admitted here. A set
-# drawn instead over the keys some ONE helper reads would refuse every document the emitter wrote for a
+# drawn instead over the keys some ONE helper reads would refuse every document a writer produced for a
 # field that helper does not read.
-_DOCUMENT_KEYS = ("rule", "selection", "dependence", "stamp")
+#
+# `pooling` is the fifth and the newest, and it is OPTIONAL: a document of rulings alone carries it with
+# neither `selection` nor `dependence`, which is what lets a pooling decision be recorded before any model
+# is chosen. Whether it is present, and what it holds, is a content question its own helper answers; only
+# its NAME is a key-set question.
+_DOCUMENT_KEYS = ("rule", "pooling", "selection", "dependence", "stamp")
 
-# The stamp's three sections, and the three fields an identity carries. Both are closed sets in the
-# document's form, so both are stated once here and read by the refusal that names them.
+# The stamp's three sections, and the four fields an identity carries. Both are closed sets in the
+# document's form, so both are stated once here and read by the refusal that names them. The identity's
+# `package_versions` is the fourth: a table of distribution name to installed version, the same field the
+# persisted identity beside an output carries, because two rules of one system that differed only in their
+# installed packages produced that selection under different libraries.
 _STAMP_SECTIONS = ("inputs", "seeds", "identities")
 
-_IDENTITY_FIELDS = ("system", "implementation", "code_version")
+_IDENTITY_FIELDS = ("system", "implementation", "code_version", "package_versions")
+
+# The three identity fields that are single pieces of text. `package_versions` is the fourth identity field
+# and is a table, so it is read by its own check rather than by the text one.
+_IDENTITY_TEXT_FIELDS = ("system", "implementation", "code_version")
 
 # The four fields a dependence entry carries. Closed for the same reason, and load-bearing beyond
 # tidiness: because `theta` is not one of them, a fitted copula PARAMETER is unrepresentable in this
 # document rather than merely discouraged.
 _DEPENDENCE_FIELDS = ("event_class", "marginals", "structure", "copula_families")
+
+# The two fields a pooling ruling must carry, and the one it may. Closed for the reason the dependence
+# entry's set is closed: a field this form does not name is a value its writer believes is live while
+# nothing reads it, and here the field a writer would add is the test statistic a pooling decision was
+# taken on — which changes on every re-fit and belongs to the fit record, not to the decision.
+_POOLING_REQUIRED_FIELDS = ("decision", "writer")
+_POOLING_OPTIONAL_FIELDS = ("justification",)
+_POOLING_FIELDS = (*_POOLING_REQUIRED_FIELDS, *_POOLING_OPTIONAL_FIELDS)
 
 
 def _require_named_keys(document: Mapping[str, object]) -> None:
@@ -395,6 +448,13 @@ def _require_rule(document: Mapping[str, object]) -> str:
     an unproven type into a field the artifact publishes.
     """
     rule = document.get("rule")
+    if rule == _PREVIOUS_SELECTION_RULE:
+        raise UnsupportedSelectionVersionError(
+            f"selection document's rule is {rule!r}, the form whose stamp identities could not name the "
+            "third-party package versions that produced the selection: re-write the document through the "
+            "selection session, which stamps it in the current form; the version header exists so that a "
+            "document written against another form is regenerated rather than read optimistically"
+        )
     if rule != SELECTION_RULE:
         raise UnsupportedSelectionVersionError(
             f"selection document's rule is {rule!r}: a selection document must declare rule = "
@@ -406,30 +466,38 @@ def _require_rule(document: Mapping[str, object]) -> str:
     return SELECTION_RULE
 
 
-def _require_selection(document: Mapping[str, object]) -> list[str]:
-    """Return the document's `selection` entries, refused if the array is absent, empty, or not all text.
+def _require_selection(document: Mapping[str, object]) -> tuple[str, ...]:
+    """Return the document's `selection` entries, or none when the document carries no selection at all.
 
-    Three refusals in one helper, because each is a property of the same array and no caller can act on
-    one of them separately. ABSENCE is refused rather than defaulted to an empty array: a default would
-    make a document with no selection indistinguishable from one that selects nothing, and the two need
-    different repairs. EMPTINESS is refused on its own ground, because a load would otherwise certify
-    that the run has a selection when it has none. And a non-text ENTRY is refused HERE rather than at
-    the parse, because a TOML table entry is the one place on disk a goodness-of-fit value could live:
-    an entry is a dotted spelling of one fit, and the document offering no table field for a metric is
-    what makes a metric unrepresentable in it rather than merely discouraged.
+    ABSENCE is admitted, and it is the one shape this helper admits rather than refuses: a document of
+    rulings alone states a pooling decision before any model is chosen, which is a state a run has to be
+    able to load. What that absence means for the dependence block is another question, answered by
+    `_require_selection_pairing`, because the two halves of a selection stand or fall together.
+
+    PRESENCE is refused twice over. A value that is not an array names no entry a consumer could read. An
+    EMPTY array is refused on its own ground, because loading it would certify that the run has a
+    selection when it selects nothing — and its repair differs from the absent case's: a document holding
+    rulings alone OMITS the key, while one that meant to select something names at least one fit. And a
+    non-text ENTRY is refused HERE rather than at the parse, because a TOML table entry is the one place
+    on disk a goodness-of-fit value could live: an entry is a dotted spelling of one fit, and the document
+    offering no table field for a metric is what makes a metric unrepresentable in it rather than merely
+    discouraged.
     """
-    declared = document.get("selection")
+    if "selection" not in document:
+        return ()
+    declared = document["selection"]
     if not isinstance(declared, list):
         raise SelectionArtifactError(
             f"selection document's 'selection' is {declared!r}: 'selection' must be an array of dotted "
-            "fit-identifier spellings, because without that array there is no selection for the artifact "
-            "to hold and no entry for a consumer to read"
+            "fit-identifier spellings, because a document carrying the key claims a selection and a value "
+            "that is not an array names no entry for a consumer to read; a document of rulings alone OMITS "
+            "the key rather than writing another kind of value under it"
         )
     if not declared:
         raise SelectionArtifactError(
             "selection document's 'selection' is empty: a document that selects nothing is not a "
-            "selection, and loading it would certify that the run has one; name at least one fit, or do "
-            "not emit the document"
+            "selection, and loading it would certify that the run has one; name at least one fit, or omit "
+            "the key and the dependence block when the document holds rulings alone"
         )
     for index, entry in enumerate(declared):
         if not isinstance(entry, str):
@@ -439,7 +507,38 @@ def _require_selection(document: Mapping[str, object]) -> list[str]:
                 "parameter would live, which is what this form refuses to carry; write the entry as a "
                 "string"
             )
-    return declared
+    return tuple(declared)
+
+
+def _require_selection_pairing(document: Mapping[str, object]) -> None:
+    """Refuse a document carrying one of `selection` and `dependence` without the other.
+
+    The two halves are one selection: the marginal fits and the joint model over them, written in one act
+    by the session that chose them, and the artifact validates the joint half against the marginal half it
+    references. So a document carrying neither is a document of rulings alone — the shape that lets a
+    pooling decision precede any model — while a document carrying exactly one of them holds half of what
+    the run chose and says nothing about the other half.
+
+    The two directions are refused under different classes because the repairs differ. A selection with no
+    dependence block is the emission surface's omission, which is what `UndescribedDependenceError` names.
+    A dependence block with no selection is a document edited in place — either the block or a selection to
+    reference it must be written — which is none of the three leaves' acts, so the root is raised.
+    """
+    has_selection = "selection" in document
+    has_dependence = "dependence" in document
+    if has_selection == has_dependence:
+        return
+    if has_selection:
+        raise UndescribedDependenceError(
+            "selection document carries a 'selection' and no 'dependence' block: the selection's two "
+            "halves are written together, so a document naming marginal fits owes the joint model over "
+            "them; name it, or omit both halves if the document holds rulings alone"
+        )
+    raise SelectionArtifactError(
+        "selection document carries a 'dependence' block and no 'selection': every marginal a joint model "
+        "names is a reference to a fit the 'selection' array holds, so a dependence block alone references "
+        "nothing; add the selection it belongs to, or remove the block"
+    )
 
 
 def _parse_selection(entries: Iterable[str]) -> tuple[FitIdentifier, ...]:
@@ -566,6 +665,117 @@ class DependenceSelection:
             )
 
 
+@dataclass(frozen=True)
+class PoolingRuling:
+    """One statistic's pooling decision: what was decided, who decided it, and the ground it rests on.
+
+    Four fields and no fifth. `statistic` is the table key the ruling is found under, on the same charset
+    a fit identifier's components take; `decision` and `writer` are non-empty text; `justification` is
+    absent or non-empty text.
+
+    WHY THE STATISTIC IS THE KEY AND NOT THE EVENT CLASS. The decision this records is how the samples of
+    ONE statistic are pooled, and the licence a stage reads names an entry as a fit's event class and
+    statistic. Keying the ruling by the pair would make a document rule `rainfall_depth` once per event
+    class, which is one decision written as many.
+
+    WHAT THIS TYPE DOES NOT CHECK, stated here rather than left to a reader: `writer` is the user or the
+    name of a recorded procedure, and this module holds no list of procedure names — that vocabulary is the
+    emission surface's, and a toolkit-side enumeration would be a second source that drifts when the
+    surface gains one. So `writer` is checked as non-empty text and no further, and a name this document
+    admits may denote a procedure that does not exist.
+
+    Frozen, so a ruling a consumer holds cannot be edited after the document that produced it was
+    validated, and holding no fitted quantity and no test statistic, for the reason a marginal fit holds
+    none: a value that changes on a re-fit is not part of a decision.
+
+    Not established: that the decision's text says anything true about the data. The form carries the
+    writer's own words and this module reads none of them.
+    """
+
+    statistic: str
+    decision: str
+    writer: str
+    justification: str | None
+
+    def __post_init__(self) -> None:
+        """Refuse a ruling whose own fields cannot state one decision."""
+        if not _is_segment(self.statistic):
+            raise SelectionArtifactError(
+                f"pooling ruling's statistic {self.statistic!r} is not a valid name: it is the table's key "
+                "and takes the same charset as a fit identifier's components, a non-empty run of letters, "
+                "digits, '_' and '-', so it carries no dot, no '=' and no space"
+            )
+        _require_ruling_text("decision", self.decision)
+        _require_ruling_text("writer", self.writer)
+        if self.justification is not None:
+            _require_ruling_text("justification", self.justification)
+
+
+def _require_ruling_text(role: str, value: object) -> None:
+    """Refuse a ruling field that is not non-empty text, naming the field a reader repairs."""
+    if not isinstance(value, str) or not value.strip():
+        raise SelectionArtifactError(
+            f"pooling ruling's {role} is {value!r}: every one of a ruling's fields is non-empty text, "
+            f"because a decision nobody can read and a writer nobody can name leave the run in the state "
+            f"the ruling exists to end; state the {role}"
+        )
+
+
+def _parse_pooling(document: Mapping[str, object]) -> dict[str, PoolingRuling]:
+    """Return the document's `[pooling]` rulings keyed by statistic, empty when the form omits the table.
+
+    The table is OPTIONAL, and a document that has ruled nothing yet either omits it or carries it empty.
+    The two absences are one fact here on purpose: what a caller asks is whether a ruling exists for a
+    statistic, and a reader that substituted a ruling for an absent one would answer that question in the
+    affirmative without anyone having decided anything.
+
+    Each entry is a table holding `decision` and `writer`, and optionally `justification`. The field set is
+    CLOSED for the reason the dependence entry's is: a key this form does not name is a value its writer
+    believes is live while nothing reads it, and the key a writer would add here is the test statistic the
+    decision was taken on — a value that changes on every re-fit and belongs to the fit record.
+
+    The entry's own checks run here in the order a reader repairs them: the entry's kind, its field set,
+    the two required fields, and then the value's construction, whose `__post_init__` owns the charset and
+    the non-empty-text refusals.
+    """
+    if "pooling" not in document:
+        return {}
+    declared = document["pooling"]
+    if not isinstance(declared, dict):
+        raise SelectionArtifactError(
+            f"selection document's 'pooling' is {declared!r}: 'pooling' is a table keyed by statistic, "
+            f"each entry a table of {', '.join(repr(name) for name in _POOLING_FIELDS)} with the last one "
+            "optional"
+        )
+    rulings: dict[str, PoolingRuling] = {}
+    for statistic, entry in declared.items():
+        if not isinstance(entry, dict):
+            raise SelectionArtifactError(
+                f"selection document's 'pooling' entry {statistic!r} is {entry!r}: a ruling is a table of "
+                f"{', '.join(repr(name) for name in _POOLING_FIELDS)}"
+            )
+        for key in entry:
+            if key not in _POOLING_FIELDS:
+                raise SelectionArtifactError(
+                    f"selection document's 'pooling' entry {statistic!r} carries the key {key!r}: a ruling "
+                    f"is exactly {', '.join(repr(name) for name in _POOLING_FIELDS)}, and a field this form "
+                    "does not name is a value its writer believes is live while nothing reads it"
+                )
+        for key in _POOLING_REQUIRED_FIELDS:
+            if key not in entry:
+                raise SelectionArtifactError(
+                    f"selection document's 'pooling' entry {statistic!r} omits {key!r}: the ruling states "
+                    "the decision and who took it, and the omitted field is one of the two a reader acts on"
+                )
+        rulings[statistic] = PoolingRuling(
+            statistic=statistic,
+            decision=entry["decision"],
+            writer=entry["writer"],
+            justification=entry.get("justification"),
+        )
+    return rulings
+
+
 def _freeze(value: object) -> object:
     """Return `value` with every table frozen to a read-only proxy and every array frozen to a tuple.
 
@@ -589,7 +799,7 @@ def _freeze(value: object) -> object:
 
 @dataclass(frozen=True, init=False)
 class SelectionArtifact:
-    """One validated selection document: its version, its marginal fits, its joint models and its stamp.
+    """One validated selection document: its version, its marginal fits, its joint models, its stamp, and its pooling rulings.
 
     THE DOCUMENT IS THE CONSTRUCTOR OPERAND, deliberately. A constructor taking `rule`, `fits`,
     `dependence` and `stamp` as separate fields cannot see a top-level key the form does not name, and
@@ -597,31 +807,46 @@ class SelectionArtifact:
     `load_selection` while this type is re-exported on the public surface. Taking the document makes
     every refusal but the TOML-parse one a construction check.
 
+    A DOCUMENT NEED NOT HOLD A SELECTION, and `holds_selection` states which kind it is. A document of
+    rulings alone carries a `pooling` table and neither `selection` nor `dependence`, so a pooling
+    decision can be recorded before any model is chosen and a run that stopped for want of one can
+    continue once it is written. The two halves of a selection are written together or not at all; a
+    document carrying one of them without the other is refused.
+
     Deliberately NOT retaining the document as a field: a retained mapping keeps the caller's own object,
     so a caller that edits it afterwards would read a value its validated `rule` disagrees with. Not
     hashable, and that follows from the read-only guarantee rather than being chosen: the stamp's
     mappings are read-only proxies, and a proxy is unhashable, so an artifact is a value a consumer holds
     and passes rather than one it collects in a set or uses as a dictionary key.
 
-    Every refusal runs here, in one act, in the order the form's table states except that the four
-    document-contract helpers run first: an unnamed key, an absent or wrong `rule`, and a malformed
-    `selection` are answered before anything downstream reads the values they would have fixed.
+    Every refusal runs here, in one act, in the order the form's table states except that the
+    document-contract helpers run first: an unnamed key, an absent or wrong `rule`, a half-written
+    selection and a malformed `selection` are answered before anything downstream reads the values they
+    would have fixed.
 
     Not established: that the stamp names every system the run exercised. `require_complete` needs the
     exercised set as an argument and a document constructor has no workflow graph to derive one from, so
-    what is checked here is presence, shape and non-emptiness — strictly weaker than completeness.
+    what is checked here is presence and shape, the non-emptiness of the `identities` table when the
+    document holds a selection, and nothing at all about how many origins the `seeds` table carries —
+    strictly weaker than completeness, and the `seeds` table is admitted empty because only a drawing
+    rule records an origin.
     """
 
     rule: str
     fits: tuple[FitIdentifier, ...]
     dependence: tuple[DependenceSelection, ...]
     stamp: ProvenanceRecord
+    pooling: Mapping[str, PoolingRuling]
+    holds_selection: bool
 
     def __init__(self, document: Mapping[str, object]) -> None:
-        """Validate `document` in one act and freeze the four values this artifact carries."""
+        """Validate `document` in one act and freeze the values this artifact carries."""
         _require_named_keys(document)
         rule = _require_rule(document)
+        _require_selection_pairing(document)
+        holds_selection = "selection" in document
         fits = _parse_selection(_require_selection(document))
+        pooling = _parse_pooling(document)
 
         # The stamp's rows. Presence and shape first, then content, then the record itself — because a
         # record assembled from a table that failed either of the first two would carry values nothing
@@ -649,13 +874,12 @@ class SelectionArtifact:
                 )
 
         raw_seeds = stamp["seeds"]
+        seeds: dict[str, SeedOrigin] = {}
         for name, value in raw_seeds.items():
-            if not isinstance(value, int) or isinstance(value, bool):
-                raise SelectionArtifactError(
-                    f"selection document's 'stamp' seeds value for {name!r} is {value!r}: a seed is the "
-                    "INTEGER that seeds the run's generator, which is the value a rerun reproduces, so a "
-                    "string, a float or a boolean names no entropy a later run could replay"
-                )
+            try:
+                seeds[name] = SeedOrigin.from_document(value, f"selection document's 'stamp' seeds entry {name!r}")
+            except SeedOriginError as error:
+                raise SelectionArtifactError(str(error)) from error
 
         raw_identities = stamp["identities"]
         identities: dict[str, ImplementationIdentity] = {}
@@ -663,10 +887,11 @@ class SelectionArtifact:
             if not isinstance(entry, dict) or set(entry) != set(_IDENTITY_FIELDS):
                 raise SelectionArtifactError(
                     f"selection document's 'stamp' identities entry {system!r} is {entry!r}: an identity "
-                    f"is a table of exactly {', '.join(repr(name) for name in _IDENTITY_FIELDS)}, each "
-                    "text, because a missing or extra field is an identity nothing can compare"
+                    f"is a table of exactly {', '.join(repr(name) for name in _IDENTITY_FIELDS)} — the "
+                    "first three text, the last a table of installed versions — because a missing or "
+                    "extra field is an identity nothing can compare"
                 )
-            for field_name in _IDENTITY_FIELDS:
+            for field_name in _IDENTITY_TEXT_FIELDS:
                 if not isinstance(entry[field_name], str):
                     raise SelectionArtifactError(
                         f"selection document's 'stamp' identities entry {system!r} carries the "
@@ -679,32 +904,48 @@ class SelectionArtifact:
                     "carries its own name, so the two are one fact stated twice and a disagreement means "
                     "one of them is wrong"
                 )
+            raw_packages = entry["package_versions"]
+            if not isinstance(raw_packages, dict) or not all(
+                isinstance(version, str) and version for version in raw_packages.values()
+            ):
+                raise SelectionArtifactError(
+                    f"selection document's 'stamp' identities entry {system!r} gives 'package_versions' "
+                    f"{raw_packages!r}: the field is one table of distribution name to installed version, "
+                    "and a version that is absent, empty or not text names no installed package"
+                )
             identities[system] = ImplementationIdentity(
                 system=entry["system"],
                 implementation=entry["implementation"],
                 code_version=entry["code_version"],
+                package_versions=tuple(sorted((name, version) for name, version in raw_packages.items())),
             )
 
-        if not raw_seeds or not identities:
+        if not identities and holds_selection:
             raise UnstampedSelectionError(
-                f"selection document's 'stamp' names no "
-                f"{'seeds and no' if not raw_seeds and not identities else ('seeds' if not raw_seeds else 'identities')}"
-                ": a stamp with three shape-valid but empty tables names no producer and no entropy, so "
-                "the document would be provenance-stamped in form and unaccountable in content"
+                "selection document's 'stamp' names no identities while the document holds a selection: an "
+                "identity names the implementation and the installed packages that produced the selection, "
+                "so a document holding one cannot be read without saying who produced it. A document of "
+                "rulings alone may name none, because a hand-written ruling has no producing implementation "
+                "and names its writer in the ruling itself. An EMPTY seeds table is admitted in either kind "
+                "of document: only a drawing rule records an origin, so a hand-written selection or ruling "
+                "has none to name"
             )
 
         # The dependence block's rows. Presence and shape, then each entry's keys, then the reference
         # check against the collection parsed above, then per-event-class uniqueness, and last the
-        # construction whose own `__post_init__` owns the charset and arity refusals.
+        # construction whose own `__post_init__` owns the charset and arity refusals. The block is
+        # ABSENT in a document of rulings alone, which is why the presence test stands in front of the
+        # shape refusals: an absent key is that document's shape, while a present one owes its content.
         declared = document.get("dependence")
-        if not isinstance(declared, list) or not declared:
+        if "dependence" in document and (not isinstance(declared, list) or not declared):
             raise UndescribedDependenceError(
                 f"selection document's 'dependence' is {declared!r}: the artifact holds the multivariate "
-                "selection as a non-empty array of tables, one per event class, and an absent, empty or "
-                "non-array block is the emission surface's omission rather than an absent joint model"
+                "selection as a non-empty array of tables, one per event class, so a present but empty "
+                "or non-array block is the emission surface's omission. A document of rulings alone "
+                "OMITS the key rather than writing an empty block"
             )
         dependence: list[DependenceSelection] = []
-        for index, entry in enumerate(declared):
+        for index, entry in enumerate(declared or []):
             if not isinstance(entry, dict):
                 raise UndescribedDependenceError(
                     f"selection document's 'dependence' entry {index} is {entry!r}: every entry is a table "
@@ -792,7 +1033,7 @@ class SelectionArtifact:
 
         stamp_record = capture(
             inputs=_freeze(stamp["inputs"]),
-            seeds=_freeze(raw_seeds),
+            seeds=MappingProxyType(seeds),
             identities=MappingProxyType(identities),
         )
 
@@ -800,6 +1041,23 @@ class SelectionArtifact:
         object.__setattr__(self, "fits", fits)
         object.__setattr__(self, "dependence", tuple(dependence))
         object.__setattr__(self, "stamp", stamp_record)
+        object.__setattr__(self, "pooling", MappingProxyType(dict(pooling)))
+        object.__setattr__(self, "holds_selection", holds_selection)
+
+    def pooling_ruling(self, statistic: str) -> PoolingRuling | None:
+        """Return the ruling this document records for `statistic`, or `None` when it records none.
+
+        A lookup and nothing else, because the ruling's PRESENCE is the fact a stopped run reads: a reader
+        that substituted a default ruling, or that read a fit as a decision, would let the merge proceed on
+        a number nobody ruled on. `None` is the answer for a statistic the table does not name, so the one
+        caller that reads this — the run's stop — reports the entry as unmet and the run ends after the
+        licence rather than building on undecided pooling.
+
+        The statistic is not refused for its spelling here: the table's keys were checked where the
+        document was read, and a caller asking about a name no ruling can be keyed by gets `None`, which is
+        the same answer as a statistic nobody has ruled yet.
+        """
+        return self.pooling.get(statistic)
 
 
 def load_selection(document_path: str | Path) -> SelectionArtifact:

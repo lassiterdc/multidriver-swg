@@ -6,10 +6,11 @@ against a form of the defect it forbids — a fifth component appended as its ow
 surface spellings inside a component, a chain written as a bare string, a repeated step — because a
 check that cannot fail for the reason it claims constrains nothing.
 
-The second half of this module checks the DOCUMENT's contract — the version literal, the four named
-top-level keys, and the `selection` array's own refusals — through the four helpers directly, because the
-helpers are exercisable on their own, and a helper reached only through the artifact would be tested
-through a surface whose own refusals can mask which of the two fired.
+The second half of this module checks the DOCUMENT's contract — the version literal, the five named
+top-level keys, the `selection` array's own refusals, and the shapes a document without a selection may
+take — through the helpers directly, because the helpers are exercisable on their own, and a helper
+reached only through the artifact would be tested through a surface whose own refusals can mask which of
+the two fired.
 
 Invocation isolation. The identifier tests are NEW CAPABILITY over a module the package did not carry
 before it landed, and the document-contract tests are NEW CAPABILITY over names that module did not carry
@@ -36,6 +37,7 @@ import pytest
 import multidriver_swg.run_configuration as run_configuration
 import multidriver_swg.run_configuration.selection_artifact as selection_artifact
 from multidriver_swg.run_configuration.provenance import ImplementationIdentity, ProvenanceRecord
+from multidriver_swg.run_configuration.seed_propagation import SeedOrigin
 from multidriver_swg.run_configuration.selection_artifact import (
     IDENTIFIER_COMPONENTS,
     SELECTION_RULE,
@@ -77,11 +79,14 @@ def _identifier(**overrides: Any) -> FitIdentifier:
 def _document(**overrides: Any) -> dict[str, Any]:
     """One well-formed document, so a test states only the key it is proving something about.
 
-    All FOUR top-level keys are present: a fixture carrying only the keys the helper under test reads
-    would prove nothing about whether a conforming document that also carries the other two is admitted.
+    Every key a document HOLDING A SELECTION carries is present, `pooling` among them: a fixture carrying
+    only the keys the helper under test reads would prove nothing about whether a conforming document that
+    also carries the others is admitted. The stamp is left empty because no helper-level test here reads
+    it; the artifact-level tests build their stamp through `_stamp`.
     """
     document: dict[str, Any] = {
-        "rule": "modelled-selection:1",
+        "rule": "modelled-selection:2",
+        "pooling": {},
         "selection": ["compound.rainfall_depth.gamma.identity"],
         "dependence": [],
         "stamp": {},
@@ -376,7 +381,7 @@ def test_the_module_docstring_states_the_two_rulings():
 
 
 def test_the_document_rule_is_a_fixed_literal_compared_exactly():
-    """Property: `SELECTION_RULE` is the literal `"modelled-selection:1"`; `_require_rule` returns it for a document that declares it, and raises `UnsupportedSelectionVersionError` for a document whose `rule` is absent, names another version, or is not text.
+    """Property: `SELECTION_RULE` is the literal `"modelled-selection:2"`; `_require_rule` returns it for a document that declares it, and raises `UnsupportedSelectionVersionError` for a document whose `rule` is absent, names another version, or is not text.
 
     Class: NEW CAPABILITY. The plausible wrong implementation is a tolerant read that accepts any
     `modelled-selection:N` and warns on an unexpected one, or one that treats an ABSENT header as "the
@@ -391,7 +396,7 @@ def test_the_document_rule_is_a_fixed_literal_compared_exactly():
     for the admitted case, both consequences of the literal comparison rather than wording this test
     introduces.
     Killed by: the prefix mutation `rule.startswith(SELECTION_RULE)` on a string-typed `rule`, which
-    admits the `modelled-selection:10` member — measured, that member parses to `modelled-selection:1`
+    admits the `modelled-selection:20` member — measured, that member parses to `modelled-selection:2`
     under the prefix comparison and raises under the shipped one, and without it the prefix mutation is
     GREEN on every other member; accepting an absent `rule`; or bumping the literal without changing the
     admitted call.
@@ -399,14 +404,15 @@ def test_the_document_rule_is_a_fixed_literal_compared_exactly():
     SELECTION_RULE` — the test asserts the raised class and the returned literal, never the expression.
     """
 
-    assert SELECTION_RULE == "modelled-selection:1", SELECTION_RULE
-    assert selection_artifact._require_rule({"rule": SELECTION_RULE}) == "modelled-selection:1"
+    assert SELECTION_RULE == "modelled-selection:2", SELECTION_RULE
+    assert selection_artifact._require_rule({"rule": SELECTION_RULE}) == "modelled-selection:2"
 
     for rule in (
         None,
         "modelled-selection:0",
-        "modelled-selection:2",
-        "modelled-selection:10",
+        "modelled-selection:1",
+        "modelled-selection:3",
+        "modelled-selection:20",
         "modelled-selection",
         1,
     ):
@@ -415,18 +421,47 @@ def test_the_document_rule_is_a_fixed_literal_compared_exactly():
             selection_artifact._require_rule(document)
 
 
+def test_the_previous_form_is_refused_with_the_selection_session_named_as_the_repair(tmp_path: Path):
+    """Property: a `modelled-selection:1` document is refused as an unsupported version, and the refusal names the selection session that re-writes it.
+
+    Class: the one previous literal this code replaced, read as a document's `rule`.
+    Why it is required: the previous form's stamp identities could not name the third-party package
+    versions that produced the selection, so a document read optimistically would carry an identity the
+    mixed-version check cannot compare against a current one. Refusing it is not enough on its own: the
+    holder of the document needs the act that repairs it, and that act is a session, not an edit.
+    Reachability: the document is a real TOML file read through `load_selection`, so the refusal is shown
+    on the boundary every consumer crosses rather than on a helper call alone.
+    Both-states anchor: the same file with the current literal is admitted by the conforming-document test
+    beside this one, so the refusal is attributable to the header and not to the rest of the document.
+    Killed by: refusing the literal without naming the session, or accepting any `modelled-selection:N`
+    whose prefix is the current one.
+    Second correct implementation: naming the session in a message built from any constant holding its
+    name; the test asserts the raised class and the presence of the session's name.
+    """
+    document = _FULL_TOML.replace("modelled-selection:2", "modelled-selection:1")
+
+    assert "modelled-selection:1" in document
+
+    target = tmp_path / "previous-form.toml"
+    target.write_text(document, encoding="utf-8")
+
+    with pytest.raises(UnsupportedSelectionVersionError) as refused:
+        load_selection(target)
+
+    assert "selection session" in str(refused.value), str(refused.value)
+
+
 def test_a_top_level_key_the_form_does_not_name_is_refused():
-    """Property: `_require_named_keys` admits a document carrying exactly `rule`, `selection`, `dependence` and `stamp` — including the two whose own refusals live in other helpers — and raises `SelectionArtifactError` for one carrying any other top-level key.
+    """Property: `_require_named_keys` admits a document carrying exactly `rule`, `pooling`, `selection`, `dependence` and `stamp` — including the keys whose own refusals live in other helpers — and raises `SelectionArtifactError` for one carrying any other top-level key.
 
     Class: NEW CAPABILITY. The plausible wrong implementation is a check drawn over only the keys some
-    ONE helper reads (`rule` and `selection`), which refuses a conforming document the emitter wrote for a
-    field another helper reads: a check that is right about the fields it knows
-    and wrong about the document. The mirror-image wrong implementation checks nothing, so a
-    `goodness_of_fit` table beside `selection` is written, maintained and read by nobody. The check is red
-    under either.
+    ONE helper reads (`rule` and `selection`), which refuses a conforming document a writer produced for a
+    field another helper reads: a check that is right about the fields it knows and wrong about the
+    document. The mirror-image wrong implementation checks nothing, so a `goodness_of_fit` table beside
+    `selection` is written, maintained and read by nobody. The check is red under either.
     Reachability: the input class is any mapping, and five members are exercised — the conforming
-    four-key document, a document whose only keys are the two read today, two plausible misspellings, and
-    a mixed-case key.
+    five-key document, a document whose only keys are the two the artifact reads first, two plausible
+    misspellings, and a mixed-case key.
     Both-states anchor: the refused documents differ from the admitted one by exactly ONE ADDED KEY with
     the same value under it, so what separates them is the key and not what it carries.
     Killed by: narrowing the closed set to the keys read today; admitting any key; or comparing keys
@@ -438,47 +473,47 @@ def test_a_top_level_key_the_form_does_not_name_is_refused():
 
     assert selection_artifact._require_named_keys(_document()) is None
     assert selection_artifact._require_named_keys({"rule": SELECTION_RULE, "selection": ["a.b.c.identity"]}) is None
+    assert selection_artifact._require_named_keys({"rule": SELECTION_RULE, "pooling": {}}) is None
 
-    for key in ("goodness_of_fit", "selection_rule", "Selection", "dependences"):
+    for key in ("goodness_of_fit", "selection_rule", "Selection", "dependences", "pooling_ruling"):
         with pytest.raises(SelectionArtifactError) as refused:
             selection_artifact._require_named_keys(_document(**{key: {}}))
         assert key in str(refused.value), str(refused.value)
 
 
-def test_the_selection_array_must_be_present_and_non_empty():
-    """Property: `_require_selection` returns the document's entries, and refuses an absent `selection`, one that is not an array, and an EMPTY one, with the absent case and the empty case reporting DIFFERENT defects.
+def test_the_selection_array_is_admitted_absent_and_refused_when_present_but_malformed():
+    """Property: `_require_selection` returns the document's entries, returns no entries when the key is ABSENT, and refuses a value that is not an array, an EMPTY array, and a non-text entry.
 
-    Class: NEW CAPABILITY. The plausible wrong implementation defaults an absent `selection` to an empty
-    array, which makes the two document defects indistinguishable and leaves the emptiness refusal
-    unreachable — a default that turns two repairs into one report. The mirror-image wrong
-    implementation tests only emptiness, which admits a bare string: `"compound.x.gamma.identity"` is a
-    sequence of characters, so a later parse would walk its letters. The check is red under either.
-    Reachability: the input class is any value under `selection`, and six members are exercised — a
-    one-entry array, a two-entry array, an absent key, a bare string, an empty array, and a tuple.
-    Both-states anchor: the assertions turn on whether the refusal fires and on the absent case and the
-    empty case carrying different messages, so the two are shown to be two defects rather than one
-    reached twice.
-    Killed by: defaulting an absent array; dropping the emptiness refusal; testing `Sequence`, which
-    admits the bare string and the tuple; or testing only the first entry.
-    Second correct implementation: `not isinstance(declared, list)`, or `type(declared) is not list` —
-    the test asserts the raised classes, the admitted entries' equality, and the two messages'
-    inequality, never the expression.
+    Class: NEW CAPABILITY. The plausible wrong implementation refuses an absent key, which makes a document
+    of rulings alone unreadable and so makes a pooling decision taken before any model unrepresentable —
+    the state the form exists to admit. The mirror-image wrong implementation defaults an absent array to
+    an empty one AND admits emptiness, which makes "selects nothing" and "has not chosen yet" one value.
+    The third wrong implementation tests only emptiness, which admits a bare string: a spelling is a
+    sequence of characters, so a later parse would walk its letters. The check is red under each.
+    Reachability: the input class is any value under `selection` or its absence, and six members are
+    exercised — the absent key, a one-entry array, a two-entry array, a bare string, an empty array, and a
+    tuple.
+    Both-states anchor: the absent key is ADMITTED while the present-but-empty array is REFUSED, with the
+    same absence of entries on both sides of the boundary, so what separates them is whether the key
+    exists rather than what it holds.
+    Killed by: refusing an absent key; defaulting it; dropping the emptiness refusal; testing `Sequence`,
+    which admits the bare string and the tuple; or testing only the first entry.
+    Second correct implementation: `"selection" not in document` followed by `not isinstance(declared,
+    list)` — the test asserts the raised classes and the admitted entries' equality, never the expression.
     """
 
-    assert selection_artifact._require_selection(_document()) == ["compound.rainfall_depth.gamma.identity"]
+    assert selection_artifact._require_selection(_document()) == ("compound.rainfall_depth.gamma.identity",)
     two = ["compound.rainfall_depth.gamma.identity", "compound.rainfall_intensity.gev.log+identity"]
-    assert selection_artifact._require_selection(_document(selection=two)) == two
+    assert selection_artifact._require_selection(_document(selection=two)) == tuple(two)
 
-    with pytest.raises(SelectionArtifactError) as absent:
-        selection_artifact._require_selection({"rule": SELECTION_RULE})
+    assert selection_artifact._require_selection({"rule": SELECTION_RULE, "stamp": {}}) == ()
+
     with pytest.raises(SelectionArtifactError):
         selection_artifact._require_selection(_document(selection="compound.rainfall_depth.gamma.identity"))
-    with pytest.raises(SelectionArtifactError) as empty:
+    with pytest.raises(SelectionArtifactError):
         selection_artifact._require_selection(_document(selection=[]))
     with pytest.raises(SelectionArtifactError):
         selection_artifact._require_selection(_document(selection=("compound.rainfall_depth.gamma.identity",)))
-
-    assert str(absent.value) != str(empty.value), (str(absent.value), str(empty.value))
 
 
 def test_a_selection_entry_that_is_not_text_is_refused():
@@ -501,7 +536,7 @@ def test_a_selection_entry_that_is_not_text_is_refused():
     """
 
     admitted = ["compound.rainfall_depth.gamma.identity"]
-    assert selection_artifact._require_selection(_document(selection=admitted)) == admitted
+    assert selection_artifact._require_selection(_document(selection=admitted)) == tuple(admitted)
 
     for entry in ({"spelling": "compound.rainfall_depth.gamma.identity", "gof": 0.03}, 7, None, ["a.b.c.identity"]):
         with pytest.raises(SelectionArtifactError) as refused:
@@ -617,9 +652,12 @@ _DEPTH_MARGINAL = "compound.rainfall_depth.gamma.identity"
 _INTENSITY_MARGINAL = "compound.rainfall_intensity.gev.log+identity"
 _LEVEL_MARGINAL = "compound.water_level.gaussian.identity"
 
+# The one seed origin every conforming stamp carries, in both the two shapes a test needs: the value the
+# artifact must hold, and the object a document or a mapping declares it in.
+_SEED = SeedOrigin(run_seed=24, spawn_key=(458101277, 1142124451), wildcards=(), bit_generator="PCG64")
 # One conforming document as TOML, so the loader is exercised on bytes rather than on a mapping.
 _FULL_TOML = """
-rule = "modelled-selection:1"
+rule = "modelled-selection:2"
 
 selection = [
   "compound.rainfall_depth.gamma.identity",
@@ -629,13 +667,17 @@ selection = [
 [stamp.inputs]
 mrms = "mrms-2020"
 
-[stamp.seeds]
-rainfall = 24
+[stamp.seeds.fit_marginals]
+run_seed = 24
+spawn_key = [458101277, 1142124451]
+wildcards = {}
+bit_generator = "PCG64"
 
 [stamp.identities.swg]
 system = "swg"
 implementation = "vine-copula"
 code_version = "0.2.0.dev0"
+package_versions = { numpy = "2.4.6" }
 
 [[dependence]]
 event_class = "compound"
@@ -652,9 +694,14 @@ def _stamp(**overrides: Any) -> dict[str, Any]:
     """One well-formed stamp: the record's three sections, each with content in it."""
     stamp: dict[str, Any] = {
         "inputs": {"mrms": "mrms-2020"},
-        "seeds": {"rainfall": 24},
+        "seeds": {"fit_marginals": _SEED.to_document()},
         "identities": {
-            "swg": {"system": "swg", "implementation": "vine-copula", "code_version": "0.2.0.dev0"},
+            "swg": {
+                "system": "swg",
+                "implementation": "vine-copula",
+                "code_version": "0.2.0.dev0",
+                "package_versions": {"numpy": "2.4.6"},
+            },
         },
     }
     stamp.update(overrides)
@@ -700,6 +747,27 @@ def _three_marginal_document(**overrides: Any) -> dict[str, Any]:
     return document
 
 
+def _rulings_only_document(**overrides: Any) -> dict[str, Any]:
+    """One well-formed document of rulings alone: a pooling table, and neither a selection nor a dependence block.
+
+    Its stamp names no identities, which is the shape a hand-written ruling takes: no implementation
+    produced it, and the writer is named in the ruling itself.
+    """
+    document: dict[str, Any] = {
+        "rule": SELECTION_RULE,
+        "pooling": {
+            "rainfall_depth": {
+                "decision": "pooled over the events of one instrument record",
+                "writer": "user",
+                "justification": "one population, one gauge",
+            },
+        },
+        "stamp": _stamp(identities={}),
+    }
+    document.update(overrides)
+    return document
+
+
 def test_a_conforming_document_loads_and_carries_the_rule_it_declared(tmp_path):
     """Property: `SelectionArtifact(document)` builds from a conforming mapping and carries the rule literal the document declared, and a conforming TOML file loaded through `load_selection` yields the same.
 
@@ -720,7 +788,7 @@ def test_a_conforming_document_loads_and_carries_the_rule_it_declared(tmp_path):
 
     artifact = SelectionArtifact(_full_document())
     assert isinstance(artifact, SelectionArtifact)
-    assert artifact.rule == "modelled-selection:1"
+    assert artifact.rule == "modelled-selection:2"
 
     path = tmp_path / "selection.toml"
     path.write_text(_FULL_TOML, encoding="utf-8")
@@ -772,77 +840,116 @@ def test_the_stamp_is_required_and_is_exactly_its_three_sections():
 
 
 def test_a_stamp_sections_content_is_checked_as_well_as_its_shape():
-    """Property: a non-integer seed, a boolean seed, an identity that is not a table, an identity missing or carrying an extra field, an identity whose `system` disagrees with its key, and a non-text identity field each raise the module's root refusal, while the conforming stamp is admitted.
+    """Property: a seed entry that is an integer, a seed-origin object with a missing key, an identity that is not a table, an identity missing or carrying an extra field, an identity whose `system` disagrees with its key, a non-text identity field, and package versions of the wrong kind each raise the module's root refusal, while the conforming stamp is admitted.
 
     Class: NEW CAPABILITY. The plausible wrong implementation checks only that the three sections are
     tables and then assembles a record from whatever it is handed, so a record can say a seed is the
-    string `"24"` and a rerun reads a value no generator takes. The boolean arm is the sharpest member:
-    `isinstance(True, int)` is true in Python, so a check written without excluding `bool` admits a TOML
-    `true` as a seed. The check is red under both.
-    Reachability: the input class is any stamp section value, and seven members are exercised across
+    integer `24` — the value the first form of this stamp carried — and a rerun reads an origin that
+    names no stream. The integer arm is the sharpest member: an integer is what a reader of the earlier
+    form expects, so admitting one is the silent misread the seed-origin form exists to prevent. The
+    package-versions arms are the new field's own: a stamp that omitted it, or carried it as anything
+    but a table of versions, would describe an identity that cannot be compared with the one persisted
+    beside an output. The check is red under every one of them.
+    Reachability: the input class is any stamp section value, and ten members are exercised across
     `seeds` and `identities`, with the conforming stamp admitted in the first statement.
     Both-states anchor: each refused member differs from the conforming one in ONE field's value or
     presence, so the refusal is attributable to that field and not to the section it sits in.
-    Killed by: testing `isinstance(value, int)` without excluding `bool`; testing only the section's
-    type; or dropping the key-versus-`system` comparison.
-    Second correct implementation: `type(value) is int`, or `isinstance(value, int) and not isinstance(
-    value, bool)` — the test asserts the raised class only.
+    Killed by: type-testing the seed entry instead of parsing it, so an integer passes; accepting an
+    object that is missing one of the four origin keys; testing only the section's type; dropping the
+    key-versus-`system` comparison; or reading `package_versions` with the text-field check, which
+    refuses the conforming stamp.
+    Second correct implementation: any parse of the entry that reaches the shared origin parser — the
+    test asserts the raised class only.
     """
 
     SelectionArtifact(_full_document())
 
     with pytest.raises(SelectionArtifactError):
-        SelectionArtifact(_full_document(stamp=_stamp(seeds={"rainfall": "24"})))
+        SelectionArtifact(_full_document(stamp=_stamp(seeds={"fit_marginals": 24})))
 
     with pytest.raises(SelectionArtifactError):
-        SelectionArtifact(_full_document(stamp=_stamp(seeds={"rainfall": True})))
+        SelectionArtifact(_full_document(stamp=_stamp(seeds={"fit_marginals": {"run_seed": 24, "spawn_key": [1, 2]}})))
 
     with pytest.raises(SelectionArtifactError):
         SelectionArtifact(_full_document(stamp=_stamp(identities={"swg": "vine-copula"})))
 
     for broken in (
-        {"system": "swg", "implementation": "vine-copula"},
-        {"system": "swg", "implementation": "vine-copula", "code_version": "0.2.0.dev0", "commit": "abc123"},
-        {"system": "triton", "implementation": "vine-copula", "code_version": "0.2.0.dev0"},
-        {"system": "swg", "implementation": 7, "code_version": "0.2.0.dev0"},
+        {"system": "swg", "implementation": "vine-copula", "package_versions": {}},
+        {
+            "system": "swg",
+            "implementation": "vine-copula",
+            "code_version": "0.2.0.dev0",
+            "package_versions": {},
+            "commit": "abc123",
+        },
+        {"system": "triton", "implementation": "vine-copula", "code_version": "0.2.0.dev0", "package_versions": {}},
+        {"system": "swg", "implementation": 7, "code_version": "0.2.0.dev0", "package_versions": {}},
+        {"system": "swg", "implementation": "vine-copula", "code_version": "0.2.0.dev0"},
+        {"system": "swg", "implementation": "vine-copula", "code_version": "0.2.0.dev0", "package_versions": []},
+        {
+            "system": "swg",
+            "implementation": "vine-copula",
+            "code_version": "0.2.0.dev0",
+            "package_versions": {"numpy": 2},
+        },
+        {
+            "system": "swg",
+            "implementation": "vine-copula",
+            "code_version": "0.2.0.dev0",
+            "package_versions": {"numpy": ""},
+        },
     ):
         with pytest.raises(SelectionArtifactError):
             SelectionArtifact(_full_document(stamp=_stamp(identities={"swg": broken})))
 
 
-def test_a_stamp_of_three_shape_valid_but_empty_tables_is_refused():
-    """Property: an empty `seeds` table or an empty `identities` table raises `UnstampedSelectionError`, while the same sections with one entry each are admitted.
+def test_a_stamp_naming_no_identity_only_without_a_selection_and_one_naming_no_seed_is_admitted():
+    """Property: an empty `identities` table raises `UnstampedSelectionError` only when the document holds a selection, an empty `seeds` table is admitted whatever the document holds, and the fully populated stamp is admitted.
 
     Class: NEW CAPABILITY. The plausible wrong implementation checks the stamp's three sections for
-    shape and stops, which admits a document naming no producer and no entropy — provenance-stamped in
-    form and unaccountable in content, the degenerate case the stamp exists to rule out. The check is
-    red under it.
-    Reachability: the input class is any populated-or-empty pair of sections, and four members are
-    exercised — both empty, seeds empty, identities empty, and the conforming stamp.
-    Both-states anchor: the refused members and the admitted one carry the SAME three section names and
-    differ only in whether a section has content, so the check is shown to read content and not shape.
-    Killed by: checking shape only; checking one section and not the other; or refusing every stamp,
-    which the first assertion reds.
-    Second correct implementation: `if not raw_seeds or not identities`, or a per-section truth test —
-    the test asserts the raised class and the admitted construction.
+    shape and stops, which admits a document naming no producer — provenance-stamped in form and
+    unaccountable in content, the degenerate case the stamp exists to rule out. Three mirror-image wrong
+    implementations are refused here as well: keeping the seeds arm, which refuses the one document shape
+    the seed form admits, since only a drawing rule records an origin and a hand-written selection or
+    ruling has none to name; keeping the identities arm unconditional, which refuses the one document
+    shape the ruling form exists to admit, a decision written by hand that no implementation produced and
+    whose writer the ruling names; and reading the seeds table for content at all. The check is red under
+    every one of them.
+    Reachability: the input class is any populated-or-empty pair of sections over both document kinds, and
+    five members are exercised — seeds empty, both empty, identities empty with a selection, identities
+    empty without one, and the conforming stamp.
+    Both-states anchor: the refused and admitted members carry the SAME three section names and differ
+    only in whether a section has content and whether the document holds a selection, so each answer is
+    attributable to the rule it tests rather than to shape.
+    Killed by: checking shape only; refusing an empty `seeds` table; refusing an empty `identities` table
+    unconditionally, which reds the rulings-only arm; or admitting it under a selection, which reds the
+    two refused members.
+    Second correct implementation: `if not identities and holds_selection` — the test asserts the raised
+    class and the admitted constructions.
     """
 
     SelectionArtifact(_full_document())
 
-    for empty in ({"seeds": {}}, {"identities": {}}, {"seeds": {}, "identities": {}}):
+    for empty in ({"identities": {}}, {"seeds": {}, "identities": {}}):
         with pytest.raises(UnstampedSelectionError):
             SelectionArtifact(_full_document(stamp=_stamp(**empty)))
 
+    artifact = SelectionArtifact(_rulings_only_document())
+    assert artifact.holds_selection is False
+    assert artifact.stamp.identities == {}
+
+    assert SelectionArtifact(_full_document(stamp=_stamp(seeds={}))).stamp.seeds == {}
+
 
 def test_the_artifact_carries_the_stamp_as_a_captured_record():
-    """Property: `artifact.stamp` is a `ProvenanceRecord` whose `seeds` carries the declared integer and whose `identities` values are `ImplementationIdentity` values rebuilt from the document.
+    """Property: `artifact.stamp` is a `ProvenanceRecord` whose `seeds` carries the declared origin as a `SeedOrigin` and whose `identities` values are `ImplementationIdentity` values rebuilt from the document.
 
     Class: NEW CAPABILITY. The plausible wrong implementation holds the document's raw tables as the
     stamp, so a consumer reads a `dict` where the record's declared type says `ProvenanceRecord`, the
     identity it names is a table rather than a value, and the completeness check the record exists for
     cannot be called on it at all. The check is red under it.
-    Reachability: the input class is any stamp; the conforming member is exercised with its seed value
-    and its one identity read back, so the assertion is shown to read a record that was assembled.
+    Reachability: the input class is any stamp; the conforming member is exercised with its declared
+    origin and its one identity read back, so the assertion is shown to read a record that was assembled.
     Both-states anchor: the assertion turns on the TYPE of the assembled value and on a seed the
     document declares, both independent of how the record is built.
     Killed by: holding the document's tables instead of a record; dropping a section on the way in; or
@@ -855,14 +962,15 @@ def test_the_artifact_carries_the_stamp_as_a_captured_record():
     artifact = SelectionArtifact(_full_document())
 
     assert isinstance(artifact.stamp, ProvenanceRecord)
-    assert artifact.stamp.seeds["rainfall"] == 24
+    assert artifact.stamp.seeds["fit_marginals"] == _SEED
     assert isinstance(artifact.stamp.identities["swg"], ImplementationIdentity)
     assert artifact.stamp.identities["swg"].system == "swg"
     assert artifact.stamp.identities["swg"].code_version == "0.2.0.dev0"
+    assert artifact.stamp.identities["swg"].package_versions == (("numpy", "2.4.6"),)
 
 
-def test_the_artifact_carries_its_four_values_and_keeps_no_copy_of_the_document():
-    """Property: `SelectionArtifact`'s fields are exactly `rule`, `fits`, `dependence` and `stamp`, and a document mutated AFTER construction does not change what the artifact carries.
+def test_the_artifact_carries_its_values_and_keeps_no_copy_of_the_document():
+    """Property: `SelectionArtifact`'s fields are exactly `rule`, `fits`, `dependence`, `stamp`, `pooling` and `holds_selection`, and a document mutated AFTER construction does not change what the artifact carries.
 
     Class: NEW CAPABILITY. The plausible wrong implementation keeps the document as a field, so a
     caller that edits the mapping afterwards reads a value its own validated `rule` disagrees with —
@@ -873,9 +981,9 @@ def test_the_artifact_carries_its_four_values_and_keeps_no_copy_of_the_document(
     Both-states anchor: the mutation arm turns on whether the artifact's value tracks the document's,
     which is a property of retention rather than of wording.
     Killed by: retaining the document as a field; storing `rule` by reference into the mapping; or
-    renaming or adding a field.
-    Second correct implementation: any construction that copies the four values out of the document —
-    the test asserts the field names and that a post-construction edit does not reach the artifact.
+    renaming or dropping a field.
+    Second correct implementation: any construction that copies the values out of the document — the test
+    asserts the field names and that a post-construction edit does not reach the artifact.
     """
 
     assert [field.name for field in dataclasses.fields(SelectionArtifact)] == [
@@ -883,6 +991,8 @@ def test_the_artifact_carries_its_four_values_and_keeps_no_copy_of_the_document(
         "fits",
         "dependence",
         "stamp",
+        "pooling",
+        "holds_selection",
     ]
 
     document = _full_document()
@@ -896,22 +1006,25 @@ def test_the_artifact_carries_its_four_values_and_keeps_no_copy_of_the_document(
     assert len(artifact.fits) == 2
 
 
-def test_the_dependence_block_is_required_and_non_empty():
-    """Property: an absent `dependence`, one that is not an array, an EMPTY array, and an entry that is not a table each raise `UndescribedDependenceError`, while the conforming block is admitted.
+def test_the_dependence_block_is_required_with_a_selection_and_absent_without_one():
+    """Property: with a selection present, an absent `dependence`, one that is not an array, an EMPTY array, and an entry that is not a table each raise `UndescribedDependenceError`, while a document carrying neither a selection nor a dependence block loads.
 
     Class: NEW CAPABILITY. The plausible wrong implementation defaults an absent `dependence` to an
-    empty tuple, which makes the multivariate half of the selection optional — and the run configuration routes the
-    whole selection through this artifact, so a document without it holds half of what the run chose and
-    says nothing about the other half. The mirror is a check that looks only for the key, so an empty
-    block passes: present and holding nothing, which is a shape-valid container with no content. The
-    check is red under either.
-    Reachability: the input class is any value under `dependence`, and five members are exercised — the
-    conforming block, an absent key, a table, an empty array, and an array holding a string.
-    Both-states anchor: each refused member differs from the conforming one by ONE property of the
-    block's own shape, so the refusal is attributable to that property and not to the entries.
-    Killed by: defaulting an absent block; admitting an empty array; or checking only element types.
-    Second correct implementation: `if not declared` after a list test, or a truth test on a tuple built
-    from it — the test asserts the raised class and the admitted construction.
+    empty tuple, which makes the multivariate half of the selection optional — and the run configuration
+    routes the whole selection through this artifact, so a document with a selection and no joint model
+    holds half of what the run chose and says nothing about the other half. The mirror-image wrong
+    implementation keeps the block mandatory for every document, which refuses the rulings-only shape.
+    The third wrong implementation looks only for the key, so an empty block passes: present and holding
+    nothing, which is a shape-valid container with no content. The check is red under each.
+    Reachability: the input class is any value under `dependence` over both document kinds, and six
+    members are exercised — the conforming block, an absent key beside a selection, a table, an empty
+    array, an array holding a string, and the absent key in a document of rulings alone.
+    Both-states anchor: the absent-key member is REFUSED beside a selection and ADMITTED without one, so
+    what separates them is the selection's presence rather than the block's value.
+    Killed by: defaulting an absent block; admitting an empty array; checking only element types; or
+    making the block mandatory for every document.
+    Second correct implementation: `if not declared` after a list test, inside a presence test — the test
+    asserts the raised class and the admitted construction.
     """
 
     assert len(SelectionArtifact(_full_document()).dependence) == 1
@@ -929,6 +1042,37 @@ def test_the_dependence_block_is_required_and_non_empty():
 
     with pytest.raises(UndescribedDependenceError):
         SelectionArtifact(_full_document(dependence=["compound"]))
+
+    rulings_only = SelectionArtifact(_rulings_only_document())
+    assert rulings_only.dependence == ()
+    assert rulings_only.holds_selection is False
+
+
+def test_a_dependence_block_without_a_selection_is_refused_under_the_root_class():
+    """Property: a document carrying `dependence` and no `selection` raises the module's ROOT refusal — not one of the three leaves — naming the block, and no artifact is built.
+
+    Class: NEW CAPABILITY. The plausible wrong implementation reads the dependence block against an empty
+    selection, which reports every marginal as dangling and sends the reader to the marginal spellings
+    rather than to the half-written document. The mirror-image wrong implementation admits the block and
+    builds an artifact whose joint model references nothing. The check is red under both.
+    Reachability: the input class is one well-formed dependence block added to one well-formed document
+    of rulings alone, so the only property that differs from an admitted document is the block's presence.
+    Both-states anchor: the same block is admitted beside a selection in the test above, so what separates
+    the two is the selection's presence.
+    Killed by: folding the direction into a leaf's class; or letting the marginal reference check fire
+    first.
+    Second correct implementation: either direction refused before the block is parsed — the test asserts
+    the exact class and that the message names the block.
+    """
+
+    document = _rulings_only_document()
+    document["dependence"] = [_entry()]
+
+    with pytest.raises(SelectionArtifactError) as refused:
+        SelectionArtifact(document)
+
+    assert type(refused.value) is SelectionArtifactError
+    assert "dependence" in str(refused.value)
 
 
 def test_a_dependence_entry_must_carry_exactly_its_four_fields():
@@ -1187,33 +1331,39 @@ def test_the_loader_refuses_invalid_toml_and_keeps_the_refusal_class(tmp_path):
     """
 
     garbage = tmp_path / "garbage.toml"
-    garbage.write_text("rule = modelled-selection:1\n", encoding="utf-8")
+    garbage.write_text("rule = modelled-selection:2\n", encoding="utf-8")
     with pytest.raises(SelectionArtifactError):
         load_selection(garbage)
 
     versioned = tmp_path / "versioned.toml"
-    versioned.write_text(_FULL_TOML.replace("modelled-selection:1", "modelled-selection:0"), encoding="utf-8")
+    versioned.write_text(_FULL_TOML.replace("modelled-selection:2", "modelled-selection:0"), encoding="utf-8")
     with pytest.raises(UnsupportedSelectionVersionError) as refused:
         load_selection(versioned)
     assert str(versioned) in str(refused.value), str(refused.value)
 
     stamped = tmp_path / "stamped.toml"
-    stamped.write_text(_FULL_TOML.replace("[stamp.seeds]", "[stamp.seed]"), encoding="utf-8")
+    stamped.write_text(
+        _FULL_TOML.replace("[stamp.seeds.fit_marginals]", "[stamp.seed.fit_marginals]"), encoding="utf-8"
+    )
     with pytest.raises(UnstampedSelectionError) as unstamped:
         load_selection(stamped)
     assert str(stamped) in str(unstamped.value), str(unstamped.value)
 
 
-_NON_TEXT_MARGINAL_TOML = """rule = "modelled-selection:1"
+_NON_TEXT_MARGINAL_TOML = """rule = "modelled-selection:2"
 selection = ["compound.rainfall_depth.gamma.identity", "compound.rainfall_intensity.gev.log"]
 
-[stamp.seeds]
-rainfall = 24
+[stamp.seeds.fit_marginals]
+run_seed = 24
+spawn_key = [458101277, 1142124451]
+wildcards = {}
+bit_generator = "PCG64"
 
 [stamp.identities.toolkit]
 system = "toolkit"
 implementation = "multidriver_swg"
 code_version = "0.2.0.dev0"
+package_versions = { numpy = "2.4.6" }
 
 [stamp.inputs]
 note = "scalar"
@@ -1284,12 +1434,13 @@ def test_a_non_text_dependence_marginal_refuses_inside_the_modules_hierarchy(tmp
         load_selection(held)
 
 
-# The eight names this module's surface is promised under, and the two constants deliberately withheld
+# The nine names this module's surface is promised under, and the two constants deliberately withheld
 # from it. Both tuples are the ENUMERATION the membership arms range over, so a name added to either
 # side of the promise is visibly a change to this list as well.
 _SELECTION_EXPORTS = (
     "DependenceSelection",
     "FitIdentifier",
+    "PoolingRuling",
     "SelectionArtifact",
     "SelectionArtifactError",
     "UndescribedDependenceError",
@@ -1326,7 +1477,7 @@ def _unexported_defined_names(module: Any, exported: Any) -> list[str]:
 
 
 def test_the_package_reexports_the_whole_selection_artifact_surface():
-    """Property: the eight selection-artifact names are in `run_configuration.__all__` and each is bound on the package; every public class and function `selection_artifact` DEFINES is exported by the package and nothing else this module defines is; the module's two constants are NOT exported; and every name the package advertises anywhere in `__all__` resolves.
+    """Property: the nine selection-artifact names are in `run_configuration.__all__` and each is bound on the package; every public class and function `selection_artifact` DEFINES is exported by the package and nothing else this module defines is; the module's two constants are NOT exported; and every name the package advertises anywhere in `__all__` resolves.
 
     Class: NEW CAPABILITY. The plausible wrong implementation is an `__all__` that lists a name the
     package never imports, so `from multidriver_swg.run_configuration import SelectionArtifact` raises
@@ -1339,8 +1490,8 @@ def test_the_package_reexports_the_whole_selection_artifact_surface():
     Both-states anchor: the assertions turn on set membership and on attribute resolution, both
     properties of the namespace rather than wording this test introduces.
     Killed by: dropping a name from `__all__`; adding `SELECTION_RULE` or `IDENTIFIER_COMPONENTS` to it;
-    listing a name the package does not bind; adding a ninth public definition to the module without
-    adding it to `__all__`; or renaming one of the eight in `__all__` alone.
+    listing a name the package does not bind; adding a tenth public definition to the module without
+    adding it to `__all__`; or renaming one of the nine in `__all__` alone.
     Second correct implementation: `set(exported) >= set(_SELECTION_EXPORTS)`, or a comprehension over
     `__all__` calling `getattr` — the test asserts membership, the definition equality and the two
     synthetic controls, never the expression.
@@ -1348,7 +1499,7 @@ def test_the_package_reexports_the_whole_selection_artifact_surface():
     it already carries four modules' names; a sibling module's own plan adding its own export must not
     red this test. The equality between `_defined_public_names(selection_artifact)` and
     `_SELECTION_EXPORTS` states the same thing at the scope that belongs here — this module's surface is
-    exactly its eight — and it is strictly stronger for that scope, because it reds on a ninth definition
+    exactly its nine — and it is strictly stronger for that scope, because it reds on a tenth definition
     whether or not anything exports it.
     Not established: that a name listed in `__all__` is the object a caller expects it to be. This
     checks that the name resolves, not that it resolves to the type its own module declares.
@@ -1377,7 +1528,7 @@ def test_the_package_reexports_the_whole_selection_artifact_surface():
 # A second conforming document at d = 3, whose dependence entry carries the three edge positions that
 # arity requires. Written as its own literal rather than derived, so the fixture is what a hand-authored
 # document looks like and not what this test computed.
-_THREE_MARGINAL_TOML = """rule = "modelled-selection:1"
+_THREE_MARGINAL_TOML = """rule = "modelled-selection:2"
 
 selection = [
   "compound.rainfall_depth.gamma.identity",
@@ -1388,13 +1539,17 @@ selection = [
 [stamp.inputs]
 mrms = "mrms-2020"
 
-[stamp.seeds]
-rainfall = 24
+[stamp.seeds.fit_marginals]
+run_seed = 24
+spawn_key = [458101277, 1142124451]
+wildcards = {}
+bit_generator = "PCG64"
 
 [stamp.identities.swg]
 system = "swg"
 implementation = "vine-copula"
 code_version = "0.2.0.dev0"
+package_versions = { numpy = "2.4.6" }
 
 [[dependence]]
 event_class = "compound"
@@ -1409,7 +1564,7 @@ copula_families = ["gaussian", "gaussian", "gaussian"]
 
 # A conforming document whose first marginal carries a metric ENCODED inside a legal segment. It must
 # LOAD, and that is deliberate: it pins the unclosable hole rather than asserting it in prose.
-_ENCODED_METRIC_TOML = """rule = "modelled-selection:1"
+_ENCODED_METRIC_TOML = """rule = "modelled-selection:2"
 
 selection = [
   "compound.rainfall_depth.gamma.identity+ks0_03",
@@ -1419,13 +1574,17 @@ selection = [
 [stamp.inputs]
 mrms = "mrms-2020"
 
-[stamp.seeds]
-rainfall = 24
+[stamp.seeds.fit_marginals]
+run_seed = 24
+spawn_key = [458101277, 1142124451]
+wildcards = {}
+bit_generator = "PCG64"
 
 [stamp.identities.swg]
 system = "swg"
 implementation = "vine-copula"
 code_version = "0.2.0.dev0"
+package_versions = { numpy = "2.4.6" }
 
 [[dependence]]
 event_class = "compound"
@@ -1549,12 +1708,17 @@ def test_the_conforming_fixture_round_trips_every_selection_it_declares(tmp_path
         _DEPTH_MARGINAL,
         _INTENSITY_MARGINAL,
     ]
-    assert artifact.rule == "modelled-selection:1"
+    assert artifact.rule == "modelled-selection:2"
 
     assert artifact.stamp.inputs == {"mrms": "mrms-2020"}
-    assert artifact.stamp.seeds == {"rainfall": 24}
+    assert artifact.stamp.seeds == {"fit_marginals": _SEED}
     assert artifact.stamp.identities == {
-        "swg": ImplementationIdentity(system="swg", implementation="vine-copula", code_version="0.2.0.dev0")
+        "swg": ImplementationIdentity(
+            system="swg",
+            implementation="vine-copula",
+            code_version="0.2.0.dev0",
+            package_versions=(("numpy", "2.4.6"),),
+        )
     }
 
     (entry,) = artifact.dependence
@@ -1639,7 +1803,7 @@ def test_the_artifact_is_read_only_at_every_depth():
         artifact.fits[0].statistic = "other"
 
     with pytest.raises(TypeError):
-        artifact.stamp.seeds["rainfall"] = 25
+        artifact.stamp.seeds["fit_marginals"] = _SEED
 
     assert isinstance(artifact.stamp.inputs["files"], tuple)
     with pytest.raises(AttributeError):
@@ -1649,7 +1813,7 @@ def test_the_artifact_is_read_only_at_every_depth():
     with pytest.raises(TypeError):
         artifact.stamp.inputs["cfg"]["window"] = 12
 
-    unfrozen = ProvenanceRecord(inputs={"files": ["a", "b"]}, seeds={"rainfall": 24}, identities={})
+    unfrozen = ProvenanceRecord(inputs={"files": ["a", "b"]}, seeds={}, identities={})
     unfrozen.inputs["files"].append("c")
     assert unfrozen.inputs["files"] == ["a", "b", "c"]
 

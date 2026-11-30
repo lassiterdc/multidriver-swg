@@ -15,12 +15,16 @@ check the code against them rather than against a paraphrase:
 
     No tracked toolkit file holds a machine-specific value: the configuration states every value the run reads from this machine, and the toolkit's only route to it is a path the caller supplies.
 
-The form is five top-level fields — `rule`, `estate_root`, `bindings`, `project` and `mode` — plus up
-to four tables: `[judgement]`, which carries the procedure a run may delegate the model choice to;
-`[local]`, which carries a local launch's core count; `[slurm]`, which carries a cluster
-connection and the two HPC modes' limits; and `[version_stacking]`, which carries the rules a run
-rebuilds at the running toolkit commit and whether a system whose rules were built at different
-commits is admitted.
+The form is six required top-level fields — `rule`, `estate_root`, `bindings`, `project`, `mode` and
+`seed` — plus two optional values that choose which side of each registered pair a run calls, and up
+to four tables. `seed` carries no default: every draw in the run is derived from it, so a default
+would give a run a stream its operator never chose, and a stream nobody chose cannot be reproduced.
+`pre_refactor_method` is a boolean that switches every pair to its legacy side, and the table
+`[pre_refactor_pairs]` names the pairs to switch, each overriding the run-wide choice. The tables are
+`[judgement]`, which carries the procedure a run may delegate the model choice to; `[local]`, which
+carries a local launch's core count; `[slurm]`, which carries a cluster connection and the two HPC
+modes' limits; and `[version_stacking]`, which carries the rules a run rebuilds at the running
+toolkit commit and whether a system whose rules were built at different commits is admitted.
 
 The refusals are the mechanism, not an error-reporting detail. An operator holding a refused
 configuration has to repair one field of a file they cannot see from inside the toolkit, so every
@@ -57,11 +61,18 @@ the toolkit cannot read.
 
 from __future__ import annotations
 
+import importlib
+import pkgutil
 import tomllib
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path, PurePath
+from types import MappingProxyType
+from typing import cast
 
+import multidriver_swg
+from multidriver_swg import pairs
+from multidriver_swg.dispatch import SideSelection
 from multidriver_swg.run_configuration.path_resolver import PathKey, PathResolutionError
 
 MAIN_CONFIGURATION_RULE = "main-configuration:1"
@@ -84,6 +95,9 @@ _TOP_LEVEL_KEYS = (
     "bindings",
     "project",
     "mode",
+    "seed",
+    "pre_refactor_method",
+    "pre_refactor_pairs",
     "judgement",
     "local",
     "slurm",
@@ -233,6 +247,12 @@ class MainConfiguration:
     Frozen, so a configuration a caller has validated cannot be mutated into one the run never
     checked.
 
+    `seed` is the run's one source of randomness and is required for that reason: every drawing rule
+    derives its generator from it, so a default would be a stream no operator chose and no output
+    record could reproduce. The two toggle values are OPTIONAL, and their absent state runs every
+    pair's current side. `side_selection` is the one place they become the selector a run reads,
+    so the conversion from file values to a run's choice is stated once.
+
     THE CONSTRUCTOR TAKES THE VALIDATED VALUES, and the DOCUMENT's key space belongs to `load`. That
     split is deliberate and it is what makes the refusals reachable from two directions. This type
     checks every VALUE it is handed — the version literal, an absolute estate root, a relative
@@ -258,10 +278,13 @@ class MainConfiguration:
     bindings: str
     project: str
     mode: str
+    seed: int
     judgement: JudgementConfiguration = field(default_factory=JudgementConfiguration)
     local: LocalConfiguration | None = None
     slurm: SlurmConfiguration | None = None
     version_stacking: VersionStackingConfiguration = field(default_factory=VersionStackingConfiguration)
+    pre_refactor_method: bool = False
+    pre_refactor_pairs: Mapping[str, str] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         """Refuse a value outside the form, then the fields the chosen mode requires but this one omits."""
@@ -294,6 +317,8 @@ class MainConfiguration:
 
         self._validated_project()
 
+        _non_negative_integer_value(self.seed, "seed")
+
         _text_value(self.mode, "mode")
         if self.mode not in MODES:
             raise MainConfigurationError(
@@ -303,7 +328,35 @@ class MainConfiguration:
             )
 
         self._validated_tables()
+        self._validated_toggle()
         self._validated_mode_requirements()
+
+    def _validated_toggle(self) -> None:
+        """Refuse a toggle value outside the two sides a pair runs, then hold the overrides read-only.
+
+        `SideSelection` checks a side's spelling too, but it cannot name the FIELD the operator wrote,
+        and it cannot check whether a pair is registered at all, because the registry fills as modules
+        are imported. So a value is checked here, where the field's own spelling is available, and the
+        registration is checked by `require_registered_pairs`, after the registry has been filled.
+        """
+        _boolean_value(self.pre_refactor_method, "pre_refactor_method")
+        if not isinstance(self.pre_refactor_pairs, Mapping):
+            raise MainConfigurationError(
+                f"field 'pre_refactor_pairs' is {self.pre_refactor_pairs!r}: it is a table mapping a pair's "
+                "identifier to the side the run calls for it, and a value of another kind names no pair"
+            )
+        object.__setattr__(self, "pre_refactor_pairs", MappingProxyType(_pair_overrides(self.pre_refactor_pairs)))
+
+    def side_selection(self) -> SideSelection:
+        """Return the toggle's two values as the selector a run reads each pair's side from.
+
+        The run-wide value becomes the selector's default and each named pair overrides it, so the
+        absent state of both values is the empty override over the current side: a run that asks for no
+        legacy code calls none. This is the only place the configuration's spelling becomes the
+        selector's, so no consumer respells the choice or reads one of the two keys directly.
+        """
+        default_side = pairs.PRE_REFACTOR if self.pre_refactor_method else pairs.CURRENT
+        return SideSelection(default_side=default_side, per_pair=dict(self.pre_refactor_pairs))
 
     def _validated_project(self) -> None:
         """Refuse a project spelling that is not two path-key segments, or that names the reserved one.
@@ -447,10 +500,13 @@ class MainConfiguration:
             bindings=_required_text(document, "bindings", "bindings"),
             project=_required_text(document, "project", "project"),
             mode=_required_text(document, "mode", "mode"),
+            seed=_required_seed(document),
             judgement=_judgement_configuration(document),
             local=_local_configuration(document),
             slurm=_slurm_configuration(document),
             version_stacking=_version_stacking_configuration(document),
+            pre_refactor_method=_optional_boolean(document, "pre_refactor_method", "pre_refactor_method"),
+            pre_refactor_pairs=_pre_refactor_pairs(document),
         )
 
 
@@ -558,6 +614,82 @@ def _integer_value(value: object, label: str) -> int:
     return value
 
 
+def _non_negative_integer_value(value: object, field_name: str) -> int:
+    """Return `value` as a non-negative integer, refusing a boolean or a negative number under `field_name`.
+
+    Zero is admitted and is a seed in its own right: it is the one value whose stream an operator can
+    name without looking one up, so refusing it would refuse a choice the form states. A boolean is
+    refused BEFORE the integer test for the reason `_positive_integer_value` gives: `True` is `1`, and a
+    seed nobody wrote as a number is not a choice.
+    """
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise MainConfigurationError(
+            f"field {field_name!r} is {value!r}: it is a non-negative integer — zero or more — and a boolean, "
+            "a text value, a float or a negative number names no stream a run can derive its draws from"
+        )
+    return value
+
+
+def _required_seed(table: Mapping[str, object]) -> int:
+    """Return the run's `seed`, refusing its absence or a value that is not a non-negative integer.
+
+    The absence has its own refusal because a seed is the one field of this form whose default would be
+    a lie: the run would still draw, from a value its operator never chose, and the record of what it
+    computed would name a seed no file holds.
+    """
+    if "seed" not in table:
+        raise MainConfigurationError(
+            "field 'seed' is absent: every draw a run makes is derived from this one value, so a configuration "
+            "that omits it states no stream its outputs could be reproduced from; add seed = the non-negative "
+            "integer this run should draw from"
+        )
+    return _non_negative_integer_value(table["seed"], "seed")
+
+
+def _optional_boolean(table: Mapping[str, object], key: str, label: str) -> bool:
+    """Return the boolean `table` carries at `key`, or `False` when absent; refuse a non-boolean under `label`."""
+    if key not in table:
+        return False
+    return _boolean_value(table[key], label)
+
+
+def _side_value(value: object, pair: str) -> str:
+    """Return `value` as one of the two sides a pair runs, refusing anything else under `pre_refactor_pairs.{pair}`."""
+    if value not in pairs.SIDES:
+        raise MainConfigurationError(
+            f"field 'pre_refactor_pairs.{pair}' is {value!r}: a pair runs one of "
+            f"{', '.join(repr(side) for side in pairs.SIDES)}, and a value of another kind selects no "
+            "function of the pair"
+        )
+    return cast("str", value)
+
+
+def _pair_overrides(table: Mapping[str, object]) -> Mapping[str, str]:
+    """Return `table` as pair identifier to side, refusing a key that is not non-empty text and a side outside the two."""
+    overrides: dict[str, str] = {}
+    for pair, side in table.items():
+        if not isinstance(pair, str) or not pair.strip():
+            raise MainConfigurationError(
+                f"field 'pre_refactor_pairs' carries the key {pair!r}: a pair is identified by non-empty text, "
+                "so an override filed under any other key selects the side of no pair"
+            )
+        overrides[pair] = _side_value(side, pair)
+    return overrides
+
+
+def _pre_refactor_pairs(document: Mapping[str, object]) -> Mapping[str, str]:
+    """Return the `[pre_refactor_pairs]` table as pair identifier to side, or the empty table when it is absent.
+
+    The table's keys are pair identifiers, which are an OPEN domain — a compute system's later plan
+    registers a pair — so they are not held to a closed key set the way a fixed table's keys are; each
+    value is checked against the two sides, and each pair's registration by `require_registered_pairs`.
+    """
+    declared = _table(document, "pre_refactor_pairs", "pre_refactor_pairs")
+    if declared is None:
+        return {}
+    return _pair_overrides(declared)
+
+
 def _table(table: Mapping[str, object], key: str, label: str) -> Mapping[str, object] | None:
     """Return the table `table` carries at `key`, or `None` when absent; refuse a non-table under `label`."""
     if key not in table:
@@ -624,3 +756,42 @@ def _version_stacking_configuration(document: Mapping[str, object]) -> VersionSt
             declared.get("allow_mixed_versions", False), "version_stacking.allow_mixed_versions"
         ),
     )
+
+
+def populate_pair_registry() -> None:
+    """Import every module of this package, so each module carrying a pair decorator registers its pair.
+
+    The domain of modules that can register a pair is OPEN — a compute system's later work adds a
+    module — so a list of the ones that register today is an enumeration over an open domain, held
+    true only until the next system registers one. A walk of the package is the property itself: every
+    pair a run could select is registered before a side is chosen for it. Importing a module that
+    registers nothing does nothing, and every module of this package imports without an argument, a
+    machine value or a network read.
+
+    A module that carries no decorator is imported and forgotten, so the one effect of a call is the
+    registry it fills, and a second call imports nothing again.
+    """
+    for module in pkgutil.walk_packages(multidriver_swg.__path__, prefix=f"{multidriver_swg.__name__}."):
+        importlib.import_module(module.name)
+
+
+def require_registered_pairs(selection: SideSelection) -> None:
+    """Fill the pair registry, then refuse each override that names a pair the registry does not hold.
+
+    `SideSelection` refuses a side outside the two when it is built, and cannot refuse an unregistered
+    pair there: the registry fills as modules are imported, so it may be empty at that moment. This
+    call is where registration is checked, after the walk has filled the registry, and each refusal
+    names the field the operator wrote — `pre_refactor_pairs.{pair}` — so a misspelt identifier is
+    repaired where it sits. An override the registry does not hold would otherwise leave the run
+    calling the default side for the pair its author meant to switch, and reporting that it had
+    switched it.
+    """
+    populate_pair_registry()
+    registered = pairs.registered_pairs()
+    for pair in sorted(selection.per_pair):
+        if pair not in registered:
+            raise MainConfigurationError(
+                f"field 'pre_refactor_pairs.{pair}' names no registered pair: the registry holds "
+                f"{', '.join(repr(name) for name in sorted(registered)) or 'no pair'}, so an override for a "
+                "pair that does not exist would select the side of nothing"
+            )

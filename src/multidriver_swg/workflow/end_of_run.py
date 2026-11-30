@@ -33,7 +33,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from multidriver_swg import divergence_report
-from multidriver_swg.dispatch import SideSelection
+from multidriver_swg.run_configuration.main_configuration import populate_pair_registry
 from multidriver_swg.side_record import SideRecord, side_record
 from multidriver_swg.workflow.exercised_set import (
     PROVENANCE_FILE,
@@ -90,21 +90,22 @@ def render_divergence_html(text: str) -> str:
     )
 
 
-def run_side_record() -> SideRecord:
-    """Return the record of this run's side selection: the current side of every registered pair.
+def run_side_record(run_start: RunStart) -> SideRecord:
+    """Return the record of this run's side selection, built from the run-start record's own selection.
 
-    A run built through this command selects no override, because the main configuration carries no
-    pre-refactor setting: its fields are the rule, the estate root, the bindings, the project, the mode, the
-    judgement section and the two mode sections, and the selection value's default side is the current side
-    of every pair. So the record this function builds is the record of that default, and a run it describes
-    diverges from nothing.
+    The selector is the one the run started with, copied into the record by the preparing step, so a job
+    that runs after an edit to the configuration still states the side the run chose. The registry is
+    filled first: a pair registers itself when the module carrying it is imported, and no import of this
+    module reaches every one of them, so a record built without the walk would list the pairs this
+    module's own import happened to reach and silently omit the rest.
 
-    This function is the ONE site a per-run setting replaces. A setting that names the pre-refactor side,
-    per run or per pair, arrives here and nowhere else: the step below takes the record as a parameter, so a
-    record naming a pre-refactor side drives the divergence branch with no other change, and the tests drive
-    that branch with such a record rather than with a setting no configuration can carry yet.
+    The sides are then resolved by the pair machinery, which refuses an override naming a pair that is not
+    registered and a chosen side with no registered function: a side is never recorded that could not
+    have been called. The preparing step already refuses an unregistered override against the
+    configuration's field spelling, so this call's refusal is the backstop for a record written by hand.
     """
-    return side_record(SideSelection())
+    populate_pair_registry()
+    return side_record(run_start.side_selection)
 
 
 def write_end_of_run_record(

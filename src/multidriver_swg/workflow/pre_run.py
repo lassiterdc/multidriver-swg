@@ -3,17 +3,18 @@
 The command runs this before it starts an engine. Three jobs, in the order the run's definition states:
 
 1. **The checks other systems own.** The binding document and the three path keys it must bind, through the
-   path resolver; then the revision gate's three checks — the running package belongs to a checkout, the
-   checkout's commit is the one the project declares, and the checkout is clean; then the selection
-   artifact's form, when the run has one. Both callers of those mechanisms exist because a parse-time gate
-   cannot run before `sbatch`: a dirty tree must refuse here, at band 2, rather than queue an allocation
-   whose engine refuses at parse.
-2. **The target list, computed ONCE** from the rule table and three facts: whether the selection file
-   exists, whether the configuration names an automatic-selection procedure, and which rows read the
-   selection. One list is computed and then written into the record, so the step that prepares a run and
-   the engine that runs it cannot disagree about what the run builds. The run's end-of-run record is the
-   last target in every branch: the final rule depends on every other target of the list and nothing
-   depends on it, so a list that omitted it would build every step and never close the run.
+   path resolver; then the pair registry the configuration's side override is checked against; then the
+   revision gate's three checks — the running package belongs to a checkout, the checkout's commit is the
+   one the project declares, and the checkout is clean; then the selection artifact's form, when the run
+   has one. Both callers of those mechanisms exist because a parse-time gate cannot run before `sbatch`: a
+   dirty tree must refuse here, at band 2, rather than queue an allocation whose engine refuses at parse.
+2. **The target list, computed ONCE** from the rule table and three facts: whether the selection document
+   HOLDS a selection — a document of rulings alone does not, and its file existing is a different fact —
+   whether the configuration names an automatic-selection procedure, and which rows read the selection.
+   One list is computed and then written into the record, so the step that prepares a run and the engine
+   that runs it cannot disagree about what the run builds. The run's end-of-run record is the last target
+   in every branch: the final rule depends on every other target of the list and nothing depends on it,
+   so a list that omitted it would build every step and never close the run.
 3. **The run-start record**, written into the run output the configuration resolves, in the form the
    graph-start gate reads at every parse.
 
@@ -21,11 +22,14 @@ The surface is three names: `prepare_run`, which performs the step and returns t
 `compute_targets`, the pure function the step calls once; and `PreRunError`, the one class every refusal
 arrives under.
 
-The target list's three branches are the whole of the cut, and each is stated in the shape: a present
-selection builds every rule's declared outputs; an absent selection with the judgement kept builds every
-rule that neither reads the selection nor is downstream of one, plus the attribution row; and a
-configuration naming an automatic-selection procedure is refused, because the toolkit provides no such
-procedure and a list computed for one would claim a choice nothing can make.
+The target list's three branches are the whole of the cut, and each is stated in the shape: a document
+holding a selection builds every rule's declared outputs; a document holding none — absent, or present and
+carrying rulings alone — with the judgement kept builds every rule that neither reads the selection nor is
+downstream of one, plus the attribution row; and a configuration naming an automatic-selection procedure is
+refused, because the toolkit provides no such procedure and a list computed for one would claim a choice
+nothing can make. The record names the selection path whenever the document exists, so a run that stopped
+for want of a ruling is still told which document to write it into, while its judgement state and target
+list follow the selection the document holds.
 
 Nothing here prompts, sleeps or waits: the step either finishes with a record or raises, and the command
 turns the raise into its refusal band. Every refusal is a `PreRunError` naming the file or field its
@@ -40,7 +44,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from multidriver_swg.run_configuration.main_configuration import PATH_KEY_KINDS, MainConfiguration
+from multidriver_swg.run_configuration.main_configuration import (
+    PATH_KEY_KINDS,
+    MainConfiguration,
+    MainConfigurationError,
+    require_registered_pairs,
+)
 from multidriver_swg.run_configuration.path_resolver import (
     PathResolutionError,
     load_bindings,
@@ -53,7 +62,11 @@ from multidriver_swg.run_configuration.revision_gate import (
     require_revision_gate,
     running_package_directory,
 )
-from multidriver_swg.run_configuration.selection_artifact import SelectionArtifactError, load_selection
+from multidriver_swg.run_configuration.selection_artifact import (
+    SelectionArtifact,
+    SelectionArtifactError,
+    load_selection,
+)
 from multidriver_swg.workflow.end_of_run import END_OF_RUN_RECORD
 from multidriver_swg.workflow.graph import GRAPH, GraphLookupError, downstream_of, judgement_rules, rule_named
 from multidriver_swg.workflow.run_start import RUN_START_FILE, RunStart
@@ -79,16 +92,18 @@ class PreRunError(Exception):
 def compute_targets(*, selection_present: bool, delegated: bool) -> tuple[str, ...]:
     """Return the paths the run builds, from the three facts the shape names and nothing else.
 
-    - `selection_present` — the selection artifact's file exists.
+    - `selection_present` — the selection document HOLDS a selection. Its file existing is a weaker fact:
+      a document of rulings alone exists, is the run's record of a pooling decision, and still schedules
+      nothing the judgement rows would read.
     - `delegated` — the configuration names an automatic-selection procedure. The pure function does not
       refuse it: it answers the branch the shape names — the list is NOT shortened — and the refusal of a
       configuration that names one belongs to `prepare_run`, which knows the toolkit provides none.
 
-    A present selection, or a delegated choice, targets every rule's declared outputs. An absent selection
-    with the judgement kept targets every rule that neither reads the selection nor is downstream of a
-    reader, plus the attribution rule's output, whose inputs are that list. The end-of-run record is the
-    LAST target of both lists, because the final rule depends on every other target and nothing depends on
-    it: a list without it would build every step and never produce the run's record.
+    A held selection, or a delegated choice, targets every rule's declared outputs. A document holding
+    none, with the judgement kept, targets every rule that neither reads the selection nor is downstream
+    of a reader, plus the attribution rule's output, whose inputs are that list. The end-of-run record is
+    the LAST target of both lists, because the final rule depends on every other target and nothing
+    depends on it: a list without it would build every step and never produce the run's record.
 
     The list is in table order, so two runs' lists are comparable and a shortened run's `all` rule is built
     from the shortened list.
@@ -126,10 +141,20 @@ def prepare_run(configuration: MainConfiguration, configuration_path: str | Path
     Raises `PreRunError` naming the file or field every refusal acts on: a binding document that cannot be
     read or does not bind one of the three keys; a projection whose revision declaration cannot be read; a
     revision gate refusal; a selection artifact the artifact's own reader refuses; a configuration that
-    names an automatic-selection procedure; a `version_stacking.rerun_rules` name the rule table does not
-    hold; and an unwritable run output.
+    names an automatic-selection procedure; a `pre_refactor_pairs` override naming a pair the registry does
+    not hold, which the configuration module refuses and this step re-raises under its own class so the
+    command reports one band; a `version_stacking.rerun_rules` name the rule table does not hold; and an
+    unwritable run output.
 
-    The record carries the configuration's `version_stacking.allow_mixed_versions`. The rule list is not
+    The record names the selection path whenever the document exists, and its judgement state is `present`
+    only when that document HOLDS a selection: a document of rulings alone is recorded with the path it was
+    read from and the shortened list, because it carries nothing the judgement rows could model. That is
+    what lets a resumed run continue — the next preparation reads the document again, and one that now
+    holds a selection beside its rulings targets the whole graph.
+
+    The record carries the configuration's `version_stacking.allow_mixed_versions`, its `seed` and its side
+    selection, all three copied rather than re-read later: a configuration edited between this step and a
+    resumed parse must not change the values a job under the earlier parse reads. The rule list is not
     recorded: its one reader is the command, which reads the configuration at every invocation.
     """
     keys = _resolved_keys(configuration)
@@ -156,16 +181,24 @@ def prepare_run(configuration: MainConfiguration, configuration_path: str | Path
                 f"workflow: {error}"
             ) from error
 
-    targets = compute_targets(selection_present=selection_present, delegated=False)
+    side_selection = configuration.side_selection()
+    try:
+        require_registered_pairs(side_selection)
+    except MainConfigurationError as error:
+        raise PreRunError(str(error)) from error
 
     _require_declared_revision(project_directory)
-    _require_selection_form(selection_path, present=selection_present)
+    artifact = _require_selection_form(selection_path, present=selection_present)
+    holds_selection = artifact is not None and artifact.holds_selection
+    targets = compute_targets(selection_present=holds_selection, delegated=False)
 
     record = RunStart(
         main_configuration=str(Path(configuration_path).resolve()),
         targets=targets,
         selection=str(selection_path) if selection_present else None,
-        judgement="present" if selection_present else "kept-absent",
+        judgement="present" if holds_selection else "kept-absent",
+        seed=configuration.seed,
+        side_selection=side_selection,
         allow_mixed_versions=configuration.version_stacking.allow_mixed_versions,
     )
     try:
@@ -226,12 +259,19 @@ def _require_declared_revision(project_directory: Path) -> DeclaredRevision:
     return declared
 
 
-def _require_selection_form(selection_path: Path, *, present: bool) -> None:
-    """Validate the selection artifact's form when the run has one; a reader refusal is this step's refusal."""
+def _require_selection_form(selection_path: Path, *, present: bool) -> SelectionArtifact | None:
+    """Validate the selection artifact's form when the run has one, and return the artifact it read.
+
+    `None` when the run has no document at all. A document that EXISTS is always validated, whatever it
+    holds, and one holding rulings alone is a valid document: its artifact answers `holds_selection`
+    false, which is what the caller needs in order to shorten the target list while still recording the
+    path the run's stop reads a ruling from. A reader refusal is this step's refusal, so a document that
+    is not the form stops the run rather than being read optimistically.
+    """
     if not present:
-        return
+        return None
     try:
-        load_selection(selection_path)
+        return load_selection(selection_path)
     except (SelectionArtifactError, OSError, UnicodeDecodeError) as error:
         raise PreRunError(
             f"the selection artifact {selection_path} is not the form this toolkit reads: {error}"

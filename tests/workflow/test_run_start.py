@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 
 import multidriver_swg.workflow.run_start as run_start
+from multidriver_swg.dispatch import SideSelection
 from multidriver_swg.workflow.run_start import (
     JUDGEMENT_STATES,
     RUN_START_FILE,
@@ -30,14 +31,30 @@ from multidriver_swg.workflow.run_start import (
 # The three judgement states, as the record's own tuple declares them.
 EXPECTED_STATES = ("present", "kept-absent", "delegated")
 
+# The record's eight keys, in the order its document carries them. The version literal is first so a reader
+# learns the form before any value, and the mixed-version flag is last because it is the one field with a
+# default.
+EXPECTED_KEYS = [
+    "format",
+    "main_configuration",
+    "targets",
+    "selection",
+    "judgement",
+    "seed",
+    "side_selection",
+    "allow_mixed_versions",
+]
+
 
 def _record(**overrides: object) -> RunStart:
-    """A conforming record, with `overrides` applied to the four value fields."""
+    """A conforming record, with `overrides` applied to its value fields."""
     values: dict[str, object] = {
         "main_configuration": "/estate/config/run.toml",
         "targets": ("observed_record_assembly/observed_record.json",),
         "selection": "/estate/projects/smoke/selection.toml",
         "judgement": "present",
+        "seed": 12345,
+        "side_selection": SideSelection(per_pair={"observed-record-assembly.joint-calendar": "pre_refactor"}),
     }
     values.update(overrides)
     return RunStart(**values)  # type: ignore[arg-type]
@@ -65,13 +82,14 @@ def _written(tmp_path: Path, document: object) -> Path:
 
 
 def test_a_conforming_record_round_trips_through_the_file(tmp_path: Path) -> None:
-    """Property: `write` then `read_run_start` returns an equal record, the file holds exactly the six keys, and the version literal is first.
+    """Property: `write` then `read_run_start` returns an equal record, the file holds exactly the eight keys, and the version literal is first.
 
-    Class: a conforming record with a selection and the `present` state.
+    Class: a conforming record with a selection, a seed, an overridden pair and the `present` state.
     Why it is required: the record is the only channel from the preparing step to every engine parse, so a
-    field the round trip loses is a fact the parse cannot recover.
-    What kills it: writing the record without the format key, renaming a field, or reading a field from the
-    wrong key.
+    field the round trip loses is a fact the parse cannot recover — and the seed and the side selection are
+    read by a rule body at job time, where a lost field is a stream nobody can replay.
+    What kills it: writing the record without the format key, renaming a field, reading a field from the
+    wrong key, or writing the selector's two parts as something a reader cannot rebuild.
     Second correct implementation: any serializer that writes the same object; the test parses the file and
     compares values.
     """
@@ -82,15 +100,12 @@ def test_a_conforming_record_round_trips_through_the_file(tmp_path: Path) -> Non
 
     assert read_run_start(path) == record
     document = json.loads(path.read_text(encoding="utf-8"))
-    assert list(document) == [
-        "format",
-        "main_configuration",
-        "targets",
-        "selection",
-        "judgement",
-        "allow_mixed_versions",
-    ]
+    assert list(document) == EXPECTED_KEYS
     assert document["format"] == RUN_START_RULE
+    assert document["side_selection"] == {
+        "default_side": "current",
+        "per_pair": {"observed-record-assembly.joint-calendar": "pre_refactor"},
+    }
     assert path.read_text(encoding="utf-8").endswith("\n")
 
 
@@ -111,7 +126,7 @@ def test_the_record_is_frozen_and_its_targets_are_a_tuple() -> None:
 
 
 def test_the_form_constants_are_the_file_name_the_literal_and_the_three_states() -> None:
-    """Property: the module publishes `run_start.json`, `run-start:2` and the three judgement states.
+    """Property: the module publishes `run_start.json`, `run-start:3` and the three judgement states.
 
     Class: the three module constants.
     Why it is required: two parties spell the file name and the version literal — the preparer writes,
@@ -120,7 +135,7 @@ def test_the_form_constants_are_the_file_name_the_literal_and_the_three_states()
     Second correct implementation: constants at any position; the values decide.
     """
     assert RUN_START_FILE == "run_start.json"
-    assert RUN_START_RULE == "run-start:2"
+    assert RUN_START_RULE == "run-start:3"
     assert JUDGEMENT_STATES == EXPECTED_STATES
 
 
@@ -141,6 +156,36 @@ def test_the_mixed_versions_flag_defaults_to_refusal_and_round_trips_when_set(tm
 
     assert read_run_start(path).allow_mixed_versions is True
     assert json.loads(path.read_text(encoding="utf-8"))["allow_mixed_versions"] is True
+
+
+def test_the_seed_and_the_side_selection_round_trip_and_default_to_the_absent_state(tmp_path: Path) -> None:
+    """Property: a record carrying a seed and a per-pair override reads both back equal, and a record naming neither carries seed zero and the current side of every pair.
+
+    Class: the fielded record through the file, and an unfielded one built in memory.
+    Why it is required: a rule body reads the seed and the selector at job time, after the preparing step
+    has exited, so a value the file loses is one no job can recover; and the absent state of both fields
+    has to be a stated value rather than a hole, because a record is written whole.
+    What kills it: writing the seed as text, writing the selector as its `repr`, or reading either one
+    through a default that ignores what the file holds.
+    Second correct implementation: any serializer with the same two documents; the reader is the comparison.
+    """
+    path = tmp_path / RUN_START_FILE
+    record = _record(seed=0, side_selection=SideSelection(default_side="pre_refactor", per_pair={}))
+    record.write(path)
+
+    read = read_run_start(path)
+    assert read.seed == 0
+    assert read.side_selection.default_side == "pre_refactor"
+    assert dict(read.side_selection.per_pair) == {}
+
+    defaulted = RunStart(
+        main_configuration="/estate/config/run.toml",
+        targets=("observed_record_assembly/observed_record.json",),
+        selection=None,
+        judgement="kept-absent",
+    )
+    assert defaulted.seed == 0
+    assert defaulted.side_selection == SideSelection()
 
 
 def test_an_absent_file_is_left_to_the_operating_system(tmp_path: Path) -> None:
@@ -198,6 +243,8 @@ def test_a_file_that_is_not_one_conforming_object_is_refused_naming_it(
         pytest.param({"targets": _ABSENT}, id="absent-targets"),
         pytest.param({"selection": _ABSENT}, id="absent-selection"),
         pytest.param({"judgement": _ABSENT}, id="absent-judgement"),
+        pytest.param({"seed": _ABSENT}, id="absent-seed"),
+        pytest.param({"side_selection": _ABSENT}, id="absent-side-selection"),
         pytest.param({"allow_mixed_versions": _ABSENT}, id="absent-mixed-versions"),
     ],
 )
@@ -206,13 +253,14 @@ def test_a_wrong_version_an_unnamed_key_or_an_absent_field_is_refused(
 ) -> None:
     """Property: a version other than the literal, a key the form does not name, and each omitted field raise `RunStartError` naming the failing key.
 
-    Class: the version literal, one unnamed key, and the six fields omitted one at a time.
+    Class: the version literal, two versions that are not this one, one unnamed key, and the eight fields
+    omitted one at a time.
     Why it is required: the header makes a later form change loud, an unnamed key is a fact its writer
     believes is read, and an omitted field is one the parse cannot recover — three different repairs, all
     reaching the same exception text.
     What kills it: reading only the keys the reader needs, or defaulting an absent field.
     Second correct implementation: a closed key set plus per-field presence checks in either order; the
-    same eight documents are refused.
+    same documents are refused.
     """
     path = _written(tmp_path, _document(**overrides))
 
@@ -237,6 +285,26 @@ def test_a_wrong_version_an_unnamed_key_or_an_absent_field_is_refused(
         pytest.param({"targets": ("/absolute.json",)}, "targets", id="absolute-target"),
         pytest.param({"targets": ("",)}, "targets", id="empty-target"),
         pytest.param({"judgement": "deferred"}, "judgement", id="unknown-state"),
+        pytest.param({"seed": -1}, "seed", id="negative-seed"),
+        pytest.param({"seed": True}, "seed", id="boolean-seed"),
+        pytest.param({"seed": "12345"}, "seed", id="text-seed"),
+        pytest.param({"side_selection": "current"}, "side_selection", id="selector-not-a-table"),
+        pytest.param({"side_selection": {"default_side": "current"}}, "side_selection", id="selector-absent-per-pair"),
+        pytest.param(
+            {"side_selection": {"default_side": "current", "per_pair": {}, "unexpected": 1}},
+            "side_selection",
+            id="selector-unnamed-key",
+        ),
+        pytest.param(
+            {"side_selection": {"default_side": "legacy", "per_pair": {}}},
+            "side_selection",
+            id="selector-unknown-side",
+        ),
+        pytest.param(
+            {"side_selection": {"default_side": "current", "per_pair": {"a": "legacy"}}},
+            "side_selection",
+            id="selector-unknown-pair-side",
+        ),
         pytest.param({"allow_mixed_versions": "yes"}, "allow_mixed_versions", id="text-mixed-versions"),
         pytest.param({"allow_mixed_versions": 1}, "allow_mixed_versions", id="integer-mixed-versions"),
     ],
@@ -247,13 +315,16 @@ def test_a_field_outside_the_form_is_refused_by_construction_and_by_read(
     """Property: each malformed value is refused both by direct construction and by the file reader, with the field named.
 
     Class: a relative or non-text configuration path, the same for the selection, four malformed target
-    collections, a judgement state outside the three, and a mixed-versions flag that is not a boolean.
+    collections, a judgement state outside the three, three seeds that are not the non-negative integer the
+    field is, five selector documents outside its two-part form, and a mixed-versions flag that is not a
+    boolean.
     Why it is required: the construct is public, so validating only in `read_run_start` would leave a
     hand-built record unchecked; and each value asks for a different repair.
     What kills it: absolute-path checks only on one path field, a targets check that only tests emptiness,
-    or a judgement membership test that accepts any text.
-    Second correct implementation: the checks in a classmethod used by both routes; the same eleven values
-    are refused.
+    a judgement membership test that accepts any text, a seed test that reads `bool` as an integer, or a
+    selector read that accepts a side the toolkit does not hold.
+    Second correct implementation: the checks in a classmethod used by both routes; the same values are
+    refused.
     """
     document = _record().to_document()
     document.update(overrides)
@@ -285,7 +356,7 @@ def test_the_module_docstring_states_the_three_commitments() -> None:
     """
     docstring = run_start.__doc__ or ""
 
-    assert "One file, one versioned object, six fields" in docstring
+    assert "One file, one versioned object, eight fields" in docstring
     assert "The record is written by the run's preparation and READ by every engine parse" in docstring
     assert "A record that does not parse as the form is refused naming the field" in docstring
     assert "write" in docstring

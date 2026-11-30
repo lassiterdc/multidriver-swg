@@ -24,7 +24,7 @@ import pytest
 import multidriver_swg.workflow.pre_run as pre_run
 import multidriver_swg.workflow.stubs as stubs
 from multidriver_swg.run_configuration.main_configuration import MainConfiguration
-from multidriver_swg.run_configuration.selection_artifact import FitIdentifier, SelectionArtifact
+from multidriver_swg.run_configuration.selection_artifact import SelectionArtifact
 from multidriver_swg.workflow.end_of_run import END_OF_RUN_RECORD
 from multidriver_swg.workflow.exercised_set import PROVENANCE_FILE, read_provenance
 from multidriver_swg.workflow.graph import GRAPH, IDENTITY_FILE, downstream_of
@@ -53,7 +53,7 @@ STOPPED_DIRECTORIES = {
 CONSTANT_LINE = "LICENCE_REQUIRED_ENTRIES: tuple[str, ...] = ()"
 
 # A selection document the artifact's own reader admits, holding the fit `compound.rainfall_depth`.
-SELECTION = """rule = "modelled-selection:1"
+_SELECTION_BODY = """rule = "modelled-selection:2"
 selection = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]
 
 [[dependence]]
@@ -65,31 +65,50 @@ copula_families = ["gaussian"]
 [stamp.inputs]
 source = "test"
 
-[stamp.seeds]
-swg = 1
+[stamp.seeds.swg]
+run_seed = 1
+spawn_key = [458101277, 1142124451]
+wildcards = {}
+bit_generator = "PCG64"
 
 [stamp.identities.swg]
 system = "swg"
 implementation = "vine"
 code_version = "0"
+package_versions = { numpy = "2.4.6" }
 """
 
+# The pooling decision the licence's requirement waits on. It is a separate block because the test below
+# needs both states of the same document: the selection written by the modelling step, which rules
+# nothing, and the same document once a person has answered the pooling question.
+POOLING_RULING = """
+[pooling.rainfall_depth]
+decision = "pooled over the events of one instrument record"
+writer = "user"
+justification = "one population, one gauge"
+"""
 
-def _fit(event_class: str, statistic: str) -> FitIdentifier:
-    """Return a fit identifier of `event_class` and `statistic`, with the family and chain a selection holds."""
-    return FitIdentifier(event_class, statistic, "gamma", ("identity",))
+# The document as the modelling step leaves it: fits and no answer to the pooling question.
+UNRULED_SELECTION = _SELECTION_BODY
+
+# The same document once the person has answered.
+SELECTION = _SELECTION_BODY + POOLING_RULING
 
 
-class _SelectionStub:
-    """The one attribute `missing_entries` reads from a selection: its fits."""
+class _Rulings:
+    """The one member `missing_entries` reads from a selection: the ruling a statistic's samples were pooled under."""
 
-    def __init__(self, *fits: FitIdentifier) -> None:
-        self.fits = fits
+    def __init__(self, *ruled: str) -> None:
+        self._ruled = frozenset(ruled)
+
+    def pooling_ruling(self, statistic: str) -> str | None:
+        """Return the ruling's decision for `statistic`, or `None` when the document rules nothing there."""
+        return "pooled" if statistic in self._ruled else None
 
 
-def _selection(*fits: FitIdentifier) -> SelectionArtifact:
-    """Return an object carrying `fits` where `missing_entries` reads them."""
-    return _SelectionStub(*fits)  # type: ignore[return-value]
+def _selection(*ruled: str) -> SelectionArtifact:
+    """Return an object carrying `ruled` where `missing_entries` looks its rulings up."""
+    return _Rulings(*ruled)  # type: ignore[return-value]
 
 
 def test_required_entries_reads_the_one_key_in_the_order_it_lists_them() -> None:
@@ -152,26 +171,38 @@ def test_required_entries_refuses_a_document_that_is_not_a_mapping() -> None:
         required_entries([])  # type: ignore[arg-type]
 
 
-def test_missing_entries_reports_the_required_entries_no_fit_satisfies() -> None:
-    """Property: an entry is missing when no fit of the selection has its event class and statistic, whatever the family.
+def test_missing_entries_reports_the_required_entries_no_ruling_covers() -> None:
+    """Property: an entry is missing when the document holds no pooling ruling under the entry's statistic, whatever the document's fits are, and the reported entries keep the required order.
 
-    Class: a selection with the fit, a selection with the statistic under another class, a selection with
-    the class under another statistic, and the required entries in a fixed order.
-    Why it is required: the entry is the pair the selection names a fit by; matching on the statistic
-    alone, or on the family, would call an entry met that no stage could use.
-    What kills it: matching the statistic only, the event class only, or the whole identifier.
-    Second correct implementation: building the set of pairs once; the same entries are reported.
+    Class: a ruling for the statistic, a ruling for another statistic, both ruled, and nothing required.
+    Why it is required: the entry is what a later stage needs, and the ruling is the decision that its
+    samples may be pooled at all; matching on the fit, or on the event class, would call an entry met that
+    no one had decided anything about.
+    What kills it: matching the statistic against the document's fits; reading the event class as part of
+    the key; or returning the met entries instead of the missing ones.
+    Second correct implementation: a set difference over the statistics the document rules; the same
+    entries in the same order.
     """
     required = ("compound.rainfall_depth", "compound.surge_height")
 
-    assert missing_entries(required, _selection(_fit("compound", "rainfall_depth"))) == ("compound.surge_height",)
-    assert missing_entries(required, _selection(_fit("rain_only", "rainfall_depth"))) == required
-    assert missing_entries(required, _selection(_fit("compound", "rainfall_intensity"))) == required
-    assert (
-        missing_entries(required, _selection(_fit("compound", "surge_height"), _fit("compound", "rainfall_depth")))
-        == ()
-    )
-    assert missing_entries((), _selection()) == ()
+    assert missing_entries(required, _selection("rainfall_depth")) == ("compound.surge_height",)
+    assert missing_entries(required, _selection("surge_height")) == ("compound.rainfall_depth",)
+    assert missing_entries(required, _selection("rainfall_intensity")) == required
+    assert missing_entries(required, _selection("surge_height", "rainfall_depth")) == ()
+    assert missing_entries((), _selection("rainfall_depth")) == ()
+
+
+def test_missing_entries_reads_the_statistic_out_of_the_entry_and_not_the_event_class() -> None:
+    """Property: a ruling under `rainfall_depth` meets an entry whose event class is `rain_only`, because the entry's statistic is what is looked up.
+
+    Class: one ruling, and the same statistic under an event class the document never mentions.
+    Why it is required: the ruling is keyed by the statistic alone, so a document that rules the pooling
+    of a statistic before any fit exists has to answer for every entry naming it; reading the whole
+    `event_class.statistic` text as a key would match nothing, and the run would stop forever.
+    What kills it: looking the entry up by its whole spelling; or keying the ruling table by the pair.
+    Second correct implementation: the text after the entry's first dot; the same answer for both entries.
+    """
+    assert missing_entries(("compound.rainfall_depth", "rain_only.rainfall_depth"), _selection("rainfall_depth")) == ()
 
 
 def test_missing_entries_without_a_selection_reports_every_entry() -> None:
@@ -342,23 +373,28 @@ def _built(estate: Estate) -> set[str]:
     }
 
 
-def test_a_licence_requirement_the_selection_lacks_ends_the_run_after_the_licence_and_a_second_run_continues_from_the_merge(
+def test_a_licence_requirement_no_ruling_covers_ends_the_run_after_the_licence_and_a_second_run_continues_from_the_merge(
     tmp_path: Path, toolkit_copy: ToolkitCopy, estate: Estate, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Property: a required entry with no selection ends the run after the licence with exit 0, its report and its record; adding the fit and running again builds the merge and every later rule without re-running rows 1 to 3.
+    """Property: a required entry the document holds the fit for but no ruling ends the run after the licence with exit 0, its report and its record; adding the ruling and running again builds the merge and every later rule without re-running the rules before it.
 
-    Class: a copy whose stub licence requires `compound.rainfall_depth`, an absent selection, then a
-    selection holding the fit and a second command-style run on the same output.
-    Why it is required: this is the run's whole behaviour — the stop, what survives it, and the resume
-    that does not repeat the rules before the licence; no pure function shows that the engine plans the
-    rows after a checkpoint only once it has run.
-    What kills it: an `all` whose input is fixed at parse, a cut that drops the attribution row or the
-    record, or a resume that re-runs the checkpoint.
+    Class: a copy whose stub licence requires `compound.rainfall_depth`, a selection document holding that
+    fit and no pooling ruling, then the same document with the ruling added and a second command-style run
+    on the same output.
+    Why it is required: this is the run's whole behaviour — the stop, what survives it, and the resume that
+    does not repeat the rules before the licence; no pure function shows that the engine plans the rows
+    after a checkpoint only once it has run. The first launch is the member that separates a fit from a
+    decision: the document already holds the fit the licence names, so a stop that read fits would build
+    the whole graph.
+    What kills it: an `all` whose input is fixed at parse; a cut that drops the attribution row or the
+    record; a stop that asks whether the document holds a fit rather than a ruling; or a resume that
+    re-runs the checkpoint.
     Second correct implementation: any rendering whose post-checkpoint list is computed from the licence
-    and the selection; the same directories and the same invocation list.
+    and the document's rulings; the same directories and the same invocation list.
     """
     toolkit = _requiring(toolkit_copy, estate, ("compound.rainfall_depth",))
     selection_path = estate.project_directory / "selection.toml"
+    selection_path.write_text(UNRULED_SELECTION, encoding="utf-8")
     _bind_three_keys(estate, selection_path)
     _prepare(estate, toolkit, monkeypatch)
     report = estate.run_output / "report.html"

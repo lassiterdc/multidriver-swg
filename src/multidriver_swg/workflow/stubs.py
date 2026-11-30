@@ -13,7 +13,11 @@ takes them as arguments and knows nothing about loops.
 
 `implementation` is the literal `stub`, so a run of the graph says of every artifact that no compute system
 produced it. `code_version` is the running package's own commit, read through the revision gate, so a
-reader of any artifact can tell which checkout's stubs wrote it.
+reader of any artifact can tell which checkout's stubs wrote it. `package_versions` is the EMPTY tuple: no
+third-party package produced the zero bytes a stub writes, and the field's first populated value is written
+by the first compute system whose rule body replaces the stub. An empty tuple is not a missing value — it
+is the record saying which packages the producer did not use. The file's `seed_origin` is `None` for the
+same reason: a stub constructs no generator, so it records that it drew nothing.
 
 The declared output's CONTENT is deliberately empty: the stub computes nothing, and the artifact's
 existence is what the graph orders on and what a later system's plan replaces. Writing a plausible payload
@@ -53,7 +57,10 @@ def write_stub_outputs(rule_name: str, system: str, declared_outputs: Iterable[s
     declared output, so no engine step guarantees its directory.
 
     The identity is written through the provenance module's persisted form, so a reader that knows the
-    form reads stubs' records with the same function as a compute system's.
+    form reads stubs' records with the same function as a compute system's. The file's `seed_origin` is
+    `None`, stated explicitly rather than left out: the stub makes no draw, so there is no stream a later
+    run could replay, and a stub that passed no keyword at all would be refused by the form's required
+    argument rather than recorded as the rule that drew nothing.
 
     Not established: that `rule_name` is a row of the graph or that `system` owns it. The workflow file
     binds both from the row it renders, and a hand-called stub is the caller's to get right.
@@ -71,7 +78,9 @@ def write_stub_outputs(rule_name: str, system: str, declared_outputs: Iterable[s
             system=system,
             implementation=STUB_IMPLEMENTATION,
             code_version=running_revision(),
+            package_versions=(),
         ),
+        seed_origin=None,
     )
 
 

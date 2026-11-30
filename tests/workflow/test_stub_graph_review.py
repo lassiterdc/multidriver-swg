@@ -295,5 +295,6 @@ def test_a_toolkit_copy_earlier_on_the_import_path_does_not_replace_the_workflow
     )
 
     assert completed.returncode == 0, completed.stderr
-    identity = read_identity(estate.run_output / "observed_record_assembly" / IDENTITY_FILE)
-    assert identity.code_version == toolkit_copy.commit
+    persisted = read_identity(estate.run_output / "observed_record_assembly" / IDENTITY_FILE)
+    assert persisted.identity.code_version == toolkit_copy.commit
+    assert persisted.seed_origin is None

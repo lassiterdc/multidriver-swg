@@ -1,4 +1,4 @@
-"""Check the main configuration's form: one versioned file, five required fields, three conditional tables.
+"""Check the main configuration's form: one versioned file, six required fields, the optional pre-refactor toggle and the conditional tables.
 
 Each refusal here is worth asserting only if it fires on the input an easier implementation would
 admit. The easier implementation is a plain `tomllib.load` whose values are read where they are used,
@@ -64,6 +64,7 @@ def _document(*, mode: str = "local", **overrides: object) -> dict[str, object]:
         "bindings": "config/paths_this_machine.toml",
         "project": "somewhere.river",
         "mode": mode,
+        "seed": 12345,
         "local": {"cores": 4},
     }
     for key, value in overrides.items():
@@ -157,6 +158,7 @@ def test_a_conforming_local_configuration_loads_and_carries_every_field(tmp_path
         bindings="config/paths_this_machine.toml",
         project="somewhere.river",
         mode="local",
+        seed=12345,
         judgement=JudgementConfiguration(),
         local=LocalConfiguration(cores=4),
         slurm=None,
@@ -520,6 +522,7 @@ def test_direct_construction_is_validated_and_the_value_is_frozen() -> None:
             bindings="config/paths.toml",
             project="somewhere.river",
             mode="local",
+            seed=12345,
             local=LocalConfiguration(cores=4),
         )
 
@@ -530,6 +533,7 @@ def test_direct_construction_is_validated_and_the_value_is_frozen() -> None:
             bindings="config/paths.toml",
             project="somewhere",
             mode="local",
+            seed=12345,
             local=LocalConfiguration(cores=4),
         )
 
@@ -539,6 +543,7 @@ def test_direct_construction_is_validated_and_the_value_is_frozen() -> None:
         bindings="config/paths.toml",
         project="somewhere.river",
         mode="local",
+        seed=12345,
         local=LocalConfiguration(cores=4),
     )
     with pytest.raises(dataclasses.FrozenInstanceError):
@@ -562,6 +567,7 @@ def test_the_three_fixed_path_keys_are_built_from_the_project() -> None:
         bindings="config/paths.toml",
         project="somewhere.river",
         mode="local",
+        seed=12345,
         local=LocalConfiguration(cores=4),
     )
 

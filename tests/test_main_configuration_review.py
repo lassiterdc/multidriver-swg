@@ -90,7 +90,7 @@ def _documented_field_labels(text: str, heading: str = "The fields") -> set[str]
         if not spellings:
             continue
         label = spellings[0]
-        match = re.fullmatch(r"\[([a-z]+)\] (.+)", label)
+        match = re.fullmatch(r"\[([a-z_]+)\] (.+)", label)
         labels.add(f"{match.group(1)}.{match.group(2)}" if match else label)
     return labels
 
@@ -98,10 +98,12 @@ def _documented_field_labels(text: str, heading: str = "The fields") -> set[str]
 def _code_field_labels() -> set[str]:
     """Return the field labels the loader accepts, built from the module's closed key sets."""
     return (
-        {"rule", "estate_root", "bindings", "project", "mode"}
+        {"rule", "estate_root", "bindings", "project", "mode", "seed", "pre_refactor_method"}
+        | {"pre_refactor_pairs.{pair}"}
         | {f"judgement.{key}" for key in main_configuration._JUDGEMENT_KEYS}
         | {f"local.{key}" for key in main_configuration._LOCAL_KEYS}
         | {f"slurm.{key}" for key in main_configuration._SLURM_KEYS}
+        | {f"version_stacking.{key}" for key in main_configuration._VERSION_STACKING_KEYS}
     )
 
 
@@ -189,34 +191,35 @@ def test_every_refusal_names_the_field_it_refuses_and_the_file_it_read(tmp_path:
         'estate_root = "/estate"\n'
         'bindings = "config/paths_this_machine.toml"\n'
         'project = "somewhere.river"\n'
+        "seed = 1\n"
     )
     cases = [
         (
             "rule.toml",
             "rule",
             'rule = "main-configuration:2"\nestate_root = "/estate"\n'
-            'bindings = "config/paths_this_machine.toml"\nproject = "somewhere.river"\n'
+            'bindings = "config/paths_this_machine.toml"\nproject = "somewhere.river"\nseed = 1\n'
             'mode = "local"\n[local]\ncores = 4\n',
         ),
         (
             "estate_root.toml",
             "estate_root",
             'rule = "main-configuration:1"\nestate_root = "estate"\n'
-            'bindings = "config/paths_this_machine.toml"\nproject = "somewhere.river"\n'
+            'bindings = "config/paths_this_machine.toml"\nproject = "somewhere.river"\nseed = 1\n'
             'mode = "local"\n[local]\ncores = 4\n',
         ),
         (
             "bindings.toml",
             "bindings",
             'rule = "main-configuration:1"\nestate_root = "/estate"\n'
-            'bindings = "/config/paths_this_machine.toml"\nproject = "somewhere.river"\n'
+            'bindings = "/config/paths_this_machine.toml"\nproject = "somewhere.river"\nseed = 1\n'
             'mode = "local"\n[local]\ncores = 4\n',
         ),
         (
             "project.toml",
             "project",
             'rule = "main-configuration:1"\nestate_root = "/estate"\n'
-            'bindings = "config/paths.toml"\nproject = "somewhere"\n'
+            'bindings = "config/paths.toml"\nproject = "somewhere"\nseed = 1\n'
             'mode = "local"\n[local]\ncores = 4\n',
         ),
         ("mode.toml", "mode", base + 'mode = "distributed"\n[local]\ncores = 4\n'),
@@ -226,7 +229,7 @@ def test_every_refusal_names_the_field_it_refuses_and_the_file_it_read(tmp_path:
             "threads.toml",
             "threads",
             'rule = "main-configuration:1"\nestate_root = "/estate"\n'
-            'bindings = "config/paths.toml"\nproject = "a.b"\nmode = "local"\nthreads = 8\n'
+            'bindings = "config/paths.toml"\nproject = "a.b"\nseed = 1\nmode = "local"\nthreads = 8\n'
             "[local]\ncores = 4\n",
         ),
         (

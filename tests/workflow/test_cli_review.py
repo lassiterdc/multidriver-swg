@@ -123,6 +123,7 @@ def test_the_engine_is_invoked_with_the_shape_fixed_options_and_no_target() -> N
         bindings="config/paths.toml",
         project="smoke.run",
         mode="local",
+        seed=12345,
         local=LocalConfiguration(cores=2),
     )
     command = cli.engine_command(configuration, run_output=Path("/runs/one"))

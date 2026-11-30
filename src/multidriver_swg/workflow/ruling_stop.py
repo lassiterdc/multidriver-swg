@@ -7,7 +7,12 @@ the artifact it wrote and of the run's selection, and this module answers each a
   a fit's event class and statistic, `"{event_class}.{statistic}"`, because that pair is the unit the
   selection artifact names a fit by; the licence's output form beyond that list is the owning system's to
   decide when its bodies are written, and only the stub's form is fixed here.
-- `missing_entries` returns the required entries for which the selection holds no fit.
+- `missing_entries` returns the required entries for which the selection holds no pooling RULING. The
+  ruling is keyed by the statistic alone, so the statistic is what the entry's lookup reads: a fit says
+  which model was chosen and nothing about whether the samples the later stage needs may be pooled at
+  all, and that pooling decision is what a person records in the document's `pooling` table. A run whose
+  document carries no ruling for a required statistic ends after the licence, and a resumed run whose
+  document gained it continues, which is the whole purpose of holding the decision in the document.
 - `stop_targets` returns the run's target list with the outputs of every row downstream of the checkpoint
   removed, which is what a stopped run builds.
 
@@ -90,17 +95,30 @@ def _require_entry(entry: object) -> None:
 
 
 def missing_entries(required: Iterable[str], selection: SelectionArtifact | None) -> tuple[str, ...]:
-    """Return the required entries for which the selection holds no fit, in the order given.
+    """Return the required entries for which the selection holds no pooling ruling, in the order given.
 
-    An entry is met when some `FitIdentifier` of `selection.fits` has that event class and statistic,
-    whatever its distribution family or transformation chain: the licence names what a stage needs a fit
-    OF, and which family the user chose is the selection's content. With no selection every entry is
-    missing, which is what a run that has no recorded selection must report.
+    An entry is `"{event_class}.{statistic}"` and the ruling is keyed by the STATISTIC alone, so the entry
+    is met when the document's `pooling` table names a ruling under that statistic. Deliberately not a fit
+    with that event class and statistic: a selection holding the fit says which model was chosen, and the
+    licence gates whether the samples may be pooled at all, so reading the fit would let the merge proceed
+    on a decision nobody recorded. With no selection every entry is missing, which is what a run that has
+    no recorded selection must report.
     """
     if selection is None:
         return tuple(required)
-    held = {f"{fit.event_class}.{fit.statistic}" for fit in selection.fits}
-    return tuple(entry for entry in required if entry not in held)
+    return tuple(entry for entry in required if selection.pooling_ruling(_statistic(entry)) is None)
+
+
+def _statistic(entry: str) -> str:
+    """Return the statistic an entry names: the text after the entry's first dot.
+
+    `partition` answers the empty text for an entry carrying no dot, which no ruling can be keyed by, so
+    such an entry is reported missing rather than read as a statistic of its own. That is not a silent
+    guess: the entry's form is the licence reader's, and `required_entries` refuses an entry that is not
+    two non-empty dot-separated parts before this function sees the list, so a spelling reaching here
+    without a dot came from a caller that skipped the reader.
+    """
+    return entry.partition(".")[2]
 
 
 def stop_targets(targets: Iterable[str]) -> tuple[str, ...]:

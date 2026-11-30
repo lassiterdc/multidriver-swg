@@ -176,6 +176,24 @@ def _targets_section(run_directory: Path) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _package_versions(identities: dict[str, object]) -> set[str]:
+    """Return each recorded third-party package version in `identities` as one `distribution version` string.
+
+    The field is per identity and each identity reports its own declaration, so the reading is a set: a
+    measurement wants to know which library versions produced the run at all, and a distribution two
+    systems both declared is one fact about the run. `read_provenance` has already refused an entry whose
+    `package_versions` is not a table of versions, so the assertions here state the reader's guarantee
+    rather than a second check.
+    """
+    recorded: set[str] = set()
+    for entry in identities.values():
+        assert isinstance(entry, dict)
+        packages = entry["package_versions"]
+        assert isinstance(packages, dict)
+        recorded.update(f"{name} {version}" for name, version in packages.items())
+    return recorded
+
+
 def _provenance_section(run_directory: Path) -> str:
     """Return the section that summarizes the provenance file, or says it is absent or refused."""
     lines = ["## Provenance record", ""]
@@ -196,6 +214,8 @@ def _provenance_section(run_directory: Path) -> str:
         f"implementations: {', '.join(sorted({entry['implementation'] for entry in identities.values()}))}",
         "",
         f"code versions: {', '.join(sorted({entry['code_version'] for entry in identities.values()}))}",
+        "",
+        f"package versions: {', '.join(sorted(_package_versions(identities))) or 'none'}",
         "",
         f"rules that ran in the last invocation: {', '.join(document['invocation_rules']) or 'none'}",  # type: ignore[arg-type]
         "",

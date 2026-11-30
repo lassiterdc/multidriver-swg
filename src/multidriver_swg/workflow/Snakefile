@@ -8,10 +8,10 @@ refuses a parse that has no valid run-start record or whose executing checkout i
 `all` is written here by hand and comes FIRST, because the engine's default target is the first rule it
 reads: with `all` defined after the rendering loop the engine builds the first rendered rule and exits 0
 having built one step of the run. Its input is `run_targets`, the one function that states the run's
-post-checkpoint target list: the run-start record's targets, or, when the licence requires an entry the
-selection lacks, the targets that do not lie downstream of the licence. The licence row is the table's one
-checkpoint, rendered as an engine checkpoint, so the function is evaluated after it has run and a stopped
-run needs no edit to this file.
+post-checkpoint target list: the run-start record's targets, or, when the licence requires an entry no
+pooling ruling covers, the targets that do not lie downstream of the licence. The licence row is the
+table's one checkpoint, rendered as an engine checkpoint, so the function is evaluated after it has run
+and a stopped run needs no edit to this file.
 
 `end_of_run` is written by hand too, and comes after `all` and before the rendering loop. It is the run's
 one output-bearing final rule: its input is `run_targets` other than its own record, its output is the
@@ -67,10 +67,12 @@ def run_targets(wildcards):
     """Return the paths the run builds after the licence: the run-start record's targets, or the stopped run's shorter list.
 
     The engine evaluates this once the checkpoint has run. It reads the licence the checkpoint wrote and
-    the run's selection; when the selection lacks an entry the licence requires, the run ends after the
-    licence and builds the targets that do not lie downstream of it. `all`, `end_of_run` and the
-    attribution row each derive their inputs from this one list, so the post-checkpoint list is stated
-    once.
+    the run's selection document; when no pooling ruling in that document covers an entry the licence
+    requires, the run ends after the licence and builds the targets that do not lie downstream of it. The
+    ruling is keyed by statistic rather than by a fit, so a ruling alone meets the requirement even
+    when the document holds no fit under it, and what ends the run is the absence of a ruling. `all`,
+    `end_of_run` and the attribution row each derive their inputs from this one list, so the
+    post-checkpoint list is stated once.
     """
     licence = Path(checkpoints.observed_record_licence.get().output[0])
     required = required_entries(json.loads(licence.read_text(encoding="utf-8")))
@@ -139,7 +141,7 @@ rule end_of_run:
     run:
         write_end_of_run_record(
             Path(output[0]),
-            side_record=run_side_record(),
+            side_record=run_side_record(RUN_START),
             working_directory=Path.cwd(),
             targets=list(input),
             run_start=RUN_START,

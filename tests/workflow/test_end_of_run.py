@@ -23,6 +23,8 @@ from pathlib import Path
 import pytest
 
 import multidriver_swg.workflow.pre_run as pre_run
+from multidriver_swg import pairs
+from multidriver_swg.dispatch import SideSelection
 from multidriver_swg.run_configuration.main_configuration import MainConfiguration
 from multidriver_swg.side_record import SideRecord
 from multidriver_swg.workflow.end_of_run import (
@@ -31,10 +33,12 @@ from multidriver_swg.workflow.end_of_run import (
     END_OF_RUN_RECORD,
     END_OF_RUN_RULE,
     render_divergence_html,
+    run_side_record,
     write_end_of_run_record,
 )
 from multidriver_swg.workflow.pre_run import prepare_run
 from multidriver_swg.workflow.report_items import CITATION, DIVERGENCE
+from multidriver_swg.workflow.run_start import RunStart
 from tests.workflow.conftest import ToolkitCopy
 
 PROJECT = "smoke.run"
@@ -97,7 +101,8 @@ def _estate(tmp_path: Path, toolkit: ToolkitCopy) -> _Estate:
         f'estate_root = "{root}"\n'
         'bindings = "config/paths_test.toml"\n'
         f'project = "{PROJECT}"\n'
-        'mode = "local"\n\n[local]\ncores = 1\n',
+        'mode = "local"\n'
+        "seed = 12345\n\n[local]\ncores = 1\n",
         encoding="utf-8",
     )
 
@@ -201,6 +206,37 @@ def test_the_html_escapes_the_text_and_declares_its_charset() -> None:
     assert "</pre><b>" not in document
     assert _pre_text(document) != SPECIMEN_TEXT
     assert html.unescape(_pre_text(document)) == SPECIMEN_TEXT
+
+
+def test_the_side_record_lists_every_registered_pair_from_the_records_own_selection() -> None:
+    """Property: a record naming one pair's pre-refactor side builds a side record listing every registered pair, that one switched, and no other.
+
+    Class: a record whose selector overrides one registered pair, over a package whose pairs register on
+    import.
+    Why it is required: the rule body runs in a job that imports this module and its own imports, so a
+    record built without filling the registry lists only the pairs that job's imports happened to reach —
+    which is how a run of the graph came to record no pair at all. The selection has to come from the
+    record rather than from the configuration, because the job runs after the preparing step exited.
+    What kills it: building from `SideSelection()` (the current side of everything, over whatever is
+    registered), or skipping the walk that imports the pair-carrying modules.
+    Second correct implementation: the walk called from the rule body before the record is built; the same
+    six entries result.
+    """
+    run_start = RunStart(
+        main_configuration="/estate/config/run.toml",
+        targets=("observed_record_assembly/observed_record.json",),
+        selection=None,
+        judgement="kept-absent",
+        seed=12345,
+        side_selection=SideSelection(per_pair={"observed-record-assembly.joint-calendar": pairs.PRE_REFACTOR}),
+    )
+
+    record = run_side_record(run_start)
+
+    assert len(record.sides) == pairs.EXPECTED_PAIR_COUNT
+    assert record.sides["observed-record-assembly.joint-calendar"] == pairs.PRE_REFACTOR
+    assert set(record.sides.values()) == {pairs.PRE_REFACTOR, pairs.CURRENT}
+    assert record.ran_pre_refactor is True
 
 
 def test_a_prepared_run_builds_the_record_and_leaves_no_divergence_file(

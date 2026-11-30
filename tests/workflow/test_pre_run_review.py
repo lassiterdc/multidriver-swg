@@ -28,13 +28,14 @@ from tests.workflow.conftest import Estate, ToolkitCopy, run_engine
 
 SOURCE = Path(pre_run.__file__).resolve()
 
-# The order the step's body must follow: the resolver's keys, then the list, then the declaration and gate,
-# then the selection's form, then the record. Each later check presupposes the earlier ones' facts.
+# The order the step's body must follow: the resolver's keys, then the declaration and gate, then the
+# selection's form, then the list, then the record. Each later check presupposes the earlier ones' facts; the
+# list follows the selection's form because whether the document holds a selection decides the list.
 EXPECTED_CALL_ORDER = (
     "_resolved_keys(",
-    "compute_targets(",
     "_require_declared_revision(",
     "_require_selection_form(",
+    "compute_targets(",
     "record.write(",
 )
 
@@ -68,7 +69,7 @@ def _prepare_run_body(tree: ast.Module) -> str:
 
 
 def test_the_step_runs_its_calls_in_the_stated_order() -> None:
-    """Property: `prepare_run` resolves the keys, computes the list, reads the declaration and runs the gate, reads the selection's form, and writes the record, in that order.
+    """Property: `prepare_run` resolves the keys, reads the declaration and runs the gate, reads the selection's form, computes the list, and writes the record, in that order.
 
     Class: the textual order of those five calls inside the entry function.
     Why it is required: each call's repair differs, and an operator told about a dirty checkout while the

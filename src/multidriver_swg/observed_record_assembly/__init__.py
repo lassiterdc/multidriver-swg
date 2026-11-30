@@ -3,7 +3,9 @@
 Today the subpackage holds the declared input form and the adaptors of the five legacy files (`source_inputs`), the
 covered-day calendars of the products and of the record (`calendar`), the declared operations that change a product's
 time step (`alignment`) and the figures drawn from them (`figures`, the one module that imports a plotting library). Its
-public names are the ones `__all__` lists.
+public names are the ones `__all__` lists. The distributions its modules import from outside the toolkit and the
+standard library are declared in `THIRD_PARTY_PACKAGES`, which is what a rule's persisted identity resolves its package
+versions from and which a test holds against these modules' own import statements.
 """
 
 from multidriver_swg.observed_record_assembly.alignment import (
@@ -55,8 +57,16 @@ from multidriver_swg.observed_record_assembly.source_inputs import (
     to_record_units,
 )
 
+# The distributions this system's modules import from outside the toolkit and the standard library, under the names
+# their installed metadata carries: `pandas`, which every module holding a frame imports, and `matplotlib`, which only
+# `figures` imports. A rule that persists its identity resolves this tuple into that identity's package versions, and a
+# test holds it against the import statements above, so a module importing a library this tuple omits is refused rather
+# than recorded as a version set of some other environment.
+THIRD_PARTY_PACKAGES: tuple[str, ...] = ("matplotlib", "pandas")
+
 __all__ = [
     "OPERATIONS",
+    "THIRD_PARTY_PACKAGES",
     "DeclaredOperation",
     "DeliveredProduct",
     "GapRepresentation",

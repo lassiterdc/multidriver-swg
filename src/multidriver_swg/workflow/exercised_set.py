@@ -26,10 +26,14 @@ layout is then a refusal naming the file and the version, and never a record mis
 The provenance file written into the end-of-run record is one JSON object with a closed key set, and this
 module holds its writer and its only reader, so the form is enforced in one place.
 
+The seed table of the provenance file holds an origin per DRAWING rule, read from the same identity
+files: a rule that constructed a generator beside its identity wrote the origin there, and a rule that drew
+nothing wrote none, so the table names exactly the rules that drew and carries no entry for the rest. The
+origin object is the seed-origin form `SeedOrigin.from_document` reads, and that parser is the one this
+module's reader and writer both go through.
+
 Not established: that the metadata store reads the same way inside a scheduler job as on the driver. The
-tests read it on the driver, and what a job sees is a cluster measurement. Not established either: that a
-seed was drawn by any producer. No rule draws at this tree and the provenance module defines no persisted
-form of a seed, so the record carries no seeds; the field is empty because nothing exists to put in it.
+tests read it on the driver, and what a job sees is a cluster measurement.
 """
 
 from __future__ import annotations
@@ -42,11 +46,13 @@ from pathlib import Path
 
 from multidriver_swg.run_configuration.provenance import (
     ImplementationIdentity,
+    PersistedIdentity,
     ProvenanceRecord,
     capture,
     read_identity,
     require_complete,
 )
+from multidriver_swg.run_configuration.seed_propagation import SeedOrigin, SeedOriginError
 from multidriver_swg.side_record import SideRecord
 from multidriver_swg.workflow.graph import GRAPH, IDENTITY_FILE
 from multidriver_swg.workflow.run_start import RUN_START_FILE, RunStart
@@ -60,7 +66,7 @@ METADATA_FORMAT_VERSION = 6
 # silently misread by an older reader.
 PROVENANCE_FILE = "provenance.json"
 
-PROVENANCE_RULE = "end-of-run-provenance:2"
+PROVENANCE_RULE = "end-of-run-provenance:3"
 
 _PROVENANCE_KEYS = (
     "format",
@@ -74,7 +80,7 @@ _PROVENANCE_KEYS = (
     "mixed_systems",
 )
 
-_IDENTITY_KEYS = ("implementation", "code_version")
+_IDENTITY_KEYS = ("implementation", "code_version", "package_versions")
 
 # The engine's metadata directory, relative to its working directory.
 _METADATA_DIRECTORY = Path(".snakemake") / "metadata"
@@ -228,74 +234,86 @@ def invocation_rules(working_directory: Path, producers: Mapping[str, str]) -> t
     return tuple(rule.name for rule in GRAPH if rule.name in started)
 
 
-def rule_identities(working_directory: Path, producers: Mapping[str, str]) -> dict[str, ImplementationIdentity]:
-    """Return the identity each producing rule persisted, in table order: the one reader of the persisted identities.
+def rule_identities(working_directory: Path, producers: Mapping[str, str]) -> dict[str, PersistedIdentity]:
+    """Return what each producing rule persisted, in table order: the one reader of the persisted identities.
 
-    `producers` is what `producing_rules` returns. For each distinct producing rule the identity is read
-    from `{working_directory}/{rule}/implementation_identity.json`, the file the rule wrote beside its
+    `producers` is what `producing_rules` returns. For each distinct producing rule the persisted form is
+    read from `{working_directory}/{rule}/implementation_identity.json`, the file the rule wrote beside its
     outputs. An unreadable file is refused with `ExercisedSetError` naming the rule and the file, because
     the system that produced the rule's outputs is then unnamed; and an identity whose `system` is not the
     row's owning system is refused, because the file says which system produced the rule's output, and a
     rule row and an identity that disagree describe two different runs.
+
+    Each value is the whole `PersistedIdentity` — the compared identity and the seed origin beside it —
+    rather than the identity alone, because the origin is what the record's `seeds` table is built from and
+    a reader that returned only the identity would drop every origin in the run with nothing saying so.
 
     The result is keyed by RULE, not by system: a system may own several rules, and two of them may have
     been built at different commits, so a mapping keyed by system would silently keep one of them.
     """
     systems = {rule.name: rule.system for rule in GRAPH}
     producing = set(producers.values())
-    identities: dict[str, ImplementationIdentity] = {}
+    identities: dict[str, PersistedIdentity] = {}
     for rule_name in (rule.name for rule in GRAPH if rule.name in producing):
         identity_path = working_directory / rule_name / IDENTITY_FILE
         try:
-            identity = read_identity(identity_path)
+            persisted = read_identity(identity_path)
         except OSError as error:
             raise ExercisedSetError(
                 f"rule {rule_name!r}: its identity file {identity_path} cannot be read, so the system that "
                 f"produced its outputs is unnamed: {error}"
             ) from error
-        if identity.system != systems[rule_name]:
+        if persisted.identity.system != systems[rule_name]:
             raise ExercisedSetError(
-                f"rule {rule_name!r}: its identity file {identity_path} names the system {identity.system!r}, but "
-                f"the graph's row for the rule gives {systems[rule_name]!r}"
+                f"rule {rule_name!r}: its identity file {identity_path} names the system "
+                f"{persisted.identity.system!r}, but the graph's row for the rule gives {systems[rule_name]!r}"
             )
-        identities[rule_name] = identity
+        identities[rule_name] = persisted
     return identities
 
 
-def mixed_systems(rule_identities: Mapping[str, ImplementationIdentity]) -> tuple[str, ...]:
+def mixed_systems(rule_identities: Mapping[str, PersistedIdentity]) -> tuple[str, ...]:
     """Return, sorted, every system whose rules' identities are not all equal: the one derivation of the mixed set.
 
-    The identities are grouped by the owning system of each rule's graph row. A system with one rule, or
-    whose rules persisted equal identities, is not mixed. A rule name the graph does not hold is refused,
+    The identities are grouped by the owning system of each rule's graph row, and only the compared
+    identity is grouped: the seed origin a drawing rule persists beside it is deliberately outside the
+    comparison, because two drawing rules of one system differ in their spawn keys by construction and a
+    system that drew would otherwise be refused as mixed for drawing. A system with one rule, or whose
+    rules persisted equal identities, is not mixed. A rule name the graph does not hold is refused,
     because it names no system to group under.
     """
     systems = {rule.name: rule.system for rule in GRAPH}
     grouped: dict[str, set[ImplementationIdentity]] = {}
-    for rule_name, identity in rule_identities.items():
+    for rule_name, persisted in rule_identities.items():
         if rule_name not in systems:
             raise ExercisedSetError(f"{rule_name!r} is not a row of the graph, so its identity names no system")
-        grouped.setdefault(systems[rule_name], set()).add(identity)
+        grouped.setdefault(systems[rule_name], set()).add(persisted.identity)
     return tuple(sorted(system for system, identities in grouped.items() if len(identities) > 1))
 
 
 def _mixed_refusal(
-    working_directory: Path, system: str, rule_identities: Mapping[str, ImplementationIdentity]
+    working_directory: Path, system: str, rule_identities: Mapping[str, PersistedIdentity]
 ) -> ExercisedSetError:
     """Return the refusal naming two rules of `system` with unequal identities, both identity files and the override."""
     rules = [rule.name for rule in GRAPH if rule.system == system and rule.name in rule_identities]
     first = rules[0]
-    second = next(rule for rule in rules if rule_identities[rule] != rule_identities[first])
+    second = next(rule for rule in rules if rule_identities[rule].identity != rule_identities[first].identity)
 
     def describe(rule: str) -> str:
-        identity = rule_identities[rule]
+        identity = rule_identities[rule].identity
+        packages = (
+            ", ".join(f"{distribution} {version}" for distribution, version in identity.package_versions) or "none"
+        )
         return (
             f"rule {rule!r} ({working_directory / rule / IDENTITY_FILE}: implementation {identity.implementation!r}, "
-            f"code version {identity.code_version!r})"
+            f"code version {identity.code_version!r}, package versions {packages})"
         )
 
     return ExercisedSetError(
         f"system {system!r} was built at mixed versions: {describe(first)} and {describe(second)} persisted "
         "unequal identities, so the run's record would name one identity for outputs two builds produced; "
+        "the comparison reads implementation, code version and package versions, so a system whose rules "
+        "differ in package versions ALONE is refused on the same ground as one whose code versions differ; "
         "set allow_mixed_versions = true in the [version_stacking] table of the main configuration to record "
         "every rule's identity and name the mixed systems instead, or rebuild every rule of the system at one "
         "version"
@@ -325,8 +343,11 @@ def build_provenance(
     under its own key, written unaltered by `write_provenance`, so capturing it also as an input would state
     it twice; checking it here refuses a wrong value before any file is written.
 
-    The seeds are empty. No producer draws, and the provenance module persists no seed, so there is no value
-    to read; the record is honest about that by carrying an empty mapping.
+    The seeds are the origins the producers' own identity files carry, keyed by the producing rule: a rule
+    that constructed a generator wrote its origin beside its identity, and a rule that drew nothing wrote
+    `null`, so the mapping names exactly the rules that drew and carries no entry for the others. That is
+    why an empty table is a fact rather than an omission — a run of the stubs draws nothing, and every
+    identity file it writes says so.
     """
     if not isinstance(side_record, SideRecord):
         raise TypeError(
@@ -341,7 +362,8 @@ def build_provenance(
         raise _mixed_refusal(working_directory, mixed[0], persisted)
 
     systems = {rule.name: rule.system for rule in GRAPH}
-    identities = {systems[rule_name]: identity for rule_name, identity in persisted.items()}
+    identities = {systems[rule_name]: entry.identity for rule_name, entry in persisted.items()}
+    seeds = {rule_name: entry.seed_origin for rule_name, entry in persisted.items() if entry.seed_origin is not None}
 
     record = capture(
         inputs={
@@ -350,7 +372,7 @@ def build_provenance(
             "selection": run_start.selection,
             "judgement": run_start.judgement,
         },
-        seeds={},
+        seeds=seeds,
         identities=identities,
     )
     require_complete(record, exercised_systems(producers))
@@ -364,25 +386,40 @@ def write_provenance(
     exercised: Iterable[str],
     invocations: Iterable[str],
     side_record: SideRecord,
-    rule_identities: Mapping[str, ImplementationIdentity] | None = None,
+    rule_identities: Mapping[str, PersistedIdentity] | None = None,
     mixed_systems: Iterable[str] = (),
 ) -> None:
     """Write the provenance file at `path`: the record, the exercised systems, this invocation's rules, the side record and every rule's identity.
 
-    One JSON object whose keys are `format`, `inputs`, `seeds`, `identities` (each system's implementation
-    and code version), `exercised_systems` (sorted), `invocation_rules`, `side_record`, `rule_identities`
-    and `mixed_systems` (sorted). The side record is `side_record.as_mapping()`, unaltered, because the
-    side-record contract requires a provenance record that carries its content to carry exactly that
-    mapping. `rule_identities` is each producing rule's implementation and code version, keyed by rule, or
-    `null` when the caller passed none, which means "not recorded by this caller"; `mixed_systems` lists the
-    systems whose rules' identities differ. The file is written whole and replaces whatever held the path.
+    One JSON object whose keys are `format`, `inputs`, `seeds`, `identities` (each system's
+    implementation, code version and package versions), `exercised_systems` (sorted), `invocation_rules`,
+    `side_record`, `rule_identities` and `mixed_systems` (sorted). The side record is
+    `side_record.as_mapping()`, unaltered, because the side-record contract requires a provenance record
+    that carries its content to carry exactly that mapping. `rule_identities` is each producing rule's
+    identity in the same three fields, keyed by rule, or `null` when the caller passed none, which means
+    "not recorded by this caller"; `mixed_systems` lists the systems whose rules' identities differ. The
+    file is written whole and replaces whatever held the path.
+
+    `seeds` is each drawing rule's origin written as the four-key object `SeedOrigin.to_document` returns,
+    keyed by the producing rule, so a reader of the file replays a rule's stream through the same object
+    the identity file beside the output carries. A rule that drew nothing has no entry, which is why the
+    table may be empty.
+
+    Each identity's `package_versions` is written as one JSON object of distribution to version, the form
+    the persisted identity beside the outputs carries, so a reader of either file reads the same field the
+    same way. A stub's empty tuple is written as `{}`: the producer used no third-party package, which is a
+    fact and not an omission.
     """
     document = {
         "format": PROVENANCE_RULE,
         "inputs": dict(record.inputs),
-        "seeds": dict(record.seeds),
+        "seeds": {rule: origin.to_document() for rule, origin in record.seeds.items()},
         "identities": {
-            system: {"implementation": identity.implementation, "code_version": identity.code_version}
+            system: {
+                "implementation": identity.implementation,
+                "code_version": identity.code_version,
+                "package_versions": dict(sorted(identity.package_versions)),
+            }
             for system, identity in sorted(record.identities.items())
         },
         "exercised_systems": sorted(exercised),
@@ -391,8 +428,12 @@ def write_provenance(
         "rule_identities": None
         if rule_identities is None
         else {
-            rule: {"implementation": identity.implementation, "code_version": identity.code_version}
-            for rule, identity in rule_identities.items()
+            rule: {
+                "implementation": persisted.identity.implementation,
+                "code_version": persisted.identity.code_version,
+                "package_versions": dict(sorted(persisted.identity.package_versions)),
+            }
+            for rule, persisted in rule_identities.items()
         },
         "mixed_systems": sorted(mixed_systems),
     }
@@ -405,9 +446,17 @@ def read_provenance(path: Path) -> dict[str, object]:
     The refusals: a file that is not UTF-8 JSON or not one object; a key the form does not name, or one of
     the nine it does name that is absent; a `format` other than `PROVENANCE_RULE`; and a key whose value is
     not the kind the form gives it (a mapping for `inputs`, `seeds`, `identities` and `side_record` — each
-    identity a mapping of exactly an implementation and a code version — a mapping of such identities or
-    `null` for `rule_identities`, and a list of text for `exercised_systems`, `invocation_rules` and
-    `mixed_systems`). This is the form's only reader, so a consumer never parses the file itself.
+    `seeds` entry a seed-origin object `SeedOrigin.from_document` reads and each identity a mapping of
+    exactly an implementation, a code version and an object of non-empty text versions — a mapping of such
+    identities or `null` for `rule_identities`, and a list of text for `exercised_systems`,
+    `invocation_rules` and `mixed_systems`). This is the form's only reader, so a consumer never parses the
+    file itself. A file of the previous form, `end-of-run-provenance:2`, is refused by the `format` arm,
+    because its identity entries carry no package versions and every run's end-of-run step writes a new one.
+
+    Each `seeds` entry is parsed rather than type-tested here, so the file cannot be read as carrying an
+    origin the one parser would refuse — an integer where an object belongs is the defect that reads as a
+    seed and replays nothing. The parsed origins are DISCARDED: this function returns the document as the
+    file holds it, and a caller that wants an origin reads it through `SeedOrigin.from_document` itself.
     """
     try:
         document = json.loads(path.read_text(encoding="utf-8"))
@@ -431,6 +480,11 @@ def read_provenance(path: Path) -> dict[str, object]:
     for key in ("inputs", "seeds", "identities", "side_record"):
         if not isinstance(document[key], dict):
             raise ExercisedSetError(f"provenance file {path} key {key!r} is {document[key]!r}, not a mapping")
+    for rule, origin in document["seeds"].items():
+        try:
+            SeedOrigin.from_document(origin, f"provenance file {path} key 'seeds' entry {rule!r}")
+        except SeedOriginError as error:
+            raise ExercisedSetError(str(error)) from error
     for key in ("exercised_systems", "invocation_rules", "mixed_systems"):
         value = document[key]
         if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
@@ -446,5 +500,15 @@ def read_provenance(path: Path) -> dict[str, object]:
                 raise ExercisedSetError(
                     f"provenance file {path} key {key!r} entry {name!r} is {identity!r}: each identity is "
                     "a mapping of exactly " + " and ".join(repr(identity_key) for identity_key in _IDENTITY_KEYS)
+                )
+            packages = identity["package_versions"]
+            if not isinstance(packages, dict) or not all(
+                isinstance(version, str) and version for version in packages.values()
+            ):
+                raise ExercisedSetError(
+                    f"provenance file {path} key {key!r} entry {name!r} gives 'package_versions' "
+                    f"{packages!r}: the field is one object of distribution name to installed version, empty "
+                    "for a producer that used no third-party package, and a version that is not non-empty "
+                    "text names no installed package"
                 )
     return document

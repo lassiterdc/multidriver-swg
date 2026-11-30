@@ -54,6 +54,7 @@ def _configuration(mode: str = "batch_job", **slurm: object) -> MainConfiguratio
             bindings="config/paths.toml",
             project="smoke.run",
             mode="local",
+            seed=12345,
             local=LocalConfiguration(cores=3),
         )
     values: dict[str, object] = {
@@ -72,6 +73,7 @@ def _configuration(mode: str = "batch_job", **slurm: object) -> MainConfiguratio
         bindings="config/paths.toml",
         project="smoke.run",
         mode=mode,
+        seed=12345,
         slurm=SlurmConfiguration(**values),  # type: ignore[arg-type]
     )
 

@@ -38,8 +38,10 @@ SHIM = Path(__file__).resolve().parent / "slurm_shim"
 
 MATERIAL = REPO_ROOT / "tests" / "workflow" / "real_cluster"
 
-# A selection document the artifact's own reader admits, holding the fit `compound.rainfall_depth`.
-SELECTION = """rule = "modelled-selection:1"
+# A selection document the artifact's own reader admits, holding the fit `compound.rainfall_depth` and the
+# pooling ruling the resume arm's licence requirement waits on. The ruling is part of the document because
+# a resumed run continues on a DECISION, not on the fit the modelling step had already written.
+SELECTION = """rule = "modelled-selection:2"
 selection = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]
 
 [[dependence]]
@@ -51,13 +53,22 @@ copula_families = ["gaussian"]
 [stamp.inputs]
 source = "test"
 
-[stamp.seeds]
-swg = 1
+[stamp.seeds.swg]
+run_seed = 1
+spawn_key = [458101277, 1142124451]
+wildcards = {}
+bit_generator = "PCG64"
 
 [stamp.identities.swg]
 system = "swg"
 implementation = "vine"
 code_version = "0"
+package_versions = { numpy = "2.4.6" }
+
+[pooling.rainfall_depth]
+decision = "pooled over the events of one instrument record"
+writer = "user"
+justification = "one population, one gauge"
 """
 
 
@@ -124,7 +135,8 @@ def _estate(tmp_path: Path, toolkit: ToolkitCopy, *, mode: str = "local") -> _Es
         f'estate_root = "{root}"\n'
         'bindings = "config/paths_test.toml"\n'
         f'project = "{PROJECT}"\n'
-        f'mode = "{mode}"\n\n{section}',
+        f'mode = "{mode}"\n'
+        f"seed = 12345\n\n{section}",
         encoding="utf-8",
     )
     return _Estate(configuration, run_output)
@@ -302,7 +314,7 @@ def test_the_launchers_argument_list_is_the_commands_apart_from_the_workflow_fil
         configuration_path = tmp_path / f"{mode}.toml"
         configuration_path.write_text(
             f'rule = "main-configuration:1"\nestate_root = "{tmp_path}"\nbindings = "paths.toml"\n'
-            f'project = "{PROJECT}"\nmode = "{mode}"\n\n{section}',
+            f'project = "{PROJECT}"\nmode = "{mode}"\nseed = 12345\n\n{section}',
             encoding="utf-8",
         )
         configuration = MainConfiguration.load(configuration_path)
@@ -552,7 +564,12 @@ def _synthetic_run_directory(root: Path) -> Path:
     ).write(run / RUN_START_FILE)
     record = run / END_OF_RUN_RECORD
     record.mkdir(parents=True)
-    identity = ImplementationIdentity(system="observed-record-assembly", implementation="stub", code_version="abc")
+    identity = ImplementationIdentity(
+        system="observed-record-assembly",
+        implementation="stub",
+        code_version="abc",
+        package_versions=(("numpy", "2.4.6"),),
+    )
     write_provenance(
         record / PROVENANCE_FILE,
         capture(inputs={}, seeds={}, identities={identity.system: identity}),
@@ -610,6 +627,7 @@ def test_the_collector_prints_the_job_map_the_accounting_rows_the_hosts_and_the_
     assert re.search(r"\| missing/never.json \| False \| no record: ", reading)
     assert "exercised systems (1): observed-record-assembly" in reading
     assert "implementations: stub" in reading
+    assert "package versions: numpy 2.4.6" in reading
     assert "rules that ran in the last invocation: observed_record_assembly" in reading
 
 

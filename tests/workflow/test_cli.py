@@ -98,7 +98,8 @@ def _estate(
         f'estate_root = "{root}"\n'
         'bindings = "config/paths_test.toml"\n'
         f'project = "{PROJECT}"\n'
-        f'mode = "{mode}"\n\n{mode_text}',
+        f'mode = "{mode}"\n'
+        "seed = 12345\n\n" + mode_text,
         encoding="utf-8",
     )
 
@@ -545,6 +546,7 @@ def _configuration_for_command():
         bindings="config/paths.toml",
         project="smoke.run",
         mode="local",
+        seed=12345,
         local=LocalConfiguration(cores=2),
     )
 

@@ -83,10 +83,11 @@ def test_the_full_graph_runs_and_every_identity_names_its_own_system(
     assert _artifact_directories(estate) == {rule.name for rule in GRAPH}
     for rule in GRAPH:
         assert (estate.run_output / rule.name / rule.outputs[0]).is_file(), rule.name
-        identity = read_identity(estate.run_output / rule.name / IDENTITY_FILE)
-        assert identity.system == rule.system, rule.name
-        assert identity.implementation == "stub"
-        assert identity.code_version == toolkit_copy.commit
+        persisted = read_identity(estate.run_output / rule.name / IDENTITY_FILE)
+        assert persisted.identity.system == rule.system, rule.name
+        assert persisted.identity.implementation == "stub"
+        assert persisted.identity.code_version == toolkit_copy.commit
+        assert persisted.seed_origin is None, rule.name
 
 
 def test_a_shortened_target_list_runs_those_rules_and_their_ancestors_only(
@@ -134,7 +135,10 @@ def test_a_missing_record_is_refused_before_any_job_runs(toolkit_copy: ToolkitCo
 @pytest.mark.parametrize(
     ("document", "expected"),
     [
-        pytest.param({"format": "run-start:3"}, "format", id="wrong-version"),
+        # A version this toolkit does not write, named one form AHEAD of the current one on purpose: a
+        # literal one form BEHIND becomes the current one at the next form change, and this check would
+        # then hand the gate a conforming record and stop being wrong without saying so.
+        pytest.param({"format": "run-start:4"}, "format", id="wrong-version"),
         pytest.param({"unexpected": 1}, "unexpected", id="unnamed-key"),
         pytest.param({"targets": []}, "targets", id="empty-targets"),
     ],

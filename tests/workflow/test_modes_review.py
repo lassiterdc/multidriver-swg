@@ -62,6 +62,7 @@ def _configuration(mode: str, **slurm):
             bindings="config/paths.toml",
             project="smoke.run",
             mode="local",
+            seed=12345,
             local=LocalConfiguration(cores=1),
         )
     values = {"partition": "standard", "account": "allocation", "time_minutes": 30}
@@ -76,6 +77,7 @@ def _configuration(mode: str, **slurm):
         bindings="config/paths.toml",
         project="smoke.run",
         mode=mode,
+        seed=12345,
         slurm=SlurmConfiguration(**values),  # type: ignore[arg-type]
     )
 
@@ -301,7 +303,7 @@ def _allocation_cli_environment(tmp_path, toolkit_copy, estate):
     estate.configuration.write_text(
         'rule = "main-configuration:1"\n'
         f'estate_root = "{estate.root}"\n'
-        'bindings = "config/paths_test.toml"\nproject = "smoke.run"\n'
+        'bindings = "config/paths_test.toml"\nproject = "smoke.run"\nseed = 12345\n'
         'mode = "1_job_many_srun_tasks"\n\n[slurm]\n'
         'partition = "standard"\naccount = "allocation"\ntime_minutes = 10\ncpus_per_task = 1\n',
         encoding="utf-8",

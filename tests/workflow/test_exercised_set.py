@@ -23,7 +23,7 @@ import pytest
 
 import multidriver_swg.workflow.pre_run as pre_run
 from multidriver_swg.run_configuration.main_configuration import MainConfiguration
-from multidriver_swg.run_configuration.provenance import ImplementationIdentity, persist_identity
+from multidriver_swg.run_configuration.provenance import ImplementationIdentity, PersistedIdentity, persist_identity
 from multidriver_swg.side_record import SideRecord
 from multidriver_swg.workflow.end_of_run import END_OF_RUN_RECORD, write_end_of_run_record
 from multidriver_swg.workflow.exercised_set import (
@@ -107,13 +107,24 @@ def _write_record(working_directory: Path, target: str, **fields: object) -> Pat
 
 
 def _write_identity(
-    working_directory: Path, rule_name: str, *, system: str | None = None, code_version: str = "abc123"
+    working_directory: Path,
+    rule_name: str,
+    *,
+    system: str | None = None,
+    code_version: str = "abc123",
+    package_versions: tuple[tuple[str, str], ...] = (),
 ) -> None:
     directory = working_directory / rule_name
     directory.mkdir(parents=True, exist_ok=True)
     persist_identity(
         directory / IDENTITY_FILE,
-        ImplementationIdentity(system=system or SYSTEM_OF[rule_name], implementation="stub", code_version=code_version),
+        ImplementationIdentity(
+            system=system or SYSTEM_OF[rule_name],
+            implementation="stub",
+            code_version=code_version,
+            package_versions=package_versions,
+        ),
+        seed_origin=None,
     )
 
 
@@ -416,9 +427,21 @@ def test_a_provenance_file_written_with_the_two_keywords_carries_every_rule_iden
     document = read_provenance(path)
 
     assert document["rule_identities"] == {
-        "observed_record_pre_selection": {"implementation": "stub", "code_version": "older"},
-        "observed_record_licence": {"implementation": "stub", "code_version": "abc123"},
-        "observed_record_assembly": {"implementation": "stub", "code_version": "abc123"},
+        "observed_record_pre_selection": {
+            "implementation": "stub",
+            "code_version": "older",
+            "package_versions": {},
+        },
+        "observed_record_licence": {
+            "implementation": "stub",
+            "code_version": "abc123",
+            "package_versions": {},
+        },
+        "observed_record_assembly": {
+            "implementation": "stub",
+            "code_version": "abc123",
+            "package_versions": {},
+        },
     }
     assert document["mixed_systems"] == ["observed-record-assembly", "z-system"]
 
@@ -523,8 +546,13 @@ def test_mixed_systems_groups_by_the_rows_system_and_lists_the_unequal_ones_sort
     Second correct implementation: counting distinct identities per system; the same tuple.
     """
 
-    def identity(system: str, version: str) -> ImplementationIdentity:
-        return ImplementationIdentity(system=system, implementation="stub", code_version=version)
+    def identity(system: str, version: str) -> PersistedIdentity:
+        return PersistedIdentity(
+            identity=ImplementationIdentity(
+                system=system, implementation="stub", code_version=version, package_versions=()
+            ),
+            seed_origin=None,
+        )
 
     persisted = {
         "per_source_event_selection": identity("combined-event-identification", "a"),
@@ -567,6 +595,8 @@ def test_rule_identities_refuses_an_unreadable_file_and_a_file_naming_another_sy
         "format",
         "not_object",
         "identity_shape",
+        "packages_shape",
+        "packages_version_empty",
         "list_kind",
         "rule_identity_shape",
         "rule_identities_kind",
@@ -574,12 +604,13 @@ def test_rule_identities_refuses_an_unreadable_file_and_a_file_naming_another_sy
     ],
 )
 def test_the_reader_refuses_a_document_outside_the_form(tmp_path: Path, breakage: str) -> None:
-    """Property: an extra key, a missing key, another format, a non-object, a malformed identity or a wrong-kind list each refuse naming the file.
+    """Property: an extra key, a missing key, another format, a non-object, a malformed identity, malformed package versions or a wrong-kind list each refuse naming the file.
 
     Class: a valid document broken one way each.
     Why it is required: the reader is the form's one enforcement; a consumer reading past a break would
     trust a record the form does not describe.
-    What kills it: reading the keys it wants and ignoring the rest, or not checking the identity's keys.
+    What kills it: reading the keys it wants and ignoring the rest, not checking the identity's keys, or
+    reading an identity's package versions without testing that they are one object of versions.
     Second correct implementation: a schema validator; the refusal is the check.
     """
     path = tmp_path / PROVENANCE_FILE
@@ -587,7 +618,7 @@ def test_the_reader_refuses_a_document_outside_the_form(tmp_path: Path, breakage
         "format": PROVENANCE_RULE,
         "inputs": {},
         "seeds": {},
-        "identities": {"s": {"implementation": "stub", "code_version": "c"}},
+        "identities": {"s": {"implementation": "stub", "code_version": "c", "package_versions": {}}},
         "exercised_systems": ["s"],
         "invocation_rules": [],
         "side_record": {},
@@ -605,6 +636,12 @@ def test_the_reader_refuses_a_document_outside_the_form(tmp_path: Path, breakage
         document = [1]
     elif breakage == "identity_shape":
         document["identities"] = {"s": {"implementation": "stub"}}
+    elif breakage == "packages_shape":
+        document["identities"] = {"s": {"implementation": "stub", "code_version": "c", "package_versions": ["numpy"]}}
+    elif breakage == "packages_version_empty":
+        document["identities"] = {
+            "s": {"implementation": "stub", "code_version": "c", "package_versions": {"numpy": ""}}
+        }
     elif breakage == "list_kind":
         document["exercised_systems"] = "s"
     elif breakage == "rule_identity_shape":

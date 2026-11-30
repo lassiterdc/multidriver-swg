@@ -30,8 +30,9 @@ also adds its row to the estate's layout table. Creating the file and declaring 
 
 ## The fields
 
-The file is one TOML document. Its top level holds the five fields below plus up to three tables.
-A field or table the form does not name is refused rather than ignored.
+The file is one TOML document. Its top level holds the six required fields below, plus two optional
+values that choose which side of each registered pair a run calls, plus up to four tables. A field or
+table the form does not name is refused rather than ignored.
 
 | Field | Form | Required | Read by |
 |---|---|---|---|
@@ -40,6 +41,9 @@ A field or table the form does not name is refused rather than ignored.
 | `bindings` | the path of this machine's binding document, relative to `estate_root` | always | the binding-document lookup |
 | `project` | `domain.project`, two segments of the path-key charset, and the second segment is not `shared` | always | path-key construction |
 | `mode` | `local`, `batch_job` or `1_job_many_srun_tasks` | always | the command that launches the run |
+| `seed` | a non-negative integer | always | every rule that draws, through the generator the run derives from it |
+| `pre_refactor_method` | `true` or `false` | no | the pre-run step, which converts it into the side every pair runs |
+| `[pre_refactor_pairs] {pair}` | `"pre_refactor"` or `"current"`, for a registered pair | no | the pre-run step, which overrides the run-wide side for that pair |
 | `[judgement] automatic_selection` | a procedure name | only when the run is to choose the models without a human | the step that computes what the run builds |
 | `[local] cores` | a positive integer | when `mode = "local"` | the local launch |
 | `[slurm] partition` | text | when the `[slurm]` table is present | both HPC launches |
@@ -47,6 +51,8 @@ A field or table the form does not name is refused rather than ignored.
 | `[slurm] time_minutes` | a positive integer | when the `[slurm]` table is present | both HPC launches |
 | `[slurm] jobs` | a positive integer | when `mode = "batch_job"` | the batch launch |
 | `[slurm] cpus_per_task` | a positive integer | when `mode = "1_job_many_srun_tasks"` | the single-allocation launch |
+| `[version_stacking] rerun_rules` | a list of rule names | no | the command, which passes them to the engine as rules to rebuild |
+| `[version_stacking] allow_mixed_versions` | `true` or `false` | no | the end-of-run step, which admits or refuses a system whose rules persisted unequal identities |
 
 Two properties of that table are worth stating rather than leaving to be inferred.
 
@@ -63,12 +69,52 @@ it is simply not required.
 A positive integer is at least `1`, and a TOML boolean is not one: `cores = true` is refused, not
 read as `1`. Text fields are refused when empty.
 
+**The seed has no default.** `seed` is the one field of this form a run cannot go without, so it is
+required rather than defaulted: a default would let a run draw from a stream its operator never chose,
+and the record of what it computed would name a seed no file holds.
+
+## The run's seed
+
+Every random value a run produces is fixed by one number, and `seed` states it. A rule does not read
+the field itself: it asks the toolkit for a generator built from `seed`, the rule's own name and the
+job's wildcard values, so two jobs of one wildcarded rule draw different streams and a rule's stream is
+the same on any machine and in any later run that states the same seed.
+
+`seed` is a non-negative integer. Zero is admitted and is a seed in its own right, the one value an
+operator can name without looking one up; a negative number, a boolean and a text value are refused.
+
+## The pre-refactor toggle
+
+Some rules have two forms: the form that replaced a legacy function, and the legacy function itself.
+The toolkit registers each such pair under a stable identifier, and a run may ask for the legacy side
+of some of them, to reproduce an earlier result or to measure the two forms against each other.
+
+- `pre_refactor_method = true` runs the legacy side of every registered pair.
+- Each key of `[pre_refactor_pairs]` names one registered pair and states the side that pair runs.
+  `"pre_refactor"` is the legacy side and `"current"` is its replacement, and the pair's entry
+  overrides the run-wide value.
+- With both absent, every pair runs its current side, so a run that asks for no legacy code calls none.
+
+A side outside those two is refused naming `pre_refactor_pairs.{pair}`. A key naming a pair the toolkit
+does not register is refused once the registry has been filled, at the same field, because an override
+for a pair that does not exist would otherwise leave the run calling the side it meant to switch away
+from while reporting that it had switched it.
+
+The registered pairs are an open set: a computing system adds one as it replaces a legacy function.
+The configuration's keys are checked against what the toolkit registers, never against a list written
+on this page.
+
 ## The version literal
 
 `rule` is compared as an exact literal and is never parsed or migrated. A file declaring another
 value was written against another form, and reading it optimistically is the silent misread the
 header exists to prevent: adding a field to a later form must make an older file loud rather than
 quietly drop the field it does not carry.
+
+The form keeps the literal `main-configuration:1` while `seed`, `pre_refactor_method`,
+`[pre_refactor_pairs]` and `[version_stacking]` join it, because none of them changes what an existing
+key means: a file that predates them is refused for its missing `seed`, which names the field and the
+repair, rather than by a header telling the operator to regenerate a file whose other values are right.
 
 ## The modes
 
@@ -149,6 +195,11 @@ so the only safe report is a halt.
 | `mode` is absent or is not one of the three named modes | A mode selects a launch binding, and no other binding exists. |
 | The table or field the chosen mode reads is absent | The run would otherwise fail later with a value nothing supplied. |
 | A limit is not a positive integer, or a text field is empty | A scheduler cannot honour a boolean, a text value or a number below one as a limit. |
+| `seed` is absent, is negative, or is not an integer | Every draw a run makes derives from this one value, so a run without it draws from a stream nobody chose. |
+| `pre_refactor_method` is present but is not `true` or `false` | The field states a choice, and a value of another kind is no choice. |
+| A `[pre_refactor_pairs]` side is neither `pre_refactor` nor `current` | A pair has exactly two sides, so a third value selects no function. |
+| A `[pre_refactor_pairs]` key names no pair the toolkit registers | The override would switch nothing while the run reported it had switched it. |
+| `[version_stacking] rerun_rules` is not a list of non-empty rule names, or `allow_mixed_versions` is not `true` or `false` | A rule is named by non-empty text, and a flag that is not a boolean names neither choice. |
 | `[judgement] automatic_selection` is present but is not non-empty text | It names a procedure, so an empty name names nothing. |
 
 The revision declaration refuses the same two shape defects — a file that is not TOML, and a key or
@@ -186,6 +237,8 @@ estate_root = "{the absolute path of this machine's estate directory}"
 bindings = "{the binding document's path, relative to estate_root}"
 project = "{domain}.{project}"
 mode = "{local | batch_job | 1_job_many_srun_tasks}"
+seed = {a non-negative integer}
+pre_refactor_method = {true or false, or omit the key}
 
 [judgement]
 automatic_selection = "{the procedure name, or omit this table}"
@@ -199,4 +252,11 @@ account = "{the account the jobs bill to}"
 time_minutes = {a positive integer}
 jobs = {a positive integer, for mode = "batch_job"}
 cpus_per_task = {a positive integer, for mode = "1_job_many_srun_tasks"}
+
+[pre_refactor_pairs]
+"{a registered pair identifier}" = "{pre_refactor | current}"
+
+[version_stacking]
+rerun_rules = ["{a rule name to rebuild}"]
+allow_mixed_versions = {true or false}
 ```

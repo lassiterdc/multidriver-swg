@@ -83,15 +83,22 @@ artifact: the run's `all` target ends with it, the rule that writes it waits on 
 nothing waits on it, so a run that finishes has it and a run that fails does not.
 
 Inside it, `provenance.json` says what produced the run. It names every system whose output the run's closing
-rule waits on, the implementation and code version each of them wrote beside its outputs, the rules that ran
-in this invocation, and which side of each registered pair the run selected. A run that stopped early names
-only the systems of the targets it built. The list of systems is cumulative: an output left from an earlier
-invocation counts its producer, so a re-run that rebuilt one step still names every producer, and only the
-list of rules that ran in this invocation is smaller. The record is refused, and the run fails, when a
-producer left no identity or one that names another system, and when one system's rules left identities
-that differ (see [Rebuilding chosen rules at a new toolkit commit](#rebuilding-chosen-rules-at-a-new-toolkit-commit)).
-It also lists the identity of every producing rule and the systems whose rules differ. It carries no seeds
-yet, because no step draws one.
+rule waits on, the implementation, code version and third-party package versions each of them wrote beside its
+outputs, the rules that ran in this invocation, and which side of each registered pair the run selected. A
+run that stopped early names only the systems of the targets it built. The list of systems is cumulative: an
+output left from an earlier invocation counts its producer, so a re-run that rebuilt one step still names
+every producer, and only the list of rules that ran in this invocation is smaller. The record is refused,
+and the run fails, when a producer left no identity or one that names another system, and when one system's
+rules left identities that differ (see
+[Rebuilding chosen rules at a new toolkit commit](#rebuilding-chosen-rules-at-a-new-toolkit-commit)).
+Two identities differ when their implementation, their code version or their package versions differ, so a
+system whose rules ran under different installed versions of the libraries it declares is refused as mixed
+on the same ground as one whose rules ran at two commits.
+It also lists the identity of every producing rule and the systems whose rules differ. Its `seeds` table
+holds each drawing rule's seed origin — the run seed, the rule's spawn key, the job's wildcard values and
+the bit generator's class name — keyed by the rule, which is what a later run replays that rule's stream
+from. A rule that draws nothing records no origin, and every rule of the shipped graph is a stub, so a run
+of it carries an empty table.
 
 When the run used the legacy side of a registered pair, the record carries the divergence report: a text
 file (`divergence_report.txt`) and an HTML rendering of the same text (`divergence_report.html`). The HTML
@@ -105,15 +112,25 @@ date does not rewrite it.
 ## A run that stops after the licence
 
 The run's rule table holds one checkpoint, the licence rule of the observed-record system. After the licence
-has been written, the run reads it together with the run's selection: when the licence requires a fit — an
-event class and a statistic, written `{event_class}.{statistic}` — that the selection does not hold, the run
-ends after the licence with its report and its end-of-run record and exits 0. The rules that lie downstream
-of the licence do not run, and the method-attribution rule still does, so the report keeps its citation
-section and `provenance.json` names exactly the systems whose rules ran.
+has been written, the run reads it together with the run's selection: when the licence requires a pooling
+ruling for a statistic — it names each requirement as an event class and a statistic, written
+`{event_class}.{statistic}` — and the selection document holds no ruling under that statistic, the run ends
+after the licence with its report and its end-of-run record and exits 0. A run with no selection document at
+all holds no ruling either, so a licence that requires one stops it as well. The rules that lie downstream of
+the licence do not run, and the method-attribution rule still does, so the report keeps its citation section
+and `provenance.json` names exactly the systems whose rules ran.
 
-To continue, add the missing fit to the selection and run the command again on the same output. The second
-run builds the merge rule and every rule after it and does not run the rules before the licence again.
-The shipped graph's licence requires nothing, so a run of the shipped graph never stops.
+The ruling is keyed by the statistic alone and is the pooling decision a person records in the selection
+document's `pooling` table, with the decision's own text and who wrote it. A fit is not a ruling: a fit says
+which model was chosen, while the licence decides whether the samples a later stage needs may be pooled at
+all, so a document holding the fit and no ruling still stops the run. A document may hold rulings alone,
+with no selection beside it, and a run started on one records the judgement as kept and builds the rules
+that read no selection.
+
+To continue, add the missing ruling to the selection document and run the command again on the same output;
+a run that had no document can start from one holding the rulings alone, because a ruling needs no selection
+beside it. The second run builds the merge rule and every rule after it and does not run the rules before
+the licence again. The shipped graph's licence requires nothing, so a run of the shipped graph never stops.
 
 ## Rebuilding chosen rules at a new toolkit commit
 
@@ -135,7 +152,9 @@ rebuilt again by every later run until it is removed.
 
 A system can own several rules, and rebuilding some of them leaves that system with outputs from two
 commits. By default the run is refused at its end, naming two of the system's rules, their identity files
-and `allow_mixed_versions`: one identity cannot name outputs two builds produced. Setting
+and `allow_mixed_versions`: one identity cannot name outputs two builds produced. An identity is the
+implementation, the code version and the installed versions of the third-party distributions the system
+declares, so rules that differ in package versions alone are refused on the same ground. Setting
 `allow_mixed_versions = true` admits the run. `provenance.json` then lists the identity of every producing
 rule beside the systems that are mixed, and its entry for each system is the identity of that system's rule
 that comes last in the rule table. Two commits are compatible only if you say so by setting it: the toolkit

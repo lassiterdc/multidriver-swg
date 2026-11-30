@@ -50,7 +50,7 @@ ALL_TARGETS = tuple(f"{rule.name}/{output}" for rule in GRAPH for output in rule
 
 # A selection document the artifact's own reader admits: two marginals of one event class, one edge's
 # family, and a non-empty stamp. Its content is irrelevant to this step, which reads only its FORM.
-VALID_SELECTION = """rule = "modelled-selection:1"
+VALID_SELECTION = """rule = "modelled-selection:2"
 selection = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]
 
 [[dependence]]
@@ -62,13 +62,17 @@ copula_families = ["gaussian"]
 [stamp.inputs]
 source = "test"
 
-[stamp.seeds]
-swg = 1
+[stamp.seeds.swg]
+run_seed = 1
+spawn_key = [458101277, 1142124451]
+wildcards = {}
+bit_generator = "PCG64"
 
 [stamp.identities.swg]
 system = "swg"
 implementation = "vine"
 code_version = "0"
+package_versions = { numpy = "2.4.6" }
 """
 
 
@@ -116,7 +120,8 @@ def _estate(tmp_path: Path, toolkit: ToolkitCopy, *, bind_selection: bool = True
         f'estate_root = "{root}"\n'
         'bindings = "config/paths_test.toml"\n'
         f'project = "{PROJECT}"\n'
-        'mode = "local"\n\n[local]\ncores = 1\n',
+        'mode = "local"\n'
+        "seed = 12345\n\n[local]\ncores = 1\n",
         encoding="utf-8",
     )
 
@@ -245,11 +250,12 @@ def test_a_present_selection_is_validated_and_the_whole_graph_is_targeted(
     """Property: with a conforming selection file, the step targets the whole graph and records the selection's absolute path and the `present` state.
 
     Class: a conforming selection document at the key's path.
-    Why it is required: a present artifact means the judgement rows can run, and the record must say which
-    artifact the run consumes; a boolean would lose the path a reader needs.
+    Why it is required: an artifact that HOLDS a selection means the judgement rows can run — a document of
+    rulings alone exists at the same path and does not — and the record must say which artifact the run
+    consumes; a boolean would lose the path a reader needs.
     What kills it: recording `None` whenever no branch reads the file, or shortening the list anyway.
-    Second correct implementation: the same facts answered from the path's existence; the same twelve
-    targets and the same record fields.
+    Second correct implementation: the same facts answered from the artifact the reader returned; the same
+    twelve targets and the same record fields.
     """
     estate = _estate(tmp_path, toolkit_copy)
     estate.selection.write_text(VALID_SELECTION, encoding="utf-8")

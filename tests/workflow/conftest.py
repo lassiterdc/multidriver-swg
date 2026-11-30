@@ -109,14 +109,23 @@ def write_record(
     selection: str | None = None,
     configuration: Path | None = None,
     allow_mixed_versions: bool = False,
+    seed: int = 12345,
+    side_selection: dict[str, object] | None = None,
 ) -> Path:
-    """Write a conforming run-start record into the estate's run output and return its path."""
+    """Write a conforming run-start record into the estate's run output and return its path.
+
+    The seed and the side selection default to the estate's own configuration values — the seed the
+    fixture writes and the current side of every pair — so a caller that cares about neither gets the
+    record the preparing step would have written for that configuration.
+    """
     document = {
-        "format": "run-start:2",
+        "format": "run-start:3",
         "main_configuration": str(configuration or estate.configuration),
         "targets": list(targets),
         "selection": selection,
         "judgement": judgement,
+        "seed": seed,
+        "side_selection": side_selection or {"default_side": "current", "per_pair": {}},
         "allow_mixed_versions": allow_mixed_versions,
     }
     path = estate.run_output / RUN_START_FILE
@@ -247,7 +256,8 @@ def estate(tmp_path: Path, toolkit_copy: ToolkitCopy) -> Estate:
         f'estate_root = "{root}"\n'
         'bindings = "config/paths_test.toml"\n'
         f'project = "{PROJECT}"\n'
-        'mode = "local"\n\n[local]\ncores = 1\n',
+        'mode = "local"\n'
+        "seed = 12345\n\n[local]\ncores = 1\n",
         encoding="utf-8",
     )
 

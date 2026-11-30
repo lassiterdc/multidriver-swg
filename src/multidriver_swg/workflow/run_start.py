@@ -8,7 +8,7 @@ reads it back validated, and refuses anything that is not the form, naming the f
 
 The three commitments this module implements, in its own words:
 
-    One file, one versioned object, six fields: the version literal, the configuration path, the target list, the selection path or null, the judgement state, and whether a system built at mixed toolkit commits is admitted.
+    One file, one versioned object, eight fields: the version literal, the configuration path, the target list, the selection path or null, the judgement state, the run's seed, the side selected for each pair, and whether a system built at mixed toolkit commits is admitted.
 
     The record is written by the run's preparation and READ by every engine parse, so a field the record omits is a fact the parse cannot recover.
 
@@ -22,10 +22,18 @@ person on one file: rewrite the flagged field. The graph-start gate catches it a
 own error, so an engine started without a valid record exits non-zero before a job is scheduled.
 
 The judgement state is one of three strings rather than a boolean, because the three states ask for
-different work: `present` means the run has a recorded selection to consume, `kept-absent` means the
-selection does not exist and the judgement stage is kept (so the run builds the smaller graph), and
-`delegated` means the configuration names a procedure that would choose the models without a human. A
-boolean would collapse the last two, and the step that computes the target list branches on all three.
+different work: `present` means the run has a recorded selection to consume, `kept-absent` means the run
+has no selection to consume — its document is absent, or present and holding the pooled-ruling table
+alone, in which case its path is still recorded so a resumed run can continue from it — and the judgement
+stage is kept (so the run builds the smaller graph), and `delegated` means the configuration names a
+procedure that would choose the models without a human. A boolean would collapse the last two, and the
+step that computes the target list branches on all three.
+
+The seed and the side selection are the run's two values that a rule body reads at job time. They are
+copied from the configuration by the preparing step, so the values a run's jobs see are the ones the run
+started with rather than whatever the configuration holds when a later parse reads it. The side selection
+is written as its two parts — the run-wide side and the per-pair overrides — because that is the whole of
+what the selection is, and a reader rebuilds the same selector from them.
 
 Not established: that the paths the record holds exist, that the targets are the outputs of rules in the
 table, or that the configuration it names is the one this machine is configured with. The record is a
@@ -36,10 +44,13 @@ checks the estate.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from pathlib import Path, PurePath
 
-RUN_START_RULE = "run-start:2"
+from multidriver_swg.dispatch import SideSelection
+
+RUN_START_RULE = "run-start:3"
 
 # The file name the engine's working directory holds. It is a constant because TWO parties state it: the
 # step that prepares the run writes it, and every parse reads it, and a spelling that drifted between the
@@ -50,7 +61,21 @@ RUN_START_FILE = "run_start.json"
 # is present, or it is absent and the judgement stage is kept, or the run delegates the choice.
 JUDGEMENT_STATES = ("present", "kept-absent", "delegated")
 
-_FIELDS = ("format", "main_configuration", "targets", "selection", "judgement", "allow_mixed_versions")
+# The side selection's own two parts, in the order its document states them. The tuple is that document's
+# CLOSED key set: a key it does not name is refused, because a setting its writer believes is live while
+# nothing reads it is the defect the closed set exists to make loud.
+SIDE_SELECTION_FIELDS = ("default_side", "per_pair")
+
+_FIELDS = (
+    "format",
+    "main_configuration",
+    "targets",
+    "selection",
+    "judgement",
+    "seed",
+    "side_selection",
+    "allow_mixed_versions",
+)
 
 
 class RunStartError(Exception):
@@ -73,6 +98,15 @@ class RunStart:
     - `selection` — the ABSOLUTE path of the run's recorded model selection, or `None` when the run has
       none. The absence is a state the target list branches on, so it is `None` rather than an empty string.
     - `judgement` — one of `JUDGEMENT_STATES`.
+    - `seed` — the run's one seed, the non-negative integer every drawing rule derives its generator
+      from. Defaulted to zero because a record built in memory by a check that reads no draw names no
+      seed, and zero is a seed in its own right rather than a hole; every record the preparing step
+      WRITES carries the configuration's `seed`, whose own form has no default, and the reader refuses a
+      file that omits the field, so no persisted record can arrive without one.
+    - `side_selection` — the side selected for each pair, as the selector the end-of-run step builds the
+      run's side record from. Defaulted to the selector that runs every pair's current side, which is
+      what a configuration naming no toggle means, and rebuilt from that document's two parts by the
+      reader.
     - `allow_mixed_versions` — whether the end-of-run step admits a system whose rules persisted unequal
       implementation identities, copied from the main configuration's `[version_stacking]` table by the
       pre-run step. Last and defaulted, so a record built without it is one that refuses mixed versions.
@@ -91,10 +125,12 @@ class RunStart:
     targets: tuple[str, ...]
     selection: str | None
     judgement: str
+    seed: int = 0
+    side_selection: SideSelection = field(default_factory=SideSelection)
     allow_mixed_versions: bool = False
 
     def __post_init__(self) -> None:
-        """Refuse a path that is not absolute as the field requires, a target that is not relative, and a judgement state outside the three."""
+        """Refuse a path that is not absolute as the field requires, a target that is not relative, a judgement state outside the three, a seed that is not a non-negative integer, and a side selection that is not the selector type."""
         _require_absolute_text("main_configuration", self.main_configuration)
 
         if not isinstance(self.targets, tuple) or not self.targets:
@@ -125,6 +161,19 @@ class RunStart:
                 "on which of the three the run is in"
             )
 
+        if isinstance(self.seed, bool) or not isinstance(self.seed, int) or self.seed < 0:
+            raise RunStartError(
+                f"field 'seed' is {self.seed!r}: it is the run's one seed, a non-negative integer, because "
+                "every drawing rule derives its generator from it and a stream built from anything else "
+                "cannot be replayed"
+            )
+
+        if not isinstance(self.side_selection, SideSelection):
+            raise RunStartError(
+                f"field 'side_selection' is {self.side_selection!r}: it is the selector naming the side each "
+                "pair runs, built from the run's run-wide side and its per-pair overrides"
+            )
+
         if not isinstance(self.allow_mixed_versions, bool):
             raise RunStartError(
                 f"field 'allow_mixed_versions' is {self.allow_mixed_versions!r}: it is true or false, because "
@@ -139,6 +188,11 @@ class RunStart:
             "targets": list(self.targets),
             "selection": self.selection,
             "judgement": self.judgement,
+            "seed": self.seed,
+            "side_selection": {
+                "default_side": self.side_selection.default_side,
+                "per_pair": dict(self.side_selection.per_pair),
+            },
             "allow_mixed_versions": self.allow_mixed_versions,
         }
 
@@ -167,8 +221,9 @@ def read_run_start(path: str | Path) -> RunStart:
       makes a misspelled field loud instead of silently absent;
     - `format` is not the literal `RUN_START_RULE`;
     - `main_configuration` or `selection` is present but not absolute text, `targets` is not a non-empty
-      array of relative paths, `judgement` is outside its three states, or `allow_mixed_versions` is not a
-      boolean.
+      array of relative paths, `judgement` is outside its three states, `seed` is not a non-negative
+      integer, `side_selection` is not a table of its two parts or names a side the toolkit does not hold,
+      or `allow_mixed_versions` is not a boolean.
 
     A file that does not exist raises the operating system's error rather than this refusal, so a gate can
     distinguish "the preparer never wrote one" from "it wrote one this form refuses" without parsing a
@@ -234,12 +289,55 @@ def read_run_start(path: str | Path) -> RunStart:
             targets=tuple(raw_targets),
             selection=document["selection"],
             judgement=document["judgement"],
+            seed=document["seed"],
+            side_selection=_read_side_selection(document["side_selection"], target),
             allow_mixed_versions=document["allow_mixed_versions"],
         )
     except RunStartError as error:
         raise RunStartError(f"run-start record {target}: {error}") from error
 
     return record
+
+
+def _read_side_selection(value: object, target: Path) -> SideSelection:
+    """Return `value` as the selector it names, refusing anything outside that document's form.
+
+    The document is the selector's two parts and nothing else: the run-wide side and the per-pair
+    overrides. Both keys are required and no other key is named, because the selector's absent state is
+    the pair `(current, {})` and a partially written table would leave a reader guessing which half the
+    writer meant.
+    """
+    if not isinstance(value, Mapping):
+        raise RunStartError(
+            f"run-start record {target} field 'side_selection' is {value!r}: it is a table carrying "
+            f"{', '.join(repr(name) for name in SIDE_SELECTION_FIELDS)}, one entry per part of the selector"
+        )
+    for key in value:
+        if key not in SIDE_SELECTION_FIELDS:
+            raise RunStartError(
+                f"run-start record {target} field 'side_selection' carries the key {key!r}: the table is "
+                f"exactly {', '.join(repr(name) for name in SIDE_SELECTION_FIELDS)}"
+            )
+    for key in SIDE_SELECTION_FIELDS:
+        if key not in value:
+            raise RunStartError(
+                f"run-start record {target} field 'side_selection' omits {key!r}: the table is exactly "
+                f"{', '.join(repr(name) for name in SIDE_SELECTION_FIELDS)}, and a reader cannot recover "
+                "the half the preparer never stated"
+            )
+
+    overrides = value["per_pair"]
+    if not isinstance(overrides, Mapping):
+        raise RunStartError(
+            f"run-start record {target} field 'side_selection.per_pair' is {overrides!r}: it is a table "
+            "mapping a pair's identifier to the side this run calls for it"
+        )
+    try:
+        return SideSelection(default_side=value["default_side"], per_pair=dict(overrides))
+    except (TypeError, ValueError) as error:
+        raise RunStartError(
+            f"run-start record {target} field 'side_selection' is not a selection this toolkit reads: {error}"
+        ) from error
 
 
 def _require_absolute_text(field_name: str, value: object) -> None:
