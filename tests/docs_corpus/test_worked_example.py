@@ -146,7 +146,7 @@ def test_the_prepared_example_runs_to_its_end_of_run_record(toolkit, tmp_path):
     record = destination / RUN_OUTPUT / RECORD
     assert (record / "provenance.json").is_file()
     assert json.loads((destination / RUN_OUTPUT / "run_start.json").read_text(encoding="utf-8"))["format"] == (
-        "run-start:3"
+        "run-start:4"
     )
 
 

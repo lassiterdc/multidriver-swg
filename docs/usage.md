@@ -133,7 +133,7 @@ refused; distinct identifiers with colliding digests are admitted.
 A rule that draws nothing records no origin, and every rule of the shipped graph is a stub, so a run
 of it carries an empty table. Identity form `implementation-identity:3` and provenance form
 `end-of-run-provenance:4` require the five-key origin; old identity files must be rebuilt through
-`version_stacking.rerun_rules`, and old provenance through the end-of-run step. Only a
+a version-stacking rerun, and old provenance through the end-of-run step. Only a
 `modelled-selection:2` stamp reads the older four-key origin.
 
 When the run used the legacy side of a registered pair, the record carries the divergence report: a text
