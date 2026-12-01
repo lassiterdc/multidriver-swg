@@ -51,8 +51,11 @@ ALL_TARGETS = tuple(f"{rule.name}/{output}" for rule in GRAPH for output in rule
 
 # A selection document the artifact's own reader admits: two marginals of one event class, one edge's
 # family, and a non-empty stamp. Its content is irrelevant to this step, which reads only its FORM.
-VALID_SELECTION = """rule = "modelled-selection:2"
+VALID_SELECTION = """rule = "modelled-selection:3"
 selection = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]
+
+[copula_input]
+copula_input_values = "rank"
 
 [[dependence]]
 event_class = "compound"
@@ -68,6 +71,7 @@ run_seed = 1
 spawn_key = [458101277, 1142124451]
 wildcards = {}
 bit_generator = "PCG64"
+extensions = []
 
 [stamp.identities.swg]
 system = "swg"
@@ -122,7 +126,11 @@ def _estate(tmp_path: Path, toolkit: ToolkitCopy, *, bind_selection: bool = True
         'bindings = "config/paths_test.toml"\n'
         f'project = "{PROJECT}"\n'
         'mode = "local"\n'
-        "seed = 12345\n\n[local]\ncores = 1\n",
+        "seed = 12345\n\n[local]\ncores = 1\n"
+        "\n[marginal_distribution_fitting]\n"
+        'fit_metric_set = "legacy-scales"\n'
+        'gof_pvalue_calibration = "legacy-screen"\n'
+        "pvalue_thresholds = [0.05, 0.1]\n",
         encoding="utf-8",
     )
 

@@ -85,7 +85,8 @@ def _document(**overrides: Any) -> dict[str, Any]:
     it; the artifact-level tests build their stamp through `_stamp`.
     """
     document: dict[str, Any] = {
-        "rule": "modelled-selection:2",
+        "rule": "modelled-selection:3",
+        "copula_input": {"copula_input_values": "rank"},
         "pooling": {},
         "selection": ["compound.rainfall_depth.gamma.identity"],
         "dependence": [],
@@ -381,7 +382,7 @@ def test_the_module_docstring_states_the_two_rulings():
 
 
 def test_the_document_rule_is_a_fixed_literal_compared_exactly():
-    """Property: `SELECTION_RULE` is the literal `"modelled-selection:2"`; `_require_rule` returns it for a document that declares it, and raises `UnsupportedSelectionVersionError` for a document whose `rule` is absent, names another version, or is not text.
+    """Property: the current literal is modelled-selection:3; the reader admits it and the bounded :2 form, refusing unknown headers.
 
     Class: NEW CAPABILITY. The plausible wrong implementation is a tolerant read that accepts any
     `modelled-selection:N` and warns on an unexpected one, or one that treats an ABSENT header as "the
@@ -396,23 +397,20 @@ def test_the_document_rule_is_a_fixed_literal_compared_exactly():
     for the admitted case, both consequences of the literal comparison rather than wording this test
     introduces.
     Killed by: the prefix mutation `rule.startswith(SELECTION_RULE)` on a string-typed `rule`, which
-    admits the `modelled-selection:20` member — measured, that member parses to `modelled-selection:2`
-    under the prefix comparison and raises under the shipped one, and without it the prefix mutation is
-    GREEN on every other member; accepting an absent `rule`; or bumping the literal without changing the
-    admitted call.
+    admits a later literal whose prefix is the current one, while exact comparison refuses it.
     Second correct implementation: `rule != SELECTION_RULE`, or a type check followed by `str(rule) !=
     SELECTION_RULE` — the test asserts the raised class and the returned literal, never the expression.
     """
 
-    assert SELECTION_RULE == "modelled-selection:2", SELECTION_RULE
-    assert selection_artifact._require_rule({"rule": SELECTION_RULE}) == "modelled-selection:2"
+    assert SELECTION_RULE == "modelled-selection:3", SELECTION_RULE
+    assert selection_artifact._require_rule({"rule": SELECTION_RULE}) == SELECTION_RULE
 
     for rule in (
         None,
         "modelled-selection:0",
         "modelled-selection:1",
-        "modelled-selection:3",
-        "modelled-selection:20",
+        "modelled-selection:4",
+        "modelled-selection:30",
         "modelled-selection",
         1,
     ):
@@ -438,7 +436,7 @@ def test_the_previous_form_is_refused_with_the_selection_session_named_as_the_re
     Second correct implementation: naming the session in a message built from any constant holding its
     name; the test asserts the raised class and the presence of the session's name.
     """
-    document = _FULL_TOML.replace("modelled-selection:2", "modelled-selection:1")
+    document = _FULL_TOML.replace("modelled-selection:3", "modelled-selection:1")
 
     assert "modelled-selection:1" in document
 
@@ -657,12 +655,15 @@ _LEVEL_MARGINAL = "compound.water_level.gaussian.identity"
 _SEED = SeedOrigin(run_seed=24, spawn_key=(458101277, 1142124451), wildcards=(), bit_generator="PCG64")
 # One conforming document as TOML, so the loader is exercised on bytes rather than on a mapping.
 _FULL_TOML = """
-rule = "modelled-selection:2"
+rule = "modelled-selection:3"
 
 selection = [
   "compound.rainfall_depth.gamma.identity",
   "compound.rainfall_intensity.gev.log+identity",
 ]
+
+[copula_input]
+copula_input_values = "rank"
 
 [stamp.inputs]
 mrms = "mrms-2020"
@@ -672,6 +673,7 @@ run_seed = 24
 spawn_key = [458101277, 1142124451]
 wildcards = {}
 bit_generator = "PCG64"
+extensions = []
 
 [stamp.identities.swg]
 system = "swg"
@@ -725,6 +727,7 @@ def _full_document(**overrides: Any) -> dict[str, Any]:
     document: dict[str, Any] = {
         "rule": SELECTION_RULE,
         "selection": [_DEPTH_MARGINAL, _INTENSITY_MARGINAL],
+        "copula_input": {"copula_input_values": "rank"},
         "dependence": [_entry()],
         "stamp": _stamp(),
     }
@@ -788,7 +791,7 @@ def test_a_conforming_document_loads_and_carries_the_rule_it_declared(tmp_path):
 
     artifact = SelectionArtifact(_full_document())
     assert isinstance(artifact, SelectionArtifact)
-    assert artifact.rule == "modelled-selection:2"
+    assert artifact.rule == "modelled-selection:3"
 
     path = tmp_path / "selection.toml"
     path.write_text(_FULL_TOML, encoding="utf-8")
@@ -970,7 +973,7 @@ def test_the_artifact_carries_the_stamp_as_a_captured_record():
 
 
 def test_the_artifact_carries_its_values_and_keeps_no_copy_of_the_document():
-    """Property: `SelectionArtifact`'s fields are exactly `rule`, `fits`, `dependence`, `stamp`, `pooling` and `holds_selection`, and a document mutated AFTER construction does not change what the artifact carries.
+    """Property: the artifact carries its declared values, including copula and frequency choices, and retains no document.
 
     Class: NEW CAPABILITY. The plausible wrong implementation keeps the document as a field, so a
     caller that edits the mapping afterwards reads a value its own validated `rule` disagrees with —
@@ -993,6 +996,9 @@ def test_the_artifact_carries_its_values_and_keeps_no_copy_of_the_document():
         "stamp",
         "pooling",
         "holds_selection",
+        "copula_input",
+        "frequency",
+        "holds_frequency",
     ]
 
     document = _full_document()
@@ -1336,7 +1342,7 @@ def test_the_loader_refuses_invalid_toml_and_keeps_the_refusal_class(tmp_path):
         load_selection(garbage)
 
     versioned = tmp_path / "versioned.toml"
-    versioned.write_text(_FULL_TOML.replace("modelled-selection:2", "modelled-selection:0"), encoding="utf-8")
+    versioned.write_text(_FULL_TOML.replace("modelled-selection:3", "modelled-selection:0"), encoding="utf-8")
     with pytest.raises(UnsupportedSelectionVersionError) as refused:
         load_selection(versioned)
     assert str(versioned) in str(refused.value), str(refused.value)
@@ -1350,14 +1356,18 @@ def test_the_loader_refuses_invalid_toml_and_keeps_the_refusal_class(tmp_path):
     assert str(stamped) in str(unstamped.value), str(unstamped.value)
 
 
-_NON_TEXT_MARGINAL_TOML = """rule = "modelled-selection:2"
+_NON_TEXT_MARGINAL_TOML = """rule = "modelled-selection:3"
 selection = ["compound.rainfall_depth.gamma.identity", "compound.rainfall_intensity.gev.log"]
+
+[copula_input]
+copula_input_values = "rank"
 
 [stamp.seeds.fit_marginals]
 run_seed = 24
 spawn_key = [458101277, 1142124451]
 wildcards = {}
 bit_generator = "PCG64"
+extensions = []
 
 [stamp.identities.toolkit]
 system = "toolkit"
@@ -1438,8 +1448,10 @@ def test_a_non_text_dependence_marginal_refuses_inside_the_modules_hierarchy(tmp
 # from it. Both tuples are the ENUMERATION the membership arms range over, so a name added to either
 # side of the promise is visibly a change to this list as well.
 _SELECTION_EXPORTS = (
+    "CopulaInput",
     "DependenceSelection",
     "FitIdentifier",
+    "FrequencySelection",
     "PoolingRuling",
     "SelectionArtifact",
     "SelectionArtifactError",
@@ -1528,13 +1540,16 @@ def test_the_package_reexports_the_whole_selection_artifact_surface():
 # A second conforming document at d = 3, whose dependence entry carries the three edge positions that
 # arity requires. Written as its own literal rather than derived, so the fixture is what a hand-authored
 # document looks like and not what this test computed.
-_THREE_MARGINAL_TOML = """rule = "modelled-selection:2"
+_THREE_MARGINAL_TOML = """rule = "modelled-selection:3"
 
 selection = [
   "compound.rainfall_depth.gamma.identity",
   "compound.rainfall_intensity.gev.log+identity",
   "compound.water_level.gaussian.identity",
 ]
+
+[copula_input]
+copula_input_values = "rank"
 
 [stamp.inputs]
 mrms = "mrms-2020"
@@ -1544,6 +1559,7 @@ run_seed = 24
 spawn_key = [458101277, 1142124451]
 wildcards = {}
 bit_generator = "PCG64"
+extensions = []
 
 [stamp.identities.swg]
 system = "swg"
@@ -1564,12 +1580,15 @@ copula_families = ["gaussian", "gaussian", "gaussian"]
 
 # A conforming document whose first marginal carries a metric ENCODED inside a legal segment. It must
 # LOAD, and that is deliberate: it pins the unclosable hole rather than asserting it in prose.
-_ENCODED_METRIC_TOML = """rule = "modelled-selection:2"
+_ENCODED_METRIC_TOML = """rule = "modelled-selection:3"
 
 selection = [
   "compound.rainfall_depth.gamma.identity+ks0_03",
   "compound.rainfall_intensity.gev.log+identity",
 ]
+
+[copula_input]
+copula_input_values = "rank"
 
 [stamp.inputs]
 mrms = "mrms-2020"
@@ -1579,6 +1598,7 @@ run_seed = 24
 spawn_key = [458101277, 1142124451]
 wildcards = {}
 bit_generator = "PCG64"
+extensions = []
 
 [stamp.identities.swg]
 system = "swg"
@@ -1708,7 +1728,7 @@ def test_the_conforming_fixture_round_trips_every_selection_it_declares(tmp_path
         _DEPTH_MARGINAL,
         _INTENSITY_MARGINAL,
     ]
-    assert artifact.rule == "modelled-selection:2"
+    assert artifact.rule == "modelled-selection:3"
 
     assert artifact.stamp.inputs == {"mrms": "mrms-2020"}
     assert artifact.stamp.seeds == {"fit_marginals": _SEED}

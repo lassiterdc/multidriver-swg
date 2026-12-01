@@ -66,7 +66,8 @@ METADATA_FORMAT_VERSION = 6
 # silently misread by an older reader.
 PROVENANCE_FILE = "provenance.json"
 
-PROVENANCE_RULE = "end-of-run-provenance:3"
+# Seed origins now include object-stream extensions.
+PROVENANCE_RULE = "end-of-run-provenance:4"
 
 _PROVENANCE_KEYS = (
     "format",
@@ -343,6 +344,10 @@ def build_provenance(
     under its own key, written unaltered by `write_provenance`, so capturing it also as an input would state
     it twice; checking it here refuses a wrong value before any file is written.
 
+    The record's `inputs` carry the record's own `compute_system_tables` document, read from the record
+    rather than from the configuration file it names: the configuration may have been edited since the step
+    that prepared the run, and the file must name the run-level values the run was actually prepared with.
+
     The seeds are the origins the producers' own identity files carry, keyed by the producing rule: a rule
     that constructed a generator wrote its origin beside its identity, and a rule that drew nothing wrote
     `null`, so the mapping names exactly the rules that drew and carries no entry for the others. That is
@@ -371,6 +376,7 @@ def build_provenance(
             "targets": target_list,
             "selection": run_start.selection,
             "judgement": run_start.judgement,
+            "compute_system_tables": run_start.compute_system_tables.to_document(),
         },
         seeds=seeds,
         identities=identities,
@@ -400,7 +406,7 @@ def write_provenance(
     "not recorded by this caller"; `mixed_systems` lists the systems whose rules' identities differ. The
     file is written whole and replaces whatever held the path.
 
-    `seeds` is each drawing rule's origin written as the four-key object `SeedOrigin.to_document` returns,
+    `seeds` is each drawing rule's origin written as the five-key object `SeedOrigin.to_document` returns,
     keyed by the producing rule, so a reader of the file replays a rule's stream through the same object
     the identity file beside the output carries. A rule that drew nothing has no entry, which is why the
     table may be empty.
@@ -450,8 +456,8 @@ def read_provenance(path: Path) -> dict[str, object]:
     exactly an implementation, a code version and an object of non-empty text versions — a mapping of such
     identities or `null` for `rule_identities`, and a list of text for `exercised_systems`,
     `invocation_rules` and `mixed_systems`). This is the form's only reader, so a consumer never parses the
-    file itself. A file of the previous form, `end-of-run-provenance:2`, is refused by the `format` arm,
-    because its identity entries carry no package versions and every run's end-of-run step writes a new one.
+    file itself. The previous `end-of-run-provenance:3` is refused with the end-of-run step named
+    as the repair: that step writes the current five-key origins.
 
     Each `seeds` entry is parsed rather than type-tested here, so the file cannot be read as carrying an
     origin the one parser would refuse — an integer where an object belongs is the defect that reads as a
@@ -473,6 +479,11 @@ def read_provenance(path: Path) -> dict[str, object]:
     for key in _PROVENANCE_KEYS:
         if key not in document:
             raise ExercisedSetError(f"provenance file {path} omits the key {key!r}")
+    if document["format"] == "end-of-run-provenance:3":
+        raise ExercisedSetError(
+            f"provenance file {path} declares 'end-of-run-provenance:3': rerun the end-of-run step "
+            "to write a new provenance file carrying five-key seed origins"
+        )
     if document["format"] != PROVENANCE_RULE:
         raise ExercisedSetError(
             f"provenance file {path} key 'format' is {document['format']!r}: the form declares {PROVENANCE_RULE!r}"
@@ -482,7 +493,7 @@ def read_provenance(path: Path) -> dict[str, object]:
             raise ExercisedSetError(f"provenance file {path} key {key!r} is {document[key]!r}, not a mapping")
     for rule, origin in document["seeds"].items():
         try:
-            SeedOrigin.from_document(origin, f"provenance file {path} key 'seeds' entry {rule!r}")
+            SeedOrigin.from_document(origin, f"provenance file {path} key 'seeds' entry {rule!r}", four_key_form=False)
         except SeedOriginError as error:
             raise ExercisedSetError(str(error)) from error
     for key in ("exercised_systems", "invocation_rules", "mixed_systems"):

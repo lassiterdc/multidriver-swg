@@ -23,6 +23,7 @@ from multidriver_swg.run_configuration.main_configuration import (
     LocalConfiguration,
     MainConfiguration,
     MainConfigurationError,
+    MarginalDistributionFittingConfiguration,
     populate_pair_registry,
     require_registered_pairs,
 )
@@ -34,7 +35,13 @@ _HEAD = (
     'project = "somewhere.river"\n'
     'mode = "local"\n'
 )
-_LOCAL = "\n[local]\ncores = 4\n"
+_LOCAL = (
+    "\n[local]\ncores = 4\n"
+    "\n[marginal_distribution_fitting]\n"
+    'fit_metric_set = "legacy-scales"\n'
+    'gof_pvalue_calibration = "legacy-screen"\n'
+    "pvalue_thresholds = [0.05, 0.1]\n"
+)
 
 
 def _file(tmp_path: Path, body: str) -> Path:
@@ -53,6 +60,11 @@ def _direct(**values: object) -> MainConfiguration:
         "project": "somewhere.river",
         "mode": "local",
         "seed": 1,
+        "marginal_distribution_fitting": MarginalDistributionFittingConfiguration(
+            fit_metric_set="legacy-scales",
+            gof_pvalue_calibration="legacy-screen",
+            pvalue_thresholds=(0.05, 0.1),
+        ),
         "local": LocalConfiguration(cores=1),
     }
     fields.update(values)

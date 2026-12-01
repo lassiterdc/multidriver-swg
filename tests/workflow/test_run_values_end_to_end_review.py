@@ -19,6 +19,7 @@ from multidriver_swg.workflow.end_of_run import DIVERGENCE_TEXT, END_OF_RUN_RECO
 from multidriver_swg.workflow.run_start import RUN_START_FILE, RunStart, read_run_start
 from tests.workflow.conftest import PROJECT, Estate, ToolkitCopy
 from tests.workflow.test_run_values_end_to_end import (
+    _COMPUTE_SYSTEM_TABLES,
     DRAWING_RULE,
     SWITCHED,
     _append_configuration,
@@ -91,6 +92,7 @@ def test_a_hand_written_override_for_an_unregistered_pair_is_refused_where_the_s
         targets=("observed_record_assembly/observed_record.json",),
         selection=None,
         judgement="kept-absent",
+        compute_system_tables=_COMPUTE_SYSTEM_TABLES,
         seed=1,
         side_selection=SideSelection(per_pair={"nope.pair": pairs.PRE_REFACTOR}),
     )
@@ -128,7 +130,9 @@ def test_the_records_values_govern_a_run_whose_configuration_is_edited_after_pre
         'bindings = "config/paths_test.toml"\n'
         f'project = "{PROJECT}"\n'
         'mode = "local"\n'
-        "seed = 1\n\n[local]\ncores = 1\n",
+        "seed = 1\n\n[local]\ncores = 1\n"
+        '\n[marginal_distribution_fitting]\nfit_metric_set = "legacy-scales"\n'
+        'gof_pvalue_calibration = "legacy-screen"\npvalue_thresholds = [0.05, 0.1]\n',
         encoding="utf-8",
     )
 

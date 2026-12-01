@@ -115,7 +115,11 @@ def test_the_engine_is_invoked_with_the_shape_fixed_options_and_no_target() -> N
     Second correct implementation: any argv with the same options in another order the engine accepts; the
     containment checks are order-independent apart from the trailing report pair.
     """
-    from multidriver_swg.run_configuration.main_configuration import LocalConfiguration, MainConfiguration
+    from multidriver_swg.run_configuration.main_configuration import (
+        LocalConfiguration,
+        MainConfiguration,
+        MarginalDistributionFittingConfiguration,
+    )
 
     configuration = MainConfiguration(
         rule="main-configuration:1",
@@ -124,6 +128,11 @@ def test_the_engine_is_invoked_with_the_shape_fixed_options_and_no_target() -> N
         project="smoke.run",
         mode="local",
         seed=12345,
+        marginal_distribution_fitting=MarginalDistributionFittingConfiguration(
+            fit_metric_set="legacy-scales",
+            gof_pvalue_calibration="legacy-screen",
+            pvalue_thresholds=(0.05, 0.1),
+        ),
         local=LocalConfiguration(cores=2),
     )
     command = cli.engine_command(configuration, run_output=Path("/runs/one"))

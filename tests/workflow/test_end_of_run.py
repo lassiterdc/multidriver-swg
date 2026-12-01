@@ -25,7 +25,11 @@ import pytest
 import multidriver_swg.workflow.pre_run as pre_run
 from multidriver_swg import pairs
 from multidriver_swg.dispatch import SideSelection
-from multidriver_swg.run_configuration.main_configuration import MainConfiguration
+from multidriver_swg.run_configuration.main_configuration import (
+    ComputeSystemTables,
+    MainConfiguration,
+    MarginalDistributionFittingConfiguration,
+)
 from multidriver_swg.side_record import SideRecord
 from multidriver_swg.workflow.end_of_run import (
     DIVERGENCE_HTML,
@@ -46,6 +50,16 @@ PROJECT = "smoke.run"
 # The text a report is rendered from, carrying the three characters the renderer must escape and a `pre`
 # block's own delimiters, so a renderer that embeds the text unescaped breaks the page rather than passing.
 SPECIMEN_TEXT = 'Pairs covered: 1\nPair a diverges: <depth> & <surge> (reason: "why")\n</pre><b>not markup</b>\n'
+
+# The compute-system tables the record built in memory carries: these checks build the side record, so the
+# tables' values are irrelevant, and the record cannot be constructed without them.
+_COMPUTE_SYSTEM_TABLES = ComputeSystemTables(
+    marginal_distribution_fitting=MarginalDistributionFittingConfiguration(
+        fit_metric_set="legacy-scales",
+        gof_pvalue_calibration="legacy-screen",
+        pvalue_thresholds=(0.05, 0.1),
+    )
+)
 
 
 @dataclass(frozen=True)
@@ -102,7 +116,11 @@ def _estate(tmp_path: Path, toolkit: ToolkitCopy) -> _Estate:
         'bindings = "config/paths_test.toml"\n'
         f'project = "{PROJECT}"\n'
         'mode = "local"\n'
-        "seed = 12345\n\n[local]\ncores = 1\n",
+        "seed = 12345\n\n[local]\ncores = 1\n"
+        "\n[marginal_distribution_fitting]\n"
+        'fit_metric_set = "legacy-scales"\n'
+        'gof_pvalue_calibration = "legacy-screen"\n'
+        "pvalue_thresholds = [0.05, 0.1]\n",
         encoding="utf-8",
     )
 
@@ -227,6 +245,7 @@ def test_the_side_record_lists_every_registered_pair_from_the_records_own_select
         targets=("observed_record_assembly/observed_record.json",),
         selection=None,
         judgement="kept-absent",
+        compute_system_tables=_COMPUTE_SYSTEM_TABLES,
         seed=12345,
         side_selection=SideSelection(per_pair={"observed-record-assembly.joint-calendar": pairs.PRE_REFACTOR}),
     )

@@ -76,6 +76,33 @@ so an item is always one of that rule's own declared outputs.
 The report itself is the engine's, built after a successful run from the outputs the rules flag; the command
 does not build it and a failed run produces none.
 
+## The selection document
+
+`load_selection` reads `modelled-selection:3`. A document holding a marginal `selection` also
+requires `[copula_input]`, with `copula_input_values = "fitted-marginal"` or `"rank"` and no
+default route. Its optional positive `m_out_bound_per_n` defaults to `0.5`; `m_out_bound(n)`
+returns that value divided by a positive integer sample size.
+
+Frequency choices are independent of marginal selection, keyed by statistic and duration:
+
+```toml
+[frequency.rainfall_depth.24h]
+family = "genextreme"
+method = "annual-maxima"  # optional; alternatively "peaks-over-threshold"
+```
+
+Each statistic, duration and family is one segment of letters, digits, `_` or `-`, not a quoted
+flat dotted key. `frequency_selection(statistic, duration)` returns a frozen choice or `None`;
+`holds_frequency` reports whether any choice exists. The stamp must name an identity whenever
+the document holds marginal fits or frequency choices, and `:3` stamp origins require `extensions`.
+A frequency-only document still holds no marginal selection: preparation records its path and
+`kept-absent`, with the shortened targets including event-frequency assessment.
+
+`modelled-selection:2` is read only without a marginal `selection`, with its original five top-level
+keys and four-key seed origins. A `:2` marginal selection is refused naming the missing
+`copula_input.copula_input_values`; rewrite it through the selection session in the current form.
+`:1` remains refused naming that session.
+
 ## The end-of-run record
 
 Every completed run ends with one directory in its run output, `end_of_run/record`. It is the run's closing
@@ -84,8 +111,11 @@ nothing waits on it, so a run that finishes has it and a run that fails does not
 
 Inside it, `provenance.json` says what produced the run. It names every system whose output the run's closing
 rule waits on, the implementation, code version and third-party package versions each of them wrote beside its
-outputs, the rules that ran in this invocation, and which side of each registered pair the run selected. A
-run that stopped early names only the systems of the targets it built. The list of systems is cumulative: an
+outputs, the rules that ran in this invocation, and which side of each registered pair the run selected. It
+also names the compute-system tables the run was prepared with, in its `inputs` entry, copied whole from the
+run-start record: a table's values are what the run's jobs read, so the file states the values the run started
+with even when the configuration file has been edited since the run was prepared.
+A run that stopped early names only the systems of the targets it built. The list of systems is cumulative: an
 output left from an earlier invocation counts its producer, so a re-run that rebuilt one step still names
 every producer, and only the list of rules that ran in this invocation is smaller. The record is refused,
 and the run fails, when a producer left no identity or one that names another system, and when one system's
@@ -95,10 +125,16 @@ Two identities differ when their implementation, their code version or their pac
 system whose rules ran under different installed versions of the libraries it declares is refused as mixed
 on the same ground as one whose rules ran at two commits.
 It also lists the identity of every producing rule and the systems whose rules differ. Its `seeds` table
-holds each drawing rule's seed origin — the run seed, the rule's spawn key, the job's wildcard values and
-the bit generator's class name — keyed by the rule, which is what a later run replays that rule's stream
-from. A rule that draws nothing records no origin, and every rule of the shipped graph is a stub, so a run
-of it carries an empty table.
+holds each drawing rule's seed origin — the run seed, the rule's spawn key, the job's wildcard values,
+the bit generator's class name and the object-stream `extensions` in construction order — keyed by the
+rule. A job builds one `seed_keyring`, draws through its `generator` and its `object_generator(identifier)`,
+then persists `origin()` after constructing its object streams. Repeating an identifier in that job is
+refused; distinct identifiers with colliding digests are admitted.
+A rule that draws nothing records no origin, and every rule of the shipped graph is a stub, so a run
+of it carries an empty table. Identity form `implementation-identity:3` and provenance form
+`end-of-run-provenance:4` require the five-key origin; old identity files must be rebuilt through
+`version_stacking.rerun_rules`, and old provenance through the end-of-run step. Only a
+`modelled-selection:2` stamp reads the older four-key origin.
 
 When the run used the legacy side of a registered pair, the record carries the divergence report: a text
 file (`divergence_report.txt`) and an HTML rendering of the same text (`divergence_report.html`). The HTML

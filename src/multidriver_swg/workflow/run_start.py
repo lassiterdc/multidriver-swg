@@ -8,7 +8,7 @@ reads it back validated, and refuses anything that is not the form, naming the f
 
 The three commitments this module implements, in its own words:
 
-    One file, one versioned object, eight fields: the version literal, the configuration path, the target list, the selection path or null, the judgement state, the run's seed, the side selected for each pair, and whether a system built at mixed toolkit commits is admitted.
+    One file, one versioned object, nine fields: the version literal, the configuration path, the target list, the selection path or null, the judgement state, the compute-system tables the run was prepared with, the run's seed, the side selected for each pair, and whether a system built at mixed toolkit commits is admitted.
 
     The record is written by the run's preparation and READ by every engine parse, so a field the record omits is a fact the parse cannot recover.
 
@@ -23,17 +23,20 @@ own error, so an engine started without a valid record exits non-zero before a j
 
 The judgement state is one of three strings rather than a boolean, because the three states ask for
 different work: `present` means the run has a recorded selection to consume, `kept-absent` means the run
-has no selection to consume — its document is absent, or present and holding the pooled-ruling table
-alone, in which case its path is still recorded so a resumed run can continue from it — and the judgement
-stage is kept (so the run builds the smaller graph), and `delegated` means the configuration names a
+holds no marginal selection — its document is absent, or present without marginal fits, even if it
+holds frequency choices or pooling rulings, in which case its path is still recorded for a resumed run —
+and the judgement stage is kept (so the run builds the smaller graph), and `delegated` means the configuration names a
 procedure that would choose the models without a human. A boolean would collapse the last two, and the
 step that computes the target list branches on all three.
 
-The seed and the side selection are the run's two values that a rule body reads at job time. They are
-copied from the configuration by the preparing step, so the values a run's jobs see are the ones the run
-started with rather than whatever the configuration holds when a later parse reads it. The side selection
-is written as its two parts — the run-wide side and the per-pair overrides — because that is the whole of
-what the selection is, and a reader rebuilds the same selector from them.
+The seed, the side selection and the compute-system tables are the run's three values that a rule body
+reads at job time. They are copied from the configuration by the preparing step, so the values a run's jobs
+see are the ones the run started with rather than whatever the configuration holds when a later parse reads
+it. The compute-system tables are copied whole, as the one value the configuration itself returns, so a rule
+that reads a run-level value for its system reads the value the run was prepared with rather than one
+re-parsed from a file the operator may have edited since. The side selection is written as its two parts —
+the run-wide side and the per-pair overrides — because that is the whole of what the selection is, and a
+reader rebuilds the same selector from them.
 
 Not established: that the paths the record holds exist, that the targets are the outputs of rules in the
 table, or that the configuration it names is the one this machine is configured with. The record is a
@@ -49,8 +52,9 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePath
 
 from multidriver_swg.dispatch import SideSelection
+from multidriver_swg.run_configuration.main_configuration import ComputeSystemTables, MainConfigurationError
 
-RUN_START_RULE = "run-start:3"
+RUN_START_RULE = "run-start:4"
 
 # The file name the engine's working directory holds. It is a constant because TWO parties state it: the
 # step that prepares the run writes it, and every parse reads it, and a spelling that drifted between the
@@ -72,6 +76,7 @@ _FIELDS = (
     "targets",
     "selection",
     "judgement",
+    "compute_system_tables",
     "seed",
     "side_selection",
     "allow_mixed_versions",
@@ -98,6 +103,13 @@ class RunStart:
     - `selection` — the ABSOLUTE path of the run's recorded model selection, or `None` when the run has
       none. The absence is a state the target list branches on, so it is `None` rather than an empty string.
     - `judgement` — one of `JUDGEMENT_STATES`.
+    - `compute_system_tables` — every compute-system table the run was prepared with, as the one
+      `ComputeSystemTables` value the configuration returned. Required, and placed here rather than
+      beside the seed, because the judgement state and the tables are the two facts that decide what the
+      run builds; copied whole by the preparing step, so a job reads the run-level values of its system
+      from the record rather than parsing the configuration file a second time, which is a read of a file
+      the operator may have edited since preparation. The previous form, `run-start:3`, carries no such
+      field, so the reader refuses that literal and a record missing the field alike.
     - `seed` — the run's one seed, the non-negative integer every drawing rule derives its generator
       from. Defaulted to zero because a record built in memory by a check that reads no draw names no
       seed, and zero is a seed in its own right rather than a hole; every record the preparing step
@@ -125,12 +137,13 @@ class RunStart:
     targets: tuple[str, ...]
     selection: str | None
     judgement: str
+    compute_system_tables: ComputeSystemTables
     seed: int = 0
     side_selection: SideSelection = field(default_factory=SideSelection)
     allow_mixed_versions: bool = False
 
     def __post_init__(self) -> None:
-        """Refuse a path that is not absolute as the field requires, a target that is not relative, a judgement state outside the three, a seed that is not a non-negative integer, and a side selection that is not the selector type."""
+        """Refuse a path that is not absolute as the field requires, a target that is not relative, a judgement state outside the three, a compute-system tables value that is not the tables type, a seed that is not a non-negative integer, and a side selection that is not the selector type."""
         _require_absolute_text("main_configuration", self.main_configuration)
 
         if not isinstance(self.targets, tuple) or not self.targets:
@@ -161,6 +174,13 @@ class RunStart:
                 "on which of the three the run is in"
             )
 
+        if not isinstance(self.compute_system_tables, ComputeSystemTables):
+            raise RunStartError(
+                f"field 'compute_system_tables' is {self.compute_system_tables!r}: it is the "
+                "ComputeSystemTables value the configuration returned, because a job reads the run-level "
+                "values of its system from the record and a record of another shape carries none"
+            )
+
         if isinstance(self.seed, bool) or not isinstance(self.seed, int) or self.seed < 0:
             raise RunStartError(
                 f"field 'seed' is {self.seed!r}: it is the run's one seed, a non-negative integer, because "
@@ -188,6 +208,7 @@ class RunStart:
             "targets": list(self.targets),
             "selection": self.selection,
             "judgement": self.judgement,
+            "compute_system_tables": self.compute_system_tables.to_document(),
             "seed": self.seed,
             "side_selection": {
                 "default_side": self.side_selection.default_side,
@@ -217,13 +238,14 @@ def read_run_start(path: str | Path) -> RunStart:
     channel to the operator is an exception's text:
 
     - the file cannot be decoded as UTF-8, or is not valid JSON, or is not one JSON object;
-    - a key the form does not name is present, or one of the six is absent — the closed key set is what
+    - a key the form does not name is present, or one of the nine is absent — the closed key set is what
       makes a misspelled field loud instead of silently absent;
     - `format` is not the literal `RUN_START_RULE`;
     - `main_configuration` or `selection` is present but not absolute text, `targets` is not a non-empty
-      array of relative paths, `judgement` is outside its three states, `seed` is not a non-negative
-      integer, `side_selection` is not a table of its two parts or names a side the toolkit does not hold,
-      or `allow_mixed_versions` is not a boolean.
+      array of relative paths, `judgement` is outside its three states, `compute_system_tables` is not a
+      table of the compute-system tables the configuration returned, `seed` is not a non-negative integer,
+      `side_selection` is not a table of its two parts or names a side the toolkit does not hold, or
+      `allow_mixed_versions` is not a boolean.
 
     A file that does not exist raises the operating system's error rather than this refusal, so a gate can
     distinguish "the preparer never wrote one" from "it wrote one this form refuses" without parsing a
@@ -289,6 +311,7 @@ def read_run_start(path: str | Path) -> RunStart:
             targets=tuple(raw_targets),
             selection=document["selection"],
             judgement=document["judgement"],
+            compute_system_tables=_read_compute_system_tables(document["compute_system_tables"], target),
             seed=document["seed"],
             side_selection=_read_side_selection(document["side_selection"], target),
             allow_mixed_versions=document["allow_mixed_versions"],
@@ -297,6 +320,26 @@ def read_run_start(path: str | Path) -> RunStart:
         raise RunStartError(f"run-start record {target}: {error}") from error
 
     return record
+
+
+def _read_compute_system_tables(value: object, target: Path) -> ComputeSystemTables:
+    """Return `value` as the compute-system tables it names, refusing a document outside their form.
+
+    `ComputeSystemTables.from_document` is the one reader of the tables' shape, so the record does not
+    restate the table names or their fields; it passes the record's own `where` text, so a refusal names
+    the record file and the field inside it rather than the field alone. The kind check comes first
+    because `from_document` walks the document's keys and an integer or a string has none to walk.
+    """
+    if not isinstance(value, Mapping):
+        raise RunStartError(
+            f"run-start record {target} field 'compute_system_tables' is {value!r}: it is a table holding the "
+            "compute-system tables the run was prepared with, one entry per system, and a value of another "
+            "kind carries none of them"
+        )
+    try:
+        return ComputeSystemTables.from_document(value, f"run-start record {target}")
+    except MainConfigurationError as error:
+        raise RunStartError(str(error)) from error
 
 
 def _read_side_selection(value: object, target: Path) -> SideSelection:

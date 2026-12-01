@@ -31,7 +31,7 @@ also adds its row to the estate's layout table. Creating the file and declaring 
 ## The fields
 
 The file is one TOML document. Its top level holds the six required fields below, plus two optional
-values that choose which side of each registered pair a run calls, plus up to four tables. A field or
+values that choose which side of each registered pair a run calls, plus up to five tables. A field or
 table the form does not name is refused rather than ignored.
 
 ::: multidriver_swg.run_configuration.main_configuration.MainConfiguration
@@ -43,12 +43,22 @@ table the form does not name is refused rather than ignored.
         - project
         - mode
         - seed
+        - marginal_distribution_fitting
         - pre_refactor_method
         - pre_refactor_pairs
         - judgement
         - local
         - slurm
         - version_stacking
+
+::: multidriver_swg.run_configuration.main_configuration.MarginalDistributionFittingConfiguration
+    options:
+      members:
+        - fit_metric_set
+        - gof_pvalue_calibration
+        - pvalue_thresholds
+        - bootstrap_replicates
+        - calibration_finalists
 
 ::: multidriver_swg.run_configuration.main_configuration.JudgementConfiguration
     options:
@@ -125,6 +135,37 @@ The registered pairs are an open set: a computing system adds one as it replaces
 The configuration's keys are checked against what the toolkit registers, never against a list written
 on this page.
 
+## The compute-system table
+
+`[marginal_distribution_fitting]` is a **compute-system table**: a top-level table holding the run-level
+values one compute system's rule reads before any selection exists. The values cannot live in the
+selection document, which a run may not have written yet, and they may not live in the toolkit, because
+a value written into the code is a setting no operator chose. The table is required and is refused by
+name when it is absent: every run that continues past its checkpoint runs that system's rule, and a
+resumed run reads the same file.
+
+The table's name is the system's identifier with each hyphen written as an underscore, so a second
+compute system adds a table of its own and edits this one not at all.
+
+`fit_metric_set`, `gof_pvalue_calibration` and `pvalue_thresholds` are required. A route value outside
+its set is refused naming the field and both values the form admits; a threshold pair is refused unless
+each value is strictly between `0` and `1` and the first is strictly less than the second.
+`bootstrap_replicates` is a positive integer and is `1999` when absent, and `calibration_finalists` is a
+positive integer whose absence means every candidate is calibrated rather than a count nobody wrote.
+The loader writes both defaults into the value, so the run-start record and the provenance file carry
+the numbers the run actually used.
+
+**The two route fields are also the side overrides of their pairs.** `legacy-scales` and
+`legacy-screen` name their pair's `pre_refactor` side, `real-space-likelihood` and
+`parametric-bootstrap` its `current` side, and the pre-run step derives each pair's side from the field
+for the pair the toolkit registers under `marginal-distribution-fitting.fit-metric-set` and the one it
+registers under `marginal-distribution-fitting.gof-pvalue-calibration`. A pair's side is therefore
+stated once — by its route field, or by `[pre_refactor_pairs]`, never both: an entry of
+`[pre_refactor_pairs]` naming either pair is refused, naming the entry and the field that already
+decides it. While the toolkit registers no function under either identifier, the route value still
+reaches the run's record by value and selects no side, because an override for an unregistered pair
+would refuse the run at its end-of-run step.
+
 ## The version literal
 
 `rule` is compared as an exact literal and is never parsed or migrated. A file declaring another
@@ -133,8 +174,9 @@ header exists to prevent: adding a field to a later form must make an older file
 quietly drop the field it does not carry.
 
 The form keeps the literal `main-configuration:1` while `seed`, `pre_refactor_method`,
-`[pre_refactor_pairs]` and `[version_stacking]` join it, because none of them changes what an existing
-key means: a file that predates them is refused for its missing `seed`, which names the field and the
+`[pre_refactor_pairs]`, `[version_stacking]` and `[marginal_distribution_fitting]` join it, because
+none of them changes what an existing key means: a file that predates them is refused for its missing
+`seed` or its missing `[marginal_distribution_fitting]` table, either of which names the field and the
 repair, rather than by a header telling the operator to regenerate a file whose other values are right.
 
 ## The modes
@@ -217,6 +259,12 @@ so the only safe report is a halt.
 | The table or field the chosen mode reads is absent | The run would otherwise fail later with a value nothing supplied. |
 | A limit is not a positive integer, or a text field is empty | A scheduler cannot honour a boolean, a text value or a number below one as a limit. |
 | `seed` is absent, is negative, or is not an integer | Every draw a run makes derives from this one value, so a run without it draws from a stream nobody chose. |
+| The `[marginal_distribution_fitting]` table is absent | Every run that continues past its checkpoint runs that system's rule, and a resumed run reads the same file. |
+| A route value is outside the two its field names | The value selects which of the two forms the run calls, so a third value selects neither. |
+| `pvalue_thresholds` is not exactly two numbers, each strictly between `0` and `1`, the first less than the second | The pair are the levels below which a fit is accepted and above which it is rejected, so no other pair accepts a fit. |
+| `bootstrap_replicates` is not a positive integer, or `calibration_finalists` is present and is not one | A replicate count no rule can draw with names no bootstrap, and a finalist count below one calibrates nothing. |
+| `[marginal_distribution_fitting]` carries a key the form does not name | A setting its writer believes is live while nothing reads it. |
+| A `[pre_refactor_pairs]` entry names one of the two route pairs | The route field already states that pair's side, and two statements of one choice would let one of them win silently. |
 | `pre_refactor_method` is present but is not `true` or `false` | The field states a choice, and a value of another kind is no choice. |
 | A `[pre_refactor_pairs]` side is neither `pre_refactor` nor `current` | A pair has exactly two sides, so a third value selects no function. |
 | A `[pre_refactor_pairs]` key names no pair the toolkit registers | The override would switch nothing while the run reported it had switched it. |
@@ -260,6 +308,13 @@ project = "{domain}.{project}"
 mode = "{local | batch_job | 1_job_many_srun_tasks}"
 seed = {a non-negative integer}
 pre_refactor_method = {true or false, or omit the key}
+
+[marginal_distribution_fitting]
+fit_metric_set = "{legacy-scales | real-space-likelihood}"
+gof_pvalue_calibration = "{legacy-screen | parametric-bootstrap}"
+pvalue_thresholds = [{a number strictly between 0 and 1}, {a strictly larger one}]
+bootstrap_replicates = {a positive integer, or omit the key}
+calibration_finalists = {a positive integer, or omit the key}
 
 [judgement]
 automatic_selection = "{the procedure name, or omit this table}"

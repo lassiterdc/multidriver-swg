@@ -22,7 +22,11 @@ from pathlib import Path
 import pytest
 
 import multidriver_swg.workflow.pre_run as pre_run
-from multidriver_swg.run_configuration.main_configuration import MainConfiguration
+from multidriver_swg.run_configuration.main_configuration import (
+    ComputeSystemTables,
+    MainConfiguration,
+    MarginalDistributionFittingConfiguration,
+)
 from multidriver_swg.run_configuration.provenance import ImplementationIdentity, capture
 from multidriver_swg.side_record import SideRecord
 from multidriver_swg.workflow.cli import SNAKEFILE, engine_command
@@ -38,11 +42,24 @@ SHIM = Path(__file__).resolve().parent / "slurm_shim"
 
 MATERIAL = REPO_ROOT / "tests" / "workflow" / "real_cluster"
 
+# The compute-system tables the record built in memory carries: this check measures the provenance reader
+# over a fabricated run, so the tables' values are irrelevant and only the field's presence is required.
+_COMPUTE_SYSTEM_TABLES = ComputeSystemTables(
+    marginal_distribution_fitting=MarginalDistributionFittingConfiguration(
+        fit_metric_set="legacy-scales",
+        gof_pvalue_calibration="legacy-screen",
+        pvalue_thresholds=(0.05, 0.1),
+    )
+)
+
 # A selection document the artifact's own reader admits, holding the fit `compound.rainfall_depth` and the
 # pooling ruling the resume arm's licence requirement waits on. The ruling is part of the document because
 # a resumed run continues on a DECISION, not on the fit the modelling step had already written.
-SELECTION = """rule = "modelled-selection:2"
+SELECTION = """rule = "modelled-selection:3"
 selection = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]
+
+[copula_input]
+copula_input_values = "rank"
 
 [[dependence]]
 event_class = "compound"
@@ -58,6 +75,7 @@ run_seed = 1
 spawn_key = [458101277, 1142124451]
 wildcards = {}
 bit_generator = "PCG64"
+extensions = []
 
 [stamp.identities.swg]
 system = "swg"
@@ -136,7 +154,9 @@ def _estate(tmp_path: Path, toolkit: ToolkitCopy, *, mode: str = "local") -> _Es
         'bindings = "config/paths_test.toml"\n'
         f'project = "{PROJECT}"\n'
         f'mode = "{mode}"\n'
-        f"seed = 12345\n\n{section}",
+        f"seed = 12345\n\n{section}"
+        '\n[marginal_distribution_fitting]\nfit_metric_set = "legacy-scales"\n'
+        'gof_pvalue_calibration = "legacy-screen"\npvalue_thresholds = [0.05, 0.1]\n',
         encoding="utf-8",
     )
     return _Estate(configuration, run_output)
@@ -314,7 +334,9 @@ def test_the_launchers_argument_list_is_the_commands_apart_from_the_workflow_fil
         configuration_path = tmp_path / f"{mode}.toml"
         configuration_path.write_text(
             f'rule = "main-configuration:1"\nestate_root = "{tmp_path}"\nbindings = "paths.toml"\n'
-            f'project = "{PROJECT}"\nmode = "{mode}"\nseed = 12345\n\n{section}',
+            f'project = "{PROJECT}"\nmode = "{mode}"\nseed = 12345\n\n{section}'
+            '\n[marginal_distribution_fitting]\nfit_metric_set = "legacy-scales"\n'
+            'gof_pvalue_calibration = "legacy-screen"\npvalue_thresholds = [0.05, 0.1]\n',
             encoding="utf-8",
         )
         configuration = MainConfiguration.load(configuration_path)
@@ -561,6 +583,7 @@ def _synthetic_run_directory(root: Path) -> Path:
         targets=("observed_record_assembly/observed_record.json", "missing/never.json", END_OF_RUN_RECORD),
         selection=None,
         judgement="kept-absent",
+        compute_system_tables=_COMPUTE_SYSTEM_TABLES,
     ).write(run / RUN_START_FILE)
     record = run / END_OF_RUN_RECORD
     record.mkdir(parents=True)

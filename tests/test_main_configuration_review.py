@@ -35,11 +35,13 @@ MKDOCS = REPO_ROOT / "mkdocs.yml"
 # against is the module's own, and a package-level alias would invite a comparison against a name the
 # package file could change. Both halves of that sentence are asserted below.
 EXPECTED_EXPORTS = {
+    "ComputeSystemTables",
     "DeclaredRevision",
     "JudgementConfiguration",
     "LocalConfiguration",
     "MainConfiguration",
     "MainConfigurationError",
+    "MarginalDistributionFittingConfiguration",
     "RevisionGateError",
     "SlurmConfiguration",
     "load_declared_revision",
@@ -163,54 +165,64 @@ def test_every_refusal_names_the_field_it_refuses_and_the_file_it_read(tmp_path:
         'project = "somewhere.river"\n'
         "seed = 1\n"
     )
+    # The compute-system table is required, so every file below carries it after its own tables: a
+    # document missing it is refused for the absence before the field under test is read.
+    table = (
+        "\n[marginal_distribution_fitting]\n"
+        'fit_metric_set = "legacy-scales"\n'
+        'gof_pvalue_calibration = "legacy-screen"\n'
+        "pvalue_thresholds = [0.05, 0.1]\n"
+    )
     cases = [
         (
             "rule.toml",
             "rule",
             'rule = "main-configuration:2"\nestate_root = "/estate"\n'
             'bindings = "config/paths_this_machine.toml"\nproject = "somewhere.river"\nseed = 1\n'
-            'mode = "local"\n[local]\ncores = 4\n',
+            'mode = "local"\n[local]\ncores = 4\n' + table,
         ),
         (
             "estate_root.toml",
             "estate_root",
             'rule = "main-configuration:1"\nestate_root = "estate"\n'
             'bindings = "config/paths_this_machine.toml"\nproject = "somewhere.river"\nseed = 1\n'
-            'mode = "local"\n[local]\ncores = 4\n',
+            'mode = "local"\n[local]\ncores = 4\n' + table,
         ),
         (
             "bindings.toml",
             "bindings",
             'rule = "main-configuration:1"\nestate_root = "/estate"\n'
             'bindings = "/config/paths_this_machine.toml"\nproject = "somewhere.river"\nseed = 1\n'
-            'mode = "local"\n[local]\ncores = 4\n',
+            'mode = "local"\n[local]\ncores = 4\n' + table,
         ),
         (
             "project.toml",
             "project",
             'rule = "main-configuration:1"\nestate_root = "/estate"\n'
             'bindings = "config/paths.toml"\nproject = "somewhere"\nseed = 1\n'
-            'mode = "local"\n[local]\ncores = 4\n',
+            'mode = "local"\n[local]\ncores = 4\n' + table,
         ),
-        ("mode.toml", "mode", base + 'mode = "distributed"\n[local]\ncores = 4\n'),
-        ("local_table.toml", "local.cores", base + 'mode = "local"\n'),
-        ("local_cores.toml", "local.cores", base + 'mode = "local"\n[local]\ncores = 0\n'),
+        ("mode.toml", "mode", base + 'mode = "distributed"\n[local]\ncores = 4\n' + table),
+        ("local_table.toml", "local.cores", base + 'mode = "local"\n' + table),
+        ("local_cores.toml", "local.cores", base + 'mode = "local"\n[local]\ncores = 0\n' + table),
         (
             "threads.toml",
             "threads",
             'rule = "main-configuration:1"\nestate_root = "/estate"\n'
             'bindings = "config/paths.toml"\nproject = "a.b"\nseed = 1\nmode = "local"\nthreads = 8\n'
-            "[local]\ncores = 4\n",
+            "[local]\ncores = 4\n" + table,
         ),
         (
             "slurm_account.toml",
             "slurm.account",
-            base + 'mode = "batch_job"\n[slurm]\npartition = "compute"\ntime_minutes = 60\njobs = 4\n',
+            base + 'mode = "batch_job"\n[slurm]\npartition = "compute"\ntime_minutes = 60\njobs = 4\n' + table,
         ),
         (
             "slurm_jobs.toml",
             "slurm.jobs",
-            base + 'mode = "batch_job"\n[slurm]\npartition = "compute"\naccount = "allocation"\ntime_minutes = 60\n',
+            base
+            + 'mode = "batch_job"\n[slurm]\npartition = "compute"\naccount = "allocation"\ntime_minutes = 60\n'
+            + table,
         ),
     ]
 

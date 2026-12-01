@@ -135,6 +135,10 @@ def _configuration_text(destination: Path) -> str:
         f'project = "{PROJECT}"\n'
         'mode = "local"\n'
         f"seed = {SEED}\n\n"
+        "[marginal_distribution_fitting]\n"
+        'fit_metric_set = "real-space-likelihood"\n'
+        'gof_pvalue_calibration = "parametric-bootstrap"\n'
+        "pvalue_thresholds = [0.05, 0.1]\n\n"
         "[local]\n"
         "cores = 1\n"
     )

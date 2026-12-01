@@ -182,7 +182,12 @@ def _estate(tmp_path: Path, toolkit: ToolkitCopy) -> Estate:
         'bindings = "config/paths_test.toml"\n'
         f'project = "{PROJECT}"\n'
         'mode = "local"\n'
-        "seed = 12345\n\n[local]\ncores = 1\n",
+        "seed = 12345\n\n"
+        "[marginal_distribution_fitting]\n"
+        'fit_metric_set = "real-space-likelihood"\n'
+        'gof_pvalue_calibration = "parametric-bootstrap"\n'
+        "pvalue_thresholds = [0.05, 0.1]\n\n"
+        "[local]\ncores = 1\n",
         encoding="utf-8",
     )
     return Estate(

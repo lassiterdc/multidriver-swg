@@ -56,6 +56,9 @@ DECISION = "pooled over the events of one instrument record"
 
 _SELECTION_HALVES = f"""selection = ["{MARGINAL}", "{OTHER_MARGINAL}"]
 
+[copula_input]
+copula_input_values = "rank"
+
 [[dependence]]
 event_class = "compound"
 marginals = ["{MARGINAL}", "{OTHER_MARGINAL}"]
@@ -76,6 +79,7 @@ run_seed = 1
 spawn_key = [458101277, 1142124451]
 wildcards = {}
 bit_generator = "PCG64"
+extensions = []
 """
 
 _STAMP_IDENTITY = """
@@ -95,29 +99,31 @@ justification = "one population, one gauge"
 
 # A document of rulings alone, as a person writes one by hand: a stamp naming energy for the run and no
 # producer, a pooling table, and neither half of a selection.
-RULINGS_ONLY_TOML = f"""rule = "modelled-selection:2"
+RULINGS_ONLY_TOML = f"""rule = "modelled-selection:3"
 {_STAMP_SEEDS}
 [stamp.identities]
 {_RULING}"""
 
 # The same document holding both halves of a selection beside the ruling: the shape a resumed run reads
 # once a person has answered the pooling question the first run stopped on.
-RULED_SELECTION_TOML = f"""rule = "modelled-selection:2"
+RULED_SELECTION_TOML = f"""rule = "modelled-selection:3"
 {_SELECTION_HALVES}
 {_STAMP_SEEDS}
 {_STAMP_IDENTITY}
 {_RULING}"""
 
 # A selection with no answer to the pooling question, which is every document a run has written so far.
-UNRULED_SELECTION_TOML = f"""rule = "modelled-selection:2"
+UNRULED_SELECTION_TOML = f"""rule = "modelled-selection:3"
 {_SELECTION_HALVES}
 {_STAMP_SEEDS}
 {_STAMP_IDENTITY}"""
 
 # One half of a selection written without the other: what a writer produces by deleting a block rather
 # than by choosing not to hold a selection.
-SELECTION_WITHOUT_DEPENDENCE_TOML = f"""rule = "modelled-selection:2"
+SELECTION_WITHOUT_DEPENDENCE_TOML = f"""rule = "modelled-selection:3"
 selection = ["{MARGINAL}", "{OTHER_MARGINAL}"]
+[copula_input]
+copula_input_values = "rank"
 {_STAMP_SEEDS}
 {_STAMP_IDENTITY}"""
 
@@ -152,7 +158,7 @@ def _ruling(**overrides: object) -> dict[str, object]:
 def _rulings_only_document(**overrides: object) -> dict[str, object]:
     """One well-formed document of rulings alone, in the shape `tomllib` yields for it."""
     document: dict[str, object] = {
-        "rule": "modelled-selection:2",
+        "rule": "modelled-selection:3",
         "pooling": {STATISTIC: _ruling()},
         "stamp": _stamp(),
     }
@@ -163,7 +169,8 @@ def _rulings_only_document(**overrides: object) -> dict[str, object]:
 def _selection_document(**overrides: object) -> dict[str, object]:
     """One well-formed document holding a selection: two marginal fits, their joint model, and a producer."""
     document: dict[str, object] = {
-        "rule": "modelled-selection:2",
+        "rule": "modelled-selection:3",
+        "copula_input": {"copula_input_values": "rank"},
         "selection": [MARGINAL, OTHER_MARGINAL],
         "dependence": [
             {
@@ -207,7 +214,11 @@ def _estate(tmp_path: Path, toolkit: ToolkitCopy) -> Estate:
         'bindings = "config/paths_test.toml"\n'
         f'project = "{PROJECT}"\n'
         'mode = "local"\n'
-        "seed = 12345\n\n[local]\ncores = 1\n",
+        "seed = 12345\n\n[local]\ncores = 1\n"
+        "\n[marginal_distribution_fitting]\n"
+        'fit_metric_set = "legacy-scales"\n'
+        'gof_pvalue_calibration = "legacy-screen"\n'
+        "pvalue_thresholds = [0.05, 0.1]\n",
         encoding="utf-8",
     )
     return Estate(

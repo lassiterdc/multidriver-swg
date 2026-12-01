@@ -57,7 +57,8 @@ from multidriver_swg.workflow.graph import GRAPH
 # distribution of the calling package. Both are read as text, because the package a check scans may be a copy or
 # a fixture that this interpreter never imports.
 DECLARATION = "THIRD_PARTY_PACKAGES"
-DRAWING_CALL = "seeded_generator"
+# Both job-generator entry points require the caller to declare numpy.
+DRAWING_CALLS = ("seeded_generator", "seed_keyring")
 
 # The top-level name this package's absolute imports of the toolkit carry: a first-party import, not a
 # distribution.
@@ -169,11 +170,11 @@ def _drawing_names(tree: ast.Module) -> set[str]:
     not this call. A module that imports the function and never calls it therefore binds a name nothing calls, which
     is why the name list alone never makes a package a drawing one.
     """
-    names = {DRAWING_CALL}
+    names = set(DRAWING_CALLS)
     for node in ast.walk(tree):
         if not isinstance(node, ast.ImportFrom) or not (node.module or "").endswith(DRAWING_SOURCE_TAILS):
             continue
-        names.update(alias.asname or alias.name for alias in node.names if alias.name == DRAWING_CALL)
+        names.update(alias.asname or alias.name for alias in node.names if alias.name in DRAWING_CALLS)
     return names
 
 
@@ -194,7 +195,7 @@ def _drawing_modules(trees: tuple[tuple[Path, ast.Module], ...]) -> tuple[str, .
                 continue
             function = node.func
             called = (isinstance(function, ast.Name) and function.id in names) or (
-                isinstance(function, ast.Attribute) and function.attr == DRAWING_CALL
+                isinstance(function, ast.Attribute) and function.attr in DRAWING_CALLS
             )
             if called:
                 drawing.append(path.name)
@@ -234,7 +235,7 @@ def declaration_faults(package: Path) -> list[str]:
 
     if drawing and "numpy" not in declared:
         faults.append(
-            f"{where} calls {DRAWING_CALL} in {', '.join(drawing)} and does not declare numpy: the generator the "
+            f"{where} calls {DRAWING_CALLS} in {', '.join(drawing)} and does not declare numpy: the generator the "
             "call returns is numpy's, reached through a toolkit module the package imports by name, so an identity "
             "resolved from this declaration would record no version for the one distribution the draw depends on"
         )
@@ -318,10 +319,10 @@ def test_a_package_that_draws_without_declaring_numpy_is_refused(tmp_path: Path)
     it declares, which would fail on the third.
     """
 
-    def fixture(name: str, declared: str, alias: str | None = None) -> Path:
+    def fixture(name: str, declared: str, call: str, alias: str | None = None) -> Path:
         """Write a fixture package that draws through the function, under `alias` when one is given."""
-        bound = alias or DRAWING_CALL
-        imported = f"{DRAWING_CALL} as {alias}" if alias else DRAWING_CALL
+        bound = alias or call
+        imported = f"{call} as {alias}" if alias else call
         package = tmp_path / "src" / "multidriver_swg" / name
         package.mkdir(parents=True)
         (package / "__init__.py").write_text(f"{DECLARATION}: tuple[str, ...] = {declared}\n", encoding="utf-8")
@@ -335,10 +336,11 @@ def test_a_package_that_draws_without_declaring_numpy_is_refused(tmp_path: Path)
         )
         return package
 
-    silent = declaration_faults(fixture("silent_drawing_system", "()"))
-    aliased = declaration_faults(fixture("aliased_drawing_system", "()", alias="make"))
-    declaring = declaration_faults(fixture("declaring_drawing_system", '("numpy",)', alias="make"))
+    for call in DRAWING_CALLS:
+        silent = declaration_faults(fixture(f"silent_{call}", "()", call))
+        aliased = declaration_faults(fixture(f"aliased_{call}", "()", call, alias="make"))
+        declaring = declaration_faults(fixture(f"declaring_{call}", '("numpy",)', call, alias="make"))
 
-    assert any("numpy" in fault for fault in silent), "\n".join(silent)
-    assert any("numpy" in fault for fault in aliased), "\n".join(aliased)
-    assert not declaring, "\n".join(declaring)
+        assert any("numpy" in fault for fault in silent), "\n".join(silent)
+        assert any("numpy" in fault for fault in aliased), "\n".join(aliased)
+        assert not declaring, "\n".join(declaring)

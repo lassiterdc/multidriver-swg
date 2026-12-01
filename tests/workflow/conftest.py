@@ -123,16 +123,26 @@ def write_record(
 ) -> Path:
     """Write a conforming run-start record into the estate's run output and return its path.
 
-    The seed and the side selection default to the estate's own configuration values — the seed the
-    fixture writes and the current side of every pair — so a caller that cares about neither gets the
-    record the preparing step would have written for that configuration.
+    The seed, the side selection and the compute-system tables default to the estate's own configuration
+    values — the seed the fixture writes, the current side of every pair, and the `[marginal_distribution_fitting]`
+    table the fixture writes — so a caller that cares about none of them gets the record the preparing step
+    would have written for that configuration.
     """
     document = {
-        "format": "run-start:3",
+        "format": "run-start:4",
         "main_configuration": str(configuration or estate.configuration),
         "targets": list(targets),
         "selection": selection,
         "judgement": judgement,
+        "compute_system_tables": {
+            "marginal_distribution_fitting": {
+                "fit_metric_set": "legacy-scales",
+                "gof_pvalue_calibration": "legacy-screen",
+                "pvalue_thresholds": [0.05, 0.1],
+                "bootstrap_replicates": 1999,
+                "calibration_finalists": None,
+            }
+        },
         "seed": seed,
         "side_selection": side_selection or {"default_side": "current", "per_pair": {}},
         "allow_mixed_versions": allow_mixed_versions,
@@ -266,7 +276,11 @@ def estate(tmp_path: Path, toolkit_copy: ToolkitCopy) -> Estate:
         'bindings = "config/paths_test.toml"\n'
         f'project = "{PROJECT}"\n'
         'mode = "local"\n'
-        "seed = 12345\n\n[local]\ncores = 1\n",
+        "seed = 12345\n\n[local]\ncores = 1\n"
+        "\n[marginal_distribution_fitting]\n"
+        'fit_metric_set = "legacy-scales"\n'
+        'gof_pvalue_calibration = "legacy-screen"\n'
+        "pvalue_thresholds = [0.05, 0.1]\n",
         encoding="utf-8",
     )
 

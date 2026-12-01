@@ -21,14 +21,25 @@ import pytest
 import multidriver_swg.workflow.pre_run as pre_run
 from multidriver_swg import pairs
 from multidriver_swg.dispatch import SideSelection
-from multidriver_swg.run_configuration.main_configuration import MainConfiguration, MainConfigurationError
+from multidriver_swg.run_configuration.main_configuration import (
+    ComputeSystemTables,
+    MainConfiguration,
+    MainConfigurationError,
+    MarginalDistributionFittingConfiguration,
+)
 from multidriver_swg.run_configuration.provenance import read_identity
 from multidriver_swg.workflow.cli import EXIT_REFUSED, main
 from multidriver_swg.workflow.end_of_run import DIVERGENCE_HTML, DIVERGENCE_TEXT, END_OF_RUN_RECORD
 from multidriver_swg.workflow.exercised_set import PROVENANCE_FILE, read_provenance
 from multidriver_swg.workflow.graph import IDENTITY_FILE
 from multidriver_swg.workflow.pre_run import PreRunError, prepare_run
-from multidriver_swg.workflow.run_start import RUN_START_FILE, RunStart, RunStartError, read_run_start
+from multidriver_swg.workflow.run_start import (
+    RUN_START_FILE,
+    RUN_START_RULE,
+    RunStart,
+    RunStartError,
+    read_run_start,
+)
 from tests.workflow.conftest import (
     Estate,
     ToolkitCopy,
@@ -46,6 +57,16 @@ DRAWING_RULE = "observed_record_assembly"
 
 # The seed the estate's configuration carries: the value a drawing row's origin must name.
 CONFIGURED_SEED = 12345
+
+# The compute-system tables the in-memory record carries: this module measures the seed and the side
+# selection, so the tables' values are irrelevant and the record cannot be constructed without them.
+_COMPUTE_SYSTEM_TABLES = ComputeSystemTables(
+    marginal_distribution_fitting=MarginalDistributionFittingConfiguration(
+        fit_metric_set="legacy-scales",
+        gof_pvalue_calibration="legacy-screen",
+        pvalue_thresholds=(0.05, 0.1),
+    )
+)
 
 # The body the copy's table registers once one row is made to draw. Kept as one string because the patch is
 # a text replacement of the module the copy runs, not of this checkout's.
@@ -131,6 +152,7 @@ def test_the_record_round_trips_the_two_values_and_refuses_the_older_form(tmp_pa
         targets=("observed_record_assembly/observed_record.json",),
         selection=None,
         judgement="kept-absent",
+        compute_system_tables=_COMPUTE_SYSTEM_TABLES,
         seed=7,
         side_selection=SideSelection(per_pair={SWITCHED: pairs.PRE_REFACTOR}),
     )
@@ -144,13 +166,13 @@ def test_the_record_round_trips_the_two_values_and_refuses_the_older_form(tmp_pa
     assert dict(read.side_selection.per_pair) == {SWITCHED: pairs.PRE_REFACTOR}
 
     document = json.loads(path.read_text(encoding="utf-8"))
-    document["format"] = "run-start:2"
+    document["format"] = "run-start:3"
     path.write_text(json.dumps(document), encoding="utf-8")
     with pytest.raises(RunStartError) as older:
         read_run_start(path)
     assert "'format'" in str(older.value)
 
-    document["format"] = "run-start:3"
+    document["format"] = RUN_START_RULE
     document.pop("seed")
     path.write_text(json.dumps(document), encoding="utf-8")
     with pytest.raises(RunStartError) as unseeded:

@@ -112,20 +112,23 @@ def test_zero_is_a_valid_seed():
     assert origin.run_seed == 0
 
 
-def test_the_document_has_exactly_the_four_keys_with_json_native_values():
-    """`to_document` writes the four keys the persisted forms share, and survives a JSON round trip unchanged."""
+def test_the_document_has_exactly_the_five_keys_with_json_native_values():
+    """New origins write five keys and survive a JSON round trip unchanged."""
     _, origin = seeded_generator(12345, "fit_marginals", {"b": "2", "a": "1"})
     document = origin.to_document()
-    assert sorted(document) == ["bit_generator", "run_seed", "spawn_key", "wildcards"]
+    assert sorted(document) == ["bit_generator", "extensions", "run_seed", "spawn_key", "wildcards"]
     assert json.loads(json.dumps(document)) == document
-    assert SeedOrigin.from_document(json.loads(json.dumps(document)), "stamp seeds.fit_marginals") == origin
+    assert (
+        SeedOrigin.from_document(json.loads(json.dumps(document)), "stamp seeds.fit_marginals", four_key_form=False)
+        == origin
+    )
 
 
 def test_the_parser_reads_a_spawn_key_given_as_an_array_or_a_tuple():
     """A JSON array and an in-memory tuple both name the key, and both read to the same origin."""
-    base = {"run_seed": 1, "wildcards": {}, "bit_generator": "PCG64"}
-    from_list = SeedOrigin.from_document({**base, "spawn_key": [3, 4]}, "w")
-    from_tuple = SeedOrigin.from_document({**base, "spawn_key": (3, 4)}, "w")
+    base = {"run_seed": 1, "wildcards": {}, "bit_generator": "PCG64", "extensions": []}
+    from_list = SeedOrigin.from_document({**base, "spawn_key": [3, 4]}, "w", four_key_form=False)
+    from_tuple = SeedOrigin.from_document({**base, "spawn_key": (3, 4)}, "w", four_key_form=False)
     assert from_list == from_tuple
     assert from_list.spawn_key == (3, 4)
 
@@ -135,7 +138,7 @@ def test_a_spawn_key_that_is_not_two_non_negative_integers_is_refused(spawn_key)
     """`spawn_key` is a pair of non-negative integers; any other arity or kind is refused naming the key."""
     document = {"run_seed": 1, "spawn_key": spawn_key, "wildcards": {}, "bit_generator": "PCG64"}
     with pytest.raises(SeedOriginError) as raised:
-        SeedOrigin.from_document(document, "WHERE-TEXT")
+        SeedOrigin.from_document(document, "WHERE-TEXT", four_key_form=True)
     assert "spawn_key" in str(raised.value)
     assert "WHERE-TEXT" in str(raised.value)
 
@@ -145,7 +148,7 @@ def test_wildcards_that_are_not_an_object_of_text_are_refused(wildcards):
     """`wildcards` is an object of text to text; a pair list, a scalar or a non-text value is refused."""
     document = {"run_seed": 1, "spawn_key": [1, 2], "wildcards": wildcards, "bit_generator": "PCG64"}
     with pytest.raises(SeedOriginError) as raised:
-        SeedOrigin.from_document(document, "WHERE-TEXT")
+        SeedOrigin.from_document(document, "WHERE-TEXT", four_key_form=True)
     assert "wildcards" in str(raised.value)
     assert "WHERE-TEXT" in str(raised.value)
 
@@ -154,16 +157,16 @@ def test_wildcards_that_are_not_an_object_of_text_are_refused(wildcards):
 def test_a_document_that_is_not_one_object_is_refused_with_its_where(document):
     """An array, a scalar and null each name no origin, and the refusal carries the caller's `where`."""
     with pytest.raises(SeedOriginError) as raised:
-        SeedOrigin.from_document(document, "WHERE-TEXT")
+        SeedOrigin.from_document(document, "WHERE-TEXT", four_key_form=False)
     assert "WHERE-TEXT" in str(raised.value)
 
 
 def test_an_extra_key_is_refused_even_when_every_required_key_is_valid():
-    """A fifth key is refused naming that key, so a writer that adds a field cannot be read silently."""
+    """An extra key is refused naming it, so a writer cannot add a field silently."""
     _, origin = seeded_generator(1, "r", {})
     document = {**origin.to_document(), "numpy_version": "2.4.6"}
     with pytest.raises(SeedOriginError) as raised:
-        SeedOrigin.from_document(document, "WHERE-TEXT")
+        SeedOrigin.from_document(document, "WHERE-TEXT", four_key_form=False)
     assert "numpy_version" in str(raised.value)
     assert "WHERE-TEXT" in str(raised.value)
 
@@ -173,14 +176,14 @@ def test_the_parser_does_not_mutate_the_document_it_reads():
     _, origin = seeded_generator(1, "r", {"b": "2", "a": "1"})
     document = origin.to_document()
     snapshot = json.loads(json.dumps(document))
-    SeedOrigin.from_document(document, "w")
+    SeedOrigin.from_document(document, "w", four_key_form=False)
     assert document == snapshot
 
 
 def test_wildcards_read_from_a_document_come_back_sorted():
     """The origin holds the wildcard values as sorted text pairs whatever order the object was written in."""
     document = {"run_seed": 1, "spawn_key": [1, 2], "wildcards": {"z": "1", "a": "2"}, "bit_generator": "PCG64"}
-    assert SeedOrigin.from_document(document, "w").wildcards == (("a", "2"), ("z", "1"))
+    assert SeedOrigin.from_document(document, "w", four_key_form=True).wildcards == (("a", "2"), ("z", "1"))
 
 
 def test_an_origin_is_frozen():

@@ -36,6 +36,7 @@ CLASSES = (
     "JudgementConfiguration",
     "LocalConfiguration",
     "SlurmConfiguration",
+    "MarginalDistributionFittingConfiguration",
     "VersionStackingConfiguration",
 )
 

@@ -17,14 +17,18 @@ check the code against them rather than against a paraphrase:
 
 The form is six required top-level fields — `rule`, `estate_root`, `bindings`, `project`, `mode` and
 `seed` — plus two optional values that choose which side of each registered pair a run calls, and up
-to four tables. `seed` carries no default: every draw in the run is derived from it, so a default
+to five tables. `seed` carries no default: every draw in the run is derived from it, so a default
 would give a run a stream its operator never chose, and a stream nobody chose cannot be reproduced.
 `pre_refactor_method` is a boolean that switches every pair to its legacy side, and the table
 `[pre_refactor_pairs]` names the pairs to switch, each overriding the run-wide choice. The tables are
 `[judgement]`, which carries the procedure a run may delegate the model choice to; `[local]`, which
 carries a local launch's core count; `[slurm]`, which carries a cluster connection and the two HPC
 modes' limits; and `[version_stacking]`, which carries the rules a run rebuilds at the running
-toolkit commit and whether a system whose rules were built at different commits is admitted.
+toolkit commit and whether a system whose rules were built at different commits is admitted. The fifth
+table, `[marginal_distribution_fitting]`, is a COMPUTE-SYSTEM table: it carries the run-level values one
+compute system's rule reads before any selection exists, and it is required in the file. Its two route
+fields are also the side overrides of two pairs, so a pair's side is stated once — by the field, or by
+`[pre_refactor_pairs]`, never both — and `side_selection` derives each pair's side from the field.
 
 The refusals are the mechanism, not an error-reporting detail. An operator holding a refused
 configuration has to repair one field of a file they cannot see from inside the toolkit, so every
@@ -96,6 +100,7 @@ _TOP_LEVEL_KEYS = (
     "project",
     "mode",
     "seed",
+    "marginal_distribution_fitting",
     "pre_refactor_method",
     "pre_refactor_pairs",
     "judgement",
@@ -111,6 +116,50 @@ _LOCAL_KEYS = ("cores",)
 _SLURM_KEYS = ("partition", "account", "time_minutes", "jobs", "cpus_per_task")
 
 _VERSION_STACKING_KEYS = ("rerun_rules", "allow_mixed_versions")
+
+# The two route fields' closed value sets. Each value names the side its pair runs, so a value outside
+# its set selects no function, and the set is stated here once rather than restated in the page and in
+# the derivation.
+FIT_METRIC_SETS = ("legacy-scales", "real-space-likelihood")
+
+GOF_PVALUE_CALIBRATIONS = ("legacy-screen", "parametric-bootstrap")
+
+# The two route fields' pair identifiers, and each value's side. A route field is its pair's side
+# override, so these two maps are the single statement that a value names a side: `side_selection`
+# derives the override from them, and `[pre_refactor_pairs]` may not name the same pair.
+ROUTE_PAIRS = MappingProxyType(
+    {
+        "fit_metric_set": "marginal-distribution-fitting.fit-metric-set",
+        "gof_pvalue_calibration": "marginal-distribution-fitting.gof-pvalue-calibration",
+    }
+)
+
+ROUTE_SIDES = MappingProxyType(
+    {
+        "legacy-scales": pairs.PRE_REFACTOR,
+        "legacy-screen": pairs.PRE_REFACTOR,
+        "real-space-likelihood": pairs.CURRENT,
+        "parametric-bootstrap": pairs.CURRENT,
+    }
+)
+
+# The bootstrap replicate count a table that omits the key gets. The loader writes it into the value, so
+# the run-start record and the provenance file carry the number the run actually drew with rather than
+# an absence every reader would have to re-default.
+_DEFAULT_BOOTSTRAP_REPLICATES = 1999
+
+# The closed key set of the one compute-system table the form names today, and the set of compute-system
+# tables itself. A later system's plan adds a table to the second tuple and a field to
+# `ComputeSystemTables` in the same change.
+_MARGINAL_DISTRIBUTION_FITTING_KEYS = (
+    "fit_metric_set",
+    "gof_pvalue_calibration",
+    "pvalue_thresholds",
+    "bootstrap_replicates",
+    "calibration_finalists",
+)
+
+_COMPUTE_SYSTEM_TABLE_KEYS = ("marginal_distribution_fitting",)
 
 # A project is `domain.project`: exactly two segments. The segment RULES are the path-key grammar's
 # own, and they are asked of `PathKey` below rather than restated here, so a key this configuration
@@ -260,6 +309,142 @@ class VersionStackingConfiguration:
 
 
 @dataclass(frozen=True)
+class MarginalDistributionFittingConfiguration:
+    """The `[marginal_distribution_fitting]` table: the run-level values the fitting system's rule reads.
+
+    The first COMPUTE-SYSTEM table: a top-level table holding the values one compute system's rule reads
+    before any selection exists, keyed by the system's identifier with each hyphen written as an
+    underscore. Those values cannot live in the selection document, which the run may not have written
+    yet, and they must not live in the code, because a toolkit-side value would make every run of the
+    algorithm draw with a setting nobody chose. So they are configuration, and the table is REQUIRED:
+    every run that continues past its checkpoint runs that rule, and a resumed run reads the same file.
+
+    Three fields are required and two carry the owning design's defaults, written into the value here:
+    `bootstrap_replicates` is 1999 when absent, and `calibration_finalists` is `None`, which means every
+    candidate is calibrated rather than a count nobody wrote. The two route fields are also the side
+    overrides of their pairs, and `ROUTE_SIDES` is the one map from a value to a side: `legacy-scales`
+    and `legacy-screen` name the pre-refactor side, `real-space-likelihood` and `parametric-bootstrap`
+    the current side. A pair's side is therefore stated once — by its route field, or by
+    `[pre_refactor_pairs]`, never both — and `MainConfiguration` refuses the second statement.
+
+    Not established: that any rule reads these values or that a fit exists for the thresholds given. The
+    configuration states what the run is asked to do; the rule that does it and the data it fits are
+    other systems' questions, and neither is reachable from here.
+    """
+
+    fit_metric_set: str
+    """Which scoring route the fitting rule uses: `legacy-scales` or `real-space-likelihood`; REQUIRED.
+
+    The value also states the side of its registered pair, so `pre_refactor_pairs` may not name that pair.
+    """
+
+    gof_pvalue_calibration: str
+    """How a goodness-of-fit p-value is calibrated: `legacy-screen` or `parametric-bootstrap`; REQUIRED.
+
+    The value also states the side of its registered pair, so `pre_refactor_pairs` may not name that pair.
+    """
+
+    pvalue_thresholds: tuple[float, float]
+    """Two numbers, each strictly between 0 and 1, the first less than the second; REQUIRED."""
+
+    bootstrap_replicates: int = _DEFAULT_BOOTSTRAP_REPLICATES
+    """A positive integer, `1999` when absent, written into the value by the loader."""
+
+    calibration_finalists: int | None = None
+    """A positive integer, or `None` when absent, which means every candidate is calibrated."""
+
+    def __post_init__(self) -> None:
+        """Refuse a route value outside its closed set, a threshold pair the form forbids and a count that is not a positive integer."""
+        _closed_value(self.fit_metric_set, FIT_METRIC_SETS, "marginal_distribution_fitting.fit_metric_set")
+        _closed_value(
+            self.gof_pvalue_calibration,
+            GOF_PVALUE_CALIBRATIONS,
+            "marginal_distribution_fitting.gof_pvalue_calibration",
+        )
+        object.__setattr__(
+            self,
+            "pvalue_thresholds",
+            _pvalue_thresholds_value(self.pvalue_thresholds, "marginal_distribution_fitting.pvalue_thresholds"),
+        )
+        _positive_integer_value(self.bootstrap_replicates, "marginal_distribution_fitting.bootstrap_replicates")
+        if self.calibration_finalists is not None:
+            _positive_integer_value(self.calibration_finalists, "marginal_distribution_fitting.calibration_finalists")
+
+    def to_document(self) -> dict[str, object]:
+        """Return this table as the document the run-start record and the provenance file carry.
+
+        Every field is written, including the two the loader defaulted, so a reader of the record learns
+        the replicate count the run drew with rather than re-deriving it from the form.
+        """
+        return {
+            "fit_metric_set": self.fit_metric_set,
+            "gof_pvalue_calibration": self.gof_pvalue_calibration,
+            "pvalue_thresholds": list(self.pvalue_thresholds),
+            "bootstrap_replicates": self.bootstrap_replicates,
+            "calibration_finalists": self.calibration_finalists,
+        }
+
+
+@dataclass(frozen=True)
+class ComputeSystemTables:
+    """Every compute-system table of one run, as the single value each reader of the run passes on.
+
+    One type rather than a field per system, because three readers carry the same set: the configuration
+    returns it, the run-start record stores it and the end-of-run provenance file names it by value. A
+    table a later system adds is a field here, and each reader's document grows by one key with no second
+    place to state which systems the run was prepared with.
+
+    The document form is one level of nesting — each table under its own name, its fields beneath it —
+    so `to_document` and `from_document` are inverses and a record reads back into the value the run was
+    prepared with. `from_document` takes its caller's `where` text, because a refusal from a record has
+    to say which file or record was read, exactly as `SeedOrigin.from_document` does for the seed origin.
+
+    Not established: that a table's fields are all the fields its owning system's rule reads. This type
+    states the set of tables and their forms at the tree they were written against; a later field of a
+    system's table is that system's plan's change, and this module refuses the unnamed key until then.
+    """
+
+    marginal_distribution_fitting: MarginalDistributionFittingConfiguration
+
+    def to_document(self) -> dict[str, object]:
+        """Return the tables as a one-level document mapping each table's name to its own fields."""
+        return {"marginal_distribution_fitting": self.marginal_distribution_fitting.to_document()}
+
+    @classmethod
+    def from_document(cls, document: Mapping[str, object], where: str) -> ComputeSystemTables:
+        """Return the tables `document` carries, refusing a table it omits or a key the form does not name.
+
+        `where` names where the document was read — a record's path or a record's own name — and every
+        refusal here carries it, because the reader that holds a table of the wrong shape has to know
+        which record to repair.
+        """
+        for key in document:
+            if key not in _COMPUTE_SYSTEM_TABLE_KEYS:
+                raise MainConfigurationError(
+                    f"{where} carries the compute-system key {key!r}: the tables are exactly "
+                    f"{', '.join(repr(name) for name in _COMPUTE_SYSTEM_TABLE_KEYS)}, so a key this form does "
+                    "not name is a setting its writer believes is live while nothing reads it"
+                )
+
+        declared = document.get("marginal_distribution_fitting")
+        if declared is None:
+            raise MainConfigurationError(
+                f"{where} carries no 'marginal_distribution_fitting' table: a run prepared under this form names "
+                "that system's values, so a record without them cannot say what the run was prepared with"
+            )
+        if not isinstance(declared, Mapping):
+            raise MainConfigurationError(
+                f"{where} carries 'marginal_distribution_fitting' as {declared!r}: it is a table of the fields "
+                "the form names for it, and a value of another kind carries no field this reader can read"
+            )
+
+        try:
+            return cls(marginal_distribution_fitting=_marginal_distribution_fitting_value(declared))
+        except MainConfigurationError as error:
+            raise MainConfigurationError(f"{where}: {error}") from error
+
+
+@dataclass(frozen=True)
 class MainConfiguration:
     """One validated run configuration: where the estate is, what the project is, and how to launch.
 
@@ -271,6 +456,12 @@ class MainConfiguration:
     record could reproduce. The two toggle values are OPTIONAL, and their absent state runs every
     pair's current side. `side_selection` is the one place they become the selector a run reads,
     so the conversion from file values to a run's choice is stated once.
+
+    `marginal_distribution_fitting` is required and carries no default, for the reason the loader
+    refuses a file without it: every run that continues past its checkpoint runs that system's rule and
+    a resumed run reads the same file, so a hand-built configuration cannot hold a state the loader
+    would refuse. `compute_system_tables` is the one accessor that packages it for the run-start record
+    and the provenance file, so neither reader parses a document to obtain it.
 
     THE CONSTRUCTOR TAKES THE VALIDATED VALUES, and the DOCUMENT's key space belongs to `load`. That
     split is deliberate and it is what makes the refusals reachable from two directions. This type
@@ -344,6 +535,16 @@ class MainConfiguration:
 
     Not established: that a value yields numbers a reader can reproduce elsewhere. Reproducing a draw
     is the computing systems' question, and this type asks the form's.
+    """
+
+    marginal_distribution_fitting: MarginalDistributionFittingConfiguration
+    """The `[marginal_distribution_fitting]` table: the fitting system's run-level values, REQUIRED in the file.
+
+    The first compute-system table. A run without it is refused at load, naming the field, because the
+    fitting rule reads these values before any selection exists and a default would be a setting no
+    operator chose.
+
+    Not established: that the fitting rule reads them. That rule belongs to the fitting system's plan.
     """
 
     pre_refactor_method: bool = False
@@ -440,18 +641,42 @@ class MainConfiguration:
                 f"field 'pre_refactor_pairs' is {self.pre_refactor_pairs!r}: it is a table mapping a pair's "
                 "identifier to the side the run calls for it, and a value of another kind names no pair"
             )
-        object.__setattr__(self, "pre_refactor_pairs", MappingProxyType(_pair_overrides(self.pre_refactor_pairs)))
+        overrides = _pair_overrides(self.pre_refactor_pairs)
+        _refuse_route_pair_override(overrides)
+        object.__setattr__(self, "pre_refactor_pairs", MappingProxyType(overrides))
 
     def side_selection(self) -> SideSelection:
-        """Return the toggle's two values as the selector a run reads each pair's side from.
+        """Return the side each pair runs, from the operator's toggle and from each route field.
 
         The run-wide value becomes the selector's default and each named pair overrides it, so the
         absent state of both values is the empty override over the current side: a run that asks for no
-        legacy code calls none. This is the only place the configuration's spelling becomes the
-        selector's, so no consumer respells the choice or reads one of the two keys directly.
+        legacy code calls none. Each route field then contributes one derived override for its pair, and
+        only while the registry holds that pair: the side record refuses an override for a pair nobody
+        registered, and no function of either side exists for a pair nobody registered, so deriving one
+        for an unregistered pair would refuse every run at its end-of-run step. The operator cannot
+        state a route pair's side in `[pre_refactor_pairs]` as well, because construction refuses it.
+
+        This is the only place the configuration's spelling becomes the selector's, so no consumer
+        respells the choice or reads one of the keys directly.
         """
         default_side = pairs.PRE_REFACTOR if self.pre_refactor_method else pairs.CURRENT
-        return SideSelection(default_side=default_side, per_pair=dict(self.pre_refactor_pairs))
+        populate_pair_registry()
+        registered = pairs.registered_pairs()
+        derived = {
+            pair: ROUTE_SIDES[getattr(self.marginal_distribution_fitting, field_name)]
+            for field_name, pair in ROUTE_PAIRS.items()
+            if pair in registered
+        }
+        return SideSelection(default_side=default_side, per_pair={**derived, **self.pre_refactor_pairs})
+
+    def compute_system_tables(self) -> ComputeSystemTables:
+        """Return the compute-system tables this configuration carries, as the one value the record stores.
+
+        The run-start record and the provenance file carry the same set, and each reads it here rather
+        than parsing the configuration file a second time: a second parse is a second read of a file the
+        operator may have edited since preparation, which is the defect this accessor exists to remove.
+        """
+        return ComputeSystemTables(marginal_distribution_fitting=self.marginal_distribution_fitting)
 
     def _validated_project(self) -> None:
         """Refuse a project spelling that is not two path-key segments, or that names the reserved one.
@@ -475,6 +700,12 @@ class MainConfiguration:
 
     def _validated_tables(self) -> None:
         """Refuse a nested table that is not the table type this form names."""
+        if not isinstance(self.marginal_distribution_fitting, MarginalDistributionFittingConfiguration):
+            raise MainConfigurationError(
+                f"field 'marginal_distribution_fitting' is {self.marginal_distribution_fitting!r}: the form's "
+                "[marginal_distribution_fitting] table is a MarginalDistributionFittingConfiguration, so a value "
+                "of another kind carries settings nothing reads"
+            )
         if not isinstance(self.judgement, JudgementConfiguration):
             raise MainConfigurationError(
                 f"field 'judgement' is {self.judgement!r}: the form's [judgement] table is a "
@@ -596,6 +827,7 @@ class MainConfiguration:
             project=_required_text(document, "project", "project"),
             mode=_required_text(document, "mode", "mode"),
             seed=_required_seed(document),
+            marginal_distribution_fitting=_marginal_distribution_fitting_configuration(document),
             judgement=_judgement_configuration(document),
             local=_local_configuration(document),
             slurm=_slurm_configuration(document),
@@ -651,6 +883,52 @@ def _boolean_value(value: object, field_name: str) -> bool:
             f"field {field_name!r} is {value!r}: it is true or false, and a value of another kind names neither choice"
         )
     return value
+
+
+def _closed_value(value: object, names: tuple[str, ...], field_name: str) -> str:
+    """Return `value` as one of `names`, naming the field and the whole set when it is not.
+
+    The set is part of the refusal because the operator writes the value into a file they cannot see
+    from inside the toolkit: naming the defect without the values the form admits would leave them
+    guessing at the spelling, which is the one thing a closed set can state.
+    """
+    if not isinstance(value, str) or value not in names:
+        raise MainConfigurationError(
+            f"field {field_name!r} is {value!r}: the form names exactly "
+            f"{', '.join(repr(name) for name in names)}, because the value selects which of them the run calls"
+        )
+    return value
+
+
+def _pvalue_thresholds_value(value: object, field_name: str) -> tuple[float, float]:
+    """Return `value` as two numbers strictly inside `(0, 1)` and strictly increasing, refusing anything else under `field_name`.
+
+    A boolean is refused before the number test for the reason `_positive_integer_value` gives: `True`
+    is `1`, and a threshold nobody wrote as a number is not a threshold. The order matters as much as
+    the range — the first value is the level below which a fit is accepted and the second the level
+    above which it is rejected — so a pair whose first is not less than its second accepts no fit at
+    any p-value, and admitting it would let a run calibrate nothing while looking configured.
+    """
+    if isinstance(value, str) or not isinstance(value, list | tuple) or len(value) != 2:
+        raise MainConfigurationError(
+            f"field {field_name!r} is {value!r}: it is a list of exactly two numbers — the acceptance "
+            "threshold first and the rejection threshold second — and a value of another shape names no "
+            "pair of thresholds"
+        )
+    first, second = value
+    for item in (first, second):
+        if isinstance(item, bool) or not isinstance(item, int | float) or not 0 < item < 1:
+            raise MainConfigurationError(
+                f"field {field_name!r} is {value!r}: each threshold is a number strictly between 0 and 1, "
+                "and a boolean, a text value or a value outside that interval accepts no fit"
+            )
+    if not first < second:
+        raise MainConfigurationError(
+            f"field {field_name!r} is {value!r}: the first threshold is the level below which a fit is "
+            "accepted and the second the level above which it is rejected, so the first is strictly less "
+            "than the second; equal or reversed thresholds accept no fit"
+        )
+    return (float(first), float(second))
 
 
 def _require_named_keys(table: Mapping[str, object], names: tuple[str, ...], *, label: str) -> None:
@@ -851,6 +1129,71 @@ def _version_stacking_configuration(document: Mapping[str, object]) -> VersionSt
             declared.get("allow_mixed_versions", False), "version_stacking.allow_mixed_versions"
         ),
     )
+
+
+def _marginal_distribution_fitting_configuration(
+    document: Mapping[str, object],
+) -> MarginalDistributionFittingConfiguration:
+    """Return the `[marginal_distribution_fitting]` table as a configuration, refusing its absence.
+
+    The absence has its own refusal because the table is not an optional setting: every run that
+    continues past its checkpoint runs the fitting system's rule and a resumed run reads the same file,
+    so a configuration without it cannot start the run, and the operator's repair is to add the table
+    rather than to delete a key.
+    """
+    declared = _table(document, "marginal_distribution_fitting", "marginal_distribution_fitting")
+    if declared is None:
+        raise MainConfigurationError(
+            "field 'marginal_distribution_fitting' is absent: every run that continues past its checkpoint "
+            "runs that system's rule and a resumed run reads the same file, so a configuration without the "
+            "table names no fit metric set, no calibration and no acceptance thresholds; add a "
+            "[marginal_distribution_fitting] table with fit_metric_set, gof_pvalue_calibration and "
+            "pvalue_thresholds"
+        )
+    return _marginal_distribution_fitting_value(declared)
+
+
+def _marginal_distribution_fitting_value(
+    table: Mapping[str, object],
+) -> MarginalDistributionFittingConfiguration:
+    """Return one `[marginal_distribution_fitting]` table as a configuration, refusing an unnamed field.
+
+    The three required fields are checked for presence here, because a value's own type cannot state
+    that a document omitted it; the fields' values are checked by the type they are handed to, which is
+    the same code a directly constructed table runs.
+    """
+    _require_named_keys(table, _MARGINAL_DISTRIBUTION_FITTING_KEYS, label="'marginal_distribution_fitting' table")
+    for key in ("fit_metric_set", "gof_pvalue_calibration", "pvalue_thresholds"):
+        if key not in table:
+            raise MainConfigurationError(
+                f"field 'marginal_distribution_fitting.{key}' is absent: this file is the only place the run's "
+                "configuration is stated, so a field it omits is one the run cannot read"
+            )
+    return MarginalDistributionFittingConfiguration(
+        fit_metric_set=cast("str", table["fit_metric_set"]),
+        gof_pvalue_calibration=cast("str", table["gof_pvalue_calibration"]),
+        pvalue_thresholds=cast("tuple[float, float]", table["pvalue_thresholds"]),
+        bootstrap_replicates=cast("int", table.get("bootstrap_replicates", _DEFAULT_BOOTSTRAP_REPLICATES)),
+        calibration_finalists=cast("int | None", table.get("calibration_finalists")),
+    )
+
+
+def _refuse_route_pair_override(overrides: Mapping[str, str]) -> None:
+    """Refuse an override naming a pair one of the route fields already decides.
+
+    A route field IS its pair's side override, so an entry naming the same pair would state one choice
+    twice: the derivation would compute a side from the field and the table would name another, and
+    which of the two a run used would depend on the order they were read. Construction refuses the
+    entry here, where the field the operator wrote is known, and names both statements so the repair is
+    to delete one of them.
+    """
+    for field_name, pair in ROUTE_PAIRS.items():
+        if pair in overrides:
+            raise MainConfigurationError(
+                f"field 'pre_refactor_pairs.{pair}' names the pair the route field "
+                f"'marginal_distribution_fitting.{field_name}' already decides: that field states this pair's "
+                "side, so a run sets it there alone; remove this entry"
+            )
 
 
 def populate_pair_registry() -> None:

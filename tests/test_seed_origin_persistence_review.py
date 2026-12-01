@@ -17,7 +17,9 @@ import pytest
 
 import multidriver_swg.run_configuration as run_configuration
 from multidriver_swg.run_configuration import (
+    ComputeSystemTables,
     ImplementationIdentity,
+    MarginalDistributionFittingConfiguration,
     PersistedIdentity,
     ProvenanceError,
     SeedOrigin,
@@ -49,6 +51,16 @@ THIRD = "observed_record_licence"
 
 SYSTEM_OF = {rule.name: rule.system for rule in GRAPH}
 OUTPUT_OF = {rule.name: rule.outputs[0] for rule in GRAPH}
+
+# The compute-system tables every record here carries: these checks measure origins, so the tables' values
+# are irrelevant to them, and one value serves every construction.
+_COMPUTE_SYSTEM_TABLES = ComputeSystemTables(
+    marginal_distribution_fitting=MarginalDistributionFittingConfiguration(
+        fit_metric_set="legacy-scales",
+        gof_pvalue_calibration="legacy-screen",
+        pvalue_thresholds=(0.05, 0.1),
+    )
+)
 
 # Two origins from the one builder, for two rules of one system: the run seed is shared, the spawn keys differ.
 ORIGIN_A = seeded_generator(7, FIRST, {})[1]
@@ -87,6 +99,7 @@ def _run_start(targets: tuple[str, ...], *, allow_mixed: bool = False) -> RunSta
         targets=targets,
         selection=None,
         judgement="kept-absent",
+        compute_system_tables=_COMPUTE_SYSTEM_TABLES,
         allow_mixed_versions=allow_mixed,
     )
 
@@ -269,7 +282,9 @@ def test_the_provenance_file_holds_one_origin_object_per_drawing_rule_and_none_f
     document = read_provenance(path)
 
     assert document["seeds"] == {FIRST: ORIGIN_A.to_document(), SECOND: ORIGIN_B.to_document()}
-    parsed = {rule: SeedOrigin.from_document(entry, "test") for rule, entry in document["seeds"].items()}  # type: ignore[attr-defined]
+    parsed = {
+        rule: SeedOrigin.from_document(entry, "test", four_key_form=False) for rule, entry in document["seeds"].items()
+    }
     assert parsed == {FIRST: ORIGIN_A, SECOND: ORIGIN_B}
 
 
@@ -303,9 +318,10 @@ def _stamped_selection(
 ) -> str:
     """Return a selection document with a dependence block whose stamp holds `seeds` and `identities` as section text."""
     return (
-        'rule = "modelled-selection:2"\n'
+        'rule = "modelled-selection:3"\n'
         'selection = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]\n'
         "\n"
+        '[copula_input]\ncopula_input_values = "rank"\n\n'
         "[[dependence]]\n"
         'event_class = "compound"\n'
         'marginals = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]\n'
@@ -342,6 +358,7 @@ def _origin_toml(origin: SeedOrigin, name: str = "fit_marginals", wildcard_text:
         f"spawn_key = [{origin.spawn_key[0]}, {origin.spawn_key[1]}]\n"
         f"wildcards = {wildcards}\n"
         f'bit_generator = "{origin.bit_generator}"\n'
+        "extensions = []\n"
     )
 
 

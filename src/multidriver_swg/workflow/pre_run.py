@@ -23,8 +23,8 @@ The surface is three names: `prepare_run`, which performs the step and returns t
 arrives under.
 
 The target list's three branches are the whole of the cut, and each is stated in the shape: a document
-holding a selection builds every rule's declared outputs; a document holding none — absent, or present and
-carrying rulings alone — with the judgement kept builds every rule that neither reads the selection nor is
+holding a marginal selection builds every rule's declared outputs; a document that holds no marginal
+selection — absent, or present with pooling rulings or frequency choices alone — with the judgement kept builds every rule that neither reads the selection nor is
 downstream of one, plus the attribution row; and a configuration naming an automatic-selection procedure is
 refused, because the toolkit provides no such procedure and a list computed for one would claim a choice
 nothing can make. The record names the selection path whenever the document exists, so a run that stopped
@@ -147,15 +147,16 @@ def prepare_run(configuration: MainConfiguration, configuration_path: str | Path
     unwritable run output.
 
     The record names the selection path whenever the document exists, and its judgement state is `present`
-    only when that document HOLDS a selection: a document of rulings alone is recorded with the path it was
-    read from and the shortened list, because it carries nothing the judgement rows could model. That is
+    only when that document HOLDS a marginal selection: a document that holds no marginal selection is
+    recorded with its path and the shortened list, even if it holds frequency choices or pooling rulings. That is
     what lets a resumed run continue — the next preparation reads the document again, and one that now
     holds a selection beside its rulings targets the whole graph.
 
-    The record carries the configuration's `version_stacking.allow_mixed_versions`, its `seed` and its side
-    selection, all three copied rather than re-read later: a configuration edited between this step and a
-    resumed parse must not change the values a job under the earlier parse reads. The rule list is not
-    recorded: its one reader is the command, which reads the configuration at every invocation.
+    The record carries the configuration's four copied values: the compute-system tables, the seed and the
+    side selection, which a rule body reads at job time, and `version_stacking.allow_mixed_versions`, which
+    the end-of-run step reads. All four are copied rather than re-read later: a configuration edited between
+    this step and a resumed parse must not change the values a job under the earlier parse reads. The rule
+    list is not recorded: its one reader is the command, which reads the configuration at every invocation.
     """
     keys = _resolved_keys(configuration)
     run_output = keys["run_output"]
@@ -197,6 +198,7 @@ def prepare_run(configuration: MainConfiguration, configuration_path: str | Path
         targets=targets,
         selection=str(selection_path) if selection_present else None,
         judgement="present" if holds_selection else "kept-absent",
+        compute_system_tables=configuration.compute_system_tables(),
         seed=configuration.seed,
         side_selection=side_selection,
         allow_mixed_versions=configuration.version_stacking.allow_mixed_versions,

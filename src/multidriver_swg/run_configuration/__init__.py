@@ -39,7 +39,10 @@ the estate, states this machine's estate root, binding document, project and lau
 values that mode reads. `MainConfiguration.load` is its only reader, and every refusal names both the
 field and the file, because an operator repairs a file they cannot see from inside the toolkit. The
 three path keys the toolkit fixes for a project are constructed from the configuration's project, so no
-caller respells `domain.project.kind`.
+caller respells `domain.project.kind`. The required `[marginal_distribution_fitting]` table is the form's
+first COMPUTE-SYSTEM table, and `MainConfiguration.compute_system_tables()` returns every such table as
+one `ComputeSystemTables` value, so the run-start record and the provenance file carry the same set
+without either parsing the file again.
 
 Its sixth component is the revision gate, re-exported from `revision_gate`: a run executes the package
 of a git checkout, at the forty-character commit its project declares, with a clean working tree.
@@ -47,13 +50,13 @@ of a git checkout, at the forty-character commit its project declares, with a cl
 and `running_revision` is the one place the executed commit is read, so a producer can record the code
 version that made its output.
 
-Its seventh component is seed propagation, re-exported from `seed_propagation`: a run's randomness is
-stated once, as its `seed`, and `seeded_generator` turns that value, a rule's name and a job's
-wildcard values into the generator a drawing rule draws through, beside the `SeedOrigin` that
-reproduces its stream — the run seed, the spawn key, the wildcard values as sorted text pairs and the
-bit generator's class name. `SeedOrigin.from_document` is the one reader of that object, so the
-identity file, the provenance file's `seeds` and the selection stamp's `seeds` all check the form in
-one place, each passing the `where` text that names where it read the object.
+Its seventh component is seed propagation, re-exported from `seed_propagation`: `seed_keyring`
+builds one `SeedKeyring` for a job, with its job generator and one object generator per identifier.
+Its `origin()` snapshots the run seed, spawn key, sorted wildcard pairs, bit generator's class name
+and object-stream extensions in construction order. `seeded_generator` retains the single-job
+interface through a fresh keyring. `SeedOrigin.from_document` is the one origin reader: identity
+and provenance files require five keys, while a `modelled-selection:2` stamp selects the four-key
+decoder explicitly, so a containing form cannot silently lose object-stream information.
 
 Deliberately NOT re-exported are each module's constants — the version literals, the component-name
 tuples and the configuration key sets — matching how `BINDING_RULE` and `SEED_PARAMETER` are treated in
@@ -64,10 +67,12 @@ invite a comparison against a name this file could change.
 from __future__ import annotations
 
 from multidriver_swg.run_configuration.main_configuration import (
+    ComputeSystemTables,
     JudgementConfiguration,
     LocalConfiguration,
     MainConfiguration,
     MainConfigurationError,
+    MarginalDistributionFittingConfiguration,
     SlurmConfiguration,
 )
 from multidriver_swg.run_configuration.path_resolver import (
@@ -105,13 +110,17 @@ from multidriver_swg.run_configuration.revision_gate import (
 )
 from multidriver_swg.run_configuration.seed_contract import SeededCallable, SeedGenerator, require_seed
 from multidriver_swg.run_configuration.seed_propagation import (
+    SeedKeyring,
     SeedOrigin,
     SeedOriginError,
+    seed_keyring,
     seeded_generator,
 )
 from multidriver_swg.run_configuration.selection_artifact import (
+    CopulaInput,
     DependenceSelection,
     FitIdentifier,
+    FrequencySelection,
     PoolingRuling,
     SelectionArtifact,
     SelectionArtifactError,
@@ -122,16 +131,20 @@ from multidriver_swg.run_configuration.selection_artifact import (
 )
 
 __all__ = [
+    "ComputeSystemTables",
+    "CopulaInput",
     "DeclaredRevision",
     "DependenceSelection",
     "EstateNotConfiguredError",
     "FitIdentifier",
+    "FrequencySelection",
     "IdentityDeclaration",
     "ImplementationIdentity",
     "JudgementConfiguration",
     "LocalConfiguration",
     "MainConfiguration",
     "MainConfigurationError",
+    "MarginalDistributionFittingConfiguration",
     "PathBindings",
     "PathKey",
     "PathResolutionError",
@@ -142,6 +155,7 @@ __all__ = [
     "RevisionGateError",
     "SeededCallable",
     "SeedGenerator",
+    "SeedKeyring",
     "SeedOrigin",
     "SeedOriginError",
     "SelectionArtifact",
@@ -168,5 +182,6 @@ __all__ = [
     "resolve_package_versions",
     "running_package_directory",
     "running_revision",
+    "seed_keyring",
     "seeded_generator",
 ]

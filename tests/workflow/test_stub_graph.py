@@ -142,7 +142,7 @@ def test_a_missing_record_is_refused_before_any_job_runs(toolkit_copy: ToolkitCo
         # A version this toolkit does not write, named one form AHEAD of the current one on purpose: a
         # literal one form BEHIND becomes the current one at the next form change, and this check would
         # then hand the gate a conforming record and stop being wrong without saying so.
-        pytest.param({"format": "run-start:4"}, "format", id="wrong-version"),
+        pytest.param({"format": "run-start:5"}, "format", id="wrong-version"),
         pytest.param({"unexpected": 1}, "unexpected", id="unnamed-key"),
         pytest.param({"targets": []}, "targets", id="empty-targets"),
     ],

@@ -55,6 +55,11 @@ def _document(**overrides: object) -> dict[str, object]:
         "mode": "local",
         "seed": 12345,
         "local": {"cores": 4},
+        "marginal_distribution_fitting": {
+            "fit_metric_set": "legacy-scales",
+            "gof_pvalue_calibration": "legacy-screen",
+            "pvalue_thresholds": [0.05, 0.1],
+        },
     }
     for key, value in overrides.items():
         if value is _ABSENT:
@@ -65,7 +70,7 @@ def _document(**overrides: object) -> dict[str, object]:
 
 
 def _toml_scalar(value: object) -> str:
-    """Render one value as a TOML scalar.
+    """Render one value as a TOML scalar, or an array of scalars for a list or tuple.
 
     Strings go through `json.dumps`, whose basic-string escapes coincide with a TOML basic string's for
     every value these checks write; a value outside that overlap would need a real writer, and carrying
@@ -75,6 +80,8 @@ def _toml_scalar(value: object) -> str:
         return "true" if value else "false"
     if isinstance(value, int | float):
         return repr(value) if isinstance(value, float) else str(value)
+    if isinstance(value, list | tuple):
+        return "[" + ", ".join(_toml_scalar(item) for item in value) + "]"
     return json.dumps(value)
 
 

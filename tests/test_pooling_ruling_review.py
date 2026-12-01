@@ -26,14 +26,15 @@ OTHER_FIT = "compound.surge_height.lognormal.identity"
 IDENTITY = {"system": "swg", "implementation": "vine", "code_version": "0", "package_versions": {"numpy": "2.4.6"}}
 RULING = {"decision": "pool the events of one record", "writer": "user"}
 SEED = SeedOrigin(run_seed=1, spawn_key=(458101277, 1142124451), wildcards=(), bit_generator="PCG64")
+SEED_DOCUMENT = SEED.to_document()
 
 
 def _document(**overrides: object) -> dict[str, object]:
     """A rulings-only document, with keys replaced or (when set to the marker) removed by the test."""
     document: dict[str, object] = {
-        "rule": "modelled-selection:2",
+        "rule": "modelled-selection:3",
         "pooling": {"rainfall_depth": dict(RULING)},
-        "stamp": {"inputs": {"a": "b"}, "seeds": {"swg": SEED.to_document()}, "identities": {}},
+        "stamp": {"inputs": {"a": "b"}, "seeds": {"swg": dict(SEED_DOCUMENT)}, "identities": {}},
     }
     document.update(overrides)
     return document
@@ -42,6 +43,7 @@ def _document(**overrides: object) -> dict[str, object]:
 def _with_selection(**overrides: object) -> dict[str, object]:
     """A document holding both halves of a selection, one identity and the ruling."""
     document = _document(
+        copula_input={"copula_input_values": "rank"},
         selection=[FIT, OTHER_FIT],
         dependence=[
             {
@@ -51,7 +53,7 @@ def _with_selection(**overrides: object) -> dict[str, object]:
                 "copula_families": ["gaussian"],
             }
         ],
-        stamp={"inputs": {"a": "b"}, "seeds": {"swg": SEED.to_document()}, "identities": {"swg": dict(IDENTITY)}},
+        stamp={"inputs": {"a": "b"}, "seeds": {"swg": dict(SEED_DOCUMENT)}, "identities": {"swg": dict(IDENTITY)}},
     )
     document.update(overrides)
     return document
@@ -89,6 +91,7 @@ def test_a_dependence_block_without_a_selection_is_refused() -> None:
     """Property: the two halves stand together, so a dependence block with no selection is refused naming both."""
     document = _with_selection()
     del document["selection"]
+    del document["copula_input"]
 
     with pytest.raises(SelectionArtifactError, match="dependence") as raised:
         SelectionArtifact(document)
@@ -174,7 +177,7 @@ def test_a_ruling_entry_that_is_not_a_table_is_refused() -> None:
 
 def test_identities_are_required_beside_a_selection_and_optional_beside_rulings_alone() -> None:
     """Property: the same empty identities table is refused when a selection is held and admitted when it is not."""
-    bare = _with_selection(stamp={"inputs": {"a": "b"}, "seeds": {"swg": SEED.to_document()}, "identities": {}})
+    bare = _with_selection(stamp={"inputs": {"a": "b"}, "seeds": {"swg": dict(SEED_DOCUMENT)}, "identities": {}})
     with pytest.raises(SelectionArtifactError, match="identities"):
         SelectionArtifact(bare)
 
@@ -237,7 +240,11 @@ def _estate(tmp_path: Path, toolkit: ToolkitCopy) -> Estate:
         'bindings = "config/paths_test.toml"\n'
         f'project = "{PROJECT}"\n'
         'mode = "local"\n'
-        "seed = 12345\n\n[local]\ncores = 1\n",
+        "seed = 12345\n\n[local]\ncores = 1\n"
+        "\n[marginal_distribution_fitting]\n"
+        'fit_metric_set = "legacy-scales"\n'
+        'gof_pvalue_calibration = "legacy-screen"\n'
+        "pvalue_thresholds = [0.05, 0.1]\n",
         encoding="utf-8",
     )
     return Estate(
@@ -249,7 +256,7 @@ def _estate(tmp_path: Path, toolkit: ToolkitCopy) -> Estate:
     )
 
 
-_RULINGS_ONLY_TOML = """rule = "modelled-selection:2"
+_RULINGS_ONLY_TOML = """rule = "modelled-selection:3"
 
 [stamp.inputs]
 a = "b"
@@ -259,6 +266,7 @@ run_seed = 1
 spawn_key = [458101277, 1142124451]
 wildcards = {}
 bit_generator = "PCG64"
+extensions = []
 
 [stamp.identities]
 

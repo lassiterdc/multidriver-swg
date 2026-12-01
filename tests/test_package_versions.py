@@ -29,7 +29,9 @@ import pytest
 
 import multidriver_swg.workflow.rule_runner as rule_runner
 from multidriver_swg.run_configuration import (
+    ComputeSystemTables,
     ImplementationIdentity,
+    MarginalDistributionFittingConfiguration,
     PersistedIdentity,
     ProvenanceError,
     load_selection,
@@ -58,6 +60,17 @@ ORA_RULES = ("observed_record_pre_selection", "observed_record_licence", "observ
 _SYSTEM_OF = {rule.name: rule.system for rule in GRAPH}
 
 _OUTPUT_OF = {rule.name: rule.outputs[0] for rule in GRAPH}
+
+# The compute-system tables every record here carries. These checks read identities and origins, so the
+# tables' values are irrelevant to them; a record cannot be built without the field, and one value serves
+# every construction in the module so no check accidentally measures the table's contents.
+_COMPUTE_SYSTEM_TABLES = ComputeSystemTables(
+    marginal_distribution_fitting=MarginalDistributionFittingConfiguration(
+        fit_metric_set="legacy-scales",
+        gof_pvalue_calibration="legacy-screen",
+        pvalue_thresholds=(0.05, 0.1),
+    )
+)
 
 
 def _target(rule: str) -> str:
@@ -102,6 +115,7 @@ def _run_start(targets: tuple[str, ...]) -> RunStart:
         targets=targets,
         selection=None,
         judgement="kept-absent",
+        compute_system_tables=_COMPUTE_SYSTEM_TABLES,
     )
 
 
@@ -296,7 +310,7 @@ def test_an_old_selection_document_is_refused_naming_the_selection_session(tmp_p
     assert "selection session" in str(refused.value), str(refused.value)
 
     current = tmp_path / "current.toml"
-    current.write_text('rule = "modelled-selection:2"\n', encoding="utf-8")
+    current.write_text('rule = "modelled-selection:3"\n', encoding="utf-8")
 
     with pytest.raises(SelectionArtifactError) as refused_current:
         load_selection(current)

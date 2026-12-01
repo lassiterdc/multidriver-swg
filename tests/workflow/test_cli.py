@@ -25,7 +25,11 @@ import pytest
 import multidriver_swg.workflow.cli as cli
 import multidriver_swg.workflow.pre_run as pre_run
 from multidriver_swg import __version__
-from multidriver_swg.run_configuration.main_configuration import LocalConfiguration, MainConfiguration
+from multidriver_swg.run_configuration.main_configuration import (
+    LocalConfiguration,
+    MainConfiguration,
+    MarginalDistributionFittingConfiguration,
+)
 from multidriver_swg.workflow.cli import (
     EXIT_COMPLETED,
     EXIT_ENGINE_FAILED,
@@ -99,7 +103,10 @@ def _estate(
         'bindings = "config/paths_test.toml"\n'
         f'project = "{PROJECT}"\n'
         f'mode = "{mode}"\n'
-        "seed = 12345\n\n" + mode_text,
+        "seed = 12345\n\n" + mode_text + "\n[marginal_distribution_fitting]\n"
+        'fit_metric_set = "legacy-scales"\n'
+        'gof_pvalue_calibration = "legacy-screen"\n'
+        "pvalue_thresholds = [0.05, 0.1]\n",
         encoding="utf-8",
     )
 
@@ -547,6 +554,11 @@ def _configuration_for_command():
         project="smoke.run",
         mode="local",
         seed=12345,
+        marginal_distribution_fitting=MarginalDistributionFittingConfiguration(
+            fit_metric_set="legacy-scales",
+            gof_pvalue_calibration="legacy-screen",
+            pvalue_thresholds=(0.05, 0.1),
+        ),
         local=LocalConfiguration(cores=2),
     )
 

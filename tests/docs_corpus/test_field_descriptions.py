@@ -38,6 +38,7 @@ LOADER_KEY_SETS = {
     "JudgementConfiguration": main_configuration._JUDGEMENT_KEYS,
     "LocalConfiguration": main_configuration._LOCAL_KEYS,
     "SlurmConfiguration": main_configuration._SLURM_KEYS,
+    "MarginalDistributionFittingConfiguration": main_configuration._MARGINAL_DISTRIBUTION_FITTING_KEYS,
     "VersionStackingConfiguration": main_configuration._VERSION_STACKING_KEYS,
 }
 

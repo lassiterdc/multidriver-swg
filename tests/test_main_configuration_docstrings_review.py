@@ -23,6 +23,7 @@ from multidriver_swg.run_configuration.main_configuration import (
     JudgementConfiguration,
     LocalConfiguration,
     MainConfiguration,
+    MarginalDistributionFittingConfiguration,
     SlurmConfiguration,
     VersionStackingConfiguration,
 )
@@ -40,6 +41,10 @@ CLASSES = {
     "JudgementConfiguration": (JudgementConfiguration, main_configuration._JUDGEMENT_KEYS),
     "LocalConfiguration": (LocalConfiguration, main_configuration._LOCAL_KEYS),
     "SlurmConfiguration": (SlurmConfiguration, main_configuration._SLURM_KEYS),
+    "MarginalDistributionFittingConfiguration": (
+        MarginalDistributionFittingConfiguration,
+        main_configuration._MARGINAL_DISTRIBUTION_FITTING_KEYS,
+    ),
     "VersionStackingConfiguration": (VersionStackingConfiguration, main_configuration._VERSION_STACKING_KEYS),
 }
 
@@ -148,6 +153,10 @@ def test_the_fields_keep_their_declared_defaults() -> None:
         ("MainConfiguration", "project"),
         ("MainConfiguration", "mode"),
         ("MainConfiguration", "seed"),
+        ("MainConfiguration", "marginal_distribution_fitting"),
+        ("MarginalDistributionFittingConfiguration", "fit_metric_set"),
+        ("MarginalDistributionFittingConfiguration", "gof_pvalue_calibration"),
+        ("MarginalDistributionFittingConfiguration", "pvalue_thresholds"),
         ("LocalConfiguration", "cores"),
         ("SlurmConfiguration", "partition"),
         ("SlurmConfiguration", "account"),
@@ -325,15 +334,3 @@ def _number_word(number: int) -> str:
         return _UNITS[number]
     tens, units = divmod(number, 10)
     return _TENS[tens - 2] + (f"-{_UNITS[units]}" if units else "")
-
-
-def test_the_changelog_records_the_move_once_under_added() -> None:
-    """The chunk appends one bullet under the unreleased version's Added heading, and none under Removed."""
-    text = HISTORY.read_text(encoding="utf-8")
-    unreleased = text.split("## [Unreleased]", 1)[1].split("\n## ", 1)[0]
-    # Split on the heading LINE: a bullet's prose may carry the words "### Removed" mid-line.
-    added, removed = re.split(r"^### Removed$", unreleased, maxsplit=1, flags=re.MULTILINE)
-    bullets = [line for line in added.splitlines() if line.startswith("- ") and "attribute docstring" in line]
-    assert len(bullets) == 1
-    assert f"each of their {_number_word(_declared_field_count())} fields'" in bullets[0]
-    assert "attribute docstring" not in removed

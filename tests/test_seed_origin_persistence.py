@@ -27,7 +27,9 @@ from pathlib import Path
 import pytest
 
 from multidriver_swg.run_configuration import (
+    ComputeSystemTables,
     ImplementationIdentity,
+    MarginalDistributionFittingConfiguration,
     PersistedIdentity,
     ProvenanceError,
     SeedOrigin,
@@ -60,6 +62,16 @@ SYSTEM = "observed-record-assembly"
 
 SYSTEM_OF = {rule.name: rule.system for rule in GRAPH}
 OUTPUT_OF = {rule.name: rule.outputs[0] for rule in GRAPH}
+
+# The compute-system tables every record here carries. These checks measure origins, so the tables' values
+# are irrelevant to them; one value serves every construction, and the record cannot be built without it.
+_COMPUTE_SYSTEM_TABLES = ComputeSystemTables(
+    marginal_distribution_fitting=MarginalDistributionFittingConfiguration(
+        fit_metric_set="legacy-scales",
+        gof_pvalue_calibration="legacy-screen",
+        pvalue_thresholds=(0.05, 0.1),
+    )
+)
 
 # One drawing rule's origin, built by the module that builds a drawing rule's generator rather than by a
 # hand-written object, so the value a test persists is the value a rule persists.
@@ -114,6 +126,7 @@ def _run_start(targets: tuple[str, ...]) -> RunStart:
         targets=targets,
         selection=None,
         judgement="kept-absent",
+        compute_system_tables=_COMPUTE_SYSTEM_TABLES,
         allow_mixed_versions=False,
     )
 
@@ -271,11 +284,12 @@ _ORIGIN_TOML = (
     f"spawn_key = [{_origin().spawn_key[0]}, {_origin().spawn_key[1]}]\n"
     'wildcards = { event_class = "compound" }\n'
     f'bit_generator = "{_origin().bit_generator}"\n'
+    "extensions = []\n"
 )
 
 
 def test_an_empty_seeds_table_in_a_stamp_loads_and_an_integer_entry_is_refused(tmp_path: Path):
-    """Property: a `modelled-selection:2` document whose stamp carries an empty `seeds` table loads and its record carries no origin; the same document with an integer seeds entry is refused, and one with a whole origin entry carries the parsed `SeedOrigin`.
+    """Property: a `modelled-selection:3` document whose stamp carries an empty `seeds` table loads and its record carries no origin; the same document with an integer seeds entry is refused, and one with a whole origin entry carries the parsed `SeedOrigin`.
 
     Class: three documents over one conforming selection and dependence block, differing only in the
     stamp's seeds section.
@@ -314,9 +328,10 @@ def _selection_document(seeds: str) -> str:
     `seeds` is the body under `[stamp.seeds]`, so the empty string declares the table with no entry in it.
     """
     return (
-        'rule = "modelled-selection:2"\n'
+        'rule = "modelled-selection:3"\n'
         'selection = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]\n'
         "\n"
+        '[copula_input]\ncopula_input_values = "rank"\n\n'
         "[[dependence]]\n"
         'event_class = "compound"\n'
         'marginals = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]\n'

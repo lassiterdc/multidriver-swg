@@ -33,7 +33,7 @@ between a run and an unnamed producer — with nothing saying the record was mea
 
 The PERSISTED FORM. A record held in memory dies with the process, so a producer also writes its own
 identity beside the outputs it produced: one file per producer, holding one JSON object and nothing
-else, keyed by the literal `implementation-identity:2` and carrying `system`, `implementation`,
+else, keyed by the literal `implementation-identity:3` and carrying `system`, `implementation`,
 `code_version`, `package_versions` and `seed_origin`. `persist_identity` writes that file and
 `read_identity` is its only reader, so a consumer never parses the file itself and the form is enforced
 in one place.
@@ -62,10 +62,9 @@ the environment the run executes, so a version recorded here is the one that pro
 than the one a declaration asked for. The persisted form writes the tuple as one JSON object; the reader
 returns it sorted, so two files that name the same versions agree whatever order their objects hold.
 
-An identity file of the PREVIOUS form, `implementation-identity:1`, is refused by `read_identity` with
-the repair named, rather than read optimistically: the earlier form cannot say which third-party
-versions produced its output, and every rule at the base commit persists `implementation = "stub"`, so
-a rebuild through the `[version_stacking]` table's `rerun_rules` loses no computed result.
+Identity files of `implementation-identity:1` and `:2` are refused by `read_identity` with a rebuild
+through `version_stacking.rerun_rules` named. They cannot carry the current origin's
+extensions, so an optimistic read would lose the object streams a producer used.
 
 Emptiness is refused at READ rather than in `ImplementationIdentity`: the dataclass deliberately checks
 no field value, so a record missing a producer's name would otherwise be written by a producer and read
@@ -93,9 +92,10 @@ from multidriver_swg.run_configuration.seed_propagation import SeedOrigin, SeedO
 # misread by an older reader — the same rule the selection artifact's header follows. The previous
 # literal is named here beside it because the reader refuses it BY NAME, with the repair in the
 # message: a version this module can describe is not the same thing as a version it cannot read.
-IDENTITY_RULE = "implementation-identity:2"
+# Five-key origins require a new containing form.
+IDENTITY_RULE = "implementation-identity:3"
 
-_PREVIOUS_IDENTITY_RULE = "implementation-identity:1"
+_PREVIOUS_IDENTITY_RULES = ("implementation-identity:1", "implementation-identity:2")
 
 _IDENTITY_FIELDS = ("format", "system", "implementation", "code_version", "package_versions", "seed_origin")
 
@@ -354,7 +354,7 @@ def persist_identity(
     no default: a drawing rule passes the `SeedOrigin` its generator was constructed beside, and a rule
     that draws nothing passes `None` explicitly. A default would let a rule body that stopped drawing
     keep writing the origin it used to have, which is a record of a stream that no longer runs. It is
-    written as the four-key object `SeedOrigin.to_document` returns, or as JSON `null` for `None`.
+    written as the five-key object `SeedOrigin.to_document` returns, or as JSON `null` for `None`.
 
     A `TypeError` for an identity that is not one or an origin that is neither a `SeedOrigin` nor `None`,
     because that is a caller's mistake rather than a defect of the code that produced it; the split is
@@ -421,10 +421,8 @@ def read_identity(path: str | Path) -> PersistedIdentity:
     - the file is not valid JSON, or its document is not one JSON object — there is no object to read;
     - the document carries a key the form does not name — the writer believed that field was read while
       nothing reads it, and the record's own form is six fields;
-    - `format` is the PREVIOUS literal, `implementation-identity:1` — that form cannot say which
-      third-party versions produced its output, and it is refused with its repair named: a rebuild
-      through the `[version_stacking]` table's `rerun_rules` list, which loses no computed result because
-      every rule at that commit persists `implementation = "stub"`;
+    - `format` is `implementation-identity:1` or `:2` — rebuild through
+      `version_stacking.rerun_rules` to write the current origin form;
     - `format` is absent or is any other literal — the file was written against a form this code does not
       read, and reading it optimistically is the silent misread the header exists to prevent;
     - `system`, `implementation` or `code_version` is absent, is not text, or is EMPTY — the whole reason
@@ -484,14 +482,11 @@ def read_identity(path: str | Path) -> PersistedIdentity:
             )
 
     declared = document.get("format")
-    if declared == _PREVIOUS_IDENTITY_RULE:
+    if declared in _PREVIOUS_IDENTITY_RULES:
         raise ProvenanceError(
-            f"identity record {target} declares format = {_PREVIOUS_IDENTITY_RULE!r}, the form that could not "
-            "say which third-party package versions produced its output: rebuild the rule through the "
-            "`rerun_rules` list of the main configuration's [version_stacking] table "
-            "(version_stacking.rerun_rules), which records a current identity beside new outputs and loses no "
-            "computed result, because every rule persists implementation = 'stub' at the commit that wrote "
-            "this file"
+            f"identity record {target} declares format = {declared!r}, a previous identity form: "
+            "rebuild through version_stacking.rerun_rules (the `rerun_rules` list of the "
+            "[version_stacking] table) to write a current identity and five-key seed origin"
         )
     if declared != IDENTITY_RULE:
         raise ProvenanceError(
@@ -538,7 +533,9 @@ def read_identity(path: str | Path) -> PersistedIdentity:
     seed_origin: SeedOrigin | None = None
     if raw_origin is not None:
         try:
-            seed_origin = SeedOrigin.from_document(raw_origin, f"identity record {target} field 'seed_origin'")
+            seed_origin = SeedOrigin.from_document(
+                raw_origin, f"identity record {target} field 'seed_origin'", four_key_form=False
+            )
         except SeedOriginError as error:
             raise ProvenanceError(str(error)) from error
 

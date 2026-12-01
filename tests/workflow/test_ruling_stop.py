@@ -53,8 +53,11 @@ STOPPED_DIRECTORIES = {
 CONSTANT_LINE = "LICENCE_REQUIRED_ENTRIES: tuple[str, ...] = ()"
 
 # A selection document the artifact's own reader admits, holding the fit `compound.rainfall_depth`.
-_SELECTION_BODY = """rule = "modelled-selection:2"
+_SELECTION_BODY = """rule = "modelled-selection:3"
 selection = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]
+
+[copula_input]
+copula_input_values = "rank"
 
 [[dependence]]
 event_class = "compound"
@@ -70,6 +73,7 @@ run_seed = 1
 spawn_key = [458101277, 1142124451]
 wildcards = {}
 bit_generator = "PCG64"
+extensions = []
 
 [stamp.identities.swg]
 system = "swg"

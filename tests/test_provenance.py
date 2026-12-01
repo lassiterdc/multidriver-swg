@@ -499,7 +499,7 @@ def _identity_record(tmp_path: Path, **fields: object) -> Path:
 
 
 def test_the_persisted_form_round_trips_and_carries_exactly_its_six_fields(tmp_path: Path):
-    """Property: `persist_identity` writes one JSON object whose keys are exactly the form's six, `read_identity` returns an equal `PersistedIdentity`, the format is the literal `implementation-identity:2`, the package versions are one object of distribution to version and the origin is `null` for a rule that drew nothing.
+    """`persist_identity` writes the six-field `implementation-identity:3`, read as an equal `PersistedIdentity`, with package versions as an object and a null origin for a rule that drew nothing.
 
     Class: any identity with three non-empty text fields and a tuple of distribution/version pairs, with
     an origin and with none, written once and read back.
@@ -527,7 +527,7 @@ def test_the_persisted_form_round_trips_and_carries_exactly_its_six_fields(tmp_p
 
     persist_identity(path, identity, seed_origin=None)
 
-    assert provenance.IDENTITY_RULE == "implementation-identity:2"
+    assert provenance.IDENTITY_RULE == "implementation-identity:3"
     assert read_identity(path) == PersistedIdentity(identity=identity, seed_origin=None)
     document = json.loads(path.read_text(encoding="utf-8"))
     assert set(document) == {
@@ -598,7 +598,7 @@ def test_the_persisted_form_refuses_a_producer_field_that_is_absent_empty_or_not
 @pytest.mark.parametrize(
     "overrides",
     [
-        pytest.param({"format": "implementation-identity:3"}, id="another-version"),
+        pytest.param({"format": "implementation-identity:4"}, id="another-version"),
         pytest.param({"format": _ABSENT}, id="absent-format"),
         pytest.param({"producer": "swg"}, id="unnamed-key"),
     ],
@@ -766,6 +766,6 @@ def test_the_module_docstring_states_the_persisted_form():
     """
     docstring = provenance.__doc__ or ""
 
-    assert "implementation-identity:2" in docstring
+    assert "implementation-identity:3" in docstring
     assert "persist_identity" in docstring
     assert "read_identity" in docstring

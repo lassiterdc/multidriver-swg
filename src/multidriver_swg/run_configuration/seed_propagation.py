@@ -19,9 +19,9 @@ WHY `i` EXISTS AT ALL. A key built from the rule's name alone gives every job of
 the same stream, so the instance digest is what makes two jobs of one rule differ. A job of a rule
 with no wildcard carries the digest of `{}`.
 
-ONE ORIGIN TYPE, ONE PARSER. The same four-key object is held by three persisted forms: the identity
-file a producer writes beside its output, the run's provenance file's `seeds` table, and the
-selection stamp's `seeds` table. Each of them reads it through `SeedOrigin.from_document`, which is
+ONE ORIGIN TYPE, ONE PARSER. Newly written origins carry five keys, including the
+object-stream extensions in construction order. Only a modelled-selection:2 stamp reads the older
+four-key form. Each containing form chooses explicitly through `SeedOrigin.from_document`, which is
 the only place the form is checked. Its `where` argument is the caller's own name for the location
 the object was read from — a path and a key, as the caller spells them — so a refusal names a place
 a reader can open while this module stays ignorant of which form the object came out of.
@@ -45,9 +45,8 @@ from dataclasses import dataclass
 
 import numpy
 
-# The four keys of the seed-origin object, in the order the form states them. The tuple is the form's
-# CLOSED key set: `from_document` refuses a key it does not name and a key it names and does not find.
-SEED_ORIGIN_FIELDS = ("run_seed", "spawn_key", "wildcards", "bit_generator")
+# The closed key set of newly written origins; older containing forms select the four-key decoder.
+SEED_ORIGIN_FIELDS = ("run_seed", "spawn_key", "wildcards", "bit_generator", "extensions")
 
 # How many bytes of a digest form one key integer. The seed decision fixes it at four, big-endian, and both the
 # rule key and the instance key read that one width.
@@ -81,6 +80,7 @@ class SeedOrigin:
       the canonical serialization reads.
     - `bit_generator` — the class name of the constructed generator's bit generator, so a reader
       learns which stream family the key was drawn in rather than having to assume one.
+    - `extensions` — each object identifier and its digest, in construction order.
 
     Not established: that the field values are of the declared kinds. A frozen dataclass checks no
     field at construction, and the check lives at `from_document`, which is the reader every persisted
@@ -92,9 +92,10 @@ class SeedOrigin:
     spawn_key: tuple[int, int]
     wildcards: tuple[tuple[str, str], ...]
     bit_generator: str
+    extensions: tuple[tuple[str, int], ...] = ()
 
     def to_document(self) -> dict[str, object]:
-        """Return the origin as the four-key object the three persisted forms hold.
+        """Return the five-key origin object.
 
         The spawn key is written as a two-element ARRAY and the wildcard pairs as one OBJECT, because
         a JSON document has no tuple: `from_document` reads both back, and the round trip is what the
@@ -105,10 +106,11 @@ class SeedOrigin:
             "spawn_key": list(self.spawn_key),
             "wildcards": dict(self.wildcards),
             "bit_generator": self.bit_generator,
+            "extensions": [{"identifier": identifier, "digest": digest} for identifier, digest in self.extensions],
         }
 
     @classmethod
-    def from_document(cls, document: object, where: str) -> SeedOrigin:
+    def from_document(cls, document: object, where: str, *, four_key_form: bool) -> SeedOrigin:
         """Read one seed-origin object and return it, refusing every defect with `where` and the key named.
 
         `where` is the caller's own name for the location it read — a file path plus the table entry's
@@ -116,41 +118,37 @@ class SeedOrigin:
         must be able to open the file it came from without this module knowing which of the three
         forms carried the object.
 
-        The refusals, each naming the key:
-
-        - the document is not one object — a JSON array or a scalar names no origin;
-        - it carries a key the form does not name — the writer believed that field was read while
-          nothing reads it, and the form is exactly four keys;
-        - one of the four is absent — a missing key is read the same whether the writer forgot it or
-          spelled it another way;
-        - `run_seed` is not a non-negative integer, `spawn_key` is not two non-negative integers,
-          `wildcards` is not an object of text to text, or `bit_generator` is not non-empty text.
+        The containing form chooses the decoder, never the object's key count.
+        `four_key_form=True` reads only the old four keys; False requires `extensions` too.
+        Extensions are objects with exactly an identifier and its integer digest, with no repeated
+        identifier. Distinct identifiers with colliding digests remain valid.
 
         A boolean is refused wherever an integer is required, because Python's `True` is an `int` and
         a seed of `True` would otherwise be read as the seed 1. A wildcard value of whitespace-only
         text is ADMITTED, because this form's rule is the value's type and inventing a trimming rule
         here would refuse a value the canonical serialization legitimately holds.
         """
+        fields = SEED_ORIGIN_FIELDS[:-1] if four_key_form else SEED_ORIGIN_FIELDS
         if not isinstance(document, Mapping):
             raise SeedOriginError(
                 f"{where} is {document!r}: a seed origin is ONE object carrying "
-                f"{', '.join(repr(name) for name in SEED_ORIGIN_FIELDS)}, and an array or a scalar "
+                f"{', '.join(repr(name) for name in fields)}, and an array or a scalar "
                 "names no origin"
             )
 
         for key in document:
-            if key not in SEED_ORIGIN_FIELDS:
+            if key not in fields:
                 raise SeedOriginError(
                     f"{where} carries the key {key!r}: a seed origin is exactly "
-                    f"{', '.join(repr(name) for name in SEED_ORIGIN_FIELDS)}, so a key the form does "
+                    f"{', '.join(repr(name) for name in fields)}, so a key the form does "
                     "not name is a field its writer believed was live while nothing reads it"
                 )
 
-        missing = [name for name in SEED_ORIGIN_FIELDS if name not in document]
+        missing = [name for name in fields if name not in document]
         if missing:
             raise SeedOriginError(
                 f"{where} is missing the key {', '.join(repr(name) for name in missing)}: a seed "
-                f"origin carries all four of {', '.join(repr(name) for name in SEED_ORIGIN_FIELDS)}, "
+                f"origin carries all of {', '.join(repr(name) for name in fields)}, "
                 "and a partial origin replays no stream"
             )
 
@@ -191,11 +189,72 @@ class SeedOrigin:
                 "which stream family it replays"
             )
 
+        extensions: list[tuple[str, int]] = []
+        if not four_key_form:
+            raw_extensions = document["extensions"]
+            if not isinstance(raw_extensions, list):
+                raise SeedOriginError(f"{where} key 'extensions' must be a list of identifier/digest objects")
+            seen: set[str] = set()
+            for index, entry in enumerate(raw_extensions):
+                location = f"{where} key 'extensions' entry {index}"
+                if not isinstance(entry, Mapping) or set(entry) != {"identifier", "digest"}:
+                    raise SeedOriginError(f"{location} must carry exactly 'identifier' and 'digest'")
+                identifier = entry["identifier"]
+                if not isinstance(identifier, str) or not identifier:
+                    raise SeedOriginError(f"{location} key 'identifier' must be non-empty text")
+                digest = entry["digest"]
+                if isinstance(digest, bool) or not isinstance(digest, int) or digest != _key(identifier):
+                    raise SeedOriginError(f"{location} key 'digest' is not the digest of {identifier!r}")
+                if identifier in seen:
+                    raise SeedOriginError(f"{location} repeats identifier {identifier!r}")
+                seen.add(identifier)
+                extensions.append((identifier, digest))
+
         return cls(
             run_seed=run_seed,
             spawn_key=(spawn_key[0], spawn_key[1]),
             wildcards=tuple(sorted((name, value) for name, value in wildcards.items())),
             bit_generator=bit_generator,
+            extensions=tuple(extensions),
+        )
+
+
+class SeedKeyring:
+    """One job's streams and immutable origin snapshots.
+
+    Construct through `seed_keyring`, which validates the job's inputs once. Object streams append
+    the identifier digest to the job key; repeated identifier text is refused, not digest collisions.
+    """
+
+    def __init__(self, seed: int, spawn_key: tuple[int, int], wildcards: tuple[tuple[str, str], ...]) -> None:
+        """Initialize the validated job inputs supplied by `seed_keyring`."""
+        self._seed = seed
+        self._spawn_key = spawn_key
+        self._wildcards = wildcards
+        self._extensions: dict[str, int] = {}
+        self.generator = numpy.random.default_rng(numpy.random.SeedSequence(seed, spawn_key=spawn_key))
+
+    def object_generator(self, identifier: str) -> numpy.random.Generator:
+        """Build one stream per non-empty identifier, refusing repeats."""
+        if not isinstance(identifier, str) or not identifier:
+            raise SeedOriginError(f"identifier is {identifier!r}: an object identifier must be non-empty text")
+        if identifier in self._extensions:
+            raise SeedOriginError(f"identifier {identifier!r} already has an object generator in this job")
+        digest = _key(identifier)
+        generator = numpy.random.default_rng(
+            numpy.random.SeedSequence(self._seed, spawn_key=(*self._spawn_key, digest))
+        )
+        self._extensions[identifier] = digest
+        return generator
+
+    def origin(self) -> SeedOrigin:
+        """Snapshot the origin and extensions in construction order."""
+        return SeedOrigin(
+            run_seed=self._seed,
+            spawn_key=self._spawn_key,
+            wildcards=self._wildcards,
+            bit_generator=type(self.generator.bit_generator).__name__,
+            extensions=tuple(self._extensions.items()),
         )
 
 
@@ -225,6 +284,12 @@ def seeded_generator(
     Deliberately NOT a `seed` default, and deliberately not a process-global seeding: the seed
     contract forbids a generator constructed elsewhere and forbids a caller that omits one.
     """
+    keyring = seed_keyring(seed, rule_name, wildcards)
+    return keyring.generator, keyring.origin()
+
+
+def seed_keyring(seed: int, rule_name: str, wildcards: Mapping[str, str]) -> SeedKeyring:
+    """Validate a job's seed inputs once and build its keyring."""
     if isinstance(seed, bool) or not isinstance(seed, int):
         raise SeedOriginError(
             f"seed is {seed!r}: the run seed is an INTEGER, and a boolean is an integer in Python "
@@ -257,14 +322,7 @@ def seeded_generator(
 
     rule_key = _key(rule_name)
     instance_key = _key(json.dumps(values, sort_keys=True, separators=(",", ":")))
-    generator = numpy.random.default_rng(numpy.random.SeedSequence(seed, spawn_key=(rule_key, instance_key)))
-    origin = SeedOrigin(
-        run_seed=seed,
-        spawn_key=(rule_key, instance_key),
-        wildcards=tuple(sorted(values.items())),
-        bit_generator=type(generator.bit_generator).__name__,
-    )
-    return generator, origin
+    return SeedKeyring(seed, (rule_key, instance_key), tuple(sorted(values.items())))
 
 
 def _key(payload: str) -> int:

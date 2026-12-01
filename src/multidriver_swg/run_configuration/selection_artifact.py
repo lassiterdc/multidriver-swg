@@ -71,16 +71,15 @@ identity. `parse` is the one place a dotted spelling becomes an identifier, so n
 of its own, and `__str__` renders the spelling `parse` accepts, so every identifier round-trips through
 text.
 
-The DOCUMENT's own contract is five named top-level keys and one version literal. `SELECTION_RULE` names
-the form the document was written against, and it is compared as a LITERAL rather than parsed and refused
-rather than migrated: the header's whole job is to make a later change to the document's fields loud, so
-a header this code does not recognise names a document written against another form, and reading it
-optimistically is exactly the silent misread the header exists to prevent. The five keys are `rule`,
-`pooling`, `selection`, `dependence` and `stamp`, and a sixth is refused because an unnamed key is a field
-its writer believes is live while nothing reads it. The closed set is drawn over the keys a CONFORMING
-DOCUMENT carries, which is a separate question from whether a given key's CONTENTS are checked: an
-unnamed-key refusal asks only whether the writer used a key the form names, so a named key whose own
-refusal lives in another helper of this module is admitted here.
+The DOCUMENT's contract is versioned by an exact literal. `modelled-selection:3` names seven
+top-level keys: `rule`, `pooling`, `selection`, `dependence`, `stamp`, `copula_input` and `frequency`.
+An unnamed key is refused rather than silently ignored. The older `:2` form names only the first
+five keys and is admitted only without a marginal selection; its stamp retains four-key seed origins.
+A `:2` marginal selection is refused naming the missing `copula_input.copula_input_values`.
+The current form reads five-key origins and requires `copula_input` beside marginal fits, with an
+explicit `fitted-marginal` or `rank` route and a positive c/n bound whose c defaults to 0.5.
+Optional `frequency` choices are nested by statistic and duration, independently of marginal fits.
+Their frozen values hold a family and optional assessment method, and require stamp identities too.
 
 A DOCUMENT NEED NOT HOLD A SELECTION, and that is the freedom the fifth key buys. `selection` and
 `dependence` are ABSENT TOGETHER or present together, and a document carrying neither loads: it is a
@@ -116,8 +115,8 @@ entry carries the four fields of the persisted identity — `system`, `implement
 which libraries produced it and not only which code did. Its `seeds` table carries one seed-origin object
 per drawing rule, read through `SeedOrigin.from_document`, so the selection says what each rule's stream
 replays from; that table may be EMPTY, because only a drawing rule records an origin and a hand-written
-selection has none to name. `identities` names at least one system when the document holds a selection,
-and may be empty in a document of rulings alone, because a hand-written ruling has no producing
+selection has none to name. `identities` names at least one system when the document holds marginal
+fits or frequency choices, and may be empty otherwise: a hand-written ruling has no producing
 implementation and names its writer in the ruling itself. A document in the
 previous form, `modelled-selection:1`, is refused with its repair named: re-writing it through the
 selection session, because its stamp could not say which package versions produced the selection.
@@ -367,12 +366,13 @@ class FitIdentifier:
 # The document-contract half starts here, after the identifier type because it cannot start before it: a
 # document's `selection` entry is parsed INTO a `FitIdentifier`, so the type that refuses a malformed
 # spelling must exist before the helpers that read a document can delegate to it.
-SELECTION_RULE = "modelled-selection:2"
+SELECTION_RULE = "modelled-selection:3"
 
 # The literal of the form this code replaced. It is named so the refusal can describe the document it is
 # looking at and the repair that applies to it, rather than reporting only that the header is unrecognised:
 # a reader holding a `:1` document learns that re-writing it through the selection session is the recovery.
 _PREVIOUS_SELECTION_RULE = "modelled-selection:1"
+_FOUR_KEY_SELECTION_RULE = "modelled-selection:2"
 
 # The five top-level keys the form names, and the closed set the unnamed-key refusal is drawn over. The
 # set is closed over the keys a CONFORMING DOCUMENT carries, which is a separate question from whether a
@@ -381,11 +381,12 @@ _PREVIOUS_SELECTION_RULE = "modelled-selection:1"
 # drawn instead over the keys some ONE helper reads would refuse every document a writer produced for a
 # field that helper does not read.
 #
-# `pooling` is the fifth and the newest, and it is OPTIONAL: a document of rulings alone carries it with
+# `pooling` is optional: a document of rulings alone carries it with
 # neither `selection` nor `dependence`, which is what lets a pooling decision be recorded before any model
 # is chosen. Whether it is present, and what it holds, is a content question its own helper answers; only
 # its NAME is a key-set question.
 _DOCUMENT_KEYS = ("rule", "pooling", "selection", "dependence", "stamp")
+_CURRENT_DOCUMENT_KEYS = (*_DOCUMENT_KEYS, "copula_input", "frequency")
 
 # The stamp's three sections, and the four fields an identity carries. Both are closed sets in the
 # document's form, so both are stated once here and read by the refusal that names them. The identity's
@@ -412,6 +413,10 @@ _DEPENDENCE_FIELDS = ("event_class", "marginals", "structure", "copula_families"
 _POOLING_REQUIRED_FIELDS = ("decision", "writer")
 _POOLING_OPTIONAL_FIELDS = ("justification",)
 _POOLING_FIELDS = (*_POOLING_REQUIRED_FIELDS, *_POOLING_OPTIONAL_FIELDS)
+_COPULA_INPUT_FIELDS = ("copula_input_values", "m_out_bound_per_n")
+_COPULA_INPUT_VALUES = ("fitted-marginal", "rank")
+_FREQUENCY_FIELDS = ("family", "method")
+_FREQUENCY_METHODS = ("annual-maxima", "peaks-over-threshold")
 
 
 def _require_named_keys(document: Mapping[str, object]) -> None:
@@ -423,18 +428,19 @@ def _require_named_keys(document: Mapping[str, object]) -> None:
     that the number they computed reached no consumer. What each NAMED key must contain is a different
     question and belongs to the helper that owns that key.
     """
+    keys = _DOCUMENT_KEYS if document.get("rule") == _FOUR_KEY_SELECTION_RULE else _CURRENT_DOCUMENT_KEYS
     for key in document:
-        if key not in _DOCUMENT_KEYS:
+        if key not in keys:
             raise SelectionArtifactError(
                 f"selection document carries the top-level key {key!r}: a selection document is exactly "
-                f"{', '.join(repr(name) for name in _DOCUMENT_KEYS)}, so a key this form does not name is "
+                f"{', '.join(repr(name) for name in keys)}, so a key this form does not name is "
                 "a field its writer believes is live while nothing reads it; remove the key, or move its "
                 "value under a key the form names"
             )
 
 
 def _require_rule(document: Mapping[str, object]) -> str:
-    """Return the document's version literal, refused if it is absent or is not `SELECTION_RULE`.
+    """Return the document's own literal, admitting only the current form and the bounded :2 form.
 
     Compared as a literal and not parsed, and refused rather than migrated, for one reason: the header's
     whole job is to make a later change to the document's FIELDS loud, so a header this code does not
@@ -443,9 +449,8 @@ def _require_rule(document: Mapping[str, object]) -> str:
     `modelled-selection:N` and warns on an unexpected one: a warning emitted from a library reaches no
     reader who acts on it, so it is a silent pass wearing a warning's clothes.
 
-    Returns the constant rather than the document's own value. The two are equal at the only point that
-    matters — after the check — and the document's value is typed `object`, so returning it would carry
-    an unproven type into a field the artifact publishes.
+    The artifact reports the document's own literal, because :2 and :3 choose different key sets
+    and seed-origin decoders. The :2 marginal-selection refusal belongs to `_parse_copula_input`.
     """
     rule = document.get("rule")
     if rule == _PREVIOUS_SELECTION_RULE:
@@ -455,7 +460,7 @@ def _require_rule(document: Mapping[str, object]) -> str:
             "selection session, which stamps it in the current form; the version header exists so that a "
             "document written against another form is regenerated rather than read optimistically"
         )
-    if rule != SELECTION_RULE:
+    if rule not in (SELECTION_RULE, _FOUR_KEY_SELECTION_RULE):
         raise UnsupportedSelectionVersionError(
             f"selection document's rule is {rule!r}: a selection document must declare rule = "
             f"{SELECTION_RULE!r}, the version header that makes a later change to the document's fields "
@@ -463,7 +468,7 @@ def _require_rule(document: Mapping[str, object]) -> str:
             "surface's omission, while a DIFFERENT one means the document was written against another "
             "form and is regenerated rather than edited"
         )
-    return SELECTION_RULE
+    return str(rule)
 
 
 def _require_selection(document: Mapping[str, object]) -> tuple[str, ...]:
@@ -776,6 +781,102 @@ def _parse_pooling(document: Mapping[str, object]) -> dict[str, PoolingRuling]:
     return rulings
 
 
+@dataclass(frozen=True)
+class CopulaInput:
+    """How marginal observations feed the copula, with the c/n subsample bound."""
+
+    copula_input_values: str
+    m_out_bound_per_n: float = 0.5
+
+    def __post_init__(self) -> None:
+        """Refuse an unstated route or a bound that is not a positive number."""
+        if self.copula_input_values not in _COPULA_INPUT_VALUES:
+            raise SelectionArtifactError("copula_input.copula_input_values must be 'fitted-marginal' or 'rank'")
+        if (
+            isinstance(self.m_out_bound_per_n, bool)
+            or not isinstance(self.m_out_bound_per_n, int | float)
+            or not self.m_out_bound_per_n > 0
+        ):
+            raise SelectionArtifactError("copula_input.m_out_bound_per_n must be a positive number")
+
+    def m_out_bound(self, n: int) -> float:
+        """Return c/n for a positive integer sample size."""
+        if isinstance(n, bool) or not isinstance(n, int) or n <= 0:
+            raise SelectionArtifactError("copula_input.m_out_bound(n) requires a positive integer n")
+        return self.m_out_bound_per_n / n
+
+
+@dataclass(frozen=True)
+class FrequencySelection:
+    """The chosen family and optional assessment method for one statistic and duration."""
+
+    family: str
+    method: str | None = None
+
+    def __post_init__(self) -> None:
+        """Refuse a family outside the segment grammar or an unknown method."""
+        if not _is_segment(self.family):
+            raise SelectionArtifactError("frequency.family must match [A-Za-z0-9_-]+")
+        if self.method is not None and self.method not in _FREQUENCY_METHODS:
+            raise SelectionArtifactError("frequency.method must be 'annual-maxima' or 'peaks-over-threshold'")
+
+
+def _parse_copula_input(document: Mapping[str, object]) -> CopulaInput | None:
+    """Read the required companion of a marginal selection; refuse it beside no selection."""
+    if "selection" not in document:
+        if "copula_input" in document:
+            raise SelectionArtifactError("copula_input requires a marginal selection")
+        return None
+    if document.get("rule") == _FOUR_KEY_SELECTION_RULE:
+        raise SelectionArtifactError(
+            "modelled-selection:2 selection lacks copula_input.copula_input_values; "
+            "rewrite through the selection session as modelled-selection:3"
+        )
+    value = document.get("copula_input")
+    if not isinstance(value, dict):
+        raise SelectionArtifactError("copula_input.copula_input_values requires a copula_input table beside selection")
+    for key in value:
+        if key not in _COPULA_INPUT_FIELDS:
+            raise SelectionArtifactError(f"copula_input.{key} is not a named field")
+    if "copula_input_values" not in value:
+        raise SelectionArtifactError("copula_input.copula_input_values is required")
+    return CopulaInput(
+        copula_input_values=value["copula_input_values"],
+        m_out_bound_per_n=value.get("m_out_bound_per_n", 0.5),
+    )
+
+
+def _parse_frequency(document: Mapping[str, object]) -> dict[tuple[str, str], FrequencySelection]:
+    """Read nested statistic/duration tables, without changing marginal-selection presence."""
+    if "frequency" not in document:
+        return {}
+    value = document["frequency"]
+    if not isinstance(value, dict):
+        raise SelectionArtifactError("frequency must be a table keyed by statistic and duration")
+    result: dict[tuple[str, str], FrequencySelection] = {}
+    for statistic, durations in value.items():
+        if not _is_segment(statistic):
+            raise SelectionArtifactError(f"frequency statistic {statistic!r} must match [A-Za-z0-9_-]+")
+        if not isinstance(durations, dict):
+            raise SelectionArtifactError(f"frequency.{statistic} must be a table keyed by duration")
+        for duration, entry in durations.items():
+            where = f"frequency.{statistic}.{duration}"
+            if not _is_segment(duration):
+                raise SelectionArtifactError(f"{where} duration must match [A-Za-z0-9_-]+")
+            if not isinstance(entry, dict):
+                raise SelectionArtifactError(f"{where} must be a table with family and optional method")
+            for key in entry:
+                if key not in _FREQUENCY_FIELDS:
+                    raise SelectionArtifactError(f"{where}.{key} is not a named field")
+            if "family" not in entry:
+                raise SelectionArtifactError(f"{where}.family is required")
+            try:
+                result[statistic, duration] = FrequencySelection(family=entry["family"], method=entry.get("method"))
+            except SelectionArtifactError as error:
+                raise SelectionArtifactError(f"{where}: {error}") from error
+    return result
+
+
 def _freeze(value: object) -> object:
     """Return `value` with every table frozen to a read-only proxy and every array frozen to a tuple.
 
@@ -838,15 +939,20 @@ class SelectionArtifact:
     stamp: ProvenanceRecord
     pooling: Mapping[str, PoolingRuling]
     holds_selection: bool
+    copula_input: CopulaInput | None
+    frequency: Mapping[tuple[str, str], FrequencySelection]
+    holds_frequency: bool
 
     def __init__(self, document: Mapping[str, object]) -> None:
         """Validate `document` in one act and freeze the values this artifact carries."""
         _require_named_keys(document)
         rule = _require_rule(document)
+        copula_input = _parse_copula_input(document)
         _require_selection_pairing(document)
         holds_selection = "selection" in document
         fits = _parse_selection(_require_selection(document))
         pooling = _parse_pooling(document)
+        frequency = _parse_frequency(document)
 
         # The stamp's rows. Presence and shape first, then content, then the record itself — because a
         # record assembled from a table that failed either of the first two would carry values nothing
@@ -877,7 +983,12 @@ class SelectionArtifact:
         seeds: dict[str, SeedOrigin] = {}
         for name, value in raw_seeds.items():
             try:
-                seeds[name] = SeedOrigin.from_document(value, f"selection document's 'stamp' seeds entry {name!r}")
+                # The containing form, not the origin's key count, chooses the decoder.
+                seeds[name] = SeedOrigin.from_document(
+                    value,
+                    f"selection document's 'stamp' seeds entry {name!r}",
+                    four_key_form=rule == _FOUR_KEY_SELECTION_RULE,
+                )
             except SeedOriginError as error:
                 raise SelectionArtifactError(str(error)) from error
 
@@ -920,9 +1031,10 @@ class SelectionArtifact:
                 package_versions=tuple(sorted((name, version) for name, version in raw_packages.items())),
             )
 
-        if not identities and holds_selection:
+        if not identities and (holds_selection or frequency):
             raise UnstampedSelectionError(
-                "selection document's 'stamp' names no identities while the document holds a selection: an "
+                "selection document's 'stamp' names no identities while the document holds a selection "
+                "or frequency: an "
                 "identity names the implementation and the installed packages that produced the selection, "
                 "so a document holding one cannot be read without saying who produced it. A document of "
                 "rulings alone may name none, because a hand-written ruling has no producing implementation "
@@ -1043,6 +1155,13 @@ class SelectionArtifact:
         object.__setattr__(self, "stamp", stamp_record)
         object.__setattr__(self, "pooling", MappingProxyType(dict(pooling)))
         object.__setattr__(self, "holds_selection", holds_selection)
+        object.__setattr__(self, "copula_input", copula_input)
+        object.__setattr__(self, "frequency", MappingProxyType(frequency))
+        object.__setattr__(self, "holds_frequency", bool(frequency))
+
+    def frequency_selection(self, statistic: str, duration: str) -> FrequencySelection | None:
+        """Return the choice for this statistic and duration, or None when no choice is recorded."""
+        return self.frequency.get((statistic, duration))
 
     def pooling_ruling(self, statistic: str) -> PoolingRuling | None:
         """Return the ruling this document records for `statistic`, or `None` when it records none.

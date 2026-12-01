@@ -217,7 +217,12 @@ def test_the_origin_round_trips_through_its_document():
     assert list(document) == list(SEED_ORIGIN_FIELDS)
     assert isinstance(document["spawn_key"], list)
     assert isinstance(document["wildcards"], dict)
-    assert SeedOrigin.from_document(document, "provenance file run/provenance.json seeds.fit_marginals") == origin
+    assert (
+        SeedOrigin.from_document(
+            document, "provenance file run/provenance.json seeds.fit_marginals", four_key_form=False
+        )
+        == origin
+    )
 
 
 def test_a_document_with_an_extra_key_is_refused_naming_the_key_and_where():
@@ -229,7 +234,7 @@ def test_a_document_with_an_extra_key_is_refused_naming_the_key_and_where():
     where = "identity file outputs/run/identity.json seed_origin"
     document = _origin().to_document() | {"generator": "PCG64"}
 
-    message = _refusal(lambda: SeedOrigin.from_document(document, where))
+    message = _refusal(lambda: SeedOrigin.from_document(document, where, four_key_form=False))
 
     assert "generator" in message
     assert where in message
@@ -244,7 +249,7 @@ def test_a_document_missing_a_key_is_refused_naming_the_key_and_where():
     where = "selection stamp run/selection.json stamp.seeds.fit_marginals"
     for absent in SEED_ORIGIN_FIELDS:
         document = {name: value for name, value in _origin().to_document().items() if name != absent}
-        message = _refusal(lambda document=document: SeedOrigin.from_document(document, where))
+        message = _refusal(lambda document=document: SeedOrigin.from_document(document, where, four_key_form=False))
         assert absent in message
         assert where in message
 
@@ -274,7 +279,7 @@ def test_a_mistyped_key_is_refused_naming_the_key_and_where(field: str, value: o
     where = "provenance file run/provenance.json seeds.fit_marginals"
     document = _origin().to_document() | {field: value}
 
-    message = _refusal(lambda: SeedOrigin.from_document(document, where))
+    message = _refusal(lambda: SeedOrigin.from_document(document, where, four_key_form=False))
 
     assert field in message
     assert where in message
@@ -288,7 +293,7 @@ def test_a_document_that_is_not_an_object_is_refused_naming_the_where():
     """
     where = "provenance file run/provenance.json seeds.fit_marginals"
 
-    message = _refusal(lambda: SeedOrigin.from_document([RUN_SEED, RULE_KEY], where))
+    message = _refusal(lambda: SeedOrigin.from_document([RUN_SEED, RULE_KEY], where, four_key_form=False))
 
     assert where in message
 

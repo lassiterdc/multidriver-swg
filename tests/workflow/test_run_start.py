@@ -19,6 +19,10 @@ import pytest
 
 import multidriver_swg.workflow.run_start as run_start
 from multidriver_swg.dispatch import SideSelection
+from multidriver_swg.run_configuration.main_configuration import (
+    ComputeSystemTables,
+    MarginalDistributionFittingConfiguration,
+)
 from multidriver_swg.workflow.run_start import (
     JUDGEMENT_STATES,
     RUN_START_FILE,
@@ -31,7 +35,7 @@ from multidriver_swg.workflow.run_start import (
 # The three judgement states, as the record's own tuple declares them.
 EXPECTED_STATES = ("present", "kept-absent", "delegated")
 
-# The record's eight keys, in the order its document carries them. The version literal is first so a reader
+# The record's nine keys, in the order its document carries them. The version literal is first so a reader
 # learns the form before any value, and the mixed-version flag is last because it is the one field with a
 # default.
 EXPECTED_KEYS = [
@@ -40,10 +44,21 @@ EXPECTED_KEYS = [
     "targets",
     "selection",
     "judgement",
+    "compute_system_tables",
     "seed",
     "side_selection",
     "allow_mixed_versions",
 ]
+
+# The compute-system tables a conforming record carries: the three required fields with values inside their
+# closed sets, and the two the loader defaults, written into the value here as `to_document` writes them.
+_COMPUTE_SYSTEM_TABLES = ComputeSystemTables(
+    marginal_distribution_fitting=MarginalDistributionFittingConfiguration(
+        fit_metric_set="legacy-scales",
+        gof_pvalue_calibration="legacy-screen",
+        pvalue_thresholds=(0.05, 0.1),
+    )
+)
 
 
 def _record(**overrides: object) -> RunStart:
@@ -53,6 +68,7 @@ def _record(**overrides: object) -> RunStart:
         "targets": ("observed_record_assembly/observed_record.json",),
         "selection": "/estate/projects/smoke/selection.toml",
         "judgement": "present",
+        "compute_system_tables": _COMPUTE_SYSTEM_TABLES,
         "seed": 12345,
         "side_selection": SideSelection(per_pair={"observed-record-assembly.joint-calendar": "pre_refactor"}),
     }
@@ -82,9 +98,10 @@ def _written(tmp_path: Path, document: object) -> Path:
 
 
 def test_a_conforming_record_round_trips_through_the_file(tmp_path: Path) -> None:
-    """Property: `write` then `read_run_start` returns an equal record, the file holds exactly the eight keys, and the version literal is first.
+    """Property: `write` then `read_run_start` returns an equal record, the file holds exactly the nine keys, and the version literal is first.
 
-    Class: a conforming record with a selection, a seed, an overridden pair and the `present` state.
+    Class: a conforming record with a selection, the compute-system tables, a seed, an overridden pair and
+    the `present` state.
     Why it is required: the record is the only channel from the preparing step to every engine parse, so a
     field the round trip loses is a fact the parse cannot recover — and the seed and the side selection are
     read by a rule body at job time, where a lost field is a stream nobody can replay.
@@ -102,6 +119,15 @@ def test_a_conforming_record_round_trips_through_the_file(tmp_path: Path) -> Non
     document = json.loads(path.read_text(encoding="utf-8"))
     assert list(document) == EXPECTED_KEYS
     assert document["format"] == RUN_START_RULE
+    assert document["compute_system_tables"] == {
+        "marginal_distribution_fitting": {
+            "fit_metric_set": "legacy-scales",
+            "gof_pvalue_calibration": "legacy-screen",
+            "pvalue_thresholds": [0.05, 0.1],
+            "bootstrap_replicates": 1999,
+            "calibration_finalists": None,
+        }
+    }
     assert document["side_selection"] == {
         "default_side": "current",
         "per_pair": {"observed-record-assembly.joint-calendar": "pre_refactor"},
@@ -126,7 +152,7 @@ def test_the_record_is_frozen_and_its_targets_are_a_tuple() -> None:
 
 
 def test_the_form_constants_are_the_file_name_the_literal_and_the_three_states() -> None:
-    """Property: the module publishes `run_start.json`, `run-start:3` and the three judgement states.
+    """Property: the module publishes `run_start.json`, `run-start:4` and the three judgement states.
 
     Class: the three module constants.
     Why it is required: two parties spell the file name and the version literal — the preparer writes,
@@ -135,7 +161,7 @@ def test_the_form_constants_are_the_file_name_the_literal_and_the_three_states()
     Second correct implementation: constants at any position; the values decide.
     """
     assert RUN_START_FILE == "run_start.json"
-    assert RUN_START_RULE == "run-start:3"
+    assert RUN_START_RULE == "run-start:4"
     assert JUDGEMENT_STATES == EXPECTED_STATES
 
 
@@ -183,6 +209,7 @@ def test_the_seed_and_the_side_selection_round_trip_and_default_to_the_absent_st
         targets=("observed_record_assembly/observed_record.json",),
         selection=None,
         judgement="kept-absent",
+        compute_system_tables=_COMPUTE_SYSTEM_TABLES,
     )
     assert defaulted.seed == 0
     assert defaulted.side_selection == SideSelection()
@@ -236,13 +263,14 @@ def test_a_file_that_is_not_one_conforming_object_is_refused_naming_it(
 @pytest.mark.parametrize(
     "overrides",
     [
-        pytest.param({"format": "run-start:1"}, id="the-previous-version"),
+        pytest.param({"format": "run-start:3"}, id="the-previous-version"),
         pytest.param({"format": _ABSENT}, id="absent-format"),
         pytest.param({"unexpected": 1}, id="unnamed-key"),
         pytest.param({"main_configuration": _ABSENT}, id="absent-configuration"),
         pytest.param({"targets": _ABSENT}, id="absent-targets"),
         pytest.param({"selection": _ABSENT}, id="absent-selection"),
         pytest.param({"judgement": _ABSENT}, id="absent-judgement"),
+        pytest.param({"compute_system_tables": _ABSENT}, id="absent-compute-system-tables"),
         pytest.param({"seed": _ABSENT}, id="absent-seed"),
         pytest.param({"side_selection": _ABSENT}, id="absent-side-selection"),
         pytest.param({"allow_mixed_versions": _ABSENT}, id="absent-mixed-versions"),
@@ -253,7 +281,7 @@ def test_a_wrong_version_an_unnamed_key_or_an_absent_field_is_refused(
 ) -> None:
     """Property: a version other than the literal, a key the form does not name, and each omitted field raise `RunStartError` naming the failing key.
 
-    Class: the version literal, two versions that are not this one, one unnamed key, and the eight fields
+    Class: the version literal, two versions that are not this one, one unnamed key, and the nine fields
     omitted one at a time.
     Why it is required: the header makes a later form change loud, an unnamed key is a fact its writer
     believes is read, and an omitted field is one the parse cannot recover — three different repairs, all
@@ -285,6 +313,21 @@ def test_a_wrong_version_an_unnamed_key_or_an_absent_field_is_refused(
         pytest.param({"targets": ("/absolute.json",)}, "targets", id="absolute-target"),
         pytest.param({"targets": ("",)}, "targets", id="empty-target"),
         pytest.param({"judgement": "deferred"}, "judgement", id="unknown-state"),
+        pytest.param({"compute_system_tables": "legacy-scales"}, "compute_system_tables", id="tables-not-a-table"),
+        pytest.param({"compute_system_tables": {}}, "marginal_distribution_fitting", id="tables-empty"),
+        pytest.param(
+            {
+                "compute_system_tables": {
+                    "marginal_distribution_fitting": {
+                        "fit_metric_set": "bogus",
+                        "gof_pvalue_calibration": "legacy-screen",
+                        "pvalue_thresholds": [0.05, 0.1],
+                    }
+                }
+            },
+            "marginal_distribution_fitting.fit_metric_set",
+            id="table-unknown-route-value",
+        ),
         pytest.param({"seed": -1}, "seed", id="negative-seed"),
         pytest.param({"seed": True}, "seed", id="boolean-seed"),
         pytest.param({"seed": "12345"}, "seed", id="text-seed"),
@@ -315,14 +358,14 @@ def test_a_field_outside_the_form_is_refused_by_construction_and_by_read(
     """Property: each malformed value is refused both by direct construction and by the file reader, with the field named.
 
     Class: a relative or non-text configuration path, the same for the selection, four malformed target
-    collections, a judgement state outside the three, three seeds that are not the non-negative integer the
-    field is, five selector documents outside its two-part form, and a mixed-versions flag that is not a
-    boolean.
+    collections, a judgement state outside the three, three compute-system table documents outside their
+    form, three seeds that are not the non-negative integer the field is, five selector documents outside
+    its two-part form, and a mixed-versions flag that is not a boolean.
     Why it is required: the construct is public, so validating only in `read_run_start` would leave a
     hand-built record unchecked; and each value asks for a different repair.
     What kills it: absolute-path checks only on one path field, a targets check that only tests emptiness,
-    a judgement membership test that accepts any text, a seed test that reads `bool` as an integer, or a
-    selector read that accepts a side the toolkit does not hold.
+    a judgement membership test that accepts any text, a tables read that accepts any mapping, a seed test
+    that reads `bool` as an integer, or a selector read that accepts a side the toolkit does not hold.
     Second correct implementation: the checks in a classmethod used by both routes; the same values are
     refused.
     """
@@ -339,6 +382,7 @@ def test_a_field_outside_the_form_is_refused_by_construction_and_by_read(
         "targets": ("observed_record_assembly/observed_record.json",),
         "selection": "/estate/projects/smoke/selection.toml",
         "judgement": "present",
+        "compute_system_tables": _COMPUTE_SYSTEM_TABLES,
     }
     values.update(overrides)
     with pytest.raises(RunStartError):
@@ -356,7 +400,7 @@ def test_the_module_docstring_states_the_three_commitments() -> None:
     """
     docstring = run_start.__doc__ or ""
 
-    assert "One file, one versioned object, eight fields" in docstring
+    assert "One file, one versioned object, nine fields" in docstring
     assert "The record is written by the run's preparation and READ by every engine parse" in docstring
     assert "A record that does not parse as the form is refused naming the field" in docstring
     assert "write" in docstring

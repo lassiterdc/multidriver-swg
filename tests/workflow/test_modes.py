@@ -25,6 +25,7 @@ import multidriver_swg.workflow.modes as modes
 from multidriver_swg.run_configuration.main_configuration import (
     LocalConfiguration,
     MainConfiguration,
+    MarginalDistributionFittingConfiguration,
     SlurmConfiguration,
     VersionStackingConfiguration,
 )
@@ -44,6 +45,14 @@ from multidriver_swg.workflow.modes import (
 
 SHIM = Path(__file__).resolve().parent / "slurm_shim"
 
+# The compute-system table every configuration carries. The field is required, so a configuration
+# built for a launch check states it even when the check never reads it.
+_TABLE = MarginalDistributionFittingConfiguration(
+    fit_metric_set="legacy-scales",
+    gof_pvalue_calibration="legacy-screen",
+    pvalue_thresholds=(0.05, 0.1),
+)
+
 
 def _configuration(mode: str = "batch_job", **slurm: object) -> MainConfiguration:
     """A validated configuration in `mode`, with the connection values the mode reads."""
@@ -55,6 +64,7 @@ def _configuration(mode: str = "batch_job", **slurm: object) -> MainConfiguratio
             project="smoke.run",
             mode="local",
             seed=12345,
+            marginal_distribution_fitting=_TABLE,
             local=LocalConfiguration(cores=3),
         )
     values: dict[str, object] = {
@@ -74,6 +84,7 @@ def _configuration(mode: str = "batch_job", **slurm: object) -> MainConfiguratio
         project="smoke.run",
         mode=mode,
         seed=12345,
+        marginal_distribution_fitting=_TABLE,
         slurm=SlurmConfiguration(**values),  # type: ignore[arg-type]
     )
 

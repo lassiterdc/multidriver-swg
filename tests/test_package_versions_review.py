@@ -16,7 +16,9 @@ from pathlib import Path
 import pytest
 
 from multidriver_swg.run_configuration import (
+    ComputeSystemTables,
     ImplementationIdentity,
+    MarginalDistributionFittingConfiguration,
     PersistedIdentity,
     ProvenanceError,
     load_selection,
@@ -51,6 +53,16 @@ _SYSTEM_OF = {rule.name: rule.system for rule in GRAPH}
 
 _OUTPUT_OF = {rule.name: rule.outputs[0] for rule in GRAPH}
 
+# The compute-system tables every record here carries. These checks measure identities, so the tables'
+# values are irrelevant; one value serves every construction, and the record cannot be built without it.
+_COMPUTE_SYSTEM_TABLES = ComputeSystemTables(
+    marginal_distribution_fitting=MarginalDistributionFittingConfiguration(
+        fit_metric_set="legacy-scales",
+        gof_pvalue_calibration="legacy-screen",
+        pvalue_thresholds=(0.05, 0.1),
+    )
+)
+
 
 def _identity(packages: tuple[tuple[str, str], ...], system: str = SYSTEM) -> ImplementationIdentity:
     """Return an identity that differs from another only in the package versions it is given."""
@@ -82,6 +94,7 @@ def _run_start(targets: tuple[str, ...], *, allow_mixed: bool = False) -> RunSta
         targets=targets,
         selection=None,
         judgement="kept-absent",
+        compute_system_tables=_COMPUTE_SYSTEM_TABLES,
         allow_mixed_versions=allow_mixed,
     )
 
@@ -251,7 +264,7 @@ def test_the_provenance_reader_refuses_the_previous_form_and_an_identity_without
     path.write_text(json.dumps(previous), encoding="utf-8")
     with pytest.raises(ExercisedSetError) as refused_format:
         read_provenance(path)
-    assert "end-of-run-provenance:3" in str(refused_format.value), str(refused_format.value)
+    assert "end-of-run-provenance:4" in str(refused_format.value), str(refused_format.value)
 
     stripped = json.loads(json.dumps(valid))
     del stripped["identities"][SYSTEM]["package_versions"]
@@ -296,13 +309,16 @@ def test_the_three_forms_carry_their_moved_literals():
     Killed by: moving a form's fields without moving its header.
     Second correct implementation: none; the literals are the table's.
     """
-    assert IDENTITY_RULE == "implementation-identity:2"
-    assert PROVENANCE_RULE == "end-of-run-provenance:3"
-    assert SELECTION_RULE == "modelled-selection:2"
+    assert IDENTITY_RULE == "implementation-identity:3"
+    assert PROVENANCE_RULE == "end-of-run-provenance:4"
+    assert SELECTION_RULE == "modelled-selection:3"
 
 
-_STAMPED = """rule = "modelled-selection:2"
+_STAMPED = """rule = "modelled-selection:3"
 selection = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]
+
+[copula_input]
+copula_input_values = "rank"
 
 [[dependence]]
 event_class = "compound"
@@ -318,6 +334,7 @@ run_seed = 1
 spawn_key = [458101277, 1142124451]
 wildcards = {}
 bit_generator = "PCG64"
+extensions = []
 
 [stamp.identities.swg]
 system = "swg"
@@ -327,7 +344,7 @@ code_version = "0"
 
 
 def test_a_current_selection_stamp_carries_package_versions_and_refuses_a_stamp_without_them(tmp_path: Path):
-    """Property: a `modelled-selection:2` document whose stamp identity holds a package table loads and exposes the parsed pairs, and the same document without the table is refused naming the field.
+    """Property: a `modelled-selection:3` document whose stamp identity holds a package table loads and exposes the parsed pairs, and the same document without the table is refused naming the field.
 
     Class: the selection-form criterion's positive and negative arms through the public loader.
     Why it is required: the stamp is what says which libraries produced the selection; a document that

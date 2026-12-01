@@ -34,6 +34,7 @@ from multidriver_swg.run_configuration.main_configuration import (
     LocalConfiguration,
     MainConfiguration,
     MainConfigurationError,
+    MarginalDistributionFittingConfiguration,
     SlurmConfiguration,
     VersionStackingConfiguration,
 )
@@ -55,6 +56,21 @@ NO_MACHINE_VALUE_IN_THE_TOOLKIT = (
     "this machine, and the toolkit's only route to it is a path the caller supplies."
 )
 
+# The compute-system table every conforming document carries, and the value it loads to. The table is
+# required, so a fixture without it is refused before any other field is read, and every check below
+# that asserts a different refusal needs it present.
+_MARGINAL_DISTRIBUTION_FITTING = {
+    "fit_metric_set": "legacy-scales",
+    "gof_pvalue_calibration": "legacy-screen",
+    "pvalue_thresholds": [0.05, 0.1],
+}
+
+_MARGINAL_DISTRIBUTION_FITTING_VALUE = MarginalDistributionFittingConfiguration(
+    fit_metric_set="legacy-scales",
+    gof_pvalue_calibration="legacy-screen",
+    pvalue_thresholds=(0.05, 0.1),
+)
+
 
 def _document(*, mode: str = "local", **overrides: object) -> dict[str, object]:
     """A conforming local configuration, with `overrides` applied and `_ABSENT` removing a key."""
@@ -66,6 +82,7 @@ def _document(*, mode: str = "local", **overrides: object) -> dict[str, object]:
         "mode": mode,
         "seed": 12345,
         "local": {"cores": 4},
+        "marginal_distribution_fitting": dict(_MARGINAL_DISTRIBUTION_FITTING),
     }
     for key, value in overrides.items():
         if value is _ABSENT:
@@ -159,6 +176,7 @@ def test_a_conforming_local_configuration_loads_and_carries_every_field(tmp_path
         project="somewhere.river",
         mode="local",
         seed=12345,
+        marginal_distribution_fitting=_MARGINAL_DISTRIBUTION_FITTING_VALUE,
         judgement=JudgementConfiguration(),
         local=LocalConfiguration(cores=4),
         slurm=None,
@@ -403,6 +421,7 @@ def test_an_unnamed_top_level_key_is_refused(tmp_path: Path) -> None:
     [
         pytest.param("judgement", "threshold", id="judgement"),
         pytest.param("local", "threads", id="local"),
+        pytest.param("marginal_distribution_fitting", "threshold", id="marginal_distribution_fitting"),
         pytest.param("slurm", "queue", id="slurm"),
         pytest.param("version_stacking", "rerun", id="version_stacking"),
     ],
@@ -426,7 +445,7 @@ def test_an_unnamed_key_inside_a_named_table_is_refused(tmp_path: Path, table: s
     assert table in message
 
 
-@pytest.mark.parametrize("table", ["judgement", "local", "slurm", "version_stacking"])
+@pytest.mark.parametrize("table", ["judgement", "local", "marginal_distribution_fitting", "slurm", "version_stacking"])
 def test_a_named_table_that_is_not_a_table_is_refused(tmp_path: Path, table: str) -> None:
     """Property: a named table given as a scalar is refused, naming the field.
 
@@ -523,6 +542,7 @@ def test_direct_construction_is_validated_and_the_value_is_frozen() -> None:
             project="somewhere.river",
             mode="local",
             seed=12345,
+            marginal_distribution_fitting=_MARGINAL_DISTRIBUTION_FITTING_VALUE,
             local=LocalConfiguration(cores=4),
         )
 
@@ -534,6 +554,7 @@ def test_direct_construction_is_validated_and_the_value_is_frozen() -> None:
             project="somewhere",
             mode="local",
             seed=12345,
+            marginal_distribution_fitting=_MARGINAL_DISTRIBUTION_FITTING_VALUE,
             local=LocalConfiguration(cores=4),
         )
 
@@ -544,6 +565,7 @@ def test_direct_construction_is_validated_and_the_value_is_frozen() -> None:
         project="somewhere.river",
         mode="local",
         seed=12345,
+        marginal_distribution_fitting=_MARGINAL_DISTRIBUTION_FITTING_VALUE,
         local=LocalConfiguration(cores=4),
     )
     with pytest.raises(dataclasses.FrozenInstanceError):
@@ -568,6 +590,7 @@ def test_the_three_fixed_path_keys_are_built_from_the_project() -> None:
         project="somewhere.river",
         mode="local",
         seed=12345,
+        marginal_distribution_fitting=_MARGINAL_DISTRIBUTION_FITTING_VALUE,
         local=LocalConfiguration(cores=4),
     )
 
@@ -596,6 +619,7 @@ def test_the_module_docstring_states_the_two_commitments() -> None:
     assert NO_MACHINE_VALUE_IN_THE_TOOLKIT in docstring
     assert "[judgement]" in docstring
     assert "[local]" in docstring
+    assert "[marginal_distribution_fitting]" in docstring
     assert "[slurm]" in docstring
     assert "[version_stacking]" in docstring
     assert "MainConfigurationError" in docstring

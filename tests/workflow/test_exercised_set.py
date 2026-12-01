@@ -22,7 +22,11 @@ from pathlib import Path
 import pytest
 
 import multidriver_swg.workflow.pre_run as pre_run
-from multidriver_swg.run_configuration.main_configuration import MainConfiguration
+from multidriver_swg.run_configuration.main_configuration import (
+    ComputeSystemTables,
+    MainConfiguration,
+    MarginalDistributionFittingConfiguration,
+)
 from multidriver_swg.run_configuration.provenance import ImplementationIdentity, PersistedIdentity, persist_identity
 from multidriver_swg.side_record import SideRecord
 from multidriver_swg.workflow.end_of_run import END_OF_RUN_RECORD, write_end_of_run_record
@@ -71,6 +75,16 @@ KEPT_RULES = (
 KEPT_TARGETS = tuple(f"{rule.name}/{output}" for rule in GRAPH if rule.name in KEPT_RULES for output in rule.outputs)
 
 SYSTEM_OF = {rule.name: rule.system for rule in GRAPH}
+
+# The compute-system tables every record here carries. These checks measure producers and identities, so
+# the tables' values are irrelevant to them; one value serves every construction.
+_COMPUTE_SYSTEM_TABLES = ComputeSystemTables(
+    marginal_distribution_fitting=MarginalDistributionFittingConfiguration(
+        fit_metric_set="legacy-scales",
+        gof_pvalue_calibration="legacy-screen",
+        pvalue_thresholds=(0.05, 0.1),
+    )
+)
 
 FIRST_TARGET = f"{GRAPH[0].name}/{GRAPH[0].outputs[0]}"
 
@@ -134,6 +148,7 @@ def _run_start(targets: tuple[str, ...] = (FIRST_TARGET,), *, allow_mixed_versio
         targets=targets,
         selection=None,
         judgement="kept-absent",
+        compute_system_tables=_COMPUTE_SYSTEM_TABLES,
         allow_mixed_versions=allow_mixed_versions,
     )
 
@@ -697,6 +712,9 @@ def test_a_full_run_names_the_twelve_systems_with_the_copys_commit(
     assert {entry["code_version"] for entry in identities.values()} == {toolkit_copy.commit}
     assert set(document["side_record"].values()) <= {"current"}  # type: ignore[attr-defined]
     assert document["inputs"]["targets"] == list(ALL_TARGETS)  # type: ignore[index]
+    inputs = document["inputs"]
+    assert isinstance(inputs, dict)
+    assert inputs["compute_system_tables"] == _COMPUTE_SYSTEM_TABLES.to_document()
 
 
 def test_a_kept_absent_run_names_exactly_the_seven_systems_of_its_list(
