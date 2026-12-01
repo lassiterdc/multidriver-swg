@@ -34,25 +34,46 @@ The file is one TOML document. Its top level holds the six required fields below
 values that choose which side of each registered pair a run calls, plus up to four tables. A field or
 table the form does not name is refused rather than ignored.
 
-| Field | Form | Required | Read by |
-|---|---|---|---|
-| `rule` | the literal `main-configuration:1` | always | the loader |
-| `estate_root` | an absolute path | always | the binding-document lookup |
-| `bindings` | the path of this machine's binding document, relative to `estate_root` | always | the binding-document lookup |
-| `project` | `domain.project`, two segments of the path-key charset, and the second segment is not `shared` | always | path-key construction |
-| `mode` | `local`, `batch_job` or `1_job_many_srun_tasks` | always | the command that launches the run |
-| `seed` | a non-negative integer | always | every rule that draws, through the generator the run derives from it |
-| `pre_refactor_method` | `true` or `false` | no | the pre-run step, which converts it into the side every pair runs |
-| `[pre_refactor_pairs] {pair}` | `"pre_refactor"` or `"current"`, for a registered pair | no | the pre-run step, which overrides the run-wide side for that pair |
-| `[judgement] automatic_selection` | a procedure name | only when the run is to choose the models without a human | the step that computes what the run builds |
-| `[local] cores` | a positive integer | when `mode = "local"` | the local launch |
-| `[slurm] partition` | text | when the `[slurm]` table is present | both HPC launches |
-| `[slurm] account` | text | when the `[slurm]` table is present | both HPC launches |
-| `[slurm] time_minutes` | a positive integer | when the `[slurm]` table is present | both HPC launches |
-| `[slurm] jobs` | a positive integer | when `mode = "batch_job"` | the batch launch |
-| `[slurm] cpus_per_task` | a positive integer | when `mode = "1_job_many_srun_tasks"` | the single-allocation launch |
-| `[version_stacking] rerun_rules` | a list of rule names | no | the command, which passes them to the engine as rules to rebuild |
-| `[version_stacking] allow_mixed_versions` | `true` or `false` | no | the end-of-run step, which admits or refuses a system whose rules persisted unequal identities |
+::: multidriver_swg.run_configuration.main_configuration.MainConfiguration
+    options:
+      members:
+        - rule
+        - estate_root
+        - bindings
+        - project
+        - mode
+        - seed
+        - pre_refactor_method
+        - pre_refactor_pairs
+        - judgement
+        - local
+        - slurm
+        - version_stacking
+
+::: multidriver_swg.run_configuration.main_configuration.JudgementConfiguration
+    options:
+      members:
+        - automatic_selection
+
+::: multidriver_swg.run_configuration.main_configuration.LocalConfiguration
+    options:
+      members:
+        - cores
+
+::: multidriver_swg.run_configuration.main_configuration.SlurmConfiguration
+    options:
+      members:
+        - partition
+        - account
+        - time_minutes
+        - jobs
+        - cpus_per_task
+
+::: multidriver_swg.run_configuration.main_configuration.VersionStackingConfiguration
+    options:
+      members:
+        - rerun_rules
+        - allow_mixed_versions
 
 Two properties of that table are worth stating rather than leaving to be inferred.
 

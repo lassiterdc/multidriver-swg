@@ -40,3 +40,8 @@
 # equivalence and reminder tests, the extractions, lifts and stored reference values,
 # the harness and its checks, the fixtures and reach record, the triage log and the
 # system-scope file -- every one of them under `tests/`, already excluded above
+
+# documentation-and-examples, the `openwiki/` pages: a development tool generates them over this
+# tree for whoever works on the toolkit, and no reader of a release opens them. The directory form
+# is used for the reason the header states.
+/openwiki export-ignore

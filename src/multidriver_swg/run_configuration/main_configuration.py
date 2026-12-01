@@ -132,11 +132,13 @@ class MainConfigurationError(Exception):
 
 @dataclass(frozen=True)
 class JudgementConfiguration:
-    """The `[judgement]` table: what the run may do when no human selection artifact exists.
+    """The `[judgement]` table: what the run may do when no human selection artifact exists."""
 
-    `automatic_selection` names a procedure that would choose the marginal and joint models without a
-    human. It is OPTIONAL, and its absence means the run keeps the judgement stage — it does not mean
-    the run has no rule. The name is held as text and is not compared against any list: the procedures
+    automatic_selection: str | None = None
+    """The procedure that would choose the marginal and joint models without a human.
+
+    It is OPTIONAL, and its absence means the run keeps the judgement stage — it does not mean the
+    run has no rule. The name is held as text and is not compared against any list: the procedures
     belong to the computing systems, so a toolkit-side enumeration here would refuse a procedure the
     moment it is designed.
 
@@ -144,8 +146,6 @@ class JudgementConfiguration:
     asked by the step that would call it, so a configuration naming one loads here and is refused
     there.
     """
-
-    automatic_selection: str | None = None
 
     def __post_init__(self) -> None:
         """Refuse a procedure name that is not non-empty text."""
@@ -161,16 +161,16 @@ class JudgementConfiguration:
 
 @dataclass(frozen=True)
 class LocalConfiguration:
-    """The `[local]` table: how much of this machine a local-mode run may use.
+    """The `[local]` table: how much of this machine a local-mode run may use."""
 
-    `cores` is a positive integer and is required in this table. It is the engine's `--cores` value,
-    so it bounds every job the run schedules on this machine.
+    cores: int
+    """A positive integer, required in this table: the engine's `--cores` value.
+
+    It bounds every job the run schedules on this machine.
 
     Not established: that the machine HAS that many usable cores. A value larger than the host is the
     scheduler's or the operating system's to refuse, and this type checks the form only.
     """
-
-    cores: int
 
     def __post_init__(self) -> None:
         """Refuse a core count that is not a positive integer."""
@@ -181,12 +181,8 @@ class LocalConfiguration:
 class SlurmConfiguration:
     """The `[slurm]` table: the scheduler connection and the two HPC modes' limits.
 
-    `partition`, `account` and `time_minutes` are the connection every HPC mode needs, so a `[slurm]`
-    table present at all must carry them; a local run simply omits the table. `jobs` is read only by
-    `batch_job`, which runs the engine on this host and lets it submit one job per rule, and
-    `cpus_per_task` only by `1_job_many_srun_tasks`, which runs the engine inside one allocation. Each
-    of those two is OPTIONAL here and required by the mode in `MainConfiguration`, so the table's own
-    type cannot refuse a configuration that simply is not in that mode.
+    The three connection fields are what every HPC mode needs, so a `[slurm]` table present at all
+    must carry them; a local run simply omits the table.
 
     Not established: that the partition and account exist on the cluster, or that the time limit is
     within the partition's maximum. Those are the scheduler's refusals, and they arrive when a job is
@@ -194,10 +190,27 @@ class SlurmConfiguration:
     """
 
     partition: str
+    """The cluster partition an HPC mode submits to, as non-empty text; required in this table."""
+
     account: str
+    """The scheduler account an HPC mode bills, as non-empty text; required in this table."""
+
     time_minutes: int
+    """The time limit a submitted job asks for, in minutes, as a positive integer; required in this table."""
+
     jobs: int | None = None
+    """The engine's job limit in `batch_job` mode, which runs the engine on this host and submits one job per rule.
+
+    It is OPTIONAL here and required by that mode in `MainConfiguration`, so the table's own type
+    cannot refuse a configuration that simply is not in that mode.
+    """
+
     cpus_per_task: int | None = None
+    """The allocation's task width in `1_job_many_srun_tasks` mode, which runs the engine inside one allocation.
+
+    It is OPTIONAL here and required by that mode in `MainConfiguration`, so the table's own type
+    cannot refuse a configuration that simply is not in that mode.
+    """
 
     def __post_init__(self) -> None:
         """Refuse a text field that is empty and a limit that is not a positive integer."""
@@ -214,25 +227,31 @@ class SlurmConfiguration:
 class VersionStackingConfiguration:
     """The `[version_stacking]` table: which rules a run rebuilds, and whether mixed toolkit commits are admitted.
 
-    A run at a new toolkit commit leaves every rule whose rendered text did not change as it was, so the
-    outputs it keeps carry the earlier commit. This table is how a user asks for the mix on purpose:
+    A run at a new toolkit commit leaves every rule whose rendered text did not change as it was, so
+    the outputs it keeps carry the earlier commit. This table is how a user asks for the mix on
+    purpose.
 
-    - `rerun_rules` — the names of rules the command passes to the engine as rules to rebuild in every
-      run, whatever the engine thinks is up to date. Empty by default. The list is read at EVERY run, so a
-      name left in it is rebuilt again by each later run until it is removed. Names are held as text;
-      whether each is a row of the rule table is the pre-run step's question.
-    - `allow_mixed_versions` — whether the end-of-run step admits a system whose rules persisted unequal
-      identities. `False` by default: the run is then refused, naming the two rules. `True` records every
-      rule's identity and names the mixed systems instead.
+    Whether two commits are compatible is the user's judgement; this type records the choice and
+    decides nothing about it.
+    """
 
-    Whether two commits are compatible is the user's judgement; this type records the choice and decides
-    nothing about it.
+    rerun_rules: tuple[str, ...] = ()
+    """The names of rules the command passes to the engine as rules to rebuild in every run.
+
+    A name listed here is rebuilt whatever the engine thinks is up to date. Empty by default. The
+    list is read at EVERY run, so a name left in it is rebuilt again by each later run until it is
+    removed. Names are held as text; whether each is a row of the rule table is the pre-run step's
+    question.
 
     Not established: that a rule name exists, or that rebuilding it leaves a coherent set of outputs.
     """
 
-    rerun_rules: tuple[str, ...] = ()
     allow_mixed_versions: bool = False
+    """Whether the end-of-run step admits a system whose rules persisted unequal identities.
+
+    `False` by default: the run is then refused, naming the two rules. `True` records every rule's
+    identity and names the mixed systems instead.
+    """
 
     def __post_init__(self) -> None:
         """Store the rule names as a tuple, then refuse a name that is not non-empty text and a flag that is not a boolean."""
@@ -264,27 +283,103 @@ class MainConfiguration:
     carry one.
 
     `judgement` defaults to the empty table and `local`/`slurm` to absent, which are the values a
-    configuration that omits those tables has. Which of them is REQUIRED is decided by `mode`, and
-    that requirement is checked here, in one place, so no caller has to remember which mode reads
-    which table.
+    configuration that omits those tables has. Which table a mode requires is checked here, in one
+    place, so no caller has to remember it.
 
-    Not established: that the estate root exists on this machine, that the binding document the
-    `bindings` field names exists beneath it, or that the project named is one the estate holds. The
-    resolver and the step that reads the estate ask those questions, and this type asks the form's.
+    Not established: that the values a file carries name a machine and an estate that exist. The
+    resolver and the step that reads the estate ask that question, and this type asks the form's.
     """
 
     rule: str
+    """The version literal this form is written against: exactly `main-configuration:1`.
+
+    It is compared as an exact literal and is never parsed or migrated. A file declaring another
+    value was written against another form, so it is refused rather than read optimistically.
+    """
+
     estate_root: str
+    """The absolute path of this machine's estate directory.
+
+    A relative value is refused, because it would resolve against whatever working directory the run
+    happens to start in, so the same configuration would name different estates on two invocations.
+
+    Not established: that the path exists on this machine. The step that reads the estate asks that
+    question, and this type asks the form's.
+    """
+
     bindings: str
+    """The path of this machine's binding document, relative to `estate_root`.
+
+    The two fields compose into one location, so an absolute value is refused: it would carry a
+    second, uncomposed statement of where the estate is.
+
+    Not established: that the document exists beneath the root. Resolving a path key is
+    `path_resolver`'s act, and the step that reads the estate asks that question.
+    """
+
     project: str
+    """The project this run works on: `domain.project`, exactly two dotted segments.
+
+    The segment rules are the path-key grammar's and the reserved middle segment is refused, so this
+    project's path keys are built from the value rather than respelled by a caller.
+
+    Not established: that the estate holds this project. The step that reads the estate asks that
+    question, and this type asks the form's.
+    """
+
     mode: str
+    """How the run is launched: one of `MODES`.
+
+    A mode selects a launch binding and changes no computation. It also decides which of the table
+    fields this configuration requires.
+    """
+
     seed: int
-    judgement: JudgementConfiguration = field(default_factory=JudgementConfiguration)
-    local: LocalConfiguration | None = None
-    slurm: SlurmConfiguration | None = None
-    version_stacking: VersionStackingConfiguration = field(default_factory=VersionStackingConfiguration)
+    """The run's one seed: a non-negative integer, and REQUIRED, with no default.
+
+    Every drawing rule derives its generator from it, so a default would be a stream no operator chose
+    and the run's record would name a seed no file holds. One seed serves the whole run because each
+    rule's stream is derived from this value together with the rule's own name and the job's wildcard
+    values, so two jobs of one wildcarded rule draw different numbers.
+
+    Not established: that a value yields numbers a reader can reproduce elsewhere. Reproducing a draw
+    is the computing systems' question, and this type asks the form's.
+    """
+
     pre_refactor_method: bool = False
+    """Whether every registered pair runs its legacy side; `False` by default, which runs each pair's current side.
+
+    A pair holds two implementations of one behaviour under one identity, and this flag is the
+    run-wide choice between them. It is OPTIONAL, and the absent state calls no legacy code.
+
+    Not established: that a pair's legacy side still behaves as the code it replaces. Whether a pair
+    declares a side, and what that side does, is the pair registry's question.
+    """
+
     pre_refactor_pairs: Mapping[str, str] = field(default_factory=dict)
+    """The `[pre_refactor_pairs]` table: the side each pair it names runs, overriding `pre_refactor_method` for that pair.
+
+    OPTIONAL, and empty by default, so a run that names no pair runs the run-wide choice for every
+    pair. Each entry maps a pair identifier to `pre_refactor` or `current`; a value outside those two
+    is refused at load, naming the field in the configuration's own spelling
+    `pre_refactor_pairs.{pair}`.
+
+    Not established: that a pair named here is registered. The registry fills as modules are imported,
+    so the table is held read-only here and `require_registered_pairs` refuses an unknown name once
+    the registry is full.
+    """
+
+    judgement: JudgementConfiguration = field(default_factory=JudgementConfiguration)
+    """The `[judgement]` table, or the empty table when the file omits it; no mode requires it."""
+
+    local: LocalConfiguration | None = None
+    """The `[local]` table, absent unless the file carries one; required when `mode` is `local`."""
+
+    slurm: SlurmConfiguration | None = None
+    """The `[slurm]` table, absent unless the file carries one; required by both HPC modes."""
+
+    version_stacking: VersionStackingConfiguration = field(default_factory=VersionStackingConfiguration)
+    """The `[version_stacking]` table, or the default table when the file omits it; no mode requires it."""
 
     def __post_init__(self) -> None:
         """Refuse a value outside the form, then the fields the chosen mode requires but this one omits."""

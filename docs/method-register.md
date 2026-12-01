@@ -1,0 +1,3 @@
+# Method register
+
+<!-- method-register -->

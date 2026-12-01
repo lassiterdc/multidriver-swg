@@ -42,3 +42,20 @@ paths = [
   "scripts/record_identifiers.py",
   "scripts/check_licences.py",
 ]
+
+[[class]]
+name = "openwiki"
+system = "documentation-and-examples"
+state = "excluded"
+paths = [
+  "openwiki/**",
+]
+
+[[class]]
+name = "worked-example"
+system = "documentation-and-examples"
+state = "released"
+licence = "AGPL-3.0-or-later"
+paths = [
+  "examples/**",
+]

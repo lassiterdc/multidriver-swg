@@ -1,0 +1,36 @@
+# Documentation corpus. On every push to every branch and on every tag push this job runs the tests
+# that drive a documentation page's marked commands and check the numbers a page quotes. No
+# repository rule names it yet; that entry is added once the job has been measured green.
+#
+# The run command carries no `-k`, no path and no `--ignore`: each narrows the selection while the
+# job still reports a pass. `-m docs_corpus` selects by marker, and the marker is added to every test
+# under the directory by that directory's own collection hook, so a page check joins this job by
+# being placed there and stating nothing.
+#
+# The install step is the whole-suite job's install line, unchanged: the lock, the editable toolkit
+# and the `test` group, which is where the distributions these checks import are declared. The pin
+# test imports that line from the whole-suite job's own test module, so it is stated once in the
+# test tree.
+name: Documentation corpus
+
+on:
+  push:
+    branches: [ "**" ]
+    tags: [ "**" ]
+
+permissions:
+  contents: read
+
+jobs:
+  docs-corpus:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install the toolkit and the test runner
+        run: python -m pip install --disable-pip-version-check "pip>=25.1" && python -m pip install --disable-pip-version-check --require-hashes -r requirements.txt && python -m pip install --disable-pip-version-check --no-deps -e . && python -m pip install --disable-pip-version-check --group test
+      - name: Run the documentation corpus
+        run: python -m pytest -p no:cacheprovider -ra -m docs_corpus

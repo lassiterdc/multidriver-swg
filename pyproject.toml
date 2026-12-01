@@ -70,6 +70,17 @@ test = [
     "build==1.6.1",
     "setuptools==84.2.1",
     "snakemake-executor-plugin-slurm==2.8.0",
+    # The documentation build's packages, at the versions the install-vetting record accepted: the
+    # corpus runs inside the whole-suite job, which installs this group and nothing else, so a docs
+    # package outside it is a site the suite cannot build. The `docs` extra names the three build tools
+    # for a reader and stays unpinned, and `tests/docs_corpus/test_docs_dependencies.py` holds every
+    # name the extra declares to a member of this group.
+    "mkdocs==1.6.1",
+    "mkdocs-material==9.8.2",
+    "mkdocstrings[python]==1.0.8",
+    # The Python handler package `mkdocstrings[python]` installs, pinned here so the suite's site build
+    # resolves the same handler on every install.
+    "mkdocstrings-python==2.0.11",
 ]
 
 # The divergence ledger, the method register and the workflow file are data the package reads at run time,
@@ -97,6 +108,7 @@ ignore = ["E501"]
 testpaths = ["tests"]
 norecursedirs = [".git", "build", "dist", "*.egg-info"]
 markers = [
+    "docs_corpus: a check of a documentation page, run by the Documentation corpus job; the directory's collection hook adds this marker to every test under it, so a page check joins by being placed there",
     "state_check: a check of the pre-refactor correspondence that the State check CI job runs; carrying this marker is all a check needs to join that job",
     "conformance(unit, system, part): a publication-math conformance test, owned by the publication-math-conformance system; its unit names the equation or component and its part the test function",
 ]

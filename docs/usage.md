@@ -135,31 +135,9 @@ the licence again. The shipped graph's licence requires nothing, so a run of the
 ## Rebuilding chosen rules at a new toolkit commit
 
 A run at a new toolkit commit rebuilds only the rules whose text changed; a commit that changes only code a
-rule calls rebuilds nothing, and every output the run keeps carries the commit it was built at. To rebuild
-chosen rules at the running commit and keep the others, add a `[version_stacking]` table to the main
-configuration:
-
-```toml
-[version_stacking]
-rerun_rules = ["observed_record_assembly"]
-allow_mixed_versions = true
-```
-
-`rerun_rules` names rules of the workflow; the command passes them to the engine as rules to rebuild, in
-every mode, and the rules downstream of them rebuild too. A name the workflow does not hold is refused
-before anything starts, naming the rules it holds. The list is read at every run, so a rule left in it is
-rebuilt again by every later run until it is removed.
-
-A system can own several rules, and rebuilding some of them leaves that system with outputs from two
-commits. By default the run is refused at its end, naming two of the system's rules, their identity files
-and `allow_mixed_versions`: one identity cannot name outputs two builds produced. An identity is the
-implementation, the code version and the installed versions of the third-party distributions the system
-declares, so rules that differ in package versions alone are refused on the same ground. Setting
-`allow_mixed_versions = true` admits the run. `provenance.json` then lists the identity of every producing
-rule beside the systems that are mixed, and its entry for each system is the identity of that system's rule
-that comes last in the rule table. Two commits are compatible only if you say so by setting it: the toolkit
-records what was kept and what was rebuilt and judges nothing. Rules of different systems may differ in
-version without the setting, because each system's identity comes from its own rules.
+rule calls rebuilds nothing, and every output the run keeps carries the commit it was built at. The
+`[version_stacking]` table is documented, with every other field of the run configuration and the mode it
+selects, in [Main Configuration](main-configuration.md).
 
 ## A run left locked by an interrupted engine
 

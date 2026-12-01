@@ -57,9 +57,12 @@ LOCK_REQUIREMENTS = "requirements.txt"
 # exactly these beside the payload, and the comparison moves when one of them moves.
 REFERENCE_DISTRIBUTIONS = ("numpy", "pandas", "xarray", "scipy")
 
-# A group member that pins a distribution exactly, as `name==version`. `version` admits the local and
-# post-release spellings a pin may carry (`2.9.0.post0`).
-_PIN = re.compile(r"^(?P<name>[A-Za-z0-9][A-Za-z0-9._-]*)\s*==\s*(?P<version>[A-Za-z0-9][A-Za-z0-9.+!-]*)$")
+# A group member that pins a distribution exactly, as `name==version` or `name[extras]==version`.
+# `version` admits the local and post-release spellings a pin may carry (`2.9.0.post0`), and the
+# extras bracket is optional and not captured: the name a member is compared under is the bare one.
+_PIN = re.compile(
+    r"^(?P<name>[A-Za-z0-9][A-Za-z0-9._-]*)(?:\[[^\]]*\])?\s*==\s*(?P<version>[A-Za-z0-9][A-Za-z0-9.+!-]*)$"
+)
 # A `[table]` header of a descriptor, and one `name = "value"` line of its `[diagnostics]` table,
 # with a trailing `# comment` admitted as TOML admits it.
 _TABLE = re.compile(r"^\[(?P<name>[A-Za-z0-9_.-]+)\]$")

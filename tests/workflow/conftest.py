@@ -81,14 +81,23 @@ def _git(repository: Path, *arguments: str) -> str:
 
 
 def committed_copy(destination: Path) -> ToolkitCopy:
-    """Copy the working package and `.gitignore` into `destination`, commit them, and return the copy.
+    """Copy the working package, `.gitignore` and the worked example into `destination`, and commit them.
 
     The copy ignores `__pycache__` and `*.pyc`: they are compiled artifacts of the working tree, and a
     committed bytecode file would be an untracked-file refusal waiting to happen.
+
+    `examples/worked_example/` rides in the copy because the example is a script a reader runs from a
+    clone, so a test that runs it has to run the copy's own script over the copy's own fixture; adding it
+    changes no existing caller, because it adds tracked files to a tree that was committed whole anyway.
     """
     package = destination / "src" / "multidriver_swg"
     package.parent.mkdir(parents=True)
     shutil.copytree(SOURCE_TREE, package, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    shutil.copytree(
+        REPO_ROOT / "examples" / "worked_example",
+        destination / "examples" / "worked_example",
+        ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
+    )
     shutil.copyfile(REPO_ROOT / ".gitignore", destination / ".gitignore")
     _git(destination, "init", "-q")
     _git(destination, "add", "-A")

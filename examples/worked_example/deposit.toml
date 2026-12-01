@@ -1,0 +1,23 @@
+# The worked example's deposit: the release of model inputs a reader can fetch instead of the synthetic
+# fixture the example ships.
+#
+# The example's fixture is synthetic and small, which is enough to watch a run finish and not enough to
+# study a result. A deposit is the same files as a citable release with a version DOI, so a reader who
+# wants the real inputs fetches them and gets the bytes the DOI names.
+#
+# A deposit is recorded by adding one `[deposit]` table and one `[[deposit.file]]` entry per file it
+# holds. The example ships with no deposit: the release does not exist yet, and the fetch step says so
+# and exits 0 rather than failing a job that has nothing to fetch. The form an entry takes:
+#
+# [deposit]
+# doi = "10.5281/zenodo.0000000"
+#
+# [[deposit.file]]
+# name = "radar_rainfall.csv"
+# url = "https://zenodo.org/records/0000000/files/radar_rainfall.csv"
+# sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+#
+# The digest is what the fetch step holds the download to: a file whose bytes do not hash to it is
+# refused rather than placed, because the deposit's whole purpose is that a reader and a run use the same
+# bytes.
+rule = "worked-example-deposit:1"

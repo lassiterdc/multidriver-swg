@@ -1,0 +1,31 @@
+# Worked example deposit. On a push to `main` and on a manual dispatch, this job fetches the example's
+# recorded deposit and runs the example on the fetched files, so a reader of the archived example can see
+# that the release it cites still resolves and still runs.
+#
+# NO REPOSITORY RULE REQUIRES THIS JOB, on purpose: the shipped manifest records no deposit, so the job's
+# work is one sentence and an exit 0 until the release exists. Requiring it would put a red or a no-op
+# check in front of every push to `main`, and the release that makes it do real work is not this
+# repository's to time.
+name: Worked example deposit
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  worked-example-deposit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install the toolkit and the test runner
+        run: python -m pip install --disable-pip-version-check "pip>=25.1" && python -m pip install --disable-pip-version-check --require-hashes -r requirements.txt && python -m pip install --disable-pip-version-check --no-deps -e . && python -m pip install --disable-pip-version-check --group test
+      - name: Fetch the deposit and run the example on it
+        run: python examples/worked_example/fetch_deposit.py "$RUNNER_TEMP/worked-example"

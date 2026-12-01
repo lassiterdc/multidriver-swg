@@ -1,0 +1,22 @@
+# Every page region that is rendered rather than typed, with the file that renders it.
+#
+# A page listed here is generated: a directive reads the named source and writes the region, so the
+# page states no documented fact by hand that the source also states. That is the point of the list --
+# a hand-written copy of a generated fact is a second statement that drifts, and no check can compare
+# two hand-kept copies of one code fact. The pages not listed are the ones an author writes and owns.
+
+[[surface]]
+page = "docs/api.md"
+source = "src/multidriver_swg/__init__.py"
+
+[[surface]]
+page = "docs/main-configuration.md"
+source = "src/multidriver_swg/run_configuration/main_configuration.py"
+
+[[surface]]
+page = "docs/method-register.md"
+source = "src/multidriver_swg/method_attribution/method_register.toml"
+
+[[surface]]
+page = "docs/installation.md"
+source = "pyproject.toml"

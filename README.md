@@ -20,6 +20,13 @@ The package does not yet contain the weather generator described above. Its publ
 
 ## Documentation
 
+The site's pages follow a reader from an install to a run they can read:
+
+- [Installation](docs/installation.md) gives the two routes: install the released library, or clone the repository to run the worked example.
+- [Tutorial](docs/tutorial.md) walks the worked example from its setup step to its end-of-run record.
+- [Main Configuration](docs/main-configuration.md) documents every field of the run configuration and the mode it selects.
+- [API Reference](docs/api.md) lists every name the package publishes.
+
 Full documentation at [ReadTheDocs](https://multidriver-swg.readthedocs.io/).
 
 ## Licence

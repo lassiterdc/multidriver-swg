@@ -95,18 +95,6 @@ def _documented_field_labels(text: str, heading: str = "The fields") -> set[str]
     return labels
 
 
-def _code_field_labels() -> set[str]:
-    """Return the field labels the loader accepts, built from the module's closed key sets."""
-    return (
-        {"rule", "estate_root", "bindings", "project", "mode", "seed", "pre_refactor_method"}
-        | {"pre_refactor_pairs.{pair}"}
-        | {f"judgement.{key}" for key in main_configuration._JUDGEMENT_KEYS}
-        | {f"local.{key}" for key in main_configuration._LOCAL_KEYS}
-        | {f"slurm.{key}" for key in main_configuration._SLURM_KEYS}
-        | {f"version_stacking.{key}" for key in main_configuration._VERSION_STACKING_KEYS}
-    )
-
-
 def _absolute_literals(path: Path) -> list[str]:
     """Return every absolute-path string literal in `path`'s source, read as a syntax tree."""
     tree = ast.parse(path.read_text(encoding="utf-8"))
@@ -117,24 +105,6 @@ def _absolute_literals(path: Path) -> list[str]:
         and isinstance(node.value, str)
         and (node.value.startswith("/") or re.match(r"[A-Za-z]:\\\\", node.value))
     ]
-
-
-def test_the_documented_field_table_names_exactly_the_fields_the_loader_reads():
-    """Property: the page's field table and the loader's closed key sets name the same fields, and the table names no field the loader does not read.
-
-    Class: every documented field row and every key in the four closed sets.
-    Why it is required: the page IS the operator's contract. A field added to the loader and omitted
-    from the page is undocumented configuration; a field documented and not read is a value an operator
-    writes and the run silently ignores — which is the defect the loader's unnamed-key refusal exists
-    to prevent at the file, reappearing at the page.
-    Killed by: adding a key to one of the four sets without a row on the page, adding a row for a field
-    no set names, or listing a table (`[slurm]`) rather than its fields.
-    Second correct implementation: a page whose table keeps one row per fully qualified field; the
-    extraction is order-blind and spelling-normalised.
-    """
-    documented = _documented_field_labels(DOC_PAGE.read_text(encoding="utf-8"))
-
-    assert documented == _code_field_labels()
 
 
 def test_the_documented_revision_table_names_exactly_the_declaration_fields():
