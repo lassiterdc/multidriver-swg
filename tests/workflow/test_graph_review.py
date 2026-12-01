@@ -25,9 +25,11 @@ import multidriver_swg.workflow.graph as graph
 
 SOURCE = Path(graph.__file__).resolve()
 
-# The module's public surface: the record, the table, the identity file name, the lookup refusal, and the
-# four functions the approved graph states. Any other public name is a surface no shape row governs.
+# The module's public surface: the record, the table, the identity-file and entry-file names, the lookup
+# refusal, and the four functions the approved graph states. Any other public name is a surface no shape row
+# governs.
 EXPECTED_PUBLIC_NAMES = {
+    "ENTRY_FILE",
     "GRAPH",
     "GraphLookupError",
     "IDENTITY_FILE",
@@ -70,7 +72,7 @@ def _public_names(tree: ast.Module) -> set[str]:
 
 
 def test_the_module_presents_exactly_the_public_names_the_table_is_made_of() -> None:
-    """Property: the module's public names are exactly the table, its record, its identity-file constant, its refusal and the four functions.
+    """Property: the module's public names are exactly the table, its record, its identity-file and entry-file constants, its refusal and the four functions.
 
     Class: every module-level public definition in the source.
     Why it is required: the module is the graph's whole surface, and a name added here is a name the
@@ -177,7 +179,7 @@ def test_every_rule_name_and_declared_output_is_a_single_path_segment() -> None:
 
 
 def test_the_package_reexports_exactly_the_governed_names() -> None:
-    """Property: the package's `__all__` is exactly the seven governed names, they are the module's objects, and the identity-file constant stays in the module.
+    """Property: the package's `__all__` is exactly the governed names, they are the module's objects, and the identity-file and entry-file constants stay in the module.
 
     Class: the package surface and the module's objects.
     Why it is required: a sibling imports from the package, so the package list is the surface a later
@@ -187,10 +189,11 @@ def test_the_package_reexports_exactly_the_governed_names() -> None:
     Second correct implementation: an explicit import list in the package checked by identity; the same
     seven names and the same absence hold.
     """
-    assert set(workflow.__all__) == EXPECTED_PUBLIC_NAMES - {"IDENTITY_FILE"}
+    assert set(workflow.__all__) == EXPECTED_PUBLIC_NAMES - {"IDENTITY_FILE", "ENTRY_FILE"}
     for name in workflow.__all__:
         assert getattr(workflow, name) is getattr(graph, name)
     assert not hasattr(workflow, "IDENTITY_FILE")
+    assert not hasattr(workflow, "ENTRY_FILE")
 
 
 @pytest.mark.parametrize(

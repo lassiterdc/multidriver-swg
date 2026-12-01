@@ -23,6 +23,7 @@ import pytest
 import multidriver_swg.workflow as workflow
 import multidriver_swg.workflow.graph as graph
 from multidriver_swg.workflow.graph import (
+    ENTRY_FILE,
     GRAPH,
     IDENTITY_FILE,
     GraphLookupError,
@@ -161,7 +162,7 @@ EXPECTED_ROWS = (
         "method-attribution",
         (),
         False,
-        ("citation_section.html",),
+        ("method_citations.json", "citation_section.html"),
     ),
 )
 
@@ -442,23 +443,24 @@ def test_judgement_rules_are_the_three_rows_that_read_the_selection() -> None:
 
 
 def test_output_classes_lists_every_declared_output_and_every_identity_file() -> None:
-    """Property: `output_classes` lists one triple per declared output plus one per row's identity file, with the register's two class names verbatim.
+    """Property: `output_classes` lists one triple per declared output, one per row's identity file and one per row's entry file, with the register's two class names verbatim.
 
-    Class: every artifact the graph declares — twelve declared outputs and twelve identity files.
+    Class: every artifact the graph declares — every declared output, every identity file and every entry
+    file, without a numeral for the count, which moves whenever a row declares another output.
     Why it is required: the listing is what the estate register's owner matches against, so a missing
-    identity file or a class string reworded here would publish an artifact no register row classifies.
-    What kills it: omitting the identity file, listing it without the `implementation_identity.json`
-    name, or changing either class string.
+    provenance file or a class string reworded here would publish an artifact no register row classifies.
+    What kills it: omitting either provenance file, listing it under another name, or changing either class
+    string.
     Second correct implementation: building the listing per row in the same order; the same length,
     membership and class strings result.
     """
     listing = output_classes()
 
-    assert len(listing) == sum(len(rule.outputs) + 1 for rule in GRAPH)
+    assert len(listing) == sum(len(rule.outputs) + 2 for rule in GRAPH)
     assert set(listing) == {(rule.name, output, OUTPUT_CLASS) for rule in GRAPH for output in rule.outputs} | {
         (rule.name, IDENTITY_FILE, IDENTITY_CLASS) for rule in GRAPH
-    }
-    assert [entry[2] for entry in listing].count(IDENTITY_CLASS) == len(GRAPH)
+    } | {(rule.name, ENTRY_FILE, IDENTITY_CLASS) for rule in GRAPH}
+    assert [entry[2] for entry in listing].count(IDENTITY_CLASS) == 2 * len(GRAPH)
 
 
 def test_the_module_docstring_states_the_three_commitments() -> None:
@@ -504,4 +506,5 @@ def test_the_workflow_package_reexports_the_graph_surface() -> None:
         assert getattr(workflow, name) is getattr(graph, name)
 
     assert "IDENTITY_FILE" not in workflow.__all__
+    assert "ENTRY_FILE" not in workflow.__all__
     assert workflow.__all__ == sorted(workflow.__all__)

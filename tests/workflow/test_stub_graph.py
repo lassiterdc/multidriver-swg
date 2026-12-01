@@ -44,6 +44,10 @@ GENERATOR_VALIDATION_ANCESTORS = {
     "generator_validation",
 }
 
+# The rows whose body is not the stub, stated here as the expected names rather than read from the table: a
+# test that asked the table what the table holds would agree with a missing or misnamed entry.
+EXPECTED_IMPLEMENTATIONS = {"method_attribution": "use-resolution"}
+
 UNBUILT_BY_THAT_RUN = {
     "event_frequency_assessment",
     "interactive_decision_support",
@@ -85,7 +89,7 @@ def test_the_full_graph_runs_and_every_identity_names_its_own_system(
         assert (estate.run_output / rule.name / rule.outputs[0]).is_file(), rule.name
         persisted = read_identity(estate.run_output / rule.name / IDENTITY_FILE)
         assert persisted.identity.system == rule.system, rule.name
-        assert persisted.identity.implementation == "stub"
+        assert persisted.identity.implementation == EXPECTED_IMPLEMENTATIONS.get(rule.name, "stub"), rule.name
         assert persisted.identity.code_version == toolkit_copy.commit
         assert persisted.seed_origin is None, rule.name
 
@@ -296,3 +300,29 @@ def test_the_package_ships_no_workflow_profile_beside_the_snakefile(toolkit_copy
     Second correct implementation: no folder; the assertion is its absence.
     """
     assert not (toolkit_copy.package / "workflow" / "profiles").exists()
+
+
+def test_two_runs_write_the_same_citation_record_and_section_bytes(
+    toolkit_copy: ToolkitCopy, estate: Estate, engine
+) -> None:
+    """Property: two runs of one copy over one configuration, each building the attribution rule, write byte-identical record and section files.
+
+    Class: the attribution row's two outputs, built twice over the same inputs — the second run after the rule's
+    directory is removed, so the body runs again rather than the engine keeping an up-to-date output.
+    Why it is required: the section's claim is that it depends on nothing but the records and the identity, and a
+    value read from the clock, the host or the job name would make two runs of one copy differ while every count
+    stood. What kills it: stamping a time or a job id into either file. Second correct implementation: comparing
+    the two files' digests rather than their bytes.
+    """
+    write_record(estate, ALL_TARGETS)
+    first = engine(toolkit_copy, estate)
+    assert first.returncode == 0, first.stderr
+    record = estate.run_output / "method_attribution" / "method_citations.json"
+    section = estate.run_output / "method_attribution" / "citation_section.html"
+    before = (record.read_bytes(), section.read_bytes())
+
+    shutil.rmtree(estate.run_output / "method_attribution")
+
+    second = engine(toolkit_copy, estate)
+    assert second.returncode == 0, second.stderr
+    assert (record.read_bytes(), section.read_bytes()) == before

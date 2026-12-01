@@ -1,0 +1,29 @@
+rule = "method-register"
+schema = "1.0"
+content_revision = 1
+# One entry per published work the package's methods come from, match without coming from, or carry no
+# recorded relation to. Raise `content_revision` by one for each entry added or corrected.
+#
+# The key set is closed. Every key but `DOI`, `URL`, `volume`, `issue`, `page`, `publisher`, `edition`,
+# `relation`, `basis`, `first_implemented` and `first_implementation` is required.
+#
+# [[entry]]
+# id = "author-year-words"                  # lower-case words joined by single hyphens, no run of four digits (a year is split: gumbel-19-58)
+# type = "article-journal" | "book" | "report"
+# title = "{title}"
+# author = [{ family = "{family}", given = "{given}" }]
+# issued = { date-parts = [[{year}]] } | { date-parts = [[{year}, {month}]] } | { date-parts = [[{year}, {month}, {day}]] }
+# DOI = "{doi}"                             # one of DOI and URL is required
+# URL = "{url}"
+# container-title = "{journal}"             # required with type = "article-journal"
+# volume = "{volume}"
+# issue = "{issue}"
+# page = "{pages}"
+# publisher = "{publisher}"
+# edition = "{edition}"
+# policy = "on-exercise" | "unconditional"   # on-exercise: cited only in a run that exercised the method
+# equations = ["E-{nn}"]                    # possibly empty, no identifier twice
+# relation = "derived-from" | "converges-with"   # absent when no relation is recorded
+# basis = "{why the code's method comes from this work}"   # required with derived-from, optional with converges-with
+# first_implemented = "{YYYY-MM-DD}"        # only with converges-with, beside first_implementation
+# first_implementation = "{artifact where this codebase first implemented the method independently}"

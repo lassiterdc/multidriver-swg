@@ -15,9 +15,10 @@ read or assigned is already fixed by where it sits). Line and column positions a
 attributes rather than fields, so they never appear.
 
 `for_fingerprint` prepares a function for fingerprinting: a copy without its leading docstring
-and without the decorators that only record it (`pair_side` and `registers`), so registering a
-function, or documenting it, does not change its fingerprint, while every other decorator
-does. A label is `canon-ast:{printer version}:{sha256 hex}`.
+and without the decorators that only record it (`pair_side`, `registers` and `implements_method`),
+so registering a function, tagging it as an implementation of a published method, or documenting
+it, does not change its fingerprint, while every other decorator does. A label is
+`canon-ast:{printer version}:{sha256 hex}`.
 
 The printer can still move between interpreters on some syntax. `printer_check` prints a fixed
 function and compares the label with the one stored here: a check run under an interpreter
@@ -38,7 +39,7 @@ VERSION = 1
 
 Function = ast.FunctionDef | ast.AsyncFunctionDef
 
-RECORDING_DECORATORS = ("pair_side", "registers")
+RECORDING_DECORATORS = ("pair_side", "registers", "implements_method")
 
 PRINTER_CHECK_SOURCE = '''
 @functools.wraps(other)
@@ -101,7 +102,7 @@ def canonical(node: object) -> str:
 
 
 def for_fingerprint(function: Function) -> Function:
-    """A copy of `function` without its leading docstring and without its `pair_side` and `registers` decorators.
+    """A copy of `function` without its leading docstring and without its recording decorators.
 
     Every other decorator is kept, because it changes what calling the function does. The
     input is not modified. An `async def` is accepted and returned as an `async def`.

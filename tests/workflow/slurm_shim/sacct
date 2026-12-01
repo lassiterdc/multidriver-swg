@@ -5,11 +5,23 @@
 # instead of always printing one diagnostic row: a fixed six-column row puts the job name where the
 # consumer reads the state, and a real driver then never recognizes completion.
 #
+# When `SHIM_STATE_DIR` is set, the answer is the RECORDED job states in it: one row per job `sbatch` wrote,
+# carrying that job's state and its payload's exit code as `<code>:0`, so a payload that exited 2 reads
+# `FAILED 2:0` — the spike's exit-2 arm, reached through the submission path rather than through a knob. The
+# knob row below is the fixed arm a test uses when it wants no recorded state (and is what the allocation
+# binding's own submission leaves behind).
+#
 # Knobs:
+#   SHIM_CALL_RECORD  file every invocation is appended to, as `sacct <arguments>`
+#   SHIM_STATE_DIR    the directory holding the recorded job states; unset means the fixed arm below
 #   SHIM_SACCT_STATE=FAILED SHIM_SACCT_EXIT=2:0   the spike's exit-2 row
 #   SHIM_SACCT_EMPTY=1                            no row at all
 #   SHIM_JOB_ID                                   the id reported when the query names none
 set -u
+
+if [ -n "${SHIM_CALL_RECORD:-}" ]; then
+    printf 'sacct %s\n' "$*" >>"${SHIM_CALL_RECORD}"
+fi
 if [ "${SHIM_SACCT_EMPTY:-0}" = "1" ]; then
     exit 0
 fi
@@ -37,32 +49,58 @@ for arg in "$@"; do
     previous="$arg"
 done
 
-if [ -z "$format" ]; then
-    # The diagnostic row: six columns, used when a caller asks for no particular format.
-    printf '%s|h1-job|%s|%s|shim-node|00:00:00\n' \
-        "${job_id:-${SHIM_JOB_ID:-23045000}}" "${SHIM_SACCT_STATE:-COMPLETED}" "${SHIM_SACCT_EXIT:-0:0}"
-    exit 0
+emit_row() {
+    # One row for one job: the requested columns when a format was asked, the diagnostic six otherwise.
+    row_id="$1"
+    row_state="$2"
+    row_exit="$3"
+    if [ -z "$format" ]; then
+        printf '%s|h1-job|%s|%s|shim-node|00:00:00\n' "$row_id" "$row_state" "$row_exit"
+        return 0
+    fi
+    row=""
+    IFS=',' read -r -a columns <<<"$format"
+    for column in "${columns[@]}"; do
+        value=""
+        case "$column" in
+            JobIdRaw | JobID | JobId) value="$row_id" ;;
+            State | JobState) value="$row_state" ;;
+            JobName) value="h1-job" ;;
+            ExitCode) value="$row_exit" ;;
+            NodeList) value="shim-node" ;;
+            Elapsed) value="00:00:00" ;;
+            *) value="" ;;
+        esac
+        if [ -z "$row" ]; then
+            row="$value"
+        else
+            row="$row|$value"
+        fi
+    done
+    printf '%s\n' "$row"
+}
+
+if [ -n "${SHIM_STATE_DIR:-}" ] && [ -d "$SHIM_STATE_DIR/jobs" ] && [ -n "$(ls -A "$SHIM_STATE_DIR/jobs" 2>/dev/null)" ]; then
+    found=0
+    for state_file in "$SHIM_STATE_DIR/jobs"/*; do
+        [ -f "$state_file" ] || continue
+        recorded_id="$(basename "$state_file")"
+        if [ -n "$job_id" ] && [ "$recorded_id" != "$job_id" ]; then
+            continue
+        fi
+        read -r recorded_state recorded_exit <"$state_file" 2>/dev/null || recorded_state=""
+        recorded_state="${SHIM_SACCT_STATE:-${recorded_state:-COMPLETED}}"
+        recorded_exit="${SHIM_SACCT_EXIT:-${recorded_exit:-0}:0}"
+        case "$recorded_exit" in
+            *:*) : ;;
+            *) recorded_exit="$recorded_exit:0" ;;
+        esac
+        emit_row "$recorded_id" "$recorded_state" "$recorded_exit"
+        found=1
+    done
+    if [ "$found" = "1" ]; then
+        exit 0
+    fi
 fi
 
-state="${SHIM_SACCT_STATE:-COMPLETED}"
-exit_code="${SHIM_SACCT_EXIT:-0:0}"
-row=""
-IFS=',' read -r -a columns <<<"$format"
-for column in "${columns[@]}"; do
-    value=""
-    case "$column" in
-        JobIdRaw|JobID|JobId) value="${job_id:-${SHIM_JOB_ID:-23045000}}" ;;
-        State|JobState) value="$state" ;;
-        JobName) value="h1-job" ;;
-        ExitCode) value="$exit_code" ;;
-        NodeList) value="shim-node" ;;
-        Elapsed) value="00:00:00" ;;
-        *) value="" ;;
-    esac
-    if [ -z "$row" ]; then
-        row="$value"
-    else
-        row="$row|$value"
-    fi
-done
-printf '%s\n' "$row"
+emit_row "${job_id:-${SHIM_JOB_ID:-23045000}}" "${SHIM_SACCT_STATE:-COMPLETED}" "${SHIM_SACCT_EXIT:-0:0}"

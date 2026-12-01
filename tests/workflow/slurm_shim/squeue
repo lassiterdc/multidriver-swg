@@ -1,4 +1,88 @@
 #!/usr/bin/env bash
-# A stand-in for `squeue`: a header and no rows, which is what a finished job leaves.
+# A stand-in for `squeue`.
+#
+# What it reproduces: the executor's status path asks
+#   squeue --format=%i|%T --states=all --noheader --name <run id>
+# and its parser reads `<job id>|<state>` rows, so a stand-in that printed a header and no rows left every
+# submitted job with no status at all and the driver never advanced past its first rule. Asked for a format,
+# this one prints one row per job `sbatch` recorded, each in the state its own state file holds — RUNNING
+# while the payload runs, COMPLETED or FAILED once it has exited; asked for no format it prints the header and
+# no rows, which is a finished job's listing.
+#
+# `--name` is accepted and not used: a test that asks about jobs sets its own `SHIM_STATE_DIR`, so the state
+# directory holds one run's jobs and the name has nothing to filter.
+#
+# Knobs:
+#   SHIM_STATE_DIR     the directory the job state files live in (default `${TMPDIR:-/tmp}/slurm_shim_state`)
+#   SHIM_SQUEUE_STATE  a state to report for every row, in place of each job's own (a test's fixed arm)
+#   SHIM_CALL_RECORD   file every invocation is appended to, as `squeue <arguments>`
 set -u
-echo "JOBID PARTITION NAME USER ST TIME NODES NODELIST(REASON)"
+
+if [ -n "${SHIM_CALL_RECORD:-}" ]; then
+    printf 'squeue %s\n' "$*" >>"${SHIM_CALL_RECORD}"
+fi
+
+format=""
+noheader=0
+expect=""
+for arg in "$@"; do
+    if [ "$expect" != "" ]; then
+        case "$expect" in
+            format) format="$arg" ;;
+        esac
+        expect=""
+        continue
+    fi
+    case "$arg" in
+        --noheader | -h) noheader=1 ;;
+        --format) expect="format" ;;
+        --format=*) format="${arg#--format=}" ;;
+        -o) expect="format" ;;
+        -*) : ;;
+    esac
+done
+
+if [ -z "$format" ]; then
+    echo "JOBID PARTITION NAME USER ST TIME NODES NODELIST(REASON)"
+    exit 0
+fi
+
+state_dir="${SHIM_STATE_DIR:-${TMPDIR:-/tmp}/slurm_shim_state}"
+jobs_dir="$state_dir/jobs"
+
+fields="${format//|/,}"
+IFS=',' read -r -a columns <<<"$fields"
+
+if [ "$noheader" = "0" ]; then
+    echo "JOBID PARTITION NAME USER ST TIME NODES NODELIST(REASON)"
+fi
+
+for state_file in "$jobs_dir"/*; do
+    [ -f "$state_file" ] || continue
+    job_id="$(basename "$state_file")"
+    read -r job_state _job_exit <"$state_file" 2>/dev/null || job_state=""
+    job_state="${SHIM_SQUEUE_STATE:-${job_state:-COMPLETED}}"
+    line=""
+    first=1
+    for column in "${columns[@]}"; do
+        case "$column" in
+            %i | %F | %A) value="$job_id" ;;
+            %T | %t | %K) value="$job_state" ;;
+            %j | %J) value="shim-job" ;;
+            %P) value="compute" ;;
+            %u) value="shim" ;;
+            %M | %L | %l) value="00:00:00" ;;
+            %D | %C | %c) value="1" ;;
+            %R | %N | %n) value="shim-node" ;;
+            *) value="" ;;
+        esac
+        if [ "$first" = "1" ]; then
+            line="$value"
+            first=0
+        else
+            line="$line|$value"
+        fi
+    done
+    printf '%s\n' "$line"
+done
+exit 0

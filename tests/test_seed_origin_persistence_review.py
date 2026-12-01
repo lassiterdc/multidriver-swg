@@ -28,6 +28,7 @@ from multidriver_swg.run_configuration import (
 )
 from multidriver_swg.run_configuration.selection_artifact import SelectionArtifactError, UnstampedSelectionError
 from multidriver_swg.side_record import SideRecord
+from multidriver_swg.workflow import rule_runner
 from multidriver_swg.workflow.exercised_set import (
     METADATA_FORMAT_VERSION,
     PROVENANCE_FILE,
@@ -40,7 +41,6 @@ from multidriver_swg.workflow.exercised_set import (
 )
 from multidriver_swg.workflow.graph import GRAPH, IDENTITY_FILE
 from multidriver_swg.workflow.run_start import RunStart
-from multidriver_swg.workflow.stubs import write_stub_outputs
 
 SYSTEM = "observed-record-assembly"
 FIRST = "observed_record_pre_selection"
@@ -397,7 +397,7 @@ def test_a_stub_writes_an_explicit_null_origin_and_the_file_reads_back_as_drawin
     """The stub's identity file carries `seed_origin` as a present null key, and the reader returns no origin for it."""
     monkeypatch.chdir(tmp_path)
 
-    write_stub_outputs(FIRST, SYSTEM, [f"{FIRST}/{OUTPUT_OF[FIRST]}"])
+    rule_runner.run_rule(FIRST, SYSTEM, [], [f"{FIRST}/{OUTPUT_OF[FIRST]}"])
 
     path = tmp_path / FIRST / IDENTITY_FILE
     document = json.loads(path.read_text(encoding="utf-8"))

@@ -398,11 +398,11 @@ def test_interrupt_during_real_allocation_leaves_no_writer_or_lock(tmp_path, too
     stub = toolkit_copy.package / "workflow" / "stubs.py"
     stub.write_text(
         stub.read_text().replace(
-            "    for output in declared_outputs:",
+            "    for output in context.outputs:",
             "    import os, json, time\n"
             "    Path('allocation_ready.json').write_text(json.dumps([os.getpid(), os.getppid()]))\n"
             "    time.sleep(20)\n"
-            "    for output in declared_outputs:",
+            "    for output in context.outputs:",
             1,
         )
     )

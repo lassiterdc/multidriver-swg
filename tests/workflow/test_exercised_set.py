@@ -675,7 +675,7 @@ def test_a_partial_set_of_provenance_arguments_is_refused(tmp_path: Path) -> Non
 def test_a_full_run_names_the_twelve_systems_with_the_copys_commit(
     toolkit_copy: ToolkitCopy, estate: Estate, engine
 ) -> None:
-    """Property: an engine run over the full target list writes a provenance file naming twelve systems, each implementation `stub` at the copy's commit.
+    """Property: an engine run over the full target list writes a provenance file naming twelve systems at the copy's commit, each implementation `stub` except the attribution row.
 
     Class: the full list, ending with the end-of-run record, over a clean committed copy.
     Why it is required: the final rule reads the store while the engine is still running; this shows the
@@ -693,7 +693,7 @@ def test_a_full_run_names_the_twelve_systems_with_the_copys_commit(
     assert document["exercised_systems"] == sorted(set(SYSTEM_OF.values()))
     identities = document["identities"]
     assert isinstance(identities, dict)
-    assert {entry["implementation"] for entry in identities.values()} == {"stub"}
+    assert {entry["implementation"] for entry in identities.values()} == {"stub", "use-resolution"}
     assert {entry["code_version"] for entry in identities.values()} == {toolkit_copy.commit}
     assert set(document["side_record"].values()) <= {"current"}  # type: ignore[attr-defined]
     assert document["inputs"]["targets"] == list(ALL_TARGETS)  # type: ignore[index]

@@ -55,7 +55,7 @@ from multidriver_swg.workflow.graph import GRAPH  # noqa: E402
 from multidriver_swg.workflow.graph_start import require_graph_start  # noqa: E402
 from multidriver_swg.workflow.report_items import DIVERGENCE  # noqa: E402
 from multidriver_swg.workflow.ruling_stop import missing_entries, required_entries, stop_targets  # noqa: E402
-from multidriver_swg.workflow.stubs import write_licence_stub, write_stub_outputs  # noqa: E402
+from multidriver_swg.workflow.rule_runner import run_rule  # noqa: E402
 
 RUN_START = require_graph_start()
 
@@ -150,8 +150,9 @@ rule end_of_run:
 
 for spec in GRAPH:
     # The checkpoint row and every other row carry the same directives; the engine needs the `checkpoint:`
-    # keyword for the one row whose output the target function reads, and `rule:` for the rest. The body
-    # of the checkpoint writes the stub's declared output and then the licence document over it.
+    # keyword for the one row whose output the target function reads, and `rule:` for the rest. Both
+    # branches call ONE runner, which looks the row's body up by name; the checkpoint row's body is the
+    # licence body, and every other row's is the stub until its compute system adds one.
     if spec.checkpoint:
         checkpoint:
             name:
@@ -164,8 +165,7 @@ for spec in GRAPH:
                 system=spec.system,
                 rule_name=spec.name,
             run:
-                write_stub_outputs(params.rule_name, params.system, list(output))
-                write_licence_stub(Path(output[0]))
+                run_rule(params.rule_name, params.system, list(input), list(output))
     else:
         rule:
             name:
@@ -178,4 +178,4 @@ for spec in GRAPH:
                 system=spec.system,
                 rule_name=spec.name,
             run:
-                write_stub_outputs(params.rule_name, params.system, list(output))
+                run_rule(params.rule_name, params.system, list(input), list(output))

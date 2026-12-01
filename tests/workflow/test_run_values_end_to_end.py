@@ -47,35 +47,24 @@ DRAWING_RULE = "observed_record_assembly"
 # The seed the estate's configuration carries: the value a drawing row's origin must name.
 CONFIGURED_SEED = 12345
 
-# The stub the copy's rendered rules call once a body is patched to draw. Kept as one string because the
-# patch is a text replacement of the module the copy runs, not of this checkout's.
+# The body the copy's table registers once one row is made to draw. Kept as one string because the patch is
+# a text replacement of the module the copy runs, not of this checkout's.
 DRAWING_BODY = f'''
 
-def write_drawing_outputs(rule_name, system, declared_outputs, seed):
-    """Write the stub's outputs, and for one row draw from the run's seed so its identity records the origin."""
+def _drawing_body(context: RuleContext) -> SeedOrigin | None:
+    """Write the stub's outputs, and for one row draw from the record's seed, returning the origin it drew from."""
     from multidriver_swg.run_configuration.seed_propagation import seeded_generator
+    from multidriver_swg.workflow.run_start import RUN_START_FILE, read_run_start
 
-    if rule_name != {DRAWING_RULE!r}:
-        write_stub_outputs(rule_name, system, declared_outputs)
-        return
-    for output in declared_outputs:
-        path = Path(output)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(b"")
-    generator, origin = seeded_generator(seed, rule_name, {{}})
+    write_stub_outputs(context)
+    if context.rule_name != {DRAWING_RULE!r}:
+        return None
+    generator, origin = seeded_generator(read_run_start(Path(RUN_START_FILE)).seed, context.rule_name, {{}})
     generator.integers(0, 2**31)
-    identity_path = Path(rule_name) / IDENTITY_FILE
-    identity_path.parent.mkdir(parents=True, exist_ok=True)
-    persist_identity(
-        identity_path,
-        ImplementationIdentity(
-            system=system,
-            implementation=STUB_IMPLEMENTATION,
-            code_version=running_revision(),
-            package_versions=(),
-        ),
-        seed_origin=origin,
-    )
+    return origin
+
+
+RULE_BODIES[{DRAWING_RULE!r}] = RuleBody("stub", _drawing_body)
 '''
 
 
@@ -105,34 +94,22 @@ def _provenance(estate: Estate) -> dict[str, object]:
 
 
 def _drawing_copy(toolkit: ToolkitCopy, estate: Estate) -> ToolkitCopy:
-    """Patch `toolkit` so one rendered row draws, commit it, and point the estate at the new commit.
+    """Patch `toolkit` so one row draws, commit it, and point the estate at the new commit.
 
-    Each rendered body calls the stub writer with the row's name and system. The patch swaps that call for
-    one that takes the run's seed, read from the record at parse time by the same name the parsed file
-    already binds, and one callee that draws only for the row named above, so a run of the copy records an
-    origin for exactly that row.
+    A rendered rule's runner looks its body up by name (DR-10), so the patch registers one body in the copy's
+    table for the row named above: that body writes the stub's outputs, draws from the seed the run's own
+    start record holds at the moment the job runs, and RETURNS the `SeedOrigin` to the runner, which writes
+    it beside the identity. Every other row keeps the stub, so a run of the copy records an origin for
+    exactly that row.
     """
-    stubs = toolkit.package / "workflow" / "stubs.py"
-    stubs.write_text(stubs.read_text(encoding="utf-8") + DRAWING_BODY, encoding="utf-8")
-
-    snakefile = toolkit.snakefile
-    source = snakefile.read_text(encoding="utf-8")
-    old_import = "from multidriver_swg.workflow.stubs import write_licence_stub, write_stub_outputs"
-    new_import = (
-        "from multidriver_swg.workflow.stubs import write_drawing_outputs, write_licence_stub, write_stub_outputs"
-    )
-    assert source.count(old_import) == 1, source.count(old_import)
-    source = source.replace(old_import, new_import)
-    old_body = "                write_stub_outputs(params.rule_name, params.system, list(output))"
-    new_body = "                write_drawing_outputs(params.rule_name, params.system, list(output), RUN_START.seed)"
-    assert source.count(old_body) == 2, source.count(old_body)
-    snakefile.write_text(source.replace(old_body, new_body), encoding="utf-8")
+    bodies = toolkit.package / "workflow" / "rule_bodies.py"
+    bodies.write_text(bodies.read_text(encoding="utf-8") + DRAWING_BODY, encoding="utf-8")
 
     commit = commit_all(toolkit.root, "a copy whose one row draws")
     (estate.project_directory / "toolkit_revision.toml").write_text(
         f'rule = "toolkit-revision:1"\ncommit = "{commit}"\n', encoding="utf-8"
     )
-    return ToolkitCopy(root=toolkit.root, package=toolkit.package, snakefile=snakefile, commit=commit)
+    return ToolkitCopy(root=toolkit.root, package=toolkit.package, snakefile=toolkit.snakefile, commit=commit)
 
 
 def test_the_record_round_trips_the_two_values_and_refuses_the_older_form(tmp_path: Path) -> None:
@@ -286,8 +263,8 @@ def test_a_drawing_row_records_the_runs_seed_and_its_own_origin_only(
 ) -> None:
     """Property: a run whose one row draws through the record's seed writes a provenance file whose seeds hold that row alone, with the run seed the configuration carries.
 
-    Class: a copy whose rendered bodies pass the record's seed to a writer that draws for one row only,
-    over the shortened target list.
+    Class: a copy whose table registers a body that draws for one row only, from the seed the run's record
+    holds, over the shortened target list.
     Why it is required: this is the whole route the seed travels — configuration, preparing step, record,
     parse, job, persisted identity, provenance file — and a run states its randomness once. A row that read
     the configuration itself would draw from whatever that file held at the moment its job started, and the

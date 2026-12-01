@@ -49,10 +49,11 @@ computed from this table is buildable in order.
 
 Artifact classes belong to the outputs, and `output_classes` states them from the two literals below
 rather than from any row, because the class is a property of the artifact's KIND: a declared output is
-"Run reports, figures and outputs small enough to track", and each rule's `implementation_identity.json` is "Run provenance
-records". Those two strings are copied verbatim from the estate register's own names, so the register's
-owner matches what a run publishes; no row identifier of the register is written here, because such an
-identifier belongs to the planning record and not to this repository.
+"Run reports, figures and outputs small enough to track", and each rule's `implementation_identity.json` and
+`method_entries.json` are "Run provenance records". Those two strings are copied verbatim from the estate
+register's own names, so the register's owner matches what a run publishes; no row identifier of the
+register is written here, because such an identifier belongs to the planning record and not to this
+repository.
 
 Not established: that a rule's body does what the row's name says, that an artifact's content matches its
 declared class, or that a compute system's own plan will keep the row's reads and outputs when it replaces
@@ -73,10 +74,12 @@ _OUTPUT_CLASS = "Run reports, figures and outputs small enough to track"
 
 _IDENTITY_CLASS = "Run provenance records"
 
-# The file every rule writes beside its outputs, as `{rule}/implementation_identity.json` in the engine's
-# working directory. It is a module constant rather than a row field because it is one form for every
-# row, and a rule whose identity file were spelled differently would be a rule no reader could collect.
+# The two files every rule writes beside its outputs, as `{rule}/{file}` in the engine's working directory:
+# the implementation identity of the body that ran, and the register identifiers that body recorded. Both
+# are module constants rather than row fields because each is one form for every row, and a rule whose file
+# were spelled differently would be a rule no reader could collect.
 IDENTITY_FILE = "implementation_identity.json"
+ENTRY_FILE = "method_entries.json"
 
 
 class GraphLookupError(Exception):
@@ -329,7 +332,7 @@ GRAPH: tuple[RuleSpec, ...] = (
     RuleSpec(
         name="method_attribution",
         system="method-attribution",
-        outputs=("citation_section.html",),
+        outputs=("method_citations.json", "citation_section.html"),
         report_items=(ReportItem("citation_section.html", CITATION),),
     ),
 )
@@ -408,15 +411,16 @@ def judgement_rules() -> tuple[RuleSpec, ...]:
 def output_classes() -> tuple[tuple[str, str, str], ...]:
     """Return `(rule, output, class)` for every artifact the graph declares, in table order.
 
-    Each row contributes its declared outputs in their declared order, then its identity file, so the
-    listing is deterministic and one reader can diff two runs' listings line by line. An identity file
-    is listed beside the outputs rather than omitted because it is an artifact the run writes and the
-    register classifies; it is not a row FIELD because every row's is the same file name, and fifteen
-    copies of one constant would be fifteen chances to spell it differently.
+    Each row contributes its declared outputs in their declared order, then its identity file, then its
+    entry file, so the listing is deterministic and one reader can diff two runs' listings line by line.
+    The two provenance files are listed beside the outputs rather than omitted because they are artifacts
+    the run writes and the register classifies; neither is a row FIELD because every row's is the same
+    file name, and fifteen copies of one constant would be fifteen chances to spell it differently.
     """
     listing: list[tuple[str, str, str]] = []
     for rule in GRAPH:
         for output in rule.outputs:
             listing.append((rule.name, output, _OUTPUT_CLASS))
         listing.append((rule.name, IDENTITY_FILE, _IDENTITY_CLASS))
+        listing.append((rule.name, ENTRY_FILE, _IDENTITY_CLASS))
     return tuple(listing)

@@ -1,15 +1,63 @@
 #!/usr/bin/env bash
-# A stand-in for `srun`: runs the first non-option argument and the rest, or reports the version.
+# A stand-in for `srun`: it consumes srun's own options and runs the command that follows them.
+#
+# What it reproduces: a real `srun` parses ITS arguments and hands the command that follows every one of the
+# command's own arguments. The first stand-in kept only the words that did not start with a dash, which cut
+# the engine's job line at its first option (`python -m snakemake ...` arrived as `python snakemake ...`); a
+# later one ran another option's value as the command. This one carries a table of the value-taking options —
+# the ones this toolkit's invocations use, the ones the executor plugin's job-step call writes in its
+# separate form, and the ones a cluster passes in that form — in both the short and the long spelling: such an
+# option takes the word after it, every other dashed word is a FLAG and takes nothing (so `-l` and `-u`, which
+# are `--label` and `--unbuffered`, swallow nothing), the `--opt=value` form needs no separate word, and `--`
+# or the first word that is not an option starts the command, which is then passed on with every argument.
+#
+# Knobs:
+#   SHIM_CALL_RECORD   file every invocation is appended to, as `srun <arguments>`, before the command runs
 set -u
-command=()
-for arg in "$@"; do
-    case "$arg" in
-        -*) : ;;
-        *) command+=("$arg") ;;
+
+if [ -n "${SHIM_CALL_RECORD:-}" ]; then
+    printf 'srun %s\n' "$*" >>"${SHIM_CALL_RECORD}"
+fi
+
+takes_value() {
+    case "$1" in
+        # Short forms that take the next word as their value. `-l` and `-u` are flags in the real command and
+        # are deliberately absent.
+        -A | -B | -C | -D | -G | -J | -N | -P | -S | -T | -c | -d | -e | -i | -m | -n | -o | -p | -q | -r | -t | -w | -x)
+            return 0
+            ;;
+        # Long forms that take the next word as their value. The `--opt=value` spelling is not here: its
+        # value is inside the same word, so it consumes nothing more.
+        --account | --array | --begin | --chdir | --cluster | --comment | --constraint | --container | \
+            --container-image | --core-spec | --cpu-bind | --cpus-per-gpu | --cpus-per-task | --dependency | \
+            --distribution | --error | --exclude | --export | --gpu-bind | --gpus | --gpus-per-node | \
+            --gpus-per-task | --gres | --hint | --input | --job-name | --mail-user | --mem | --mem-bind | \
+            --mem-per-cpu | --mem-per-gpu | --mpi | --nodelist | --nodes | --ntasks | --ntasks-per-node | \
+            --output | --partition | --propagate | --qos | --reservation | --signal | --threads-per-core | \
+            --time | --wckey | --workdir)
+            return 0
+            ;;
+    esac
+    return 1
+}
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --) shift; break ;;
+        -?*)
+            if takes_value "$1"; then
+                shift 2
+            else
+                shift
+            fi
+            ;;
+        *) break ;;
     esac
 done
-if [ "${#command[@]}" -eq 0 ]; then
+
+if [ "$#" -eq 0 ]; then
     echo "slurm 25.05.6"
     exit 0
 fi
-exec "${command[@]}"
+
+exec "$@"

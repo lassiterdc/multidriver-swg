@@ -27,7 +27,7 @@ from pathlib import Path
 
 import pytest
 
-import multidriver_swg.workflow.stubs as stubs
+import multidriver_swg.workflow.rule_runner as rule_runner
 from multidriver_swg.run_configuration import (
     ImplementationIdentity,
     PersistedIdentity,
@@ -304,31 +304,33 @@ def test_an_old_selection_document_is_refused_naming_the_selection_session(tmp_p
 
 
 def test_the_stub_writes_an_empty_package_set(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    """Property: `write_stub_outputs` persists an identity whose `package_versions` is `()`, written as one empty JSON object, beside the empty outputs it created.
+    """Property: a stub rule's persisted identity carries `package_versions` `()`, written as one empty JSON object, and a `seed_origin` of `None`.
 
     Class: the same criterion's third arm — one rule's declared output, written into a directory of the test's own.
     Why it is required: a stub's identity is the value every other identity is compared against while the
     graph is unbuilt, and a stub that omitted the field could not be read at all; an empty tuple is the
     honest value, because no third-party package produced the zero bytes a stub writes. A defaulted field
     would make the record silent about which packages it did not use.
-    Reachability: the writer is called with a real rule name and a real output path under a temporary
-    working directory, and the identity is read back through the public reader.
+    Reachability: the identity is written by `run_rule`, which owns it for every body alike, so this arm
+    drives the runner over a rule the body table does not name — which runs the stub — and reads the file
+    back through the public reader.
     Both-states anchor: the assertion reads the same file the engine's rules would read, and the populated
     arm is the round trip in `tests/test_provenance.py`, so the empty value is shown to be a value and not
     a writer that wrote nothing.
-    Killed by: omitting `package_versions` from the stub's identity, defaulting the resolver at the stub
-    site, or writing `None` where the field expects a tuple.
+    Killed by: omitting `package_versions` from the identity `run_rule` builds, defaulting the resolver at
+    that site, or writing `None` where the field expects a tuple.
     Second correct implementation: passing `resolve_package_versions([])`, or a module constant holding the
     empty tuple — the test asserts the field's value, never the expression.
     """
-    monkeypatch.setattr(stubs, "running_revision", lambda: "0" * 40)
+    monkeypatch.setattr(rule_runner, "running_revision", lambda: "0" * 40)
     monkeypatch.chdir(tmp_path)
     output = tmp_path / "rule" / "output.json"
 
-    stubs.write_stub_outputs("rule", "observed-record-assembly", [str(output)])
+    rule_runner.run_rule("rule", "observed-record-assembly", [], [str(output)])
 
     persisted = read_identity(tmp_path / "rule" / IDENTITY_FILE)
 
     assert persisted.identity.package_versions == ()
     assert persisted.identity.implementation == "stub"
+    assert persisted.seed_origin is None
     assert json.loads((tmp_path / "rule" / IDENTITY_FILE).read_text(encoding="utf-8"))["package_versions"] == {}

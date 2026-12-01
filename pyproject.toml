@@ -72,11 +72,11 @@ test = [
     "snakemake-executor-plugin-slurm==2.8.0",
 ]
 
-# The divergence ledger and the workflow file are data the package reads at run time, so they ship in the
-# wheel; setuptools ships only Python modules by default. The Snakefile is copied with the package's own
-# data because the command starts the engine with the installed file's path.
+# The divergence ledger, the method register and the workflow file are data the package reads at run time,
+# so they ship in the wheel; setuptools ships only Python modules by default. The Snakefile is copied with
+# the package's own data because the command starts the engine with the installed file's path.
 [tool.setuptools.package-data]
-multidriver_swg = ["divergence_ledger.toml", "workflow/Snakefile"]
+multidriver_swg = ["divergence_ledger.toml", "method_attribution/method_register.toml", "workflow/Snakefile"]
 
 # The cutoff the release lock renders at: `scripts/render_lock.py` reads this value with `tomllib` and
 # passes it to `uv pip compile` as `--exclude-newer`, and uv itself reads it for any `uv pip` command

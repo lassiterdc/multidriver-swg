@@ -42,6 +42,7 @@ KEPT_TARGETS = (
     "event_frequency_assessment/exceedance_fits.json",
     "event_occurrence_modelling/occurrence_model.json",
     "interactive_decision_support/decision_views.html",
+    "method_attribution/method_citations.json",
     "method_attribution/citation_section.html",
     END_OF_RUN_RECORD,
 )
