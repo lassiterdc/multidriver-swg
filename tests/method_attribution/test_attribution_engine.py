@@ -46,9 +46,9 @@ from tests.workflow.conftest import (
     write_record,
 )
 
-# The rule the fixture body replaces. It is one row of the graph and one target of the full target list, so
-# the run that builds the list reaches it and the attribution row attributes its artifact.
-FIXTURE_RULE = "observed_record_assembly"
+# The rule the fixture body replaces. It is the first row after both checkpoints and one target of the full
+# target list, so a forced rerun of it reaches the attribution row, which attributes its artifact.
+FIXTURE_RULE = "combined_event_identification"
 
 # The two pairs the fixture states, and the four identifiers their sides carry.
 PAIR_A = "fixture-pair-a"

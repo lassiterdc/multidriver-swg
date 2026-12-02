@@ -50,9 +50,9 @@ toolkit is installed. The configuration's fields are covered in
 
 A completed run ends with one directory in its run output, `../example/run/end_of_run/record`. Its
 `provenance.json` names every system whose output the run used and every rule that ran in this
-invocation, with the identity each producing rule left beside its outputs. A run of the shipped graph
-runs 10<!-- corpus-number: invocation-rules --> rules over 7<!-- corpus-number: executed-systems -->
-systems, and a run that stopped early names only the systems of the targets it built.
+invocation, with the identity each producing rule left beside its outputs. This example has no selection
+and stops before final selection, running 6<!-- corpus-number: invocation-rules --> rules over
+4<!-- corpus-number: executed-systems --> systems. Its record names only the systems of the targets it built.
 
 The run output also holds `run_start.json`, the configuration the run started with, and `report.html`,
 the report the engine built from the outputs its rules flagged as report items. Deleting the

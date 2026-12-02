@@ -60,15 +60,15 @@ from tests.workflow.conftest import (
 
 ALL_TARGETS = tuple(f"{rule.name}/{output}" for rule in GRAPH for output in rule.outputs)
 
-# The rules a run with no selection builds: the six that neither read the selection nor sit below a
-# reader, and the attribution row. Written out by hand from the table's `reads_selection` fields.
+# The rules a run with no selection builds: the four rows that neither read the selection nor sit below a
+# reader, the fit the run judges before the event set exists, and the attribution row. Written out by hand
+# from the table's `reads_selection` fields.
 KEPT_RULES = (
+    "observed_record_pre_selection",
+    "per_source_event_selection",
+    "observed_record_licence",
     "observed_record_assembly",
-    "combined_event_identification",
-    "marginal_distribution_fitting",
-    "event_frequency_assessment",
-    "event_occurrence_modelling",
-    "interactive_decision_support",
+    "event_frequency_fit",
     "method_attribution",
 )
 
@@ -87,6 +87,38 @@ _COMPUTE_SYSTEM_TABLES = ComputeSystemTables(
 )
 
 FIRST_TARGET = f"{GRAPH[0].name}/{GRAPH[0].outputs[0]}"
+
+# A selection document the artifact's own reader admits, holding two marginals of one event class: the
+# shape a run has once the modelling step has written a selection, which is what the stacking checks need
+# so the run builds every row a rerun list can force.
+HELD_SELECTION = """rule = "modelled-selection:3"
+selection = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]
+
+[copula_input]
+copula_input_values = "rank"
+
+[[dependence]]
+event_class = "compound"
+marginals = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]
+structure = "d-vine"
+copula_families = ["gaussian"]
+
+[stamp.inputs]
+source = "test"
+
+[stamp.seeds.swg]
+run_seed = 1
+spawn_key = [458101277, 1142124451]
+wildcards = {}
+bit_generator = "PCG64"
+extensions = []
+
+[stamp.identities.swg]
+system = "swg"
+implementation = "vine"
+code_version = "0"
+package_versions = { numpy = "2.4.6" }
+"""
 
 
 def _metadata_directory(working_directory: Path) -> Path:
@@ -170,11 +202,11 @@ def test_each_target_is_mapped_to_the_rule_its_record_names(tmp_path: Path) -> N
     What kills it: deriving the rule from the target's first path component, or reading one record only.
     Second correct implementation: any reader of the same files; the mapping is the check.
     """
-    _write_record(tmp_path, "a/one.json", rule="event_frequency_assessment")
+    _write_record(tmp_path, "a/one.json", rule="event_frequency_labelling")
     _write_record(tmp_path, "b/two.json", rule="dependence_modelling")
 
     assert producing_rules(tmp_path, ["a/one.json", "b/two.json"]) == {
-        "a/one.json": "event_frequency_assessment",
+        "a/one.json": "event_frequency_labelling",
         "b/two.json": "dependence_modelling",
     }
 
@@ -261,7 +293,7 @@ def test_exercised_systems_is_the_owning_system_of_each_producing_rule() -> None
     What kills it: returning rule names, or a list that repeats a system.
     Second correct implementation: building from a dict of rule to system; the set is the check.
     """
-    producers = {"a": "dependence_modelling", "b": "dependence_modelling", "c": "event_frequency_assessment"}
+    producers = {"a": "dependence_modelling", "b": "dependence_modelling", "c": "event_frequency_labelling"}
 
     assert exercised_systems(producers) == frozenset({"dependence-modelling", "event-frequency-assessment"})
     with pytest.raises(ExercisedSetError, match="not a row of the graph"):
@@ -282,11 +314,11 @@ def test_invocation_rules_names_only_rules_started_at_or_after_the_run_start_rec
     boundary_file.write_text("{}", encoding="utf-8")
     boundary = boundary_file.stat().st_mtime
     _write_record(tmp_path, "late/b.json", rule="dependence_modelling", endtime=boundary + 5)
-    _write_record(tmp_path, "early/a.json", rule="event_frequency_assessment", endtime=boundary - 5)
+    _write_record(tmp_path, "early/a.json", rule="event_frequency_labelling", endtime=boundary - 5)
     _write_record(tmp_path, "exact/c.json", rule="event_occurrence_modelling", endtime=boundary)
     producers = {
         "late/b.json": "dependence_modelling",
-        "early/a.json": "event_frequency_assessment",
+        "early/a.json": "event_frequency_labelling",
         "exact/c.json": "event_occurrence_modelling",
     }
 
@@ -396,7 +428,12 @@ def test_the_provenance_file_round_trips_and_carries_the_side_record_unaltered(t
 
     assert document["format"] == PROVENANCE_RULE
     assert document["side_record"] == side.as_mapping()
-    assert document["exercised_systems"] == sorted(SYSTEM_OF[name] for name in KEPT_RULES)
+    assert document["exercised_systems"] == [
+        "combined-event-identification",
+        "event-frequency-assessment",
+        "method-attribution",
+        "observed-record-assembly",
+    ]
     assert document["invocation_rules"] == ["observed_record_assembly"]
     assert document["seeds"] == {}
     assert set(document["identities"]) == set(document["exercised_systems"])
@@ -717,10 +754,10 @@ def test_a_full_run_names_the_twelve_systems_with_the_copys_commit(
     assert inputs["compute_system_tables"] == _COMPUTE_SYSTEM_TABLES.to_document()
 
 
-def test_a_kept_absent_run_names_exactly_the_seven_systems_of_its_list(
+def test_a_kept_absent_run_names_exactly_the_four_systems_of_its_list(
     toolkit_copy: ToolkitCopy, estate: Estate, engine
 ) -> None:
-    """Property: an engine run over the kept-absent list writes a provenance file naming exactly the seven systems of that list.
+    """Property: an engine run over the kept-absent list writes a provenance file naming exactly the four systems of that list.
 
     Class: the shortened list, the judgement stage kept.
     Why it is required: a run that stops early must claim only what it built; a twelve-system claim would
@@ -734,8 +771,13 @@ def test_a_kept_absent_run_names_exactly_the_seven_systems_of_its_list(
 
     assert completed.returncode == 0, completed.stderr
     document = read_provenance(estate.run_output / END_OF_RUN_RECORD / PROVENANCE_FILE)
-    assert document["exercised_systems"] == sorted(SYSTEM_OF[name] for name in KEPT_RULES)
-    assert len(document["exercised_systems"]) == 7  # type: ignore[arg-type]
+    assert document["exercised_systems"] == [
+        "combined-event-identification",
+        "event-frequency-assessment",
+        "method-attribution",
+        "observed-record-assembly",
+    ]
+    assert len(document["exercised_systems"]) == 4  # type: ignore[arg-type]
     assert not (estate.run_output / "dependence_modelling").exists()
 
 
@@ -821,8 +863,15 @@ def _command_run(toolkit: ToolkitCopy, estate: Estate, cache_root: Path) -> subp
 
 
 def _stacking_estate(estate: Estate) -> None:
-    """Bind the three keys with the selection file absent, so the run builds the kept-absent list."""
-    bind_three_keys(estate, estate.project_directory / "selection.toml")
+    """Write a held selection and bind the three keys, so the run builds every row a rerun list can force.
+
+    A kept-absent run never builds a judgement row or anything downstream of one, so a rerun list naming
+    `marginal_distribution_fitting` would have nothing to force there; a document holding a selection
+    targets the whole graph, which is the state these checks need.
+    """
+    selection = estate.project_directory / "selection.toml"
+    selection.write_text(HELD_SELECTION, encoding="utf-8")
+    bind_three_keys(estate, selection)
 
 
 def _versions_by_system(document: dict[str, object]) -> dict[str, str]:
@@ -837,7 +886,7 @@ def test_a_misspelt_rerun_rule_is_refused_by_the_pre_run_step_and_the_override_i
 ) -> None:
     """Property: a `rerun_rules` name the table does not hold refuses the pre-run step naming the table's rules, and `allow_mixed_versions` reaches the run-start record.
 
-    Class: one configuration naming a misspelt rule, one naming a real rule with the override on.
+    Class: one configuration naming a misspelt rule, one naming a list that reaches below the fit with the override on.
     Why it is required: a name passed to `--forcerun` that is no rule is an engine error after the command
     has written its record, or worse a silent no-rebuild; the pre-run step is where the table is known. The
     record is the only channel by which the engine's final rule learns the override.
@@ -855,20 +904,86 @@ def test_a_misspelt_rerun_rule_is_refused_by_the_pre_run_step_and_the_override_i
     assert "observed_record_assembly'" in str(caught.value)
     assert not (estate.run_output / RUN_START_FILE).exists()
 
-    write_version_stacking(estate, rerun_rules=("observed_record_assembly",), allow_mixed_versions=True)
+    write_version_stacking(
+        estate,
+        rerun_rules=("observed_record_assembly", "combined_event_identification"),
+        allow_mixed_versions=True,
+    )
     _prepare(estate, toolkit_copy, monkeypatch)
 
     assert read_run_start(estate.run_output / RUN_START_FILE).allow_mixed_versions is True
 
 
-def test_rerunning_one_rule_stacks_two_commits_across_systems_and_needs_no_override(
+def _first_outputs(run_output: Path, targets: tuple[str, ...]) -> dict[str, int]:
+    """Return the modification time, in nanoseconds, of the first output of each row `targets` names, and of the end-of-run record's provenance file."""
+    first: dict[str, int] = {}
+    for rule in GRAPH:
+        output = next((target for target in targets if target.startswith(f"{rule.name}/")), None)
+        if output is not None:
+            first[rule.name] = (run_output / output).stat().st_mtime_ns
+    first[END_OF_RUN_RECORD] = (run_output / END_OF_RUN_RECORD / PROVENANCE_FILE).stat().st_mtime_ns
+    return first
+
+
+@pytest.mark.parametrize("held", [True, False], ids=["held", "kept-absent"])
+def test_an_admitted_rerun_list_rebuilds_every_row_below_it(
+    tmp_path: Path, toolkit_copy: ToolkitCopy, estate: Estate, monkeypatch: pytest.MonkeyPatch, held: bool
+) -> None:
+    """Property: after a full run, an admitted rerun list at the same commit exits 0 and leaves every row the list must rebuild with a newer first output and the rows above it unchanged.
+
+    Class: a held selection with the merge row and the identification row, and a kept-absent run with the
+    merge row and the attribution row; each is the list the pre-run refusal tells a user to write.
+    Why it is required: the refusal is justified by the engine's behaviour, so the lists it admits must be
+    shown to rebuild what the refusal says they rebuild, the method record included; the one-row list the
+    refusal turns away is the list the engine measured leaving the attribution record unchanged.
+    What kills it: an admission rule that admits a list the engine stops short on, or a refusal so wide it
+    turns away these lists.
+    Second correct implementation: a different admitted list; the rebuilt set would then differ.
+    """
+    if held:
+        _stacking_estate(estate)
+        rules = ("observed_record_assembly", "combined_event_identification")
+        start = [rule.name for rule in GRAPH].index("observed_record_assembly")
+        rebuilt = {rule.name for rule in GRAPH[start:]}
+    else:
+        bind_three_keys(estate, estate.project_directory / "selection.toml")
+        rules = ("observed_record_assembly", "method_attribution")
+        rebuilt = {"observed_record_assembly", "event_frequency_fit", "method_attribution"}
+    rebuilt.add(END_OF_RUN_RECORD)
+
+    _prepare(estate, toolkit_copy, monkeypatch)
+    first = _command_run(toolkit_copy, estate, tmp_path / "cache")
+    assert first.returncode == 0, first.stderr
+    targets = read_run_start(estate.run_output / RUN_START_FILE).targets
+    before = _first_outputs(estate.run_output, targets)
+
+    time.sleep(1.1)
+    write_version_stacking(estate, rerun_rules=rules)
+    _prepare(estate, toolkit_copy, monkeypatch)
+    second = _command_run(toolkit_copy, estate, tmp_path / "cache")
+
+    assert second.returncode == 0, second.stderr
+    after = _first_outputs(estate.run_output, targets)
+    assert set(after) == set(before)
+    for row, modified in after.items():
+        if row in rebuilt:
+            assert modified > before[row], row
+        else:
+            assert modified == before[row], row
+
+
+def test_rerunning_the_tail_rules_stacks_two_commits_and_needs_no_override(
     tmp_path: Path, toolkit_copy: ToolkitCopy, estate: Estate, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Property: a second commit with `rerun_rules = ["marginal_distribution_fitting"]` rebuilds that rule and its dependants at the new commit, keeps the rest at the first, exits 0, and lists no mixed system.
+    """Property: a second commit with a rerun list naming the four rows after the event set rebuilds them at the new commit, keeps the rest at the first, exits 0, and lists no mixed system.
 
-    Class: a full kept-absent run at the first commit, then a second commit and a run whose rerun list names one rule.
+    Class: a full run with a held selection at the first commit, then a second commit and a run whose rerun list names `boundary_condition_output`, `generator_validation`, `monte_carlo_design_storms` and `method_attribution` — a tail whose systems each own one row.
     Why it is required: stacking across systems must stay honest and unrefused, because each system's
-    identity comes from its own rule; the refusal is for one system with two versions only.
+    identity comes from its own rule; the refusal is for one SYSTEM with two versions. The tail is chosen
+    because the table's multi-row systems straddle every earlier boundary: the identification pair reads
+    the event set, the marginal pair reads the candidate marginals, the event-frequency pair sits either
+    side of the fit checkpoint, and the observed-record rows straddle the licence, so a rerun list naming
+    any earlier crossing point would leave one system at two versions and be refused — correctly.
     What kills it: refusing any two code versions in one record, or a rerun list that rebuilds nothing.
     Second correct implementation: any engine option that forces the same rules; the recorded versions decide.
     """
@@ -879,15 +994,24 @@ def test_rerunning_one_rule_stacks_two_commits_across_systems_and_needs_no_overr
     assert first.returncode == 0, first.stderr
 
     toolkit = advance_commit(toolkit_copy, estate)
-    write_version_stacking(estate, rerun_rules=("marginal_distribution_fitting",))
+    write_version_stacking(
+        estate,
+        rerun_rules=(
+            "boundary_condition_output",
+            "generator_validation",
+            "monte_carlo_design_storms",
+            "method_attribution",
+        ),
+    )
     _prepare(estate, toolkit, monkeypatch)
     second = _command_run(toolkit, estate, tmp_path / "cache")
 
     assert second.returncode == 0, second.stderr
     document = read_provenance(estate.run_output / END_OF_RUN_RECORD / PROVENANCE_FILE)
     versions = _versions_by_system(document)
-    assert versions["marginal-distribution-fitting"] == toolkit.commit
+    assert versions["generator-validation"] == toolkit.commit
     assert versions["observed-record-assembly"] == first_commit
+    assert versions["marginal-distribution-fitting"] == first_commit
     assert set(versions.values()) == {first_commit, toolkit.commit}
     assert document["mixed_systems"] == []
 
@@ -895,9 +1019,9 @@ def test_rerunning_one_rule_stacks_two_commits_across_systems_and_needs_no_overr
 def test_rerunning_the_merge_row_is_refused_by_default_recorded_under_the_override_and_repeated_by_the_next_run(
     tmp_path: Path, toolkit_copy: ToolkitCopy, estate: Estate, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Property: rebuilding only the merge row at a second commit leaves two systems with two versions, which the end-of-run rule refuses naming the rules, the files and the override; with the override it exits 0 listing both systems and every rule's identity; a third run at the same commit rebuilds the merge row again.
+    """Property: rebuilding the merge row and the identification row at a second commit leaves two systems with two versions, which the end-of-run rule refuses naming the rules, the files and the override; with the override it exits 0 listing both systems and every rule's identity; a third run at the same commit rebuilds those rows again.
 
-    Class: a full kept-absent run, a second commit, then three runs on one output: override off, override on, override on again.
+    Class: a full run with a held selection, a second commit, then three runs on one output: override off, override on, override on again. The rerun list names the merge row and the identification row, because the fit checkpoint sits between them: forcing only the merge row leaves the rows after the fit unplanned in that invocation, so the two rows whose systems this check names are the ones forced.
     Why it is required: this is the whole of version stacking through the engine — the refusal's message
     reaching the operator, the record the override writes, and the stickiness of a rerun list that is read
     at every run.
@@ -913,7 +1037,7 @@ def test_rerunning_the_merge_row_is_refused_by_default_recorded_under_the_overri
     assert first.returncode == 0, first.stderr
 
     toolkit = advance_commit(toolkit_copy, estate)
-    write_version_stacking(estate, rerun_rules=("observed_record_assembly",))
+    write_version_stacking(estate, rerun_rules=("observed_record_assembly", "combined_event_identification"))
     _prepare(estate, toolkit, monkeypatch)
     refused = _command_run(toolkit, estate, tmp_path / "cache")
 
@@ -926,7 +1050,11 @@ def test_rerunning_the_merge_row_is_refused_by_default_recorded_under_the_overri
     assert str(estate.run_output / "per_source_event_selection" / IDENTITY_FILE) in output
     assert str(estate.run_output / "combined_event_identification" / IDENTITY_FILE) in output
 
-    write_version_stacking(estate, rerun_rules=("observed_record_assembly",), allow_mixed_versions=True)
+    write_version_stacking(
+        estate,
+        rerun_rules=("observed_record_assembly", "combined_event_identification"),
+        allow_mixed_versions=True,
+    )
     _prepare(estate, toolkit, monkeypatch)
     allowed = _command_run(toolkit, estate, tmp_path / "cache")
 

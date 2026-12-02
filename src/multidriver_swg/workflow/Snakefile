@@ -8,10 +8,10 @@ refuses a parse that has no valid run-start record or whose executing checkout i
 `all` is written here by hand and comes FIRST, because the engine's default target is the first rule it
 reads: with `all` defined after the rendering loop the engine builds the first rendered rule and exits 0
 having built one step of the run. Its input is `run_targets`, the one function that states the run's
-post-checkpoint target list: the run-start record's targets, or, when the licence requires an entry no
-pooling ruling covers, the targets that do not lie downstream of the licence. The licence row is the
-table's one checkpoint, rendered as an engine checkpoint, so the function is evaluated after it has run
-and a stopped run needs no edit to this file.
+post-checkpoint target list: the run-start record's targets, minus the targets downstream of every
+checkpoint whose reader reports a lack. Every row the table marks with a reader is rendered as an engine
+checkpoint, and a reader is resolved only after its row has run, so a stopped run needs no edit to this
+file.
 
 `end_of_run` is written by hand too, and comes after `all` and before the rendering loop. It is the run's
 one output-bearing final rule: its input is `run_targets` other than its own record, its output is the
@@ -32,7 +32,6 @@ attributes every artifact the run built, a shortened run must not make it wait f
 built, and waiting on the record would wait on the rule that waits on it.
 """
 
-import json
 import sys
 from pathlib import Path
 
@@ -54,8 +53,8 @@ from multidriver_swg.workflow.end_of_run import (  # noqa: E402
 from multidriver_swg.workflow.graph import GRAPH  # noqa: E402
 from multidriver_swg.workflow.graph_start import require_graph_start  # noqa: E402
 from multidriver_swg.workflow.report_items import DIVERGENCE  # noqa: E402
-from multidriver_swg.workflow.ruling_stop import missing_entries, required_entries, stop_targets  # noqa: E402
 from multidriver_swg.workflow.rule_runner import run_rule  # noqa: E402
+from multidriver_swg.workflow.ruling_stop import resolve_reader, stop_targets  # noqa: E402
 
 RUN_START = require_graph_start()
 
@@ -64,22 +63,22 @@ PRODUCERS = {output: f"{spec.name}/{output}" for spec in GRAPH for output in spe
 
 
 def run_targets(wildcards):
-    """Return the paths the run builds after the licence: the run-start record's targets, or the stopped run's shorter list.
+    """Return the paths the run builds after its checkpoints: the run-start record's targets, minus the rows a reader strands.
 
-    The engine evaluates this once the checkpoint has run. It reads the licence the checkpoint wrote and
-    the run's selection document; when no pooling ruling in that document covers an entry the licence
-    requires, the run ends after the licence and builds the targets that do not lie downstream of it. The
-    ruling is keyed by statistic rather than by a fit, so a ruling alone meets the requirement even
-    when the document holds no fit under it, and what ends the run is the absence of a ruling. `all`,
-    `end_of_run` and the attribution row each derive their inputs from this one list, so the
-    post-checkpoint list is stated once.
+    The engine evaluates this after a checkpoint has run, and each evaluation asks every checkpoint reader
+    the engine has reached. A reader takes its row's declared output path and the run's selection document,
+    and answers the entries the selection lacks; a checkpoint whose answer is non-empty cuts every row
+    downstream of it. `resolve_reader` turns the row's import path into the function its owning system
+    publishes, so no reader is named here and a system re-points its own row. `all`, `end_of_run` and the
+    attribution row each derive their inputs from this one list, so the post-checkpoint list is stated once.
     """
-    licence = Path(checkpoints.observed_record_licence.get().output[0])
-    required = required_entries(json.loads(licence.read_text(encoding="utf-8")))
     selection = None if RUN_START.selection is None else load_selection(RUN_START.selection)
-    if missing_entries(required, selection):
-        return list(stop_targets(RUN_START.targets))
-    return list(RUN_START.targets)
+
+    def lacks(spec):
+        output = Path(getattr(checkpoints, spec.name).get().output[0])
+        return resolve_reader(spec.checkpoint_reader)(output, selection)
+
+    return list(stop_targets(RUN_START.targets, lacks))
 
 
 def attribution_inputs(spec):
@@ -149,10 +148,10 @@ rule end_of_run:
 
 
 for spec in GRAPH:
-    # The checkpoint row and every other row carry the same directives; the engine needs the `checkpoint:`
-    # keyword for the one row whose output the target function reads, and `rule:` for the rest. Both
-    # branches call ONE runner, which looks the row's body up by name; the checkpoint row's body is the
-    # licence body, and every other row's is the stub until its compute system adds one.
+    # A checkpoint row and every other row carry the same directives; the engine needs the `checkpoint:`
+    # keyword for a row whose output a reader is asked about, and `rule:` for the rest. Both branches call
+    # ONE runner, which looks the row's body up by name; the checkpoint row's body is the licence body, and
+    # every other row's is the stub until its compute system adds one.
     if spec.checkpoint:
         checkpoint:
             name:

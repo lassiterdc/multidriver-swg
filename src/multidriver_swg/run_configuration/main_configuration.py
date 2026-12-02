@@ -289,8 +289,8 @@ class VersionStackingConfiguration:
 
     A name listed here is rebuilt whatever the engine thinks is up to date. Empty by default. The
     list is read at EVERY run, so a name left in it is rebuilt again by each later run until it is
-    removed. Names are held as text; whether each is a row of the rule table is the pre-run step's
-    question.
+    removed. Names are held as text; whether each is a row of the rule table, and whether the list
+    rebuilds every row the run builds below the ones it names, are the pre-run step's questions.
 
     Not established: that a rule name exists, or that rebuilding it leaves a coherent set of outputs.
     """

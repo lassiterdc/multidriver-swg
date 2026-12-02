@@ -1,4 +1,4 @@
-"""Check the run's rule table: the fifteen rows, their order, their edges and the functions over them.
+"""Check the run's rule table: the seventeen rows, their order, their edges and the functions over them.
 
 Each check here is written against a form the defect takes when the table stops being the single
 statement of the graph: a row whose system is derived from its name instead of carried as a field, an
@@ -34,7 +34,7 @@ from multidriver_swg.workflow.graph import (
     rule_named,
 )
 
-# The owning system of each of the fifteen rows, in execution order, as the approved rows state them. Kept as a tuple so the
+# The owning system of each of the seventeen rows, in execution order, as the approved rows state them. Kept as a tuple so the
 # order is asserted too: a table reordered without its edges moving would invert an edge and still hold
 # every name.
 EXPECTED_SYSTEMS = (
@@ -42,13 +42,15 @@ EXPECTED_SYSTEMS = (
     "combined-event-identification",
     "observed-record-assembly",
     "observed-record-assembly",
+    "event-frequency-assessment",
     "combined-event-identification",
     "marginal-distribution-fitting",
-    "event-frequency-assessment",
     "event-occurrence-modelling",
     "interactive-decision-support",
+    "marginal-distribution-fitting",
     "dependence-modelling",
     "timeseries-synthesis",
+    "event-frequency-assessment",
     "boundary-condition-output",
     "generator-validation",
     "monte-carlo-design-storms",
@@ -88,10 +90,17 @@ EXPECTED_ROWS = (
         ("observed_record.json",),
     ),
     (
-        "combined_event_identification",
-        "combined-event-identification",
+        "event_frequency_fit",
+        "event-frequency-assessment",
         ("observed_record.json",),
         False,
+        ("exceedance_fits.json",),
+    ),
+    (
+        "combined_event_identification",
+        "combined-event-identification",
+        ("observed_record.json", "exceedance_fits.json"),
+        True,
         ("event_set.json",),
     ),
     (
@@ -100,13 +109,6 @@ EXPECTED_ROWS = (
         ("event_set.json",),
         False,
         ("candidate_marginals.json",),
-    ),
-    (
-        "event_frequency_assessment",
-        "event-frequency-assessment",
-        ("event_set.json",),
-        False,
-        ("exceedance_fits.json",),
     ),
     (
         "event_occurrence_modelling",
@@ -123,6 +125,13 @@ EXPECTED_ROWS = (
         ("decision_views.html",),
     ),
     (
+        "marginal_acceptance",
+        "marginal-distribution-fitting",
+        ("candidate_marginals.json", "event_set.json"),
+        True,
+        ("accepted_marginals.json", "copula_input.json"),
+    ),
+    (
         "dependence_modelling",
         "dependence-modelling",
         ("candidate_marginals.json",),
@@ -135,6 +144,19 @@ EXPECTED_ROWS = (
         ("joint_model.json", "occurrence_model.json", "observed_record.json"),
         True,
         ("synthetic_forcing.json",),
+    ),
+    (
+        "event_frequency_labelling",
+        "event-frequency-assessment",
+        (
+            "exceedance_fits.json",
+            "event_set.json",
+            "synthetic_forcing.json",
+            "joint_model.json",
+            "occurrence_model.json",
+        ),
+        True,
+        ("univariate_labels.json", "multivariate_labels.json"),
     ),
     (
         "boundary_condition_output",
@@ -171,27 +193,32 @@ EXPECTED_ROWS = (
 # test by agreeing with itself.
 EXPECTED_DOWNSTREAM = {
     "observed_record_assembly": (
+        "event_frequency_fit",
         "combined_event_identification",
         "marginal_distribution_fitting",
-        "event_frequency_assessment",
         "event_occurrence_modelling",
         "interactive_decision_support",
+        "marginal_acceptance",
         "dependence_modelling",
         "timeseries_synthesis",
+        "event_frequency_labelling",
         "boundary_condition_output",
         "generator_validation",
         "monte_carlo_design_storms",
     ),
     "marginal_distribution_fitting": (
         "interactive_decision_support",
+        "marginal_acceptance",
         "dependence_modelling",
         "timeseries_synthesis",
+        "event_frequency_labelling",
         "boundary_condition_output",
         "generator_validation",
         "monte_carlo_design_storms",
     ),
     "dependence_modelling": (
         "timeseries_synthesis",
+        "event_frequency_labelling",
         "boundary_condition_output",
         "generator_validation",
         "monte_carlo_design_storms",
@@ -207,20 +234,20 @@ OUTPUT_CLASS = "Run reports, figures and outputs small enough to track"
 IDENTITY_CLASS = "Run provenance records"
 
 
-def test_the_table_carries_fifteen_rows_over_the_twelve_systems() -> None:
-    """Property: the graph's rows are the fifteen named rows' systems in execution order, and they cover exactly the twelve systems.
+def test_the_table_carries_seventeen_rows_over_the_twelve_systems() -> None:
+    """Property: the graph's rows are the seventeen named rows' systems in execution order, and they cover exactly the twelve systems.
 
-    Class: the fifteen-row population the approved table closes over.
+    Class: the seventeen-row population the approved table closes over.
     Why it is required: the rule-to-system mapping is a field, so the systems are the graph's coverage
-    of the run's compute systems; two systems own several rows, and a missing system would be one the
+    of the run's compute systems; four systems own several rows, and a missing system would be one the
     run never builds.
-    What kills it: dropping a row, adding a sixteenth, or reordering the tuple — all three change the
+    What kills it: dropping a row, adding an eighteenth, or reordering the tuple — all three change the
     sequence this test compares.
     Second correct implementation: a set comparison plus a length check per system; the same three
     defects are refused.
     """
     assert tuple(rule.system for rule in GRAPH) == EXPECTED_SYSTEMS
-    assert len(GRAPH) == 15
+    assert len(GRAPH) == 17
     assert len(set(EXPECTED_SYSTEMS)) == 12
 
 
@@ -314,6 +341,72 @@ def test_a_row_with_no_output_a_repeated_name_or_a_self_read_is_refused() -> Non
     assert admitted.reads == ("upstream.json",)
 
 
+def test_a_row_is_a_checkpoint_exactly_when_it_names_its_reader() -> None:
+    """Property: a row with no `checkpoint_reader` has `checkpoint` False, and a row naming `"{module}:{function}"` has it True, with the path stored unchanged.
+
+    Class: the field's two states over one conforming row.
+    Why it is required: the flag and the reader are one fact, and a second boolean field could disagree
+    with the path it is meant to describe; the property is what the workflow file's rendering loop reads
+    to decide which rows the engine renders as checkpoints.
+    What kills it: a row that stores the reader and reports False, or a `checkpoint` field settable apart
+    from the reader.
+    Second correct implementation: a field holding the reader and every caller testing it for `None`; the
+    same two answers.
+    """
+    without_reader = RuleSpec(name="plain", system="s", outputs=("x.json",))
+    with_reader = RuleSpec(name="stopping", system="s", outputs=("x.json",), checkpoint_reader="a.b:c")
+
+    assert without_reader.checkpoint is False
+    assert without_reader.checkpoint_reader is None
+    assert with_reader.checkpoint is True
+    assert with_reader.checkpoint_reader == "a.b:c"
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        pytest.param("a.b", id="no-colon"),
+        pytest.param("a:b:c", id="two-colons"),
+        pytest.param(":c", id="empty-module"),
+        pytest.param("a.b:", id="empty-function"),
+        pytest.param("1a:c", id="module-not-an-identifier"),
+        pytest.param(3, id="not-text"),
+    ],
+)
+def test_a_checkpoint_reader_outside_the_reader_path_form_is_refused_naming_the_row_and_the_field(
+    value: object,
+) -> None:
+    """Property: each path outside the form raises `GraphLookupError` whose message names the row and `checkpoint_reader`.
+
+    Class: six refused values — no colon, two colons, an empty module, an empty function, a module that is
+    not an identifier, and a value that is not text.
+    Why it is required: the path is resolved only when the stop runs, so a path outside the form would
+    otherwise be a row whose checkpoint never reports; this refusal is the only point at which the row's
+    author learns the path is unusable.
+    What kills it: a count of colons alone, which admits an empty module or function, or a check that
+    returns instead of raising.
+    Second correct implementation: a compiled pattern over the whole path; the same six are refused.
+    """
+    with pytest.raises(GraphLookupError) as caught:
+        RuleSpec(name="stopping", system="s", outputs=("x.json",), checkpoint_reader=value)  # type: ignore[arg-type]
+
+    assert "stopping" in str(caught.value)
+    assert "checkpoint_reader" in str(caught.value)
+
+
+def test_the_checkpoint_flag_is_no_longer_a_constructor_argument() -> None:
+    """Property: `RuleSpec(..., checkpoint=True)` raises `TypeError`, because the flag is a read-only property derived from the reader.
+
+    Class: the field's previous name passed as a keyword.
+    Why it is required: a row that set the flag without a reader would be a checkpoint no reader answers
+    for, which is exactly the state the property exists to make unrepresentable.
+    What kills it: leaving a `checkpoint` field beside the reader, or accepting and ignoring the keyword.
+    Second correct implementation: any constructor that refuses the keyword; the same exception results.
+    """
+    with pytest.raises(TypeError):
+        RuleSpec(name="stopping", system="s", outputs=("x.json",), checkpoint=True)  # type: ignore[call-arg]
+
+
 def test_a_string_or_a_list_for_a_name_collection_is_stored_as_a_tuple() -> None:
     """Property: a bare string becomes a one-name tuple, a list becomes a tuple, and a set, a mapping or a scalar is refused.
 
@@ -361,7 +454,8 @@ def test_a_rule_and_the_table_are_frozen() -> None:
 def test_rule_named_returns_the_named_row_for_every_row() -> None:
     """Property: `rule_named` returns the row whose name equals the argument, for every row of the table.
 
-    Class: the fifteen rows the table holds, three of them sharing one system and two another.
+    Class: the seventeen rows the table holds, three sharing one system, two sharing another, and two
+    each sharing two more.
     Why it is required: a system may own several rows, so the lookup must read the NAME; a lookup by
     system would return the first row of a multi-row system for every one of its rows.
     What kills it: looking up `rule.system` instead of `rule.name`, or returning the first row.
@@ -424,8 +518,8 @@ def test_downstream_of_refuses_a_name_the_table_does_not_hold() -> None:
     assert "observed_record_assembly" in str(caught.value)
 
 
-def test_judgement_rules_are_the_three_rows_that_read_the_selection() -> None:
-    """Property: `judgement_rules` returns exactly the three rows whose `reads_selection` is true, in table order.
+def test_judgement_rules_are_the_six_rows_that_read_the_selection() -> None:
+    """Property: `judgement_rules` returns exactly the six rows whose `reads_selection` is true, in table order.
 
     Class: the selection-consuming rows the approved table marks.
     Why it is required: the set is computed from the field so a later row that gains the property joins
@@ -433,11 +527,14 @@ def test_judgement_rules_are_the_three_rows_that_read_the_selection() -> None:
     judgement-stage rule with no selection to read.
     What kills it: returning every row, returning none, or reading a name convention instead of the
     field.
-    Second correct implementation: a comprehension over the field, as here; the same three rows result.
+    Second correct implementation: a comprehension over the field, as here; the same six rows result.
     """
     assert tuple(rule.name for rule in judgement_rules()) == (
+        "combined_event_identification",
+        "marginal_acceptance",
         "dependence_modelling",
         "timeseries_synthesis",
+        "event_frequency_labelling",
         "generator_validation",
     )
 

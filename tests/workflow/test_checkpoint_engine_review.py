@@ -1,0 +1,111 @@
+"""Engine checks of two stopping points that each lack a ruling at once, and of a run whose rulings meet both."""
+
+from __future__ import annotations
+
+import time
+from pathlib import Path
+
+import pytest
+
+from multidriver_swg.workflow.end_of_run import END_OF_RUN_RECORD
+from multidriver_swg.workflow.exercised_set import PROVENANCE_FILE, read_provenance
+from multidriver_swg.workflow.graph import GRAPH
+from tests.workflow.conftest import Estate, ToolkitCopy, run_engine
+from tests.workflow.test_ruling_stop import (
+    POOLING_RULING,
+    SELECTION,
+    SURGE_POOLING_RULING,
+    UNRULED_SELECTION,
+    _bind_three_keys,
+    _built,
+    _prepare,
+    _requiring,
+)
+
+REQUIREMENTS = {
+    "observed_record_licence": ("compound.rainfall_depth",),
+    "event_frequency_fit": ("compound.surge_height",),
+}
+UP_TO_LICENCE = ("observed_record_pre_selection", "per_source_event_selection", "observed_record_licence")
+UP_TO_FIT = (*UP_TO_LICENCE, "observed_record_assembly", "event_frequency_fit")
+
+
+def _mtimes(estate: Estate, rows: tuple[str, ...]) -> dict[Path, int]:
+    return {
+        path: path.stat().st_mtime_ns for row in rows for path in (estate.run_output / row).rglob("*") if path.is_file()
+    }
+
+
+def test_both_stopping_points_lacking_a_ruling_stop_at_the_licence_then_the_fit_then_finish(
+    tmp_path: Path, toolkit_copy: ToolkitCopy, estate: Estate, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Property: with a ruling missing at both stopping points, the run ends after the licence and never runs the fit; supplying the licence's ruling lets it reach the fit and end there; supplying the fit's lets it finish; no earlier output is rewritten.
+
+    Class: one output and three runs under one copy whose mapping requires an entry at each stopping point.
+    Why it is required: the engine plans rows after a checkpoint only once it has run, so a stop at the
+    first must not ask for the second's output, and each resume must continue from the stop it reached.
+    What kills it: asking the second stop's reader before the first has let the run through, running the fit
+    despite the first stop, or a resume that re-runs a row built before the stop.
+    """
+    toolkit = _requiring(toolkit_copy, estate, REQUIREMENTS)
+    selection_path = estate.project_directory / "selection.toml"
+    selection_path.write_text(UNRULED_SELECTION, encoding="utf-8")
+    _bind_three_keys(estate, selection_path)
+    _prepare(estate, toolkit, monkeypatch)
+
+    first = run_engine(toolkit, estate, cache_root=tmp_path / "cache")
+
+    assert first.returncode == 0, first.stderr
+    assert _built(estate) == {*UP_TO_LICENCE, "method_attribution"}
+    assert not (estate.run_output / "event_frequency_fit").exists()
+    assert (estate.run_output / END_OF_RUN_RECORD).is_dir()
+    after_first = _mtimes(estate, UP_TO_LICENCE)
+
+    selection_path.write_text(UNRULED_SELECTION + POOLING_RULING, encoding="utf-8")
+    time.sleep(1.1)
+    _prepare(estate, toolkit, monkeypatch)
+    second = run_engine(toolkit, estate, cache_root=tmp_path / "cache")
+
+    assert second.returncode == 0, second.stderr
+    assert _built(estate) == {*UP_TO_FIT, "method_attribution"}
+    assert not (estate.run_output / "combined_event_identification").exists()
+    invoked = read_provenance(estate.run_output / END_OF_RUN_RECORD / PROVENANCE_FILE)["invocation_rules"]
+    assert isinstance(invoked, list)
+    assert set(UP_TO_LICENCE).isdisjoint(invoked)
+    assert {"observed_record_assembly", "event_frequency_fit"} <= set(invoked)
+    assert _mtimes(estate, UP_TO_LICENCE) == after_first
+    after_second = _mtimes(estate, UP_TO_FIT)
+
+    selection_path.write_text(UNRULED_SELECTION + POOLING_RULING + SURGE_POOLING_RULING, encoding="utf-8")
+    time.sleep(1.1)
+    _prepare(estate, toolkit, monkeypatch)
+    third = run_engine(toolkit, estate, cache_root=tmp_path / "cache")
+
+    assert third.returncode == 0, third.stderr
+    assert _built(estate) == {rule.name for rule in GRAPH}
+    invoked = read_provenance(estate.run_output / END_OF_RUN_RECORD / PROVENANCE_FILE)["invocation_rules"]
+    assert isinstance(invoked, list)
+    assert set(UP_TO_FIT).isdisjoint(invoked)
+    assert _mtimes(estate, UP_TO_FIT) == after_second
+
+
+def test_a_selection_ruling_both_stopping_points_builds_the_whole_graph_in_one_run(
+    tmp_path: Path, toolkit_copy: ToolkitCopy, estate: Estate, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Property: when the selection already rules every entry the two stopping points require, one run builds every row and exits 0.
+
+    Class: the copy whose mapping requires an entry at each stopping point, and a selection holding both rulings.
+    Why it is required: the run must pass through a stopping point whose document is non-empty when its reader
+    answers nothing lacking, at the first and at the second, within one invocation.
+    What kills it: treating a non-empty requirement as a lack, or ending the run at the second point.
+    """
+    toolkit = _requiring(toolkit_copy, estate, REQUIREMENTS)
+    selection_path = estate.project_directory / "selection.toml"
+    selection_path.write_text(SELECTION + SURGE_POOLING_RULING, encoding="utf-8")
+    _bind_three_keys(estate, selection_path)
+    _prepare(estate, toolkit, monkeypatch)
+
+    completed = run_engine(toolkit, estate, cache_root=tmp_path / "cache")
+
+    assert completed.returncode == 0, completed.stderr
+    assert _built(estate) == {rule.name for rule in GRAPH}

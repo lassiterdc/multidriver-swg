@@ -28,13 +28,14 @@ from tests.workflow.conftest import Estate, ToolkitCopy, write_record
 ALL_TARGETS = tuple(f"{rule.name}/{output}" for rule in GRAPH for output in rule.outputs)
 
 # The rules a run targeting only `generator_validation` must build, computed by hand from the table:
-# its own reads and everything they transitively read. The four rows NOT listed are downstream of it or
+# its own reads and everything they transitively read. The five rows NOT listed are downstream of it or
 # on a branch it does not need, and the check asserts they stayed unbuilt.
 GENERATOR_VALIDATION_ANCESTORS = {
     "observed_record_pre_selection",
     "per_source_event_selection",
     "observed_record_licence",
     "observed_record_assembly",
+    "event_frequency_fit",
     "combined_event_identification",
     "marginal_distribution_fitting",
     "event_occurrence_modelling",
@@ -49,8 +50,9 @@ GENERATOR_VALIDATION_ANCESTORS = {
 EXPECTED_IMPLEMENTATIONS = {"method_attribution": "use-resolution"}
 
 UNBUILT_BY_THAT_RUN = {
-    "event_frequency_assessment",
+    "event_frequency_labelling",
     "interactive_decision_support",
+    "marginal_acceptance",
     "monte_carlo_design_storms",
     "method_attribution",
 }

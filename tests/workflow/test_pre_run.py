@@ -22,26 +22,22 @@ import pytest
 import multidriver_swg.workflow.pre_run as pre_run
 from multidriver_swg.run_configuration.main_configuration import MainConfiguration
 from multidriver_swg.workflow.end_of_run import END_OF_RUN_RECORD
-from multidriver_swg.workflow.graph import GRAPH
+from multidriver_swg.workflow.graph import GRAPH, RuleSpec
 from multidriver_swg.workflow.pre_run import PreRunError, compute_targets, prepare_run
 from multidriver_swg.workflow.run_start import RUN_START_FILE, read_run_start
 from tests.workflow.conftest import ToolkitCopy
 
 PROJECT = "smoke.run"
 
-# The paths an absent selection with the judgement kept builds: the three rows before the merge, the merge
-# and the five pre-choice rules, the attribution rule, and the end-of-run record last, in table order.
-# Hand-computed from the table, not from the implementation.
+# The paths an absent selection with the judgement kept builds: the four rows before the fit, the fit
+# itself, the attribution rule, and the end-of-run record last, in table order. Hand-computed from the
+# table, not from the implementation.
 KEPT_TARGETS = (
     "observed_record_pre_selection/pre_selection.json",
     "per_source_event_selection/per_source_event_sets.json",
     "observed_record_licence/licence.json",
     "observed_record_assembly/observed_record.json",
-    "combined_event_identification/event_set.json",
-    "marginal_distribution_fitting/candidate_marginals.json",
-    "event_frequency_assessment/exceedance_fits.json",
-    "event_occurrence_modelling/occurrence_model.json",
-    "interactive_decision_support/decision_views.html",
+    "event_frequency_fit/exceedance_fits.json",
     "method_attribution/method_citations.json",
     "method_attribution/citation_section.html",
     END_OF_RUN_RECORD,
@@ -169,21 +165,27 @@ def test_the_pure_target_function_takes_exactly_the_two_facts() -> None:
 def test_an_absent_selection_keeps_the_pre_choice_rows_and_the_attribution_row() -> None:
     """Property: `compute_targets(selection_present=False, delegated=False)` is exactly the kept rows' outputs plus the attribution row's.
 
-    Class: the kept-absent branch, over the stub graph's fifteen rows.
+    Class: the kept-absent branch, over the stub graph's seventeen rows.
     Why it is required: this is the cut the run makes when no selection exists — every rule that neither
     reads the selection nor is downstream of a reader, plus the row whose inputs are that list — and a
     wrong cut either strands a rule or builds the judgement branch with nothing to read.
-    What kills it: keeping a consumer row (7, 8 or 10), keeping a row downstream of one (9 or 11), or
-    forgetting the attribution row.
+    What kills it: keeping a consumer row (6, 10, 11, 12, 13 or 15), keeping a row downstream of one
+    (7, 8, 9, 14 or 16), or forgetting the attribution row.
     Second correct implementation: an excluded-set computation from the graph's own functions; the same
-    seven paths result.
+    eight paths result.
     """
     targets = compute_targets(selection_present=False, delegated=False)
 
     assert targets == KEPT_TARGETS
     for excluded in (
+        "combined_event_identification/event_set.json",
+        "marginal_distribution_fitting/candidate_marginals.json",
+        "event_occurrence_modelling/occurrence_model.json",
+        "interactive_decision_support/decision_views.html",
+        "marginal_acceptance/accepted_marginals.json",
         "dependence_modelling/joint_model.json",
         "timeseries_synthesis/synthetic_forcing.json",
+        "event_frequency_labelling/univariate_labels.json",
         "boundary_condition_output/boundary_conditions.json",
         "generator_validation/validation_results.json",
         "monte_carlo_design_storms/design_storm_realizations.json",
@@ -203,8 +205,8 @@ def test_a_present_selection_or_a_delegation_targets_the_whole_graph(selection_p
     Why it is required: a present selection is read by the judgement rows, so the branch must build; and a
     delegation is not shortened by the shape's own wording, even though the step refuses one today.
     What kills it: shortening whenever the selection file is missing, regardless of the delegation fact.
-    Second correct implementation: returning the full list before any branch is read; the same twelve
-    paths result.
+    Second correct implementation: returning the full list before any branch is read; the same
+    twenty-one paths result.
     """
     assert compute_targets(selection_present=selection_present, delegated=delegated) == ALL_TARGETS
 
@@ -417,3 +419,216 @@ def test_the_module_docstring_states_the_three_jobs_and_names_its_entry_points()
     assert "compute_targets" in docstring
     assert "prepare_run" in docstring
     assert "PreRunError" in docstring
+
+
+# The rows to add for a one-name rerun list over the shipped table, read off the design's table T5 by hand
+# and not computed by the function: a row of the first five names the later rows the run must also list.
+# A row this mapping omits is admitted, which is T5's other rows. The two mappings differ in the row the
+# kept-absent run is told to add: it does not build the identification row, so it is told the attribution row.
+_HELD_ADDITIONS = {
+    "observed_record_pre_selection": ("observed_record_assembly", "combined_event_identification"),
+    "per_source_event_selection": ("observed_record_assembly", "combined_event_identification"),
+    "observed_record_licence": ("observed_record_assembly", "combined_event_identification"),
+    "observed_record_assembly": ("combined_event_identification",),
+    "event_frequency_fit": ("combined_event_identification",),
+}
+_KEPT_ADDITIONS = {
+    "observed_record_pre_selection": ("observed_record_assembly", "method_attribution"),
+    "per_source_event_selection": ("observed_record_assembly", "method_attribution"),
+    "observed_record_licence": ("observed_record_assembly", "method_attribution"),
+    "observed_record_assembly": ("method_attribution",),
+    "event_frequency_fit": ("method_attribution",),
+}
+
+
+def _table(*rows: tuple[str, tuple[str, ...], bool]) -> tuple[RuleSpec, ...]:
+    """Build a table from `(name, rows it reads, is a checkpoint)`, each row writing one file named after it."""
+    return tuple(
+        RuleSpec(
+            name=name,
+            system="s",
+            reads=tuple(f"{read}.json" for read in reads),
+            outputs=(f"{name}.json",),
+            checkpoint_reader="module:function" if checkpoint else None,
+        )
+        for name, reads, checkpoint in rows
+    )
+
+
+def _all_targets(table: tuple[RuleSpec, ...]) -> tuple[str, ...]:
+    return tuple(f"{rule.name}/{output}" for rule in table for output in rule.outputs)
+
+
+@pytest.mark.parametrize("held", [True, False], ids=["held", "kept-absent"])
+@pytest.mark.parametrize("row", [rule.name for rule in GRAPH])
+def test_a_one_row_rerun_list_over_the_shipped_table_returns_the_rows_to_add(row: str, held: bool) -> None:
+    """Property: over the shipped table a one-name rerun list returns the rows to add that table T5 states, under the held and the kept-absent target list.
+
+    Class: every row of the table as a one-name list, under both lists `compute_targets` returns.
+    Why it is required: the refusal is only as right as this function; T5 is the developer-approved account
+    of which lists are refused and which rows they are told to add.
+    What kills it: stopping the walk at the first checkpoint, counting a row below a checkpoint as rebuilt
+    through a row above it, or naming a row the run does not build.
+    Second correct implementation: any computation of the same sets; only the returned rows are compared.
+    """
+    targets = compute_targets(selection_present=held, delegated=False)
+    expected = (_HELD_ADDITIONS if held else _KEPT_ADDITIONS).get(row, ())
+
+    assert pre_run._rerun_additions((row,), targets) == expected
+
+
+def test_the_lists_the_stacking_tests_name_are_admitted_over_the_shipped_table() -> None:
+    """Property: the lists the landed stacking checks rebuild through the engine are admitted, so the refusal does not reach them.
+
+    Class: the merge row with the identification row under the held list; the four tail rows under the held list.
+    Why it is required: DR-13 adds to a list rather than replacing a row, and those two lists are the ones
+    the engine measured rebuilding every row below them.
+    What kills it: refusing every list that names a row above a checkpoint.
+    Second correct implementation: a different rule that admits the same two lists.
+    """
+    held = compute_targets(selection_present=True, delegated=False)
+
+    assert pre_run._rerun_additions(("observed_record_assembly", "combined_event_identification"), held) == ()
+    assert (
+        pre_run._rerun_additions(
+            ("boundary_condition_output", "generator_validation", "monte_carlo_design_storms", "method_attribution"),
+            held,
+        )
+        == ()
+    )
+
+
+def test_a_rerun_list_over_a_chain_with_a_checkpoint_is_told_the_row_below_it() -> None:
+    """Property: over the chain (a, cp, b, c) with every row targeted, listing `a` or `cp` returns `b`, and listing `a` and `b` returns nothing.
+
+    Class: a hand-built table whose one checkpoint sits between a listed row and the rows that read it.
+    Why it is required: the rule is a statement about the table's shape, so it is held on a table whose
+    shape the test states and not only on the shipped one.
+    What kills it: a rule keyed to a row name, or one that treats the checkpoint's reader as rebuilt.
+    Second correct implementation: any computation of the same rows; only the returned rows are compared.
+    """
+    table = _table(("a", (), False), ("cp", ("a",), True), ("b", ("cp",), False), ("c", ("b",), False))
+    targets = _all_targets(table)
+
+    assert pre_run._rerun_additions(("a",), targets, table=table) == ("b",)
+    assert pre_run._rerun_additions(("cp",), targets, table=table) == ("b",)
+    assert pre_run._rerun_additions(("a", "b"), targets, table=table) == ()
+
+
+def test_a_rerun_list_adds_a_row_beside_a_checkpoint_in_table_order() -> None:
+    """Property: over (a, cp, z, b), where `z` reads `a` and `b` reads `cp`, listing `a` returns `z` then `b`, the rows appended in table order.
+
+    Class: a hand-built table with a row beside a rebuilt checkpoint: neither above nor below it.
+    Why it is required: the engine may run such a row before or after the checkpoint, so it is admitted
+    only when listed; this is the one clause the shipped table, whose checkpoints lie on one chain with
+    every other row, never reaches.
+    What kills it: dropping the comparability clause, which would treat `z` as rebuilt through `a`.
+    Second correct implementation: any computation of the same rows in the same order.
+    """
+    table = _table(("a", (), False), ("cp", ("a",), True), ("z", ("a",), False), ("b", ("cp",), False))
+
+    assert pre_run._rerun_additions(("a",), _all_targets(table), table=table) == ("z", "b")
+
+
+def test_a_rerun_list_over_a_table_with_no_checkpoint_returns_nothing() -> None:
+    """Property: over (a, b), where `b` reads `a`, listing `a` returns nothing.
+
+    Class: a hand-built table with no checkpoint.
+    Why it is required: with no checkpoint the engine plans once, so every reader of a rebuilt row is rebuilt.
+    What kills it: refusing a list because it names a row above some row, without a checkpoint between.
+    Second correct implementation: any computation that returns the empty tuple here.
+    """
+    table = _table(("a", (), False), ("b", ("a",), False))
+
+    assert pre_run._rerun_additions(("a",), _all_targets(table), table=table) == ()
+
+
+def _write_rerun_list(estate: _Estate, rules: tuple[str, ...], *, allow_mixed_versions: bool = False) -> None:
+    """Append a `[version_stacking]` table holding the given list and flag to the estate's configuration."""
+    names = ", ".join(f'"{name}"' for name in rules)
+    with estate.configuration.open("a", encoding="utf-8") as handle:
+        handle.write(
+            f"\n[version_stacking]\nrerun_rules = [{names}]\n"
+            f"allow_mixed_versions = {'true' if allow_mixed_versions else 'false'}\n"
+        )
+
+
+@pytest.mark.parametrize("allow_mixed_versions", [False, True], ids=["default", "override"])
+def test_a_rerun_list_that_stops_at_a_checkpoint_is_refused_naming_the_rows_to_add(
+    tmp_path: Path, toolkit_copy: ToolkitCopy, monkeypatch: pytest.MonkeyPatch, allow_mixed_versions: bool
+) -> None:
+    """Property: under a held selection, a rerun list naming only the merge row is refused naming the field, the listed row, the checkpoint and the row to add, with no record written, whether or not mixed versions are allowed.
+
+    Class: a held selection and `rerun_rules = ["observed_record_assembly"]`, with the override off and on.
+    Why it is required: the engine plans the rows below a checkpoint only once it has run, so such a list
+    rebuilds the merge row and the fit and exits 0 leaving every later row, and the attribution record,
+    holding the previous run's outputs; the refusal is the one place that says so before the run starts.
+    What kills it: no check, a check that writes the record first, or one that the override lifts.
+    Second correct implementation: the refusal raised from any step before the record write.
+    """
+    estate = _estate(tmp_path, toolkit_copy)
+    estate.selection.write_text(VALID_SELECTION, encoding="utf-8")
+    _write_rerun_list(estate, ("observed_record_assembly",), allow_mixed_versions=allow_mixed_versions)
+
+    with pytest.raises(PreRunError) as caught:
+        _prepare(monkeypatch, toolkit_copy, estate)
+
+    message = str(caught.value)
+    for name in (
+        "version_stacking.rerun_rules",
+        "observed_record_assembly",
+        "event_frequency_fit",
+        "combined_event_identification",
+    ):
+        assert name in message
+    assert not (estate.run_output / RUN_START_FILE).exists()
+
+
+def test_a_rerun_list_that_names_the_row_below_the_checkpoint_is_admitted_under_a_held_selection(
+    tmp_path: Path, toolkit_copy: ToolkitCopy, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Property: under a held selection, the merge row listed with the identification row writes the record.
+
+    Class: the list the refusal tells a user to write.
+    Why it is required: a refusal naming rows to add is useful only if adding them is admitted.
+    What kills it: refusing every list that names a row above a checkpoint.
+    Second correct implementation: any rule that admits this list.
+    """
+    estate = _estate(tmp_path, toolkit_copy)
+    estate.selection.write_text(VALID_SELECTION, encoding="utf-8")
+    _write_rerun_list(estate, ("observed_record_assembly", "combined_event_identification"))
+
+    _prepare(monkeypatch, toolkit_copy, estate)
+
+    assert (estate.run_output / RUN_START_FILE).exists()
+
+
+def test_a_rerun_list_without_the_attribution_row_is_refused_by_a_kept_absent_run_and_admitted_with_it(
+    tmp_path: Path, toolkit_copy: ToolkitCopy, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Property: with no selection, the merge row alone is refused naming the attribution row, and the merge row with the attribution row writes the record.
+
+    Class: a kept-absent run, which builds no identification row, so the row to add is the attribution row.
+    Why it is required: the boundary is the run's targets, so a refusal naming a row the run does not build
+    would be advice nothing can follow.
+    What kills it: computing over the whole table and naming the identification row here.
+    Second correct implementation: any rule that names the attribution row and admits the longer list.
+    """
+    estate = _estate(tmp_path, toolkit_copy)
+    _write_rerun_list(estate, ("observed_record_assembly",))
+
+    with pytest.raises(PreRunError) as caught:
+        _prepare(monkeypatch, toolkit_copy, estate)
+
+    assert "method_attribution" in str(caught.value)
+    assert "combined_event_identification" not in str(caught.value)
+    assert not (estate.run_output / RUN_START_FILE).exists()
+
+    estate.configuration.write_text(
+        estate.configuration.read_text(encoding="utf-8").split("\n[version_stacking]", 1)[0], encoding="utf-8"
+    )
+    _write_rerun_list(estate, ("observed_record_assembly", "method_attribution"))
+
+    _prepare(monkeypatch, toolkit_copy, estate)
+
+    assert (estate.run_output / RUN_START_FILE).exists()

@@ -42,6 +42,7 @@ record and re-runs the revision checks, and the engine is the judge of the targe
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from pathlib import Path
 
 from multidriver_swg.run_configuration.main_configuration import (
@@ -68,7 +69,14 @@ from multidriver_swg.run_configuration.selection_artifact import (
     load_selection,
 )
 from multidriver_swg.workflow.end_of_run import END_OF_RUN_RECORD
-from multidriver_swg.workflow.graph import GRAPH, GraphLookupError, downstream_of, judgement_rules, rule_named
+from multidriver_swg.workflow.graph import (
+    GRAPH,
+    GraphLookupError,
+    RuleSpec,
+    downstream_of,
+    judgement_rules,
+    rule_named,
+)
 from multidriver_swg.workflow.run_start import RUN_START_FILE, RunStart
 
 # The declaration's fixed file name inside the project directory, as the configuration module's contract
@@ -130,6 +138,117 @@ def compute_targets(*, selection_present: bool, delegated: bool) -> tuple[str, .
     return (*targets, END_OF_RUN_RECORD)
 
 
+@dataclass(frozen=True)
+class _RerunPlan:
+    """What one rerun list rebuilds against the run's targets: the checkpoints, the rows left stale, the rows to add."""
+
+    checkpoints: tuple[str, ...]
+    stale: tuple[str, ...]
+    additions: tuple[str, ...]
+
+
+def _rerun_plan(names: tuple[str, ...], targets: tuple[str, ...], table: tuple[RuleSpec, ...]) -> _RerunPlan:
+    """Compute the rerun reach of `names` over `table` and the rows to add, as `_rerun_additions` states it.
+
+    The engine plans again each time a checkpoint job runs, and a job planned again is rebuilt only when it
+    is forced or when a job of the new plan updates one of its inputs. So a row rebuilt before a checkpoint
+    reaches a row below that checkpoint only if the rebuilt row is itself listed or reached from a listed
+    row that lies below the same checkpoints.
+    """
+    order = tuple(rule.name for rule in table)
+    targeted = {target.split("/", 1)[0] for target in targets} & set(order)
+    attribution = ATTRIBUTION_RULE if ATTRIBUTION_RULE in order else None
+
+    # The closure: the listed rows and every row downstream of one of them (step 1).
+    closure = set(names)
+    for name in names:
+        closure |= {rule.name for rule in downstream_of(name, table=table)}
+    below_of = {rule.name: {row.name for row in downstream_of(rule.name, table=table)} for rule in table}
+
+    # The rebuilt checkpoints, in table order (step 2).
+    checkpoints = tuple(rule.name for rule in table if rule.checkpoint and rule.name in closure)
+
+    # The rebuilt checkpoints a row lies below (step 3). The attribution row lies below all of them, and its
+    # parents are every other targeted row, because its inputs are the run's target list.
+    producers = {output: rule.name for rule in table for output in rule.outputs}
+    parents = {rule.name: {producers[read] for read in rule.reads if read in producers} for rule in table}
+    lies_below = {name: frozenset(c for c in checkpoints if name in below_of[c]) for name in order}
+    if attribution is not None:
+        parents[attribution] = targeted - {attribution}
+        lies_below[attribution] = frozenset(checkpoints)
+
+    def comparable(name: str) -> bool:
+        """Whether `name` lies below, is, or lies above every rebuilt checkpoint."""
+        if name == attribution:
+            return True
+        return all(name == c or name in below_of[c] or c in below_of[name] for c in checkpoints)
+
+    # The rows the run must rebuild (step 4).
+    must = {name for name in closure if name in targeted}
+    if attribution is not None and attribution in targeted and (targeted - {attribution}) & closure:
+        must.add(attribution)
+
+    def rebuilt(added: list[str]) -> set[str]:
+        """The rows the run rebuilds: the listed and added rows, then each row reached from a rebuilt row (step 5)."""
+        done = set(names) | set(added)
+        # Every pass that changes `done` adds a row of the table, so a pass beyond one per row finds nothing.
+        for _ in range(len(order) + 1):
+            changed = False
+            for name in order:
+                if name in done or not comparable(name):
+                    continue
+                if any(lies_below[parent] == lies_below[name] for parent in parents[name] & done):
+                    done.add(name)
+                    changed = True
+            if not changed:
+                break
+        return done
+
+    added: list[str] = []
+    stale: tuple[str, ...] = ()
+    # Every pass that finds a missing row appends one row of the table that no earlier pass appended, so the
+    # pass after at most one append per row finds none and ends the loop.
+    for _ in range(len(order) + 1):
+        missing = tuple(name for name in order if name in must and name not in rebuilt(added))
+        if not added:
+            stale = missing
+        if not missing:
+            break
+        added.append(missing[0])
+    return _RerunPlan(checkpoints=checkpoints, stale=stale, additions=tuple(added))
+
+
+def _rerun_additions(
+    names: tuple[str, ...], targets: tuple[str, ...], *, table: tuple[RuleSpec, ...] | None = None
+) -> tuple[str, ...]:
+    """Return the rows to add to the rerun list `names` so that its rebuild reaches every row the run builds below the ones it names.
+
+    `targets` is the run's target list and `table` the rows to walk, `GRAPH` when it is `None`; every
+    ancestry question goes through `downstream_of`, the one walk the stop shares. A targeted row is a row
+    whose name heads a path of `targets`. The steps, in order:
+
+    1. The closure: the listed rows and every row downstream of one of them.
+    2. The rebuilt checkpoints: the checkpoint rows in the closure.
+    3. For each row, the rebuilt checkpoints it lies below. The attribution row lies below every rebuilt
+       checkpoint, and its parents are every other targeted row.
+    4. The rows the run must rebuild: every targeted row in the closure, and the attribution row when it is
+       targeted and another targeted row is in the closure.
+    5. The rows the run rebuilds: the listed rows, then, in table order, every row that reads the output of
+       a row already rebuilt, lies below exactly the rebuilt checkpoints that row lies below, and is
+       comparable with every rebuilt checkpoint (lies below it, is it, or lies above it).
+
+    While a row of step 4 is missing from step 5 the first such row in table order is appended and step 5 is
+    recomputed. The appended rows are returned in that order; an empty result admits the list. Comparability
+    never fires on the shipped table, whose checkpoints lie on one chain with every other row; it covers a
+    row beside a rebuilt checkpoint, which the engine may run before or after it, so that row is admitted
+    only when listed.
+
+    The boundary is the run's targets: a row the run does not build is not a row it must rebuild. Raises
+    `GraphLookupError` for a listed name the table does not hold.
+    """
+    return _rerun_plan(names, targets, GRAPH if table is None else table).additions
+
+
 def prepare_run(configuration: MainConfiguration, configuration_path: str | Path) -> RunStart:
     """Run the step: checks, one target list, one record; return the record it wrote.
 
@@ -143,8 +262,10 @@ def prepare_run(configuration: MainConfiguration, configuration_path: str | Path
     revision gate refusal; a selection artifact the artifact's own reader refuses; a configuration that
     names an automatic-selection procedure; a `pre_refactor_pairs` override naming a pair the registry does
     not hold, which the configuration module refuses and this step re-raises under its own class so the
-    command reports one band; a `version_stacking.rerun_rules` name the rule table does not hold; and an
-    unwritable run output.
+    command reports one band; a `version_stacking.rerun_rules` name the rule table does not hold; a
+    `version_stacking.rerun_rules` list whose rebuild would stop at a checkpoint and leave a row the run
+    builds, or the method record, holding the previous run's outputs, which the message answers with the rows
+    to add; and an unwritable run output.
 
     The record names the selection path whenever the document exists, and its judgement state is `present`
     only when that document HOLDS a marginal selection: a document that holds no marginal selection is
@@ -192,6 +313,18 @@ def prepare_run(configuration: MainConfiguration, configuration_path: str | Path
     artifact = _require_selection_form(selection_path, present=selection_present)
     holds_selection = artifact is not None and artifact.holds_selection
     targets = compute_targets(selection_present=holds_selection, delegated=False)
+
+    rerun_rules = configuration.version_stacking.rerun_rules
+    rows_to_add = _rerun_additions(rerun_rules, targets)
+    if rows_to_add:
+        plan = _rerun_plan(rerun_rules, targets, GRAPH)
+        raise PreRunError(
+            f"the configuration's version_stacking.rerun_rules lists {', '.join(rerun_rules)}, and the rebuild "
+            f"would stop at the checkpoint {', '.join(plan.checkpoints)}: the engine plans the rows below a "
+            "checkpoint only once that checkpoint has run, so a row it rebuilds before the checkpoint does "
+            f"not count there, and the run would leave {', '.join(plan.stale)} holding the previous run's "
+            f"outputs and exit 0; add {', '.join(rows_to_add)} to version_stacking.rerun_rules"
+        )
 
     record = RunStart(
         main_configuration=str(Path(configuration_path).resolve()),

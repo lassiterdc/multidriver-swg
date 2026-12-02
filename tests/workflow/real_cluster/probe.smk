@@ -17,9 +17,9 @@ it puts this directory's grandparent, `tests`, at the head of the import path. `
 still resolves through the root this file inserted.
 
 One input is read: `measurement/licence_required.json`, when it exists. Its list of `"{event_class}.{statistic}"`
-strings becomes the stub licence's required entries, so the toolkit's own graph can be made to stop after its
-licence. The setting is made at every parse, so the driver and each scheduler job agree on it. It is test
-material; production code reads no such file.
+strings becomes the entries `stubs.STUB_REQUIRED_ENTRIES` requires of the `observed_record_licence` row, so the
+toolkit's own graph can be made to stop after its licence. The setting is made at every parse, so the driver
+and each scheduler job agree on it. It is test material; production code reads no such file.
 
 The `measurement` directory is relative to the engine's working directory, which is the run output.
 """
@@ -70,7 +70,9 @@ _seconds = time.perf_counter() - _started
 _append("parses.jsonl", {**_where(), "seconds": _seconds})
 
 if _LICENCE_REQUIRED.is_file():
-    stubs.LICENCE_REQUIRED_ENTRIES = tuple(json.loads(_LICENCE_REQUIRED.read_text(encoding="utf-8")))
+    stubs.STUB_REQUIRED_ENTRIES = {
+        "observed_record_licence": tuple(json.loads(_LICENCE_REQUIRED.read_text(encoding="utf-8")))
+    }
 
 
 def _handler(name):

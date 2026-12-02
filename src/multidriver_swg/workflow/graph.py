@@ -1,4 +1,4 @@
-"""The run's rule table: fifteen stub rules, each naming its owning system and the artifacts it reads and writes.
+"""The run's rule table: the run's stub rules, each naming its owning system and the artifacts it reads and writes.
 
 A workflow's step order and its data dependencies are one fact stated twice whenever the order lives in
 the file and the edges live in each rule's body. This module states both once: `GRAPH` is a tuple of
@@ -22,11 +22,11 @@ artifact; and `output_classes`, which lists every artifact with the register's c
 are read by filtering `GRAPH` on the `system` field: a system may own several rows, so no lookup by
 system exists.
 
-One row is the run's CHECKPOINT: `RuleSpec.checkpoint` marks the licence row, the point after which the
-run may stop because the selection lacks an entry a later stage needs. Exactly one row sets it, and every
-row that reads the selection is downstream of it, so the stop always precedes a stage that needs an entry.
-Both facts are properties of the constant table, checked by tests rather than by code that re-checks a
-constant at every import.
+A row is the run's CHECKPOINT exactly when it names a reader: `RuleSpec.checkpoint_reader` is the import
+path of the function its owning system publishes, and the read-only `checkpoint` property says whether the
+row names one. The table MAY hold several checkpoints, and every row that reads the selection is downstream
+of the first, so the stop always precedes a stage that needs an entry. Both facts are properties of the
+constant table, checked by tests rather than by code that re-checks a constant at every import.
 
 What the run's report shows is a field of the row too: `RuleSpec.report_items` names the declared outputs
 the report presents and the heading each appears under, so the workflow file flags an artifact by reading
@@ -34,7 +34,7 @@ the row and no second list of what a run publishes exists. The conventions an it
 non-empty heading and a page-native file — live in `report_items`, which this module imports and which
 imports nothing back, so the row carries its items and the conventions stay one statement.
 
-The table holds the fifteen rows the run's fixed graph states, and it deliberately does NOT hold the workflow
+The table holds the run's fixed graph, and it deliberately does NOT hold the workflow
 file's target rule: `all` is the file's first rule and its input is the run's own target list, so its
 dependencies are the run's rather than the table's. Nor does the table hold the run-start record, the
 engine options or any body: those are the workflow file's and the command's, and a body that reads this
@@ -68,8 +68,8 @@ from multidriver_swg.workflow.report_items import CITATION, ReportItem
 
 # The two artifact classes, copied verbatim from the estate register's `Name` column. A declared output
 # and an identity file are different KINDS of artifact, so the class is a property of the kind and is
-# stated once here rather than per row: fifteen rows repeating one string would be fifteen chances to
-# mistype it, and the listing is what the register's owner matches.
+# stated once here rather than per row: a row repeating one string would be another chance to mistype it,
+# and the listing is what the register's owner matches.
 _OUTPUT_CLASS = "Run reports, figures and outputs small enough to track"
 
 _IDENTITY_CLASS = "Run provenance records"
@@ -110,9 +110,11 @@ class RuleSpec:
     - `reads_selection` — whether the rule consumes the run's recorded model selection. A property of
       the row rather than a list elsewhere, because the set of consumers moves whenever a compute
       system's plan gives it a reason to read the selection.
-    - `checkpoint` — whether the rule is the run's checkpoint: the one row after which the run may stop
-      because its selection lacks an entry a later stage needs. Exactly one row of the table sets it,
-      which a test over the constant states; the workflow file renders that row as an engine checkpoint.
+    - `checkpoint_reader` — the import path of the function that decides whether the run stops after this
+      row, written `"{module}:{function}"`, or `None` when the row is not a checkpoint. A row is a
+      checkpoint EXACTLY when it names a reader, which the read-only `checkpoint` property states; the
+      table may hold several, and the workflow file renders each one as an engine checkpoint. The path is
+      text, so this module stays data-only: it is resolved when the stop runs, not when the table is read.
 
     Frozen, so a table a consumer holds cannot be edited into a graph no reader checked. A row with no
     declared output is refused, because a rule that writes nothing cannot be a step another rule reads;
@@ -139,10 +141,20 @@ class RuleSpec:
     outputs: tuple[str, ...] = ()
     report_items: tuple[ReportItem, ...] = ()
     reads_selection: bool = False
-    checkpoint: bool = False
+    checkpoint_reader: str | None = None
+
+    @property
+    def checkpoint(self) -> bool:
+        """Return whether this row is a checkpoint: true exactly when the row names a reader.
+
+        A property rather than a second field, so the flag and the reader cannot disagree: a row that
+        names a reader is a checkpoint, and a row that names none is not, whatever another field said.
+        Every reader of the old boolean keeps its spelling.
+        """
+        return self.checkpoint_reader is not None
 
     def __post_init__(self) -> None:
-        """Store the name and item collections as tuples, then refuse a row whose names are empty, repeated, or whose inputs include its own output."""
+        """Store the name and item collections as tuples, then refuse a row whose names are empty, repeated, or whose inputs include its own output, or whose checkpoint reader is not a reader path."""
         object.__setattr__(self, "reads", _name_tuple(self.reads, self.name, "read"))
         object.__setattr__(self, "outputs", _name_tuple(self.outputs, self.name, "output"))
         object.__setattr__(self, "report_items", _report_item_tuple(self.report_items, self.name))
@@ -150,6 +162,7 @@ class RuleSpec:
         for role, value in (("name", self.name), ("system", self.system)):
             if not isinstance(value, str) or not value.strip():
                 raise GraphLookupError(f"rule row {role} is {value!r}: a row is named by non-empty text")
+        _reader_path(self.checkpoint_reader, self.name)
         if not self.outputs:
             raise GraphLookupError(
                 f"rule {self.name!r} declares no output: a step that writes nothing is not a rule another "
@@ -231,7 +244,43 @@ def _name_tuple(value: object, rule: str, role: str) -> tuple[str, ...]:
     return names
 
 
-# The fifteen rules, in execution order. Every `reads` entry names a declared output of an EARLIER row,
+def _reader_path(value: object, rule: str) -> None:
+    """Refuse a checkpoint reader that is neither `None` nor an import path of the form `"{module}:{function}"`.
+
+    The form is text holding exactly one colon: a module of dot-separated Python identifiers before it and
+    one identifier after it. It is refused here rather than at the stop because a path the stop cannot
+    resolve is a row that silently never checks its checkpoint, and the refusal names the row and the field
+    so the repair is the row's own. `str.isidentifier` is the whole of the identifier test, so this module
+    keeps importing nothing beyond its report-item conventions.
+    """
+    if value is None:
+        return
+    if not isinstance(value, str):
+        raise GraphLookupError(
+            f"rule {rule!r} carries checkpoint_reader {value!r}: a checkpoint names its reader as text, "
+            "'{module}:{function}', and None when the row is not a checkpoint"
+        )
+    module, colon, function = value.partition(":")
+    module_parts = module.split(".")
+    if (
+        not colon
+        or ":" in function
+        or not all(part.isidentifier() for part in module_parts)
+        or not function.isidentifier()
+    ):
+        raise GraphLookupError(
+            f"rule {rule!r} carries checkpoint_reader {value!r}, which is not a reader path: the form is "
+            "'{module}:{function}', a module of dot-separated identifiers, ONE colon and one identifier"
+        )
+
+
+# The reader both stub checkpoints name until the system that owns each row publishes its own: a row's
+# owning system re-points that field when its plan writes the artifact's real form. A private name, so this
+# module's public surface is unchanged and no plan is told a stub path is an interface.
+_STUB_CHECKPOINT_READER = "multidriver_swg.workflow.ruling_stop:stub_checkpoint_reader"
+
+
+# The rules, in execution order. Every `reads` entry names a declared output of an EARLIER row,
 # which is the whole of the ordering guarantee: a consumer can build the tuple's rows in order and never
 # wait for an artifact a later row produces.
 GRAPH: tuple[RuleSpec, ...] = (
@@ -246,14 +295,14 @@ GRAPH: tuple[RuleSpec, ...] = (
         reads=("pre_selection.json",),
         outputs=("per_source_event_sets.json",),
     ),
-    # The run's one checkpoint: the engine evaluates the rows after it only once this row has run, and the
-    # workflow file's target function reads its output to decide whether the run stops here.
+    # The run's first checkpoint: the engine evaluates the rows after it only once this row has run, and the
+    # workflow file's target function asks this row's reader whether the run stops here.
     RuleSpec(
         name="observed_record_licence",
         system="observed-record-assembly",
         reads=("per_source_event_sets.json",),
         outputs=("licence.json",),
-        checkpoint=True,
+        checkpoint_reader=_STUB_CHECKPOINT_READER,
     ),
     RuleSpec(
         name="observed_record_assembly",
@@ -261,23 +310,27 @@ GRAPH: tuple[RuleSpec, ...] = (
         reads=("licence.json",),
         outputs=("observed_record.json",),
     ),
+    # The run's SECOND checkpoint: the merge row has written the record a fit is judged on, and the reader
+    # this row names decides whether the run stops before the event set exists.
+    RuleSpec(
+        name="event_frequency_fit",
+        system="event-frequency-assessment",
+        reads=("observed_record.json",),
+        outputs=("exceedance_fits.json",),
+        checkpoint_reader=_STUB_CHECKPOINT_READER,
+    ),
     RuleSpec(
         name="combined_event_identification",
         system="combined-event-identification",
-        reads=("observed_record.json",),
+        reads=("observed_record.json", "exceedance_fits.json"),
         outputs=("event_set.json",),
+        reads_selection=True,
     ),
     RuleSpec(
         name="marginal_distribution_fitting",
         system="marginal-distribution-fitting",
         reads=("event_set.json",),
         outputs=("candidate_marginals.json",),
-    ),
-    RuleSpec(
-        name="event_frequency_assessment",
-        system="event-frequency-assessment",
-        reads=("event_set.json",),
-        outputs=("exceedance_fits.json",),
     ),
     RuleSpec(
         name="event_occurrence_modelling",
@@ -292,6 +345,13 @@ GRAPH: tuple[RuleSpec, ...] = (
         outputs=("decision_views.html",),
     ),
     RuleSpec(
+        name="marginal_acceptance",
+        system="marginal-distribution-fitting",
+        reads=("candidate_marginals.json", "event_set.json"),
+        outputs=("accepted_marginals.json", "copula_input.json"),
+        reads_selection=True,
+    ),
+    RuleSpec(
         name="dependence_modelling",
         system="dependence-modelling",
         reads=("candidate_marginals.json",),
@@ -303,6 +363,19 @@ GRAPH: tuple[RuleSpec, ...] = (
         system="timeseries-synthesis",
         reads=("joint_model.json", "occurrence_model.json", "observed_record.json"),
         outputs=("synthetic_forcing.json",),
+        reads_selection=True,
+    ),
+    RuleSpec(
+        name="event_frequency_labelling",
+        system="event-frequency-assessment",
+        reads=(
+            "exceedance_fits.json",
+            "event_set.json",
+            "synthetic_forcing.json",
+            "joint_model.json",
+            "occurrence_model.json",
+        ),
+        outputs=("univariate_labels.json", "multivariate_labels.json"),
         reads_selection=True,
     ),
     RuleSpec(
@@ -356,7 +429,7 @@ def rule_named(name: str) -> RuleSpec:
     )
 
 
-def downstream_of(name: str) -> tuple[RuleSpec, ...]:
+def downstream_of(name: str, *, table: tuple[RuleSpec, ...] | None = None) -> tuple[RuleSpec, ...]:
     """Return every row that reads `name`'s output, directly or through another row, in table order.
 
     Transitive rather than one hop, because the caller this exists for asks which rules a missing
@@ -368,18 +441,22 @@ def downstream_of(name: str) -> tuple[RuleSpec, ...]:
     means "nothing reads it", and a misspelled name would receive that answer while the rule it meant
     has readers.
 
+    `table` is the tuple of rows to walk, `GRAPH` when it is `None`, so the stop and the pre-run step
+    share this one ancestry walk and a test can pass a hand-built table.
+
     `method_attribution` is downstream of nothing under this function, because its reads are computed
     from the run's target list rather than from the table; a caller computing a target list adds its
     output explicitly, which is what the target-list cut does.
     """
+    rows = GRAPH if table is None else table
     producers: dict[str, str] = {}
-    for rule in GRAPH:
+    for rule in rows:
         for output in rule.outputs:
             producers[output] = rule.name
 
-    if name not in {rule.name for rule in GRAPH}:
+    if name not in {rule.name for rule in rows}:
         raise GraphLookupError(
-            f"no rule is named {name!r}: the rules the table holds are " + ", ".join(repr(rule.name) for rule in GRAPH)
+            f"no rule is named {name!r}: the rules the table holds are " + ", ".join(repr(rule.name) for rule in rows)
         )
 
     reached: set[str] = {name}
@@ -387,7 +464,7 @@ def downstream_of(name: str) -> tuple[RuleSpec, ...]:
     changed = True
     while changed:
         changed = False
-        for rule in GRAPH:
+        for rule in rows:
             if rule.name in reached or rule.name in consumers:
                 continue
             if any(read in producers and producers[read] in reached for read in rule.reads):
@@ -395,7 +472,7 @@ def downstream_of(name: str) -> tuple[RuleSpec, ...]:
                 reached.add(rule.name)
                 changed = True
 
-    return tuple(rule for rule in GRAPH if rule.name in consumers)
+    return tuple(rule for rule in rows if rule.name in consumers)
 
 
 def judgement_rules() -> tuple[RuleSpec, ...]:
@@ -415,7 +492,7 @@ def output_classes() -> tuple[tuple[str, str, str], ...]:
     entry file, so the listing is deterministic and one reader can diff two runs' listings line by line.
     The two provenance files are listed beside the outputs rather than omitted because they are artifacts
     the run writes and the register classifies; neither is a row FIELD because every row's is the same
-    file name, and fifteen copies of one constant would be fifteen chances to spell it differently.
+    file name, and a copy of one constant per row would be a chance per row to spell it differently.
     """
     listing: list[tuple[str, str, str]] = []
     for rule in GRAPH:

@@ -5,12 +5,14 @@ records, the recording scope, the entry file, the identity file — is the same 
 the runner (DR-10). This module is the seam: `RULE_BODIES` is the one place a rule name resolves to the body
 that implements it, `body_for` answers a name or the stub, and `RuleContext` is the value a body receives.
 
-The table holds ONE entry today, the licence row, whose body writes the stub outputs and then the licence
-document the run's stop reads. Every other row falls back to `STUB_BODY`, so the graph runs end to end
-before any system computes: a compute system's later plan replaces a stub by adding one entry here, and no
-other module changes. `RuleBody.implementation` is the name the rule's identity records, which is why the
-stub's is the literal `stub` and the licence's is too: a run of the graph says of every artifact that no
-compute system produced it.
+The table holds the licence row, whose body writes the stub outputs and then the licence document the run's
+stop reads, and the attribution row. Every other row falls back to `STUB_BODY` — except a row the GRAPH
+marks as a checkpoint, whose body writes its stub document too, because the reader it names is handed the
+file that body leaves. That rule is derived from the row rather than listed here, so a second checkpoint
+needs no second entry. A compute system's later plan replaces a stub by adding one entry here, and no other
+module changes. `RuleBody.implementation` is the name the rule's identity records, which is why the stub's is
+the literal `stub` and the licence's is too: a run of the graph says of every artifact that no compute system
+produced it.
 
 A body receives PATHS, not the engine's objects: `inputs` and `outputs` are the paths the engine handed the
 rule, in the order it declared them, and `identity` is what the runner will persist beside those outputs.
@@ -38,8 +40,8 @@ import multidriver_swg
 from multidriver_swg.method_attribution.resolution import attribute_run
 from multidriver_swg.run_configuration.provenance import ImplementationIdentity
 from multidriver_swg.run_configuration.seed_propagation import SeedOrigin
-from multidriver_swg.workflow.graph import ENTRY_FILE
-from multidriver_swg.workflow.stubs import write_licence_stub, write_stub_outputs
+from multidriver_swg.workflow.graph import ENTRY_FILE, GraphLookupError, rule_named
+from multidriver_swg.workflow.stubs import write_checkpoint_stub, write_stub_outputs
 
 LICENCE_RULE = "observed_record_licence"
 ATTRIBUTION_RULE = "method_attribution"
@@ -75,24 +77,29 @@ class RuleBody:
     run: Callable[[RuleContext], SeedOrigin | None]
 
 
-def licence_body(context: RuleContext) -> None:
-    """Write the licence row's outputs empty and then the licence document over the first of them.
+def checkpoint_body(context: RuleContext) -> None:
+    """Write a checkpoint row's outputs empty and then its stub document over the first of them.
 
     The document is what the run's stop reads, so this body is the one exception to "a stub writes nothing
-    but its declared outputs": it writes a real document, and the constant it reads is the stub's own.
+    but its declared outputs": it writes a real document, and the mapping it reads is `STUB_REQUIRED_ENTRIES`,
+    keyed by this row's own name. Every checkpoint row gets it, because a row is a checkpoint exactly when it
+    names a reader (the graph's own field), and a reader handed an empty file could not decide anything.
     """
     write_stub_outputs(context)
-    write_licence_stub(context.outputs[0])
+    write_checkpoint_stub(context.rule_name, context.outputs[0])
 
 
 STUB_BODY = RuleBody("stub", write_stub_outputs)
+
+#: The body a row runs when its own field says it is a checkpoint, whatever the table below holds for it.
+CHECKPOINT_BODY = RuleBody("stub", checkpoint_body)
 
 #: The rules whose body is not the stub. The licence row writes its document, and the attribution row renders
 #: the run's citation record and section; a compute system's plan adds its own when it replaces its stub, and
 #: `body_for` needs no edit for that. The attribution body is given the toolkit's own version here because the
 #: subpackage it lives in may not import the package root, and this file may.
 RULE_BODIES: dict[str, RuleBody] = {
-    LICENCE_RULE: RuleBody("stub", licence_body),
+    LICENCE_RULE: CHECKPOINT_BODY,
     ATTRIBUTION_RULE: RuleBody(
         "use-resolution",
         functools.partial(attribute_run, entry_file=ENTRY_FILE, toolkit_version=multidriver_swg.__version__),
@@ -101,11 +108,21 @@ RULE_BODIES: dict[str, RuleBody] = {
 
 
 def body_for(rule_name: str) -> RuleBody:
-    """Return the body named `rule_name`, or `STUB_BODY` when the table holds no entry for it.
+    """Return the body `rule_name` runs: the table's entry, the checkpoint body, or the stub.
 
-    A miss is not a refusal: every row of the shipped graph is a stub, and a table that refused an
-    unlisted name would refuse the run before any system had a body to add. A misspelled name therefore
-    runs the stub, which is the one behaviour that keeps the graph whole — and `rule_named` in the graph
-    module is what refuses a name no row carries.
+    The table answers first, so a compute system that registers a body keeps it. A name the table does not
+    hold is then asked of the graph, because whether a row writes a checkpoint document is the ROW's own
+    fact — a row is a checkpoint exactly when it names a reader — and a second list of checkpoint names here
+    would be a restatement that could disagree with the table.
+
+    A miss is not a refusal: a name no row carries runs the stub, which is the one behaviour that keeps the
+    graph whole — and `rule_named` in the graph module is what refuses a name no row carries.
     """
-    return RULE_BODIES.get(rule_name, STUB_BODY)
+    body = RULE_BODIES.get(rule_name)
+    if body is not None:
+        return body
+    try:
+        row = rule_named(rule_name)
+    except GraphLookupError:
+        return STUB_BODY
+    return CHECKPOINT_BODY if row.checkpoint else STUB_BODY

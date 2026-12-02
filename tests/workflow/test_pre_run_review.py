@@ -226,8 +226,8 @@ def test_the_record_the_step_writes_for_an_absent_selection_is_accepted_at_parse
 ) -> None:
     """Property: the engine started over an absent-selection record builds exactly its compute targets and its closing record directory.
 
-    Shape row: DR-4 — the record's form is `run_start.py`'s and the graph-start gate reads it at every parse;
-    DR-7 — absent selection, judgement kept, builds "rows 1 to 6" plus `method_attribution` and ends.
+    The record's form is `run_start.py`'s and the graph-start gate reads it at every parse.
+    With no selection, the targets include the rows through the fit and `method_attribution`.
     Class: one estate whose binding document binds all three keys and whose selection file does not exist,
     over a committed copy of the toolkit, with the record produced by the step and not by hand.
     Why it is required: the step and the parse are written by different chunks, and a record the gate refuses
@@ -249,4 +249,3 @@ def test_the_record_the_step_writes_for_an_absent_selection_is_accepted_at_parse
     built = {path.name for path in estate.run_output.iterdir() if path.is_dir() and (path / IDENTITY_FILE).is_file()}
     assert built == {target.split("/", 1)[0] for target in record.targets if target != END_OF_RUN_RECORD}
     assert (estate.run_output / END_OF_RUN_RECORD).is_dir()
-    assert len(built) == 10

@@ -145,28 +145,41 @@ neither file and the report shows no divergence item.
 The record directory is the rule's declared output, so a second invocation that finds every target up to
 date does not rewrite it.
 
-## A run that stops after the licence
+## The run's two stopping points
 
-The run's rule table holds one checkpoint, the licence rule of the observed-record system. After the licence
-has been written, the run reads it together with the run's selection: when the licence requires a pooling
+The rule table marks two rows as stopping points: the licence rule of the observed-record system, and the fit
+rule of the event-frequency system, which runs once the merge has written the observed record and before any
+event set exists. Each of those rows names a reader — the function its owning system publishes, written
+`{module}:{function}` — and a reader takes the artifact its row wrote and the run's selection and answers the
+entries the selection lacks. Both shipped rows name one stub reader, and a stub document requires nothing, so
+a run of the shipped graph never stops at either.
+
+After the licence has been written, the run asks the licence's reader. When the licence requires a pooling
 ruling for a statistic — it names each requirement as an event class and a statistic, written
 `{event_class}.{statistic}` — and the selection document holds no ruling under that statistic, the run ends
-after the licence with its report and its end-of-run record and exits 0. A run with no selection document at
-all holds no ruling either, so a licence that requires one stops it as well. The rules that lie downstream of
-the licence do not run, and the method-attribution rule still does, so the report keeps its citation section
-and `provenance.json` names exactly the systems whose rules ran.
+after the licence with its report and its end-of-run record and exits 0. The rules that lie downstream of the
+licence do not run, and the method-attribution rule still does, so the report keeps its citation section and
+`provenance.json` names exactly the systems whose rules ran.
+
+At the fit, the run asks the fit's reader the same question about the fitted exceedance curves: a fit whose
+statistic the document holds no ruling for ends the run after `event_frequency_fit`, with its report and its
+end-of-run record and exit 0, before the event set exists. The rules downstream of the fit do not run, and the
+two rows before it are not run again.
 
 The ruling is keyed by the statistic alone and is the pooling decision a person records in the selection
 document's `pooling` table, with the decision's own text and who wrote it. A fit is not a ruling: a fit says
-which model was chosen, while the licence decides whether the samples a later stage needs may be pooled at
-all, so a document holding the fit and no ruling still stops the run. A document may hold rulings alone,
-with no selection beside it, and a run started on one records the judgement as kept and builds the rules
-that read no selection.
+which model was chosen, while a stopping point decides whether the samples a later stage needs may be pooled
+at all, so a document holding the fit and no ruling still stops the run there.
+
+A run with no selection document at all holds no ruling either, so it builds the rows before the final
+selection — the four rows up to the merge, the fit, and the method-attribution rule — and stops: nothing that
+reads the selection runs. A document may hold rulings alone, with no selection beside it, and a run started
+on one records the judgement as kept and builds the same rows.
 
 To continue, add the missing ruling to the selection document and run the command again on the same output;
-a run that had no document can start from one holding the rulings alone, because a ruling needs no selection
-beside it. The second run builds the merge rule and every rule after it and does not run the rules before
-the licence again. The shipped graph's licence requires nothing, so a run of the shipped graph never stops.
+the resumed run continues from where the first stopped, building the rows after that stopping point and not
+running the rows up to it again. A run that had no document can start from one holding the rulings alone,
+because a ruling needs no selection beside it.
 
 ## Rebuilding chosen rules at a new toolkit commit
 

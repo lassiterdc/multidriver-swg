@@ -1,6 +1,6 @@
 """The stub body: a rule that computes nothing, writes its declared outputs, and leaves its record to the runner.
 
-The graph's fifteen rules exist so the run's shape is real before any system computes: the engine orders
+The graph's rules exist so the run's shape is real before any system computes: the engine orders
 them by their declared edges, each job produces its declared artifacts, and every job records which system
 produced them. A stub is therefore not an empty body — it is the body that makes those facts true without
 computing anything.
@@ -24,8 +24,9 @@ The declared output's CONTENT is deliberately empty: the stub computes nothing, 
 existence is what the graph orders on and what a later system's plan replaces. Writing a plausible payload
 here would be an invented result that a reader could mistake for one.
 
-The one exception is the licence: its body (`rule_bodies.licence_body`) writes the document the stop reads,
-a `required_entries` list taken from a module constant that is empty in the shipped graph.
+The one exception is a checkpoint row: its body (`rule_bodies.licence_body`) writes the document the stop
+reads, a `required_entries` list taken from `STUB_REQUIRED_ENTRIES` for that row, a mapping that is empty in
+the shipped graph.
 """
 
 from __future__ import annotations
@@ -39,10 +40,11 @@ from multidriver_swg.workflow.ruling_stop import REQUIRED_ENTRIES_KEY
 if TYPE_CHECKING:
     from multidriver_swg.workflow.rule_bodies import RuleContext
 
-# The entries the stub licence requires, as `"{event_class}.{statistic}"` strings. Empty in the shipped
-# graph, so the shipped graph never stops. A test or the cluster probe sets it in its own copy or process;
-# no environment variable, configuration key or file is read by production code to change it.
-LICENCE_REQUIRED_ENTRIES: tuple[str, ...] = ()
+# The entries each stub checkpoint's document requires, keyed by the checkpoint row's name, as
+# `"{event_class}.{statistic}"` strings. Empty in the shipped graph, so the shipped graph never stops. A test
+# or the cluster probe sets it in its own copy or process; no environment variable, configuration key or
+# file is read by production code to change it.
+STUB_REQUIRED_ENTRIES: dict[str, tuple[str, ...]] = {}
 
 
 def write_stub_outputs(context: RuleContext) -> None:
@@ -64,12 +66,14 @@ def write_stub_outputs(context: RuleContext) -> None:
         path.write_bytes(b"")
 
 
-def write_licence_stub(path: str | Path) -> None:
-    """Write the stub licence at `path`: the document whose `required_entries` list is `LICENCE_REQUIRED_ENTRIES`.
+def write_checkpoint_stub(rule_name: str, path: str | Path) -> None:
+    """Write the stub checkpoint's document at `path`: the entries `STUB_REQUIRED_ENTRIES` names for `rule_name`.
 
-    The constant is read when this function runs, so a test or a probe that sets it before the engine
-    parses and runs the workflow file changes what the checkpoint writes, and the shipped constant is
-    empty. The write replaces the empty file the stub body created for the licence's declared output.
+    The mapping is read when this function runs, so a test or a probe that sets it before the engine parses
+    and runs the workflow file changes what the checkpoint writes, and the shipped mapping is empty. A row
+    the mapping does not name requires nothing, which is written as an empty list rather than left out: the
+    document's one key is always present, so its reader never has to decide what an absent list means. The
+    write replaces the empty file the stub body created for the checkpoint's declared output.
     """
-    document = {REQUIRED_ENTRIES_KEY: list(LICENCE_REQUIRED_ENTRIES)}
+    document = {REQUIRED_ENTRIES_KEY: list(STUB_REQUIRED_ENTRIES.get(rule_name, ()))}
     Path(path).write_text(json.dumps(document), encoding="utf-8")

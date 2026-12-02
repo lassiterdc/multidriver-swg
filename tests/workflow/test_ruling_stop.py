@@ -1,14 +1,15 @@
-"""Check the ruling stop: the licence's three predicate functions, the table's checkpoint, the stub licence, and the engine run that stops after the licence and resumes from the merge.
+"""Check the ruling stop: the licence's predicates, the table's checkpoints, the stub mapping, and engine stop-and-resume runs at the licence and fit.
 
-The three pure functions are checked over hand-written values, because they read nothing: a licence
-document, a selection and a target list are all they take. The table's two checkpoint invariants are
-properties of the constant table rather than runtime code, so they are stated here and nowhere else.
+The pure functions are checked over hand-written values, because they read nothing but the arguments they
+are handed: a licence document, a selection and a target list are all they take. The table's checkpoint
+invariants are properties of the constant table rather than runtime code, so they are stated here and
+nowhere else.
 
-The engine checks run the real engine over a committed copy of the toolkit whose stub licence requires an
-entry. The constant lives in `stubs.py`, so the copy is edited and re-committed BEFORE the estate declares
-its commit: the gate compares the declaration with the copy's commit, and a copy edited after the
-declaration would be refused at parse. Production code reads no environment variable or file to change the
-requirement, so a copy edit is the only way a test reaches the stopped branch.
+The engine checks run the real engine over a committed copy of the toolkit whose stub mapping requires
+entries at the licence and fit. The mapping lives in `stubs.py`, so the copy is edited and re-committed BEFORE
+the estate declares its commit: the gate compares the declaration with the copy's commit, and a copy
+edited after the declaration would be refused at parse. Production code reads no environment variable or
+file to change the requirement, so a copy edit is the only way a test reaches the stopped branch.
 """
 
 from __future__ import annotations
@@ -16,18 +17,18 @@ from __future__ import annotations
 import json
 import subprocess
 import time
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 import multidriver_swg.workflow.pre_run as pre_run
-import multidriver_swg.workflow.stubs as stubs
 from multidriver_swg.run_configuration.main_configuration import MainConfiguration
 from multidriver_swg.run_configuration.selection_artifact import SelectionArtifact
 from multidriver_swg.workflow.end_of_run import END_OF_RUN_RECORD
 from multidriver_swg.workflow.exercised_set import PROVENANCE_FILE, read_provenance
-from multidriver_swg.workflow.graph import GRAPH, IDENTITY_FILE, downstream_of
+from multidriver_swg.workflow.graph import GRAPH, IDENTITY_FILE, RuleSpec, downstream_of
 from multidriver_swg.workflow.pre_run import prepare_run
 from multidriver_swg.workflow.ruling_stop import (
     LICENCE_FILE,
@@ -41,6 +42,16 @@ from tests.workflow.conftest import Estate, ToolkitCopy, run_engine
 
 CHECKPOINT = next(rule for rule in GRAPH if rule.checkpoint)
 
+
+def _lacking(*names: str) -> Callable[[RuleSpec], tuple[str, ...]]:
+    """Return a `lacks` for `stop_targets` that reports one entry at each checkpoint row named, and nothing elsewhere."""
+
+    def lacks(rule: RuleSpec) -> tuple[str, ...]:
+        return ("compound.rainfall_depth",) if rule.name in names else ()
+
+    return lacks
+
+
 # The three rows before the merge and the attribution row: the directories a stopped run builds.
 STOPPED_DIRECTORIES = {
     "observed_record_pre_selection",
@@ -49,8 +60,8 @@ STOPPED_DIRECTORIES = {
     "method_attribution",
 }
 
-# The constant's declaration line in `stubs.py`, replaced in the copy to make the stub licence require an entry.
-CONSTANT_LINE = "LICENCE_REQUIRED_ENTRIES: tuple[str, ...] = ()"
+# The mapping's declaration line in `stubs.py`, replaced in the copy to set checkpoint requirements.
+CONSTANT_LINE = "STUB_REQUIRED_ENTRIES: dict[str, tuple[str, ...]] = {}"
 
 # A selection document the artifact's own reader admits, holding the fit `compound.rainfall_depth`.
 _SELECTION_BODY = """rule = "modelled-selection:3"
@@ -87,6 +98,13 @@ package_versions = { numpy = "2.4.6" }
 # nothing, and the same document once a person has answered the pooling question.
 POOLING_RULING = """
 [pooling.rainfall_depth]
+decision = "pooled over the events of one instrument record"
+writer = "user"
+justification = "one population, one gauge"
+"""
+
+SURGE_POOLING_RULING = """
+[pooling.surge_height]
 decision = "pooled over the events of one instrument record"
 writer = "user"
 justification = "one population, one gauge"
@@ -237,7 +255,7 @@ def test_stop_targets_on_the_full_list_drops_every_row_downstream_of_the_licence
     full = [f"{rule.name}/{output}" for rule in GRAPH for output in rule.outputs] + [END_OF_RUN_RECORD]
     cut = {rule.name for rule in downstream_of(CHECKPOINT.name)}
 
-    stopped = stop_targets(full)
+    stopped = stop_targets(full, _lacking(CHECKPOINT.name))
 
     assert "method_attribution/citation_section.html" in stopped
     assert stopped[-1] == END_OF_RUN_RECORD
@@ -257,7 +275,7 @@ def test_stop_targets_on_the_kept_absent_list_drops_the_merge_row_and_keeps_the_
     """
     kept_absent = pre_run.compute_targets(selection_present=False, delegated=False)
 
-    stopped = stop_targets(kept_absent)
+    stopped = stop_targets(kept_absent, _lacking(CHECKPOINT.name))
 
     assert {target.split("/", 1)[0] for target in stopped} == STOPPED_DIRECTORIES | {"end_of_run"}
     assert "method_attribution/citation_section.html" in stopped
@@ -265,20 +283,22 @@ def test_stop_targets_on_the_kept_absent_list_drops_the_merge_row_and_keeps_the_
     assert "observed_record_assembly/observed_record.json" not in stopped
 
 
-def test_exactly_one_row_is_the_checkpoint_and_it_is_the_licence_row() -> None:
-    """Property: exactly one row of the table sets `checkpoint`, and it is the licence row whose output is the licence file.
+def test_the_table_holds_two_checkpoints_the_licence_and_the_fit_in_that_order() -> None:
+    """Property: exactly two rows of the table are checkpoints, in table order, and they are the licence row and the fit row.
 
     Class: the whole constant table.
-    Why it is required: the stop is defined against one checkpoint; two would stop at whichever the engine
-    met first, and none would leave a run with no point at which it can end. The table is a module
-    constant fixed at authoring time, so a test over it is total and no runtime code re-checks it.
-    What kills it: setting `checkpoint` on a second row, or on none.
-    Second correct implementation: counting with a comprehension; the same count and row.
+    Why it is required: the stop is defined against the checkpoint rows in execution order, so the licence
+    is the stop before the event set exists and the fit is the stop before the fits are judged; a third
+    checkpoint, a missing one, or an order that put the fit first would stop the run at the wrong place.
+    The table is a module constant fixed at authoring time, so a test over it is total.
+    What kills it: setting a reader on a third row, removing one, or moving the fit above the licence.
+    Second correct implementation: counting with a comprehension; the same two rows and order.
     """
     checkpoints = [rule for rule in GRAPH if rule.checkpoint]
 
-    assert [rule.name for rule in checkpoints] == ["observed_record_licence"]
+    assert [rule.name for rule in checkpoints] == ["observed_record_licence", "event_frequency_fit"]
     assert checkpoints[0].outputs == (LICENCE_FILE,)
+    assert checkpoints[1].outputs == ("exceedance_fits.json",)
 
 
 def test_every_row_that_reads_the_selection_is_downstream_of_the_checkpoint() -> None:
@@ -297,30 +317,6 @@ def test_every_row_that_reads_the_selection_is_downstream_of_the_checkpoint() ->
             assert rule.name in downstream, f"{rule.name} reads the selection but is not downstream of the licence"
 
 
-def test_the_stub_licence_writes_the_constant_as_the_required_entries_list(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Property: `write_licence_stub` writes `{"required_entries": [...]}` from the constant read at call time, and the shipped constant is empty.
-
-    Class: the shipped constant, and the constant set to one entry.
-    Why it is required: the shipped graph must never stop, and a test or probe that sets the constant must
-    change what the checkpoint writes; a constant read at import would ignore the later setting.
-    What kills it: reading the constant at import, writing a non-empty shipped default, or a second key.
-    Second correct implementation: passing the entries as an argument; this check would change its call.
-    """
-    assert stubs.LICENCE_REQUIRED_ENTRIES == ()
-    path = tmp_path / LICENCE_FILE
-
-    stubs.write_licence_stub(path)
-    assert json.loads(path.read_text(encoding="utf-8")) == {REQUIRED_ENTRIES_KEY: []}
-
-    monkeypatch.setattr(stubs, "LICENCE_REQUIRED_ENTRIES", ("compound.rainfall_depth",))
-    stubs.write_licence_stub(path)
-    document = json.loads(path.read_text(encoding="utf-8"))
-    assert document == {REQUIRED_ENTRIES_KEY: ["compound.rainfall_depth"]}
-    assert required_entries(document) == ("compound.rainfall_depth",)
-
-
 def _commit(repository: Path, message: str) -> str:
     """Commit every change in `repository` under a throwaway identity and return the new commit id."""
     arguments = ["git", "-c", "user.name=workflow-test", "-c", "user.email=workflow-test@example.invalid"]
@@ -336,14 +332,13 @@ def _commit(repository: Path, message: str) -> str:
     return completed.stdout.strip()
 
 
-def _requiring(toolkit: ToolkitCopy, estate: Estate, entries: tuple[str, ...]) -> ToolkitCopy:
-    """Set the copy's stub licence to require `entries`, re-commit, and make the estate declare the new commit."""
+def _requiring(toolkit: ToolkitCopy, estate: Estate, requirements: dict[str, tuple[str, ...]]) -> ToolkitCopy:
+    """Set the copy's checkpoint requirements, re-commit, and make the estate declare the new commit."""
     stubs_file = toolkit.package / "workflow" / "stubs.py"
     text = stubs_file.read_text(encoding="utf-8")
     assert CONSTANT_LINE in text
-    stubs_file.write_text(
-        text.replace(CONSTANT_LINE, f"LICENCE_REQUIRED_ENTRIES: tuple[str, ...] = {entries!r}"), encoding="utf-8"
-    )
+    replacement = "STUB_REQUIRED_ENTRIES: dict[str, tuple[str, ...]] = " + repr(requirements)
+    stubs_file.write_text(text.replace(CONSTANT_LINE, replacement), encoding="utf-8")
     commit = _commit(toolkit.root, "require an entry")
     (estate.project_directory / "toolkit_revision.toml").write_text(
         f'rule = "toolkit-revision:1"\ncommit = "{commit}"\n', encoding="utf-8"
@@ -377,28 +372,58 @@ def _built(estate: Estate) -> set[str]:
     }
 
 
+@pytest.mark.parametrize(
+    ("checkpoint", "preserved_rows", "next_row"),
+    [
+        pytest.param(
+            "observed_record_licence",
+            ("observed_record_pre_selection", "per_source_event_selection", "observed_record_licence"),
+            "observed_record_assembly",
+            id="licence",
+        ),
+        pytest.param(
+            "event_frequency_fit",
+            (
+                "observed_record_pre_selection",
+                "per_source_event_selection",
+                "observed_record_licence",
+                "observed_record_assembly",
+                "event_frequency_fit",
+            ),
+            "combined_event_identification",
+            id="fit",
+        ),
+    ],
+)
 def test_a_licence_requirement_no_ruling_covers_ends_the_run_after_the_licence_and_a_second_run_continues_from_the_merge(
-    tmp_path: Path, toolkit_copy: ToolkitCopy, estate: Estate, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
+    toolkit_copy: ToolkitCopy,
+    estate: Estate,
+    monkeypatch: pytest.MonkeyPatch,
+    checkpoint: str,
+    preserved_rows: tuple[str, ...],
+    next_row: str,
 ) -> None:
-    """Property: a required entry the document holds the fit for but no ruling ends the run after the licence with exit 0, its report and its record; adding the ruling and running again builds the merge and every later rule without re-running the rules before it.
+    """Property: an unmet pooling ruling stops at the selected checkpoint with exit 0, report and record; adding that ruling resumes every later row without rewriting any file up to the checkpoint.
 
-    Class: a copy whose stub licence requires `compound.rainfall_depth`, a selection document holding that
-    fit and no pooling ruling, then the same document with the ruling added and a second command-style run
-    on the same output.
-    Why it is required: this is the run's whole behaviour — the stop, what survives it, and the resume that
-    does not repeat the rules before the licence; no pure function shows that the engine plans the rows
-    after a checkpoint only once it has run. The first launch is the member that separates a fit from a
-    decision: the document already holds the fit the licence names, so a stop that read fits would build
-    the whole graph.
-    What kills it: an `all` whose input is fixed at parse; a cut that drops the attribution row or the
-    record; a stop that asks whether the document holds a fit rather than a ruling; or a resume that
-    re-runs the checkpoint.
-    Second correct implementation: any rendering whose post-checkpoint list is computed from the licence
-    and the document's rulings; the same directories and the same invocation list.
+    Class: licence requires rainfall_depth; fit also requires surge_height and starts with rainfall_depth
+    ruled. Both selections already hold the fits, distinguishing a fit from the ruling the reader needs.
+    Why it is required: the real engine must plan the tail only after reading each checkpoint.
+    What kills it: stopping at the first checkpoint unconditionally, reading fits instead of rulings,
+    dropping attribution or the record, building beyond the stop, or rewriting an earlier row on resume.
+    Second correct implementation: any checkpoint reader and dynamic target list with these same built
+    directories, invocation rules and unchanged earlier-file mtimes.
     """
-    toolkit = _requiring(toolkit_copy, estate, ("compound.rainfall_depth",))
+    requirements = {"observed_record_licence": ("compound.rainfall_depth",)}
+    first_selection = UNRULED_SELECTION
+    resumed_selection = SELECTION
+    if checkpoint == "event_frequency_fit":
+        requirements[checkpoint] = ("compound.surge_height",)
+        first_selection = SELECTION
+        resumed_selection += SURGE_POOLING_RULING
+    toolkit = _requiring(toolkit_copy, estate, requirements)
     selection_path = estate.project_directory / "selection.toml"
-    selection_path.write_text(UNRULED_SELECTION, encoding="utf-8")
+    selection_path.write_text(first_selection, encoding="utf-8")
     _bind_three_keys(estate, selection_path)
     _prepare(estate, toolkit, monkeypatch)
     report = estate.run_output / "report.html"
@@ -411,18 +436,28 @@ def test_a_licence_requirement_no_ruling_covers_ends_the_run_after_the_licence_a
     )
 
     assert first.returncode == 0, first.stderr
-    assert _built(estate) == STOPPED_DIRECTORIES
-    assert not (estate.run_output / "observed_record_assembly").exists()
+    assert _built(estate) == set(preserved_rows) | {"method_attribution"}
+    assert not (estate.run_output / next_row).exists()
+    preserved_mtimes = {
+        path: path.stat().st_mtime_ns
+        for row in preserved_rows
+        for path in (estate.run_output / row).rglob("*")
+        if path.is_file()
+    }
+    assert all(any(path.parent.name == row for path in preserved_mtimes) for row in preserved_rows)
     assert (estate.run_output / END_OF_RUN_RECORD).is_dir()
     stopped_document = read_provenance(estate.run_output / END_OF_RUN_RECORD / PROVENANCE_FILE)
-    assert stopped_document["exercised_systems"] == [
+    expected_systems = [
         "combined-event-identification",
         "method-attribution",
         "observed-record-assembly",
     ]
+    if checkpoint == "event_frequency_fit":
+        expected_systems.insert(1, "event-frequency-assessment")
+    assert stopped_document["exercised_systems"] == expected_systems
     assert "citation_section.html" in report.read_text(encoding="utf-8")
 
-    selection_path.write_text(SELECTION, encoding="utf-8")
+    selection_path.write_text(resumed_selection, encoding="utf-8")
     time.sleep(1.1)
     _prepare(estate, toolkit, monkeypatch)
     second = run_engine(toolkit, estate, cache_root=tmp_path / "cache")
@@ -432,11 +467,9 @@ def test_a_licence_requirement_no_ruling_covers_ends_the_run_after_the_licence_a
     document = read_provenance(estate.run_output / END_OF_RUN_RECORD / PROVENANCE_FILE)
     invoked = document["invocation_rules"]
     assert isinstance(invoked, list)
-    assert {"observed_record_pre_selection", "per_source_event_selection", "observed_record_licence"}.isdisjoint(
-        invoked
-    )
-    assert "observed_record_assembly" in invoked
-    assert {rule.name for rule in downstream_of("observed_record_assembly")} <= set(invoked)
+    assert set(preserved_rows).isdisjoint(invoked)
+    assert {rule.name for rule in GRAPH} - set(preserved_rows) <= set(invoked)
+    assert {path: path.stat().st_mtime_ns for path in preserved_mtimes} == preserved_mtimes
 
 
 def test_the_shipped_empty_requirement_runs_the_full_graph(

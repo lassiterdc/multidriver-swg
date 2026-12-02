@@ -77,9 +77,9 @@ FIXTURE_NAME = "selection_fixture.json"
 # `rejected` key, and the licence copies it, so the fixture is the one statement of it.
 REJECTED_STATISTIC = "compound.rainfall_depth"
 
-# The rule whose directory the `fail` arm makes read-only: the table's second row, which the shortened
-# target list also builds, so the failure happens in either target list.
-FAILING_RULE_DIRECTORY = "combined_event_identification"
+# The rule whose directory the `fail` arm makes read-only: the merge row, which the shortened target list
+# builds, so the failure happens in either target list.
+FAILING_RULE_DIRECTORY = "observed_record_assembly"
 
 _CHECKPOINT_ARMS = ("checkpoint-noruling", "checkpoint-resume")
 

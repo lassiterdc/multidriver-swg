@@ -209,6 +209,6 @@ def test_frequency_only_preparation_keeps_the_path_and_shortened_targets(tmp_pat
     assert record.selection == str(path)
     assert record.judgement == "kept-absent"
     assert record.targets == compute_targets(selection_present=False, delegated=False)
-    frequency_rule = rule_named("event_frequency_assessment")
+    frequency_rule = rule_named("event_frequency_fit")
     assert all(f"{frequency_rule.name}/{output}" in record.targets for output in frequency_rule.outputs)
     assert "dependence_modelling/joint_model.json" not in record.targets
