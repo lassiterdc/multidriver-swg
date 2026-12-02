@@ -1,0 +1,67 @@
+---
+type: concept
+title: Observed inputs, coverage, and time alignment
+description: How the observed-record library declares delivered rainfall and water-level inputs, normalizes units and timestamps, counts coverage, and aligns time steps.
+tags: [observed-record, rainfall, water-level, time-series]
+verified:
+  - by: openwiki/0.9.0
+    at: 2026-12-02T17:03:26.765Z
+sources:
+  - id: openwiki-source-58d270f56db6b6279ab1d325
+    resource: repo://_old_code_to_refactor/README.md
+  - id: openwiki-source-ea9543ad3f08971dd655a07b
+    resource: repo://src/multidriver_swg/divergence_ledger.toml
+  - id: openwiki-source-716e36ef03e0abebc8737525
+    resource: repo://src/multidriver_swg/observed_record_assembly/alignment.py
+  - id: openwiki-source-64ae2b8fdc243b8420246269
+    resource: repo://src/multidriver_swg/observed_record_assembly/calendar.py
+  - id: openwiki-source-9998bef4023a0716e957f2a0
+    resource: repo://src/multidriver_swg/observed_record_assembly/figures.py
+  - id: openwiki-source-0291526ace84cbe2617c129d
+    resource: repo://src/multidriver_swg/observed_record_assembly/source_inputs.py
+  - id: openwiki-source-b27a2f93c215033e37aa355a
+    resource: repo://src/multidriver_swg/workflow/graph.py
+  - id: openwiki-source-7e6fcbe79be386d124a4a73d
+    resource: repo://src/multidriver_swg/workflow/rule_bodies.py
+generated: { by: "omp", at: "2026-12-02T17:03:26.765Z" }
+---
+
+# Observed inputs, coverage, and time alignment
+
+`observed_record_assembly` starts with delivered products. Acquisition and upstream processing belong to `hydro-fetch`; the library does not download observations. The library APIs below are callable, but the installed workflow's observed-record rows are still stubs, not a pipeline that invokes those APIs.
+
+## Declare and normalize the delivered table
+
+The caller resolves a logical `PathKey` to a local path. `read_legacy_product` hashes the file bytes it reads and uses product-specific CSV arguments and an adapter to produce a `DeliveredProduct`. The identity is the supplied key plus `sha256:<digest>` of the original bytes, not a digest of the normalized frame.
+
+| Delivered product | Declared step | Values and source clock |
+| --- | --- | --- |
+| Radar rainfall | 5 min | `rain_mean` in mm/h, UTC; `bias_corrected` is a status column |
+| Gridded rainfall | 1 h | `rain_mean` in mm/h, UTC |
+| Gauge rainfall | 1 h | `HPCP` in inches of depth per step, fixed EST |
+| Water level | 6 min or 1 h | Water level, tide, and surge in feet, UTC |
+
+The declaration separates measured columns from status columns and specifies the step, time zone, and gap representation. A delivered table must have the declared columns and a naive datetime index on the declared grid. With at least two rows the timestamps must be unique and increasing; off-grid rows are refused. An absent-row product permits whole-step gaps, whereas a missing-value product requires consecutive stamps. Legacy adapters also refuse a difference between the most common timestamp gap and the declared step; they do not substitute an inferred step for the declaration.
+
+The gauge adapter drops exact duplicate date/value rows, then handles the `999.99` missing-hour marker with a supplied callable. The current default preserves missingness; the legacy callable substitutes zero. The presence of a marker in the input selects the missing-value declaration regardless of the handler. `to_record_units` interprets the naive timestamps in the declared zone, converts to UTC and removes the zone marker. It converts gauge depth to mm/h with `inches × 25.4 / step_hours`, retaining the source identity; water levels stay in feet. `rain_depth_per_step` performs the reverse rate-to-depth calculation in millimetres for a single mm/h column.
+
+## Coverage describes readings, not aligned bins
+
+`product_calendar` returns dense daily booleans over the first through last day with a row. A day is covered when at least one row has nonmissing readings for **all** requested value columns; status flags are not readings. The legacy calendar instead counts any day with a row. `joint_calendar` builds the union of the input spans, filling dates outside each product's span as uncovered. A day is jointly covered if at least one rainfall product and the water-level product both cover it. Current and legacy joint-calendar forms agree on that rule.
+
+Build calendars from delivered readings, not rows introduced by alignment. A product calendar can supply the covered years used by [event selection](event-selection.md). `rejected_period_coverage` extracts per-day coverage for annual-count periods at or above a missing-day threshold (default 10); figure helpers summarize their covered days by month. The radar figure separately supports rain rate and depth per step.
+
+## Align normalized values explicitly
+
+`alignment.OPERATIONS` describes the source and target steps and the ordered transforms. `alignment.apply` takes a normalized series or frame and returns aligned values, not a new product identity or a merged record.
+
+| Operation | Output grid and current behavior |
+| --- | --- |
+| `A-1`, `A-2` | Hourly or six-minute water level to five minutes: average onto one-minute steps, carry no farther than the reading's own source step, then average to target bins. Bins with no supported readings stay missing. |
+| `A-3`, `A-4` | Hourly gridded or gauge rain to five minutes by bounded carry within the source step. Gauge first extends the last reading through the remainder of its last source step and can drop caller-named years after resampling. |
+| `A-5` | Five-minute surge from the six-minute product's aligned values to hourly by nearest row within half a target step; without an eligible reading the bin is missing. |
+| `A-6` | Five-minute radar rain to hourly means; event-indexed inputs are resampled separately per event. |
+
+For correspondence comparisons, pass the registered legacy callable where the API accepts a gauge marker handler, water-level fill, gauge end handler, or nearest matcher. These are explicit choices: the defaults do not silently fall back to zero markers, unbounded carry, an extra zero at the end, or unlimited-distance matches. The two product-calendar sides are also independently callable.
+
+See [Legacy correspondence](legacy-correspondence.md), [System boundaries](../architecture/system-boundaries.md), and the [Worked example](../workflows/worked-example.md).

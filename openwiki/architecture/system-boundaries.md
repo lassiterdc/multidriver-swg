@@ -1,81 +1,101 @@
 ---
 type: architecture
 title: System boundaries and scientific workflow graph
-description: The implemented orchestration boundary, twelve-system artifact graph, and distinction between real run infrastructure and unported scientific computation.
+description: The scientific library APIs, the installed workflow's artifact and checkpoint graph, and the boundary between stub computation and real run records.
 tags: [architecture, workflow, scientific-computing]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-20T07:54:33.693Z
+    at: 2026-12-02T17:03:26.765Z
 sources:
   - id: openwiki-source-58d270f56db6b6279ab1d325
     resource: repo://_old_code_to_refactor/README.md
   - id: openwiki-source-237081be6decbd2758994ca4
     resource: repo://src/multidriver_swg/__init__.py
+  - id: openwiki-source-95c00b41692d44a4105ae5b9
+    resource: repo://src/multidriver_swg/combined_event_identification/__init__.py
+  - id: openwiki-source-3a10c8a620aceddcc9ceacf7
+    resource: repo://src/multidriver_swg/method_attribution/resolution.py
+  - id: openwiki-source-1f8e9f3cb81fce4b82aa20ba
+    resource: repo://src/multidriver_swg/observed_record_assembly/__init__.py
   - id: openwiki-source-b27a2f93c215033e37aa355a
     resource: repo://src/multidriver_swg/workflow/graph.py
+  - id: openwiki-source-7e6fcbe79be386d124a4a73d
+    resource: repo://src/multidriver_swg/workflow/rule_bodies.py
+  - id: openwiki-source-4502e3299f4e21e60492892a
+    resource: repo://src/multidriver_swg/workflow/rule_runner.py
+  - id: openwiki-source-685829dfcc70e72379d29f44
+    resource: repo://src/multidriver_swg/workflow/ruling_stop.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
   - id: openwiki-source-de9274ba9e42deec3d3631b9
     resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-11-20T07:54:33.693Z" }
+generated: { by: "omp", at: "2026-12-02T17:03:26.765Z" }
 ---
 
 # System boundaries and scientific workflow graph
 
 ## What is implemented
 
-The package describes a multi-driver stochastic weather generator, but its rendered scientific workflow currently runs **stubs**, not the legacy scientific algorithms. The implemented public module surface includes `conformance`, `dispatch`, `divergence_ledger`, `divergence_report`, `pairs`, `run_configuration`, `side_record`, and `workflow` (`src/multidriver_swg/__init__.py`). An empty scientific output is therefore not evidence of a fitted model or generated forcing.
+The package exposes callable scientific APIs even where the installed workflow does not call them. `observed_record_assembly` adapts delivered rainfall and water-level products, builds coverage calendars, and aligns time steps. `combined_event_identification` exposes event independence, statistics, and configurable rain and surge selection. The package root also lists `method_attribution`, `conformance`, `dispatch`, `divergence_ledger`, `divergence_report`, `pairs`, `run_configuration`, `side_record`, and `workflow`. The rendered scientific rules still use stubs; their presence is not evidence of a fitted model or generated forcing.
 
 The workflow separates three owners:
 
-- `workflow/graph.py` owns the fixed rule table, owning-system identifiers, artifact edges, selection-consumer flags, and report-item declarations.
-- `workflow/Snakefile` owns engine rendering, run-start validation, dynamic targets, and the final record rule.
-- `workflow/stubs.py` owns the current job body: empty outputs plus implementation identity.
+- `workflow/graph.py` owns rule rows, their systems, artifact edges, checkpoint readers, selection flags, and report declarations.
+- `workflow/Snakefile` validates graph start, renders the rows, resolves dynamic targets, and closes the run.
+- `workflow/rule_bodies.py` chooses the computation. `workflow/rule_runner.py` runs it and writes the method entries and implementation identity.
 
 ## Artifact graph
 
 `GRAPH` is an ordered tuple of frozen `RuleSpec` records. Each output name resolves to `<producing-rule>/<output>`. The following table describes the declared data interfaces, **not implemented scientific calculations**.
 
-| Rule / intended system responsibility | Fixed inputs | Declared output |
+| Rule | Fixed input artifacts | Declared output artifacts |
 | --- | --- | --- |
-| `observed_record_assembly` | none | `observed_record.json` |
-| `combined_event_identification` | observed record | `event_set.json` |
-| `marginal_distribution_fitting` | event set | `candidate_marginals.json` |
-| `event_frequency_assessment` | event set | `exceedance_fits.json` |
-| `event_occurrence_modelling` | observed record, event set | `occurrence_model.json` |
-| `interactive_decision_support` | event set, candidate marginals | `decision_views.html` |
-| `dependence_modelling` | candidate marginals | `joint_model.json` |
-| `timeseries_synthesis` | joint model, occurrence model, observed record | `synthetic_forcing.json` |
-| `boundary_condition_output` | synthetic forcing | `boundary_conditions.json` |
-| `generator_validation` | observed record, event set, boundary conditions | `validation_results.json` |
-| `monte_carlo_design_storms` | exceedance fits, joint model | `design_storm_realizations.json` |
-| `method_attribution` | computed from run targets | `citation_section.html` |
+| `observed_record_pre_selection` | — | `pre_selection.json` |
+| `per_source_event_selection` | `pre_selection.json` | `per_source_event_sets.json` |
+| `observed_record_licence` (checkpoint) | `per_source_event_sets.json` | `licence.json` |
+| `observed_record_assembly` | `licence.json` | `observed_record.json` |
+| `event_frequency_fit` (checkpoint) | `observed_record.json` | `exceedance_fits.json` |
+| `combined_event_identification` | `observed_record.json`, `exceedance_fits.json` | `event_set.json` |
+| `marginal_distribution_fitting` | `event_set.json` | `candidate_marginals.json` |
+| `event_occurrence_modelling` | `observed_record.json`, `event_set.json` | `occurrence_model.json` |
+| `interactive_decision_support` | `event_set.json`, `candidate_marginals.json` | `decision_views.html` |
+| `marginal_acceptance` | `candidate_marginals.json`, `event_set.json` | `accepted_marginals.json`, `copula_input.json` |
+| `dependence_modelling` | `candidate_marginals.json` | `joint_model.json` |
+| `timeseries_synthesis` | `joint_model.json`, `occurrence_model.json`, `observed_record.json` | `synthetic_forcing.json` |
+| `event_frequency_labelling` | `exceedance_fits.json`, `event_set.json`, `synthetic_forcing.json`, `joint_model.json`, `occurrence_model.json` | `univariate_labels.json`, `multivariate_labels.json` |
+| `boundary_condition_output` | `synthetic_forcing.json` | `boundary_conditions.json` |
+| `generator_validation` | `observed_record.json`, `event_set.json`, `boundary_conditions.json` | `validation_results.json` |
+| `monte_carlo_design_storms` | `exceedance_fits.json`, `joint_model.json` | `design_storm_realizations.json` |
+| `method_attribution` | dynamic; see below | `method_citations.json`, `citation_section.html` |
 
-This is a dependency graph, not twelve independent steps: occurrence modelling and dependence modelling converge at synthesis; frequency assessment and dependence modelling converge at design storms. Validation compares the observed/event interfaces with the downstream boundary-condition interface. Every fixed read in the current table is produced by an earlier row.
+Every fixed read has an earlier producer. The row name identifies a job; one system can own several rows. Marginal fitting and acceptance share an owner, but dependence still reads candidates, not either acceptance output. Fit and labelling share an owner, but labelling consumes synthesis rather than gating it.
 
-Owning-system names are explicit fields, generally hyphenated forms of rule names; ownership is not inferred from spelling. `dependence_modelling`, `timeseries_synthesis`, and `generator_validation` set `reads_selection=True`. `judgement_rules()` derives that set from the table; the flag declares a selection dependency, not evidence that the stub reads or applies scientific choices.
+`judgement_rules()` derives the selection consumers from `reads_selection`: combined event identification, marginal acceptance, dependence modelling, timeseries synthesis, event-frequency labelling, and generator validation. These flags declare dependencies, not scientific computations performed by the stubs.
 
 ## Rendering and dynamic edges
 
-At parse time the Snakefile moves this checkout's `src` to the front of `sys.path` and calls `require_graph_start()`. `all` is the first rule and targets the validated run-start record's target list. A loop renders one rule per table row, deriving inputs, output paths, and report flags.
+At parse time the Snakefile puts this checkout's `src` first on `sys.path` and calls `require_graph_start()`. The first rule, `all`, uses the validated run-start targets after checkpoint cuts. A row with a reader path becomes a Snakemake checkpoint. The reader receives the first output and the run's selection; a non-empty response cuts the checkpoint's fixed downstream rows, not the checkpoint itself. A checkpoint with no surviving target below it need not be evaluated.
 
-`method_attribution` deliberately has no fixed reads. Its actual inputs are the run's targets, excluding its own directory and `END_OF_RUN_RECORD`. This permits shortened runs without requesting absent scientific artifacts and avoids a cycle with the final record rule. The latter waits on every other target and writes the end-of-run record directory; it is not a scientific row in `GRAPH`.
+`method_attribution` consumes the surviving targets except its own outputs and `END_OF_RUN_RECORD`. It reads the reached producers' method-entry files and publishes the citation record and HTML section. `end_of_run` is a local rule outside `GRAPH`; it waits on all surviving targets other than its own record directory, including attribution.
 
-The rendering loop binds `system` and `rule_name` into job `params`. The job body reads those bound values rather than the loop variable, which would refer to the last row after rendering. This binding preserves per-job ownership.
+The renderer derives producer paths and report flags from `GRAPH`. Both rendering branches bind `system` and `rule_name` into job `params` and call the same runner, so the job uses its own row rather than the rendering loop's last value.
 
 ## Stub lifecycle and extension boundary
 
-For each declared output, `write_stub_outputs` creates parents and writes zero bytes. It then persists `<rule>/implementation_identity.json` with the supplied system, literal implementation `stub`, and the running revision. Identity is a side artifact, not a declared scientific output. The helper does not independently validate that its arguments name a real rule/owner pair; the renderer supplies that relationship.
+Ordinary scientific stubs write zero-byte declared outputs. The licence and fit checkpoint stubs replace their first outputs with JSON listing `required_entries`; the shipped list is empty for both. The runner records the bound system, the body implementation (`stub` for these rows), and running revision. It writes method entries and `implementation_identity.json` only after the body returns a valid result. Neither side file is a declared scientific output. A hand-called runner is responsible for supplying the correct rule/owner and artifact paths.
 
-A scientific implementation must replace the relevant body and revise its row where interfaces change. The rendering loop is shared infrastructure, not a second place to encode dependencies. `RuleSpec` rejects empty outputs, repeated reads/outputs, self-reads, report items outside the row's outputs, and duplicate report entries. `downstream_of()` follows fixed transitive consumers only; it does not synthesize attribution's run-specific edges.
+To wire in a scientific implementation, register its body in `RULE_BODIES` and update the row if its interfaces or reader change; do not add dependency logic to the shared renderer. `RuleSpec` rejects empty outputs, repeated reads or outputs, self-reads, and invalid or duplicate report items. `downstream_of()` follows fixed transitive consumers only, not attribution's run-specific edges.
 
 ## Legacy and acquisition boundary
 
-`_old_code_to_refactor/` is a manually selected legacy snapshot, not the active workflow implementation. Its README assigns AORC downloads, NCEI station processing, MRMS-to-subcatchment averaging, and NOAA CO-OPS acquisition to `hydro-fetch`; those acquisition tasks are not to be reimplemented here. The current graph's first empty observed-record output is not an implemented acquisition integration.
+`_old_code_to_refactor/` is a manually selected legacy snapshot, not the active workflow implementation. Its README assigns AORC downloads, NCEI station processing, MRMS-to-subcatchment averaging, and NOAA CO-OPS acquisition to `hydro-fetch`; the callable observed-record APIs start from delivered products, not acquisition.
 
 ## Related pages
 
 - [Legacy correspondence](../concepts/legacy-correspondence.md)
+- [Observed record](../concepts/observed-record.md)
+- [Event selection](../concepts/event-selection.md)
+- [Method attribution](../concepts/method-attribution.md)
 - [Provenance and randomness](../concepts/provenance-and-randomness.md)
 - [Model selection](../configuration/model-selection.md)
 - [Run lifecycle](../workflows/run-lifecycle.md)

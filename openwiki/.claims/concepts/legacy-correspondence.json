@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:75a3aed4ab0109d749c6711e39aa0170e154317583ef0063584cb9903e50c9f4",
+  "pageVersion": "sha256:3fa7d8367bbf615f4a4d282695ef3bfff487aa65e45145b9f2606ded3482bbbe",
   "claims": [
     {
       "id": "claim_d515cb6568914b7ea1753eed744250d3",
@@ -41,18 +41,22 @@
           "version": "repo-lines-v1:sha256:e2d30f42e5087f4af3baf6853fa9689b314f12355a32b17decc2fdf4f7b89366:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjZiYWZkMTkzOTZjNmUzZDQ4MDI1NmViNGNjMzliNDRjMzgxYmU4ZmJkYzNhYzNiZGY0Nzg2OGE3ZmMxNjUwOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjViYTYxMjg0ZTc5ZDMzYjFjMGMxOGVlMDkwNzIwMWU2ZmEzYmQyZWZmZTYyOTA0OWI2MjY4NTAwOWUzMzIwMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmM5YTMxNGJkOTZjMmVlMGE4ZDhkN2FhODdhN2Y4Zjg0OTk2NWYxYTY4NWY5ZWQ5YmRmMmUxYjM2ZTc0ZWZhZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
         },
         {
-          "resource": "repo://pyproject.toml#L21-L25",
+          "resource": "repo://pyproject.toml#L25-L29",
           "version": "repo-lines-v1:sha256:e0d36cae5791c6751438036420bbb9d78a292e448bd844c70e1236bba594e852:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmJiZWFjZjc3MDQxMjA3NTEzNmE2MmMzMTExOTg2NWQ0MGNjZDI5NDA5Zjg0YTZkM2QzZmZhYTc1YjQwNzM4OCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzZhYjQ3MWNlNTk3OTAwMWVjNTFmOTc4OTNjYjdkYjU0OWQwNzQyZTE3OWIxN2U5MzBiNDNiYjlmM2FjZTVlOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjIzOTgyYWJjYmY1NjZmM2ZmYWI1MTEzNThjMWY1NGIxYjNkMDVhZmNiMGRhZTdjNTAxZWZjZDQzMDkzOTc0YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDE0NmNjYTFkYWZiZmJhMGY1ZjQzNGI3ZTJjMzZkMGEyNmQ2ZDcyYjc2MzViM2MyMjg4OTUwODU0NGYxZjZjNSJ9"
         }
       ]
     },
     {
       "id": "claim_2d10aedcea1c4115b7fe9777c0cdd3b2",
-      "statement": "Pairs register on import without wrapping callables, reject duplicate sides and invalid sides, and currently declare EXPECTED_PAIR_COUNT zero.",
+      "statement": "Pairs register on import without wrapping callables, reject duplicate sides and invalid sides, and declare EXPECTED_PAIR_COUNT nine: six observed-record pairs and three event-selection pairs.",
       "evidence": [
         {
+          "resource": "repo://src/multidriver_swg/divergence_ledger.toml#L20-L96",
+          "version": "repo-lines-v1:sha256:b822ad3c7a0211927a8c51991a0b82d1ee671e9af6c5fe2e7784f17f3829da75:eyJzZWxlY3RlZExpbmVDb3VudCI6NzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFiMThjNTFlYzczMjg2OTcyZTlmN2ZlNmFiYTRjZWFkMDkyN2VmM2U1ZTY4YTVkOTk3MDQ3ZjIzZDhmM2U3MjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ0YmY2OWY1NjEyNmU5YWNhNGI3Y2Q4Y2IxNzE0NjE5ODg1OWU3N2RlNzMzMTgyNmUzN2IxOTI2MzdlNWE1NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQxOGQ4NTA1NzZiMzY3NTk4NzUxOTllNzlkYTUwNDMxZmVhYjE2NTVhMDE0MzlhMjQ1OTMzYzZjMTBmZmJkNzciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjIxYzFiNzdiYTNjY2RlNGU0ZDVlMTYzOTE4MWNjN2Y4MjgxNTI4MmQyMzM5MDhkNTBiMmQ5ZDRlN2EyYmRhNDIifQ"
+        },
+        {
           "resource": "repo://src/multidriver_swg/pairs.py#L27-L72",
-          "version": "repo-lines-v1:sha256:c7505b6ee376bddbf5b4b699de4926a67407e66e48a55386708fdf317a30d254:eyJzZWxlY3RlZExpbmVDb3VudCI6NDYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVlNzg2NmM2MTE2NDQzNDc1ODM0MTBlN2MzM2E3M2M5MGRjNzdjNGJkN2MxYjM3NjZmZGI4ZGIxNmYyNDBmYzEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUxNGRlZGNkMGQxMzRmMzM5OGE4YzJlZDAxZTk5OGE0ODk5ZjM0ODBiNzA3YjdkYzMzYmRkOTI5ZjZhMzViNzEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE2NmJjZGQ4Y2NhZGQ2NWI0NDM1MWJmYWNkZTZjZTY1ZjU4M2NhM2NjNTM3ZjBmY2Y1MDYxZWVlNjhkNzYzOTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMwMzA4Y2VhMzMyY2EyMmJkMzZkZThkMjkyMTI1MjY2YTJhZDJkMDAyMzhkZGY4MTZmZDkxZTI5MjAwNjA1N2EifQ"
+          "version": "repo-lines-v1:sha256:10dbf55b05ef7bbf96d9a144af0b15bf641eb35c61c00dd0c19d08453a9299e0:eyJzZWxlY3RlZExpbmVDb3VudCI6NDYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVlNzg2NmM2MTE2NDQzNDc1ODM0MTBlN2MzM2E3M2M5MGRjNzdjNGJkN2MxYjM3NjZmZGI4ZGIxNmYyNDBmYzEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUxNGRlZGNkMGQxMzRmMzM5OGE4YzJlZDAxZTk5OGE0ODk5ZjM0ODBiNzA3YjdkYzMzYmRkOTI5ZjZhMzViNzEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE2NmJjZGQ4Y2NhZGQ2NWI0NDM1MWJmYWNkZTZjZTY1ZjU4M2NhM2NjNTM3ZjBmY2Y1MDYxZWVlNjhkNzYzOTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMwMzA4Y2VhMzMyY2EyMmJkMzZkZThkMjkyMTI1MjY2YTJhZDJkMDAyMzhkZGY4MTZmZDkxZTI5MjAwNjA1N2EifQ"
         },
         {
           "resource": "repo://src/multidriver_swg/pairs.py#L8-L19",
@@ -111,7 +115,7 @@
       "statement": "Current departure records describe planned rather than implemented corrections for numerical underflow, statistical tests, unseeded randomness, classification and overlap handling.",
       "evidence": [
         {
-          "resource": "repo://src/multidriver_swg/divergence_ledger.toml#L20-L198",
+          "resource": "repo://src/multidriver_swg/divergence_ledger.toml#L98-L276",
           "version": "repo-lines-v1:sha256:dcfbbe27235251049cc72b4cc4ab41fc48b87d431e113dc406e71bb52f52ad17:eyJzZWxlY3RlZExpbmVDb3VudCI6MTc5LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIzYWM5YjRiYTJiYzM3Mzc4NGY0Nzg3NTZiMjllMzMyYmFhYmVkYjI1MmYzNjhiODY5N2MzNTZiZjMzZTVkNGE1IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0NmE3Mjc3MWY2ZTRiYmJlNzVjYjUyYzJmZGQ2ZWYwNTQyY2ZkMzczNThkZWQ5MTFkMjFjMjUwMzg4Y2UzMjZhIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI0MThkODUwNTc2YjM2NzU5ODc1MTk5ZTc5ZGE1MDQzMWZlYWIxNjU1YTAxNDM5YTI0NTkzM2M2YzEwZmZiZDc3IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
         }
       ]
@@ -133,10 +137,38 @@
           "version": "repo-lines-v1:sha256:057200c192291e589289bdf2df2261786bc582b21773e10447f56e0b1b9cf0ec:eyJzZWxlY3RlZExpbmVDb3VudCI6NDIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNlMWZiYzU5NjNiYmE0ZjZkNjc1NjAxOGE1YTQ5YWMxMGU5ZTY1NmM0NDk1NDkyNTU4NDAxNTEwOGFhYzYxMTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFkNzBiYjg4NWNiOTJiMWQxMGJlYTVmYTExNWU1ZWYxNzgxZmQ5Y2ZjOWY3NjE4M2ZlM2FhMTg0ZTllMmIxMmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVlYjFlOTRkN2MzODAzNzRjYWI3MGU0MDQ1ZTZhZGZlOTJiMGEyOGQwMzM0ZGY4MmVlMWE3YjQ3ZDgyMjRhZTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUxMDdjYmI2MGY3YzkyMzFhM2QxZDNiNDhmZGM5Mzk4NmFkNzFhN2ZiMTRkMjc3NTBlNmFmNWRmMWZhZmY3MGIifQ"
         }
       ]
+    },
+    {
+      "id": "claim_46e069e1573741ab804f9a2376dc3087",
+      "statement": "The ledger marks joint-calendar agreement and eight deliberate divergences, including preservation of a marked missing gauge hour and a distance limit on nearest-surge alignment.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/divergence_ledger.toml#L20-L96",
+          "version": "repo-lines-v1:sha256:b822ad3c7a0211927a8c51991a0b82d1ee671e9af6c5fe2e7784f17f3829da75:eyJzZWxlY3RlZExpbmVDb3VudCI6NzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFiMThjNTFlYzczMjg2OTcyZTlmN2ZlNmFiYTRjZWFkMDkyN2VmM2U1ZTY4YTVkOTk3MDQ3ZjIzZDhmM2U3MjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ0YmY2OWY1NjEyNmU5YWNhNGI3Y2Q4Y2IxNzE0NjE5ODg1OWU3N2RlNzMzMTgyNmUzN2IxOTI2MzdlNWE1NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQxOGQ4NTA1NzZiMzY3NTk4NzUxOTllNzlkYTUwNDMxZmVhYjE2NTVhMDE0MzlhMjQ1OTMzYzZjMTBmZmJkNzciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjIxYzFiNzdiYTNjY2RlNGU0ZDVlMTYzOTE4MWNjN2Y4MjgxNTI4MmQyMzM5MDhkNTBiMmQ5ZDRlN2EyYmRhNDIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_51fd0827a963457dacfefd9515a2c39e",
+      "statement": "Run closing populates the pair registry and records the run-start selector; it writes provenance before optional divergence reports, which are triggered by a pre-refactor selection, not execution. Publication attribution instead resolves method entries from reached producers under citation policy.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/method_attribution/resolution.py#L9-L24",
+          "version": "repo-lines-v1:sha256:791f7638d62c43d272616beaaf35f0a135682a4ec13d8038a47644c439b108d8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVjMmYwZjdhY2EyMjYyNzFmODEwYzY4YWNkN2M1MmE1N2I4YzczMGYyNzI3ZTFhZTE5MmRjNDUyZjcxOTMwMzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjljY2I0MmU3YjVmNzIzNDBhZTJlZWJkNDJkZTIwNWJmOTE2MTQxMzgxNGY5ZTAzNDdmYTc3MGI5NDI4NjVlNTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVlMGNiODljMTJmNThlNjFiNzNiNTAwNThlMTdjMjU5MTc1ZGU5YTY1ODZmYzBmZGZhYjdjOWE5YTU1MTMyZTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQyNjI2MjRiMTVkNTNjOWJhNDkwMDg3ZTExNGE4Nzc5NWE3NTViMjUyZmY1NjhiMjE0Yjc3NDcxM2VlMTVmZWQifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/workflow/end_of_run.py#L145-L175",
+          "version": "repo-lines-v1:sha256:9ae3dcec7fcc492fa58d5140aabb42cc0855d2a81d734c4bc1608b1bdef9be06:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxMDI1ODVkNTQzOTBlYWYxNDlkNWM0ZjhjMGM1MTNmMzFlYmEyOGIyM2ExYWVlMGEyYWMzNDk0MWU2Y2RhZTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNhYTA5ZTlhOTc0MDVkMGRlMDRhZGE1N2Q2NThiMjYyZGRlM2Q2YzExOWYyZTNjNzQ0YzRjN2U1NzIwMTQ5NDMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/workflow/end_of_run.py#L93-L109",
+          "version": "repo-lines-v1:sha256:8f8c64a7b40c699a5a0e397ac0e30158e88c840c805f85f7f4a84c5e159f1b37:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM5ZmRlYTc3OGU1ODBmZjBhZDkyZTdhMWIyOGE5YjhlMjA2OTk5ZThlNWU2NTE0ODI0NmRjM2M1OTVjNzkyNDMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhjYzRhN2QxY2M3OTZhYmEzZTQ2NzIzMzI3ZjUxN2U5ZjgxMTk4MmQyNTBmMDcwMjk4NmU0YjU3NjRhZDk1ODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI3MzRiNGIxNzU0M2YxNDE5OTYzNGEwNDBhOWNlNDRlNzlkYjM0OGI4ZGM0MWUwMmFmNTYxYTY1YzJjMzYzZjgifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-20T07:54:33.693Z"
+    "at": "2026-12-02T17:03:26.765Z"
   }
 }

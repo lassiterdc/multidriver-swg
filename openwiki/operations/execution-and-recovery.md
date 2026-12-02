@@ -1,17 +1,25 @@
 ---
 type: operations
 title: Local and SLURM execution, exits, and recovery
-description: How launch modes bind resources, classify completion, isolate Snakemake settings, and recover interrupted or locked runs.
+description: How local and SLURM launches bind resources, classify completion, recover interrupted or locked runs, and selectively rebuild across checkpoints.
 tags: [execution, slurm, recovery]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-20T07:54:33.693Z
+    at: 2026-12-02T17:03:26.765Z
 sources:
+  - id: openwiki-source-642add6b4a8bd8436dd0bc71
+    resource: repo://docs/usage.md
   - id: openwiki-source-4848d71ba0714fc9991173c8
     resource: repo://src/multidriver_swg/workflow/cli.py
+  - id: openwiki-source-0a1a55ae1a1203be303d69b5
+    resource: repo://src/multidriver_swg/workflow/end_of_run.py
+  - id: openwiki-source-9239874f5ebb25aa0025708c
+    resource: repo://src/multidriver_swg/workflow/exercised_set.py
   - id: openwiki-source-dddaeeacffc9b17104ad6989
     resource: repo://src/multidriver_swg/workflow/modes.py
-generated: { by: "omp", at: "2026-11-20T07:54:33.693Z" }
+  - id: openwiki-source-f0ef694cda92c207cdb31d2a
+    resource: repo://src/multidriver_swg/workflow/pre_run.py
+generated: { by: "omp", at: "2026-12-02T17:03:26.765Z" }
 ---
 
 # Local and SLURM execution, exits, and recovery
@@ -26,7 +34,7 @@ Run `multidriver-swg CONFIG` (or `python -m multidriver_swg.workflow CONFIG`). T
 | `batch_job` | Snakemake on this host using the SLURM executor, configured job limit, partition, account, runtime, and 60-second latency wait. |
 | `1_job_many_srun_tasks` | One `sbatch --wait --parsable` submission; the generated script uses one node, one task, configured CPUs and a local Snakemake executor within the allocation. The mode name does not mean this launcher emits an `srun` per rule. |
 
-The executable `launch_plan` branch supports allocation submission even though older `engine_arguments` commentary says the command does not yet call it. The latter intentionally cannot represent a submission as engine arguments.
+`engine_arguments()` covers the direct modes only. `launch_plan()` takes a separate submission branch for the allocation mode, and the CLI executes that plan.
 
 ## Environment and artifacts
 
@@ -58,6 +66,14 @@ python -m snakemake --snakefile <installed-Snakefile> --directory <run-output> \
 ```
 
 Unlock is an explicit operator action; it is not cancellation or evidence that a writer has stopped.
+
+## Selective rebuilds and mixed versions
+
+A newly declared checkout revision does not itself invalidate existing rule outputs; a change only to Python called by a rule may leave the outputs untouched. Set `[version_stacking].rerun_rules` to the graph names to rebuild. Direct launches and the allocation script both pass these names as `--forcerun`; an empty list adds no option.
+
+Preparation refuses unknown names and checks rebuild reach over the **initial target set**. Snakemake replans after rebuilt checkpoints, so a producer rebuilt above a checkpoint may not trigger a targeted consumer below it. Preparation computes the stranded rows, including attribution when affected, and reports the exact additions in graph order. Add those names and reissue the command; the preflight does not add them silently or require rebuilding rows outside the target set.
+
+Reused outputs keep their producer identities. If producers of one system disagree on implementation, code version, or package versions, completion refuses by default. Rebuild the affected rules at one version, or explicitly set `allow_mixed_versions = true` to retain per-rule evidence and name the mixed systems. This switch does not expand the rebuild or waive checkpoint preflight.
 
 ## Related pages
 

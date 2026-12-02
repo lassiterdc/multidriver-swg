@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:a362fca01cac965158d814af607dbfa0befc0dbd743b418636010dcef9e1b554",
+  "claims": [
+    {
+      "id": "claim_5db40ea2c5ac4ea5b454069a51692aed",
+      "statement": "Worked-example setup rejects placeholder characters and destinations inside the running checkout, then verifies the five bundled synthetic fixture tables against SHA256SUMS before preparing the destination.",
+      "evidence": [
+        {
+          "resource": "repo://examples/worked_example/deposit.toml#L1-L6",
+          "version": "repo-lines-v1:sha256:bfffb0fcf845d0ceba539d2b160382f997e57d60830862373a57a8af7558372c:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGM0Mzk3NzQ2YmY5MGNkNmJjMDYxNmIwNmQwODFmNGU5N2EyMGJhZmY5MGE5YmQzMTQ4NmIyMGUyYmVhOWYzNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOWFhMmVmYTkyMWMzYmI3YWMzMjM3NTdhZTc0Y2ZiZTU0NmVhOTVhYTU4OWE3ZTQwYjM4MmQ0MWUyZDM3ZjZkOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWEwYmYyOWI4MDQ4YTE3ZDQ4ZmE4Njg3ODkxMTE5ZWVlNjdjYzM2MWYyMDFhNWEzMmJjNjk4MjhmOTI0M2QwNyJ9"
+        },
+        {
+          "resource": "repo://examples/worked_example/fixture/SHA256SUMS#L1-L5",
+          "version": "repo-lines-v1:sha256:b07c69a922b4ade043e921c33cf3525ffae4680e27934c8d03b12de637985071:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODY0ZWZhZDY5MWM2ODFkNGUzNmM2NWViN2NlY2UxNDlkMDcwMzk4OThiYmI5OTM1NWU4NThiOGRiOWJhYzM3ZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDkyMTkyMTE0ZDJhZDc1ZWMzYjdiMGNjZDVlYWQyNmM4YjQxYTc2M2ZiYTNlYTk4Y2RhZjllNmZlMmI1OWI0YyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        },
+        {
+          "resource": "repo://examples/worked_example/setup.py#L175-L188",
+          "version": "repo-lines-v1:sha256:953d10505ae72f404533ceac46b01b6f50ced78b26069ecbf1a6c2a9df284b81:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU0NDBhYmY0ZDM3NmViNGUzYWUxZjNiZDU3Y2FhYjlhMTg1OGJlMjBjNTdlNzRmN2YwNGExOGQ1NTI4ZGZmMWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE2MjMzYjNmZmVhMzJhMjNkZjUzMDY1MzQzNDhmMmRlZTc3NmE1YTZmNzRmYjUzMzE3NWRkYzUzOWE4ZmU0NjQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY2NTRlNWVkOWE0YTAxYWViNDgyYWNlYzJlOWY3NjZlYjIxZjg2MzRlODU2NTRhZjg2MGM5ZmQ0ZjFhZjM3MTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNkNDEzNDBjYzIzOWExNTljZTliNjAyMmU5ZjYzMjI4MzJlMmVhZDc2Y2FlOWU0NzU0ZDIxMGViOGZiNmQ1ZTgifQ"
+        },
+        {
+          "resource": "repo://examples/worked_example/setup.py#L43-L53",
+          "version": "repo-lines-v1:sha256:09ac0c3e5143a93ee68c5df9669ac3ed40e3e4cba02c06f4fb679d57aeafd7e5:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc0YTRmZTdlNGU4ODFkZTE2NTdjZmVlMTJlZjBlMzAxNDdhZjJjZGUwZTNlMDkyNzNkOGQ1NDczZjIxM2MxZjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE2ODcxOWFkN2YxZDUwMWE3YjU2ZGUwNGQyNTBlYTAxNGMxNGY5OGRkM2NjYzA0OTE1OGE1MjgyMDNjMjk1ODgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQwZjI1MmRiZTA5ZTM1YWZmODYzMWNiNmYxMjY0YzY0YjU0Mjk1M2QwOTBiMTc2NDk4YjlkOWIyNjI0MGYxNDYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM1ZmRjODMwZmZmYjczYjUzMDM0ZjViZGQxYTdjNGNmODE4YzQ1NjA1MzYwNzhlYzIxMThkN2ZiY2FkODRkNjYifQ"
+        },
+        {
+          "resource": "repo://examples/worked_example/setup.py#L76-L109",
+          "version": "repo-lines-v1:sha256:293a446c7bc2802f09fcec9bf681f6d3b49c4b05842bc608aa177c3d47f06f40:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxMGQ5ODJiZGRkM2QwODFiY2ZjNmE1YTE3ZTYyZjUwYWM4ZDQzZjNiODNiNDgzZGEyYjEyY2ViZTgyZjNlODUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MDlhNTNhNjE4ZDAyOGUxZDMwMDBjMGE3YWJjZWVjYmU1ZmIzN2Y0ZTUxMWVmZTQ2NjQzZmFkNmU2Njg3MmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg2OGE5MjZkMTViYTY4NDVlYjliZWE2ZDYyNTM2YmZkMzg0NGMwNTcxYTI4OTFhYzRlNmM1OTU4Y2IzN2FkYTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhiZmZiMmI0Zjc1NzdjZDgzM2EzZDZmODBjNjNmMzM4OGEyMjJkYWFkYzBmYzg2MDQ2ZTI4NjgzYWMxY2QzMWMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_4083cbc760c14cecaa584c9cdbe8e809",
+      "statement": "Setup writes local one-core configuration with seed 1, bindings for the project, output and selection, a declaration of the running revision, and a copy of the fixture. It does not create a selection document, so a fresh destination takes the shortened preparation path.",
+      "evidence": [
+        {
+          "resource": "repo://examples/worked_example/setup.py#L119-L165",
+          "version": "repo-lines-v1:sha256:c109739dad1634170fc82067130d0980964b18ce4195126cc487f5b70e52bf33:eyJzZWxlY3RlZExpbmVDb3VudCI6NDcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYwMzc2ZTE1NDgxN2E4YWRjZTc3YmZiYjgzYmI2ZDAzMjFkZDUwMjJmYWFmY2MyMTY5ZmRiNTQ2MzM4YTIxYmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjljZGM3ODI2MmNjMTE3OWMzYWRlZDlkN2VmZThlNTgwMzllZjBhNmI3MTliNGE1NGI2N2E4YjU0ZDFkNmNiNmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc5MjNmYTY5MmJjYmNhY2ZjMGVkOTIyYWU4OTQ5ZGI1ZmFiYjkwZGZlNzdhMjJkYzI0YTkzZjBmYTM0MDllYTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImIzMTgyZjc2NDZkMTUxMDVkZGRlNDA5ZDM2ZmRhZDMwYWEwZDcyN2I0YzA5NDkyMDliNWU0MjE5NzFjOTQ1N2IifQ"
+        },
+        {
+          "resource": "repo://examples/worked_example/setup.py#L30-L45",
+          "version": "repo-lines-v1:sha256:581f38b9e2bd36d15adc43d70fad47b9c3deff0c16cb74051def2355e19adeec:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg5NGJhM2UxYmI1Y2UyYWIzYzZlMmRjOTQyYjI2NWVmMDhhM2RlOWM0YmQzODgxNmI0MGIwZTJhZTcyMDFlZjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUxYzc1N2Q0ODEyMmI4NDI2MTI3NjNjOTlmMmY1ZjljZjkzOTUwZDVmY2IyM2U3YzEyZGE1MTQxMGM0MTVlYzIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU1ZmJkYjZlNjg2NDEwMjFmZGQ5NGI4ZWFmZGU5NWE3ODhmODc2ODk3MDg4NTA1OWRjZWMxYTUyMTE0OTE3OGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM3ZDMwYTgwMDYxYTIxMjQ2YzM0NjA5N2E4YWQ1OTQzZjMxNzJiNTI3MTdjOTE2YzNhMDk5YjBhYjg0ODU4MWEifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/workflow/pre_run.py#L312-L337",
+          "version": "repo-lines-v1:sha256:ed459f914ead3d7fc2905c8f5e256b35a437f5ef7b9faef4b798cea3b3843dd3:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEwMThmMzQ3ZTYxNWZhZjdiYzUzODJhNjhiZjQ2ZWUzOGQ5ZDZmYTE5YjVmMTdkOGNlZjA2ZGU3YzM0NjFmOGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNjNTBhNjQ1ZDFkZTlhYjE3YmFjYTcwYzE0ZWY1NzVhNzI4N2QwMTU1ZDE0NTZjOTM0MWQyNDc5MTBkZWI4ZWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjYyNmJjYTg2ZmUzMDIwZGIxZWEwYTFmNDM2ZjZiNTE0NDUyYzk2ZjMwMGI4ZTQ3NWUxZjI2OTk4ZTU0OThjOTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAzY2JiZjFkMjJkNDJiNjcxZWQxYWI0YTZhOWRhNTZmM2RiYTE2MWIwZWFjNWU3ZGY5MDE3ZGEwZDc2YjAyZTEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_6c79af7e14224e0a877b8db462590ed9",
+      "statement": "The example demonstrates run-start, closing provenance and the Snakemake report, not a numerical simulation; the shipped compute rows are stubs.",
+      "evidence": [
+        {
+          "resource": "repo://docs/tutorial.md#L49-L60",
+          "version": "repo-lines-v1:sha256:69360ae94ffbf2c79b891a0d12ed6fc4212e90f78ffbd0b4975c00e33c7ebb5f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYyYjFjNDBjNzIyMzYzMGU0MDgyNjUxMDczNzY3OTE5YWE3MDNkMWRjYWU4MzRkMTAyNzNhNTBlYjAwY2EyNzgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgyZDBhZGNiNDlkNmVjYTRkM2YwYzc4OGM2MTgxNDhiZmFlNmI2MzQ4YjJiMDJmZmI0NTk0ZTg4ZmQxNjgxNmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgzYjUxMDA3YzY2NGFlOWNjYjQxODA0NmUwZTVmZWE1NjUzMzJkY2NiMGEyNWE2YTAyMjBmOWMxYzYyZjRlZjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY5NTIxNzY2MjQxMTIwMmE4ODdjMWZjZTQ3OGU2OWViNzBlNjQyOGRkMmU4NGVhYzU5ZWJjZjBiZjVhNTE5ZWQifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L80-L128",
+          "version": "repo-lines-v1:sha256:b402d4e7d2c38c2c67465b861cbce56a9d15675d8bb4a48a496b6f41b0607b8c:eyJzZWxlY3RlZExpbmVDb3VudCI6NDksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQxYzAwMjZjM2I2MjM0ZTBlOWUxZjEzZTZkMjg1YzhjZGZkZWJkYmJhN2E1Mjc2N2NhZTgzN2U3MGQwYjBkNTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZiMGI0NTM5MzNhNmNlM2NkZDEwODAxMDlmODczMThjZWU2YjYwMTM4MWQ0Zjg5MzAyNGJhNmEzMWY5NjYzZGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBkODlhNDRjZjQ4Y2EyOGQxYTNmMTQ5ZDQwYzhmNTI5MzRjZjUxMjgzNzU1MDZjNGIxMjcxMzJjMWRmMzAzNjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/workflow/stubs.py#L43-L79",
+          "version": "repo-lines-v1:sha256:d00748897af974ddf7063e67cdf48f3e6e0b1a7e023a03255a2c299846c6780a:eyJzZWxlY3RlZExpbmVDb3VudCI6MzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc5NzU0YzY5OTBlN2E3NDlkOTEzN2ZjNDJhYWIyM2U1NTkzOTJlMWQxNWRkYmIyMzdhN2IzMjk0MmUzMWIxNjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFiNzQ5OTI2MTkzYzVkMTQyZGRiOWUwMWI0YTc5NmJlNzI2MDRjMmNkZDQ0OGZlNzA5YmUxOGI5NTMwOTAxNTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIxZjY2OTNmZmMwYzU0YzVhMmVlZDFmZmEyMGQwM2RkZmY2YjA4M2NjYzg5ZGU0NzExOTQyOTA2ZGMyOTg3ZDMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d38c7677fd64403d94e5f637dce4ebfb",
+      "statement": "The shipped manifest has no deposit; the fetch command used by the main-branch/manual CI job exits successfully before downloading or running setup in this state.",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/worked-example-deposit.yml#L9-L31",
+          "version": "repo-lines-v1:sha256:3cd282aefbd4a23a8e9ccb1c6e5e852063cbb57c0f357e28194cd42e26085a3f:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY2MDdkNWRhZDZjMTAxZDZlYzljMDg1MDY0ZjA1YTgzNTAyNGY0NmVkNzdiNDZlM2I0YmM5NWYyZjIzMjhkZjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIxMThiMmNkZjMwZWU2YWVlYTdjNmRhZmU4ZTY1NTQzZTgwZjRiMTMxMzNhNjk2ZTNjM2FlZmY4MWY3ZmRkNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJmNjU1ZjZmOTYwY2EwMTZkYzg0MTUyZTczNWI3YmM0ZGRkMzlkNGZlMWZmNjEyZTU3MGE4OWQ0Y2ZhMjQ0ZmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://examples/worked_example/deposit.toml#L8-L23",
+          "version": "repo-lines-v1:sha256:c08d8484bf27bd04274504123455235f59f1f83b0d2bd63c59f9b5f1fd7e3623:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA3NjE1NDllNDhiOTQyYzA4NjMwMWI4MjgzYTIwZjg2MmM5MzM3ZGFjMzgzM2NjMWEzMDkwOTg2YWM3MTk0MDEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcxNDM5ZDlhYTA2Nzk5MmQwZTRiOTE4MDAwMGJhYzBhNjEyMTgxMjM5NTM2ZDdiZTZiMDlmNzFkOWI4NjEwM2MiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRmNjA4ZWMyNGY2NWZjMzRjMWRiOWRjNTM4YTM2MTQ4ZmE5YmE5NDQ1ZTA2OTBiODBhOTYxYjdhNThkOWUzODIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://examples/worked_example/fetch_deposit.py#L215-L233",
+          "version": "repo-lines-v1:sha256:0aa1526b82967d64a078bfb3f967744abaa66b95d8a2b3f4e4be70f11afb580f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU0NDBhYmY0ZDM3NmViNGUzYWUxZjNiZDU3Y2FhYjlhMTg1OGJlMjBjNTdlNzRmN2YwNGExOGQ1NTI4ZGZmMWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE2MjMzYjNmZmVhMzJhMjNkZjUzMDY1MzQzNDhmMmRlZTc3NmE1YTZmNzRmYjUzMzE3NWRkYzUzOWE4ZmU0NjQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY2NTRlNWVkOWE0YTAxYWViNDgyYWNlYzJlOWY3NjZlYjIxZjg2MzRlODU2NTRhZjg2MGM5ZmQ0ZjFhZjM3MTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNkNDEzNDBjYzIzOWExNTljZTliNjAyMmU5ZjYzMjI4MzJlMmVhZDc2Y2FlOWU0NzU0ZDIxMGViOGZiNmQ1ZTgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_0100251826ae41beaebdfc49ecac7ec0",
+      "statement": "With a populated manifest, the fetcher requires a DOI and named URL/digest entries, verifies cached or fetched bytes, and stages them in the project deposit directory before invoking the unmodified example configuration.",
+      "evidence": [
+        {
+          "resource": "repo://examples/worked_example/fetch_deposit.py#L100-L145",
+          "version": "repo-lines-v1:sha256:6309d932c54506996a5e0b9c611cad7da396f87911ef414c469df5f986a14ec5:eyJzZWxlY3RlZExpbmVDb3VudCI6NDYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk0MzhlZjk4NTQxZTJiMDUzYjlhZGYwYzg2MzM2Y2QyMTc2MjFiMzhiZjlmMDM5YTQ2ZjlmZmEwOWViMmUyYzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI5ZWUxOTMyODRlODJmYjc2YWY0ZjRmNTgzZTQzZjA1MDdiNWYxMzJiMTY0ZTZkMzUyM2JhZmI5NGMwYzdiMWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ5NWM1NTc2MmZhYzRjNWU3OTgwOGU1MjVmODc1ODhkMTQ1NjM0Y2E5Y2JkODA5YjdiYjNjZmZmMTM4M2E4YzgifQ"
+        },
+        {
+          "resource": "repo://examples/worked_example/fetch_deposit.py#L156-L182",
+          "version": "repo-lines-v1:sha256:43b46226975b649a46e260681605c72110a959750f49a8142e05c143566f8899:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk3MWYwMTljNDkzMmUzYmFkY2Y0OThkYTE3YjcxNzlhZGM2ODQ5ZjhiZWRjZmQwMDc1YjIzZWE5MjlmYTUwMWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBjNGZmMGMxMTYwYzUxZDU2ZTFiZjA1NGI3M2E3YWE0MzMwMDg1MmE1Zjc5ZjE4MDQ2OWE4YzA0NDg1OGVlYmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVlNzgzN2FiZjJmMTI3NjIwOWVlM2FjODEzN2E0Yjk5NzQ0ZTYzOTExNGViMWRhMDdlYWE4YjAyMTM3Y2NmMTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI5ZjBlMGUxMzI3ZWZhMGEzMmVhZjUzZjI1NmNiNzZiMDQ1OTMxNDE2Mzk3MmY1NDIyMDgwODlkZjFmNTAxMmMifQ"
+        },
+        {
+          "resource": "repo://examples/worked_example/fetch_deposit.py#L196-L233",
+          "version": "repo-lines-v1:sha256:ff63dfe97932c895e6e13252a9bf8298b9c2cc03412d616eaf5d7eb13972c0bc:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwZDZlZDhmMmZiNTI5YzVmYmVhZTk2Mzc1ZmZhYWU4ZWYyMjM4OGNkYjQwZDI1NWEzNzU3YTRmOTk5ZjdmMGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE2MjMzYjNmZmVhMzJhMjNkZjUzMDY1MzQzNDhmMmRlZTc3NmE1YTZmNzRmYjUzMzE3NWRkYzUzOWE4ZmU0NjQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjcwMzBjZjIxZTVkNDg0Y2Q1M2ZmOGIyMTcwODdhNDY0YjFmZGU0YWMwNmExY2IzNTg5MDcyYzM2MmE3N2ExMjEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNkNDEzNDBjYzIzOWExNTljZTliNjAyMmU5ZjYzMjI4MzJlMmVhZDc2Y2FlOWU0NzU0ZDIxMGViOGZiNmQ1ZTgifQ"
+        },
+        {
+          "resource": "repo://examples/worked_example/fetch_deposit.py#L47-L55",
+          "version": "repo-lines-v1:sha256:a67b90bbc09b68ec871e47f79cc891d170243cf3610edb5db4396eab69a7f33c:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTU0MGU1ZjJlZGEyZDUxOWYyZDM1Y2M0YjAyODYwZGE4NmU4YTE2MDkyMzczMmUyN2E3MGFlMDQ1N2QwOTgyMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTkwOGZiN2ZhNGMwODlhMTRjMWFiNjE5Njk3YzM3YTA0NTk0ZmVmY2JhODQ2OGYyMDk4ZmJjYmMzYzNjYmJhYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjViZGI2ZThmY2VmMWY4Y2NjYzFjZTQ1ZmE2ODIwMmZkZGJmOGVmNWI5ZmQwZjJhNjJhOWUxODM2ZTkxYjgzNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWNjZGU0NTBlZDRkZmQ2ZDFhMWIxZDA3YzdkN2ZkNTIwNTViYzc4Njk2NDk0NzY2YWVkZGU0YmFiZDhlZmVmMyJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-02T17:03:26.765Z"
+  }
+}

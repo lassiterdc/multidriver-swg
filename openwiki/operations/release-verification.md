@@ -5,16 +5,28 @@ description: Ordered tag and artifact gates, reproducible lock checks, release-s
 tags: [release, packaging, licensing, provenance]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-20T07:54:33.693Z
+    at: 2026-12-02T17:03:26.765Z
 sources:
   - id: openwiki-source-3c099d9af7cba6b30d6eaf07
     resource: repo://.gitattributes
+  - id: openwiki-source-7b2091a91c9038dd8c234fcc
+    resource: repo://.github/workflows/docs-corpus.yml
   - id: openwiki-source-f2608d0d515da097485b6ec5
     resource: repo://.github/workflows/publish.yml
   - id: openwiki-source-dea36368944d31a97e0bd9c9
     resource: repo://.github/workflows/record-identifiers.yml
+  - id: openwiki-source-41eef8d630cb1b1e04ca943a
+    resource: repo://.github/workflows/worked-example-deposit.yml
   - id: openwiki-source-d6a9eb56960e984a3cd0cce3
     resource: repo://CITATION.cff
+  - id: openwiki-source-f317ee207e1653d2033c81a4
+    resource: repo://CONTRIBUTING.md
+  - id: openwiki-source-14586213345f63fc2ffbcb43
+    resource: repo://docs/installation.md
+  - id: openwiki-source-b4c7d61b6f51857cafec6c56
+    resource: repo://examples/worked_example/deposit.toml
+  - id: openwiki-source-c3ce713cfe96ca8849b49b7f
+    resource: repo://examples/worked_example/fetch_deposit.py
   - id: openwiki-source-140abf15242885583cc66fba
     resource: repo://MANIFEST.in
   - id: openwiki-source-05ccef8d4cf1698187f20464
@@ -25,11 +37,13 @@ sources:
     resource: repo://release_state.toml
   - id: openwiki-source-7e5fb20040f8993f9cc07e0c
     resource: repo://scripts/check_release_tag.py
+  - id: openwiki-source-97fe59b532a6e13e48839292
+    resource: repo://scripts/compare_release_state.py
   - id: openwiki-source-40ce2dc233ee4f0625f46ba4
     resource: repo://scripts/record_identifiers.py
   - id: openwiki-source-d52826cef5388d209134146c
     resource: repo://scripts/render_lock.py
-generated: { by: "omp", at: "2026-11-20T07:54:33.693Z" }
+generated: { by: "omp", at: "2026-12-02T17:03:26.765Z" }
 ---
 
 # Release gates, distribution bytes, licensing, and identifiers
@@ -64,9 +78,21 @@ Each ordinary failed step stops later steps. Only then does TestPyPI upload run,
 
 ## Byte ownership and differing distributions
 
-`release_state.toml` declares classes owned by a named system, path patterns, and one of `released`, `excluded`, or `estate-resident`. Released rows carry a licence; overlapping classes and shipped excluded/estate-resident entries are refusal conditions. Unclassified entries are reported but pass: recall of the classification is explicitly unmeasured. The currently visible table contains packaging metadata and release-script classes; do not infer full ownership coverage from its presence.
+`release_state.toml` declares classes owned by a named system, with path patterns and one of `released`, `excluded`, or `estate-resident`. Released rows carry a licence; overlaps and shipped excluded or estate-resident entries are refusal conditions. Unclassified entries are reported but do not fail the release; class coverage is not established by a pass.
 
-Source archives follow committed `.gitattributes` export exclusions, including tests, CI, legacy sources, corpus records, and refactor tools. These rules do not govern an sdist built from a checkout. `MANIFEST.in` separately prunes tests and includes both lock forms. Wheel runtime package data explicitly includes the divergence ledger and Snakefile. The three byte sets therefore cannot be treated as interchangeable copies of the tree.
+The `documentation-and-examples` system declares `examples/**` released under `AGPL-3.0-or-later` and `openwiki/**` excluded. The release class is a policy for classifying enumerated bytes, not an instruction to put every matched file in every artifact.
+
+| Distribution | Inclusion boundary |
+| --- | --- |
+| Git source archive | Committed `.gitattributes` controls `git archive`. It keeps the worked example and excludes `openwiki/`, tests, CI, legacy sources, corpus records, and refactor tools. |
+| sdist | Built from a checkout; `.gitattributes` does not govern it. `MANIFEST.in` includes `pylock.toml` and `requirements.txt` and prunes `tests/`. Check enumeration for actual contents, rather than assuming every source-archive exclusion applies. |
+| Wheel | The explicit runtime data list is the divergence ledger, method register and Snakefile. The worked-example installation instructions use a checkout, not the installed wheel. |
+
+## Documentation and worked-example checks
+
+The rendered documentation and worked example have checks separate from the generated OpenWiki. Contributors build the site with `python -m mkdocs build --strict`; the checked-in `Documentation corpus` workflow runs `pytest -m docs_corpus` on branch and tag pushes. Neither describes the byte contents of a built wheel.
+
+The `Worked example deposit` workflow runs on pushes to `main` and manual dispatch. The checked-in manifest has no `[deposit]`, so the fetch command reports `No deposit is recorded` and exits zero without a download or example run. When a deposit is specified, its file digests are checked before the example runs on the fetched inputs; the shipped synthetic fixture does not stand in for a verified deposit.
 
 ## Resolution and licensing
 
@@ -85,3 +111,4 @@ The resulting citation identifiers and `releases/<tag>/release-enumeration.json`
 - [Legacy correspondence](../concepts/legacy-correspondence.md)
 - [Verification map](../testing/verification-map.md)
 - [Quickstart](../quickstart.md)
+- [Worked example](../workflows/worked-example.md)

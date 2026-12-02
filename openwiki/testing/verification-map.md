@@ -1,14 +1,16 @@
 ---
 type: testing
 title: Verification environments and available evidence
-description: Declared CI responsibilities, pinned environments, source-import bootstrap, and the missing test implementation boundary in this checkout.
+description: Configured CI checks, pinned test environments, generated documentation, and the missing test implementation boundary in this checkout.
 tags: [testing, ci, environments, evidence]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-20T07:54:33.693Z
+    at: 2026-12-02T17:03:26.765Z
 sources:
   - id: openwiki-source-4cd1f7cdaad0608a7dcfb6b8
     resource: repo://.github/workflows/anonymization-guard.yml
+  - id: openwiki-source-7b2091a91c9038dd8c234fcc
+    resource: repo://.github/workflows/docs-corpus.yml
   - id: openwiki-source-4b463a05e77f74e7ad649366
     resource: repo://.github/workflows/install-check.yml
   - id: openwiki-source-191a678c740b0d4e6eb5b163
@@ -19,11 +21,19 @@ sources:
     resource: repo://.pre-commit-config.yaml
   - id: openwiki-source-5fd879e8b1a9ca380f062f2d
     resource: repo://conftest.py
+  - id: openwiki-source-23cd1cf8023e48f0924158e7
+    resource: repo://docs/generated_surfaces.toml
+  - id: openwiki-source-761a518861295b5cd766aab7
+    resource: repo://docs/tutorial.md
+  - id: openwiki-source-2ad8d46f963d4ae256e63884
+    resource: repo://mkdocs_hooks.py
+  - id: openwiki-source-757f2a5291d89612677f740d
+    resource: repo://mkdocs.yml
   - id: openwiki-source-05ccef8d4cf1698187f20464
     resource: repo://pyproject.toml
   - id: openwiki-source-7e5fb20040f8993f9cc07e0c
     resource: repo://scripts/check_release_tag.py
-generated: { by: "omp", at: "2026-11-20T07:54:33.693Z" }
+generated: { by: "omp", at: "2026-12-02T17:03:26.765Z" }
 ---
 
 # Verification environments and available evidence
@@ -32,11 +42,11 @@ generated: { by: "omp", at: "2026-11-20T07:54:33.693Z" }
 
 This checkout's `tests/` hierarchy contains directories for correspondence, equivalence, reminders, registrations, lifts, conformance, fixtures, and workflow checks, but file discovery found no Python test implementations. Directory names are not coverage. No suite was run for this wiki, and no passing results or live-cluster verification are asserted.
 
-The whole-suite workflow's commentary refers to `tests/correspondence/record.py` and root plugin registration. That recorder is not present here; the actual root `conftest.py` only bootstraps imports and does not register `--result-record`. Therefore the configured whole-suite command is not evidence that a usable recorder or complete suite exists in this tree. The pre-commit divergence hook likewise names `tests.correspondence.divergence`, absent from the discovered files.
+The whole-suite workflow names `tests/correspondence/record.py` as the recorder for `--result-record`. That recorder is absent here; the root `conftest.py` bootstraps imports but does not register the option. The pre-commit divergence hook likewise names a test-tree module (`tests.correspondence.divergence`) absent from this checkout.
 
 ## Environment declaration
 
-Python support starts at 3.11. Runtime dependencies are NumPy `>=2,<3` and Snakemake `==9.15.0`; the optional HPC extra pins the SLURM executor plugin `2.8.0`. The test dependency group pins the scientific stack and tooling, including NumPy, pandas, xarray, SciPy, pytest, plotting and copula libraries, `uv`, build, and setuptools. These pins are a declared reproduction environment, not stored reference results in this checkout.
+Python support starts at 3.11. Runtime dependencies are Matplotlib, NumPy, pandas and Snakemake; the optional HPC extra pins the SLURM executor plugin. The test dependency group pins the scientific stack, runner, build and documentation tools. These pins describe a reproduction environment, not verification results.
 
 The whole-suite job installs hashed `requirements.txt`, installs the project editable without dependency resolution, then installs the test group. State check installs editable source with the test group directly. They share declarations but not identical installation procedures. Lock generation and release-byte checks are described in [release verification](../operations/release-verification.md).
 
@@ -50,20 +60,27 @@ The whole-suite job installs hashed `requirements.txt`, installs the project edi
 |---|---|---|
 | `state-check.yml` | `python -m pytest -m "state_check and not equivalence and not refactor_reminder" -p no:cacheprovider -ra` on branch pushes and PRs to main/develop | A selected state subset, not whole-suite release evidence. |
 | `whole-suite.yml` | `python -m pytest -p no:cacheprovider -ra --result-record "$RUNNER_TEMP/result-record.json"` on branches, non-release tags, and reusable release calls | No marker/path filtering; artifact upload runs even on failure and only warns if missing. Recorder unavailable in this checkout. |
+| `docs-corpus.yml` | `python -m pytest -p no:cacheprovider -ra -m docs_corpus` on branch and tag pushes, using the whole-suite install sequence | Configured selection for documentation checks; the test-tree collection hook and checks are absent here. |
 | `install-check.yml` | Build sdist/wheel; `check_install.py --dist dist` and `--resolution lowest-direct`; highest-resolution job also runs `check_public_api.py` on wheel | Distribution installation/import/declaration checks, not scientific-method verification. |
 | `anonymization-guard.yml` | Public control-file and machine-path checks, synthetic count-only self-test, private identity scan, secret count reporting | Working-tree/tracked-content policy, not Git history remediation. Missing carrier fails rather than skipping. |
 
 Workflow comments describe branch protection policy, but local YAML does not verify remote ruleset settings. The release workflow explicitly depends on its own whole-suite call and admission gate regardless of those comments.
 
+## Documentation checks and generated surfaces
+
+The worked-example tutorial marks commands with `corpus-run` and associates quoted numbers with `corpus-number` and matching `corpus-value` expressions. The docs CI job is configured to select the checks that exercise these markers. The annotations and workflow are specifications, not evidence that the commands or assertions ran in this checkout.
+
+`docs/generated_surfaces.toml` identifies four generated documentation surfaces and their source of truth: the API from the package root, main configuration from its Python schema, method register from its TOML register, and installation from the project manifest. MkDocs runs in strict mode with `src` on the Python documentation handler's path. Its hook renders the method register and substitutes version tokens from the manifest; author-written narrative is separate from those generated regions.
+
 ## Markers and result-record contract
 
-`pyproject.toml` declares `state_check` for pre-refactor state checks and `conformance(unit, system, part)` for publication-math tests. Its marker list does not declare the `equivalence` or `refactor_reminder` names used in the state workflow expression. It also contains `strict_markers = true`; that configuration text alone is not proof of runtime marker enforcement or installed plugin behavior.
+`pyproject.toml` declares `docs_corpus` for documentation checks, `state_check` for pre-refactor state checks and `conformance(unit, system, part)` for publication-math tests. It does not declare the `equivalence` or `refactor_reminder` names used in the state workflow's exclusion expression. The marker declarations and `strict_markers = true` are configuration, not proof of collected tests or runtime marker enforcement.
 
 The release tag checker requires the result record to report `pass`, `complete`, no exclusions, and a null collection scope. A passing subset cannot meet that policy. The checker reads these fields but does not compare an embedded record commit against `--commit`; the release workflow separately checks enumeration identity against gate outputs. Never infer whole-suite success from an uploaded artifact name alone.
 
 ## Choosing a verification route
 
-For distribution usability, inspect or run the present install scripts with built artifacts. For a scientific or workflow change, first establish that the corresponding executable tests and fixtures actually exist; the directory skeleton cannot supply them. For release admission, use the exact unfiltered whole-suite protocol only after its recorder and suite are available. No source changes or synthetic tests were introduced during this documentation pass.
+For distribution usability, use the install checks against built artifacts. For a scientific, workflow or docs change, first establish that the corresponding executable checks and fixtures exist. For release admission, use the unfiltered whole-suite protocol only once its recorder and suite are available.
 
 ## Related pages
 
@@ -71,3 +88,4 @@ For distribution usability, inspect or run the present install scripts with buil
 - [Execution and recovery](../operations/execution-and-recovery.md)
 - [Release verification](../operations/release-verification.md)
 - [Publication conformance](publication-conformance.md)
+- [Worked example](../workflows/worked-example.md)

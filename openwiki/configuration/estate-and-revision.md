@@ -5,7 +5,7 @@ description: External TOML ownership, logical estate-path resolution, launch-mod
 tags: [configuration, estate, paths, reproducibility]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-20T07:54:33.693Z
+    at: 2026-12-02T17:03:26.765Z
 sources:
   - id: openwiki-source-133836d39d09110782d86224
     resource: repo://docs/estate-bindings.md
@@ -17,13 +17,19 @@ sources:
     resource: repo://src/multidriver_swg/run_configuration/path_resolver.py
   - id: openwiki-source-3c8444a85a2033a86bf58062
     resource: repo://src/multidriver_swg/run_configuration/revision_gate.py
+  - id: openwiki-source-9239874f5ebb25aa0025708c
+    resource: repo://src/multidriver_swg/workflow/exercised_set.py
   - id: openwiki-source-432e9e79a89827275cf0b537
     resource: repo://src/multidriver_swg/workflow/graph_start.py
+  - id: openwiki-source-dddaeeacffc9b17104ad6989
+    resource: repo://src/multidriver_swg/workflow/modes.py
   - id: openwiki-source-f0ef694cda92c207cdb31d2a
     resource: repo://src/multidriver_swg/workflow/pre_run.py
+  - id: openwiki-source-e6732b5e2c894519d2f82693
+    resource: repo://src/multidriver_swg/workflow/run_start.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
-generated: { by: "omp", at: "2026-11-20T07:54:33.693Z" }
+generated: { by: "omp", at: "2026-12-02T17:03:26.765Z" }
 ---
 
 # Estate paths, launch configuration, and revision gates
@@ -43,9 +49,9 @@ Here `{project}` in the three keys means the entire two-segment configuration va
 
 ## Strict main configuration
 
-The exact version literal is `main-configuration:1`. Top-level keys are limited to `rule`, `estate_root`, `bindings`, `project`, `mode`, `judgement`, `local`, and `slurm`. Named tables also have closed key sets. Unknown settings fail rather than being silently ignored; loaders do not parse or migrate version headers.
+The exact version literal is `main-configuration:1`. Top-level keys are limited to `rule`, `estate_root`, `bindings`, `project`, `mode`, `seed`, `marginal_distribution_fitting`, `pre_refactor_method`, `pre_refactor_pairs`, `judgement`, `local`, `slurm`, and `version_stacking`. The loader refuses unknown settings and does not parse or migrate version headers.
 
-Required scalar fields are the rule, an absolute estate root, a non-empty relative bindings path, a two-segment project, and one of the three modes below. Project segments use the logical-key grammar; `shared` is forbidden as the project segment. These checks establish syntax, not that the estate or project exists. In particular, checking that `bindings` is relative is not a canonical containment/security check against `..` traversal.
+Required scalars include the rule, an absolute estate root, a non-empty relative bindings path, a two-segment project, a mode, and an explicit non-negative integer `seed` (zero allowed; no default or booleans). Project segments use the logical-key grammar; `shared` is forbidden as the project segment. These checks establish syntax, not that the estate or project exists. Checking that `bindings` is relative does not establish canonical containment under the estate root.
 
 | Mode | Required settings | Intended launch boundary |
 | --- | --- | --- |
@@ -56,6 +62,16 @@ Required scalar fields are the rule, an absolute estate root, a non-empty relati
 All limits are positive integers, not booleans. Any present `[slurm]` table must carry its three connection fields even for a local configuration; omit it if unused. The non-required HPC limit may be present but is still validated. The parser does not establish scheduler account/partition existence or admissible wall time.
 
 `[judgement]` accepts only `automatic_selection`, a procedure name when present. Parsing a valid name does not mean the procedure exists: `prepare_run()` currently refuses automatic-selection delegation because the toolkit supplies none. See [model selection](model-selection.md).
+
+### Compute settings and pair selection
+
+The loader **requires** `[marginal_distribution_fitting]`, including on a run that stops before fitting. Set `fit_metric_set` (`legacy-scales` or `real-space-likelihood`), `gof_pvalue_calibration` (`legacy-screen` or `parametric-bootstrap`), and `pvalue_thresholds` (two numbers with $0 < p_1 < p_2 < 1$). `bootstrap_replicates` defaults to `1999`; omitted `calibration_finalists` means calibrate every candidate. Explicit counts must be positive integers. These are run-level settings, not choices in the selection artifact.
+
+`pre_refactor_method = true` selects the legacy side by default; otherwise the default is `current`. `[pre_refactor_pairs]` overrides named pairs. Preparation checks the keys against the populated registry. The two fitting routes supply derived sides only when their pairs are registered; the loader refuses a separate per-pair override for either route-controlled pair.
+
+`[version_stacking]` defaults to no `rerun_rules` and `allow_mixed_versions = false`. Preparation validates rerun names and refuses checkpoint-crossing lists that would leave stale outputs; the launcher passes accepted names to Snakemake via `--forcerun`. The mixed-version switch controls completion, not which rules run. See [run provenance](../concepts/provenance-and-randomness.md).
+
+`run-start:4` snapshots the compute-system tables (including defaults), seed, side selection and mixed-version switch, but not the rerun list. The closing provenance copies compute-system settings from that snapshot rather than rereading TOML.
 
 ## Binding document and logical keys
 

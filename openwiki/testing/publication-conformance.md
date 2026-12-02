@@ -5,7 +5,7 @@ description: The independent conformance vocabulary, authored nine-class diagnos
 tags: [conformance, mathematics, diagnosis, testing]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-20T07:54:33.693Z
+    at: 2026-12-02T17:03:26.765Z
 sources:
   - id: openwiki-source-05ccef8d4cf1698187f20464
     resource: repo://pyproject.toml
@@ -13,7 +13,11 @@ sources:
     resource: repo://src/multidriver_swg/conformance/status.py
   - id: openwiki-source-fc587e523cfacf97fdfbe1ab
     resource: repo://src/multidriver_swg/conformance/taxonomy.py
-generated: { by: "omp", at: "2026-11-20T07:54:33.693Z" }
+  - id: openwiki-source-3a10c8a620aceddcc9ceacf7
+    resource: repo://src/multidriver_swg/method_attribution/resolution.py
+  - id: openwiki-source-b68308bd6c2a1cf8f56e1fff
+    resource: repo://src/multidriver_swg/method_attribution/status_table.py
+generated: { by: "omp", at: "2026-12-02T17:03:26.765Z" }
 ---
 
 # Publication-math status and divergence diagnosis
@@ -60,12 +64,19 @@ Construction materializes the defect iterable once, preventing an exhausted gene
 
 `manuscript_binding` derives `NO-MANUSCRIPT-TEXT` only from the exact empty string. Any nonempty span returns `None`, not `BOUND`: text presence does not establish repository ownership. Callers must obtain the missing binding evidence elsewhere; whitespace is not normalized by this helper.
 
+## How method attribution uses status
+
+The attribution rule reads `equation_status.json` beside the installed conformance package, not from the run's working directory. The JSON object maps equation identifiers to `verdict`, `binding` and `defect_list`; the reader builds each value through the published `Status` vocabulary. An absent file returns `None`. A present document with invalid encoding, JSON, shape or status values raises `AttributionError`; invalid rows are not silently skipped.
+
+For each named method, an absent table or missing equation row contributes `status not readable`. A blocking row contributes a ground naming the equation, verdict and binding. Only nonblocking rows increment the conforming count. A method with any ground is `EXERCISED-BUT-BLOCKED`, not `CITED`; the run can still write its citation record and HTML section. This is a citation disposition, not a workflow checkpoint stop.
+
 ## Coverage boundary
 
-The project registers a `conformance(unit, system, part)` pytest marker. A marker declaration and these vocabulary types do not establish executed equation coverage. No publication equation register or numerical conformance results are asserted by this page.
+The project registers a `conformance(unit, system, part)` pytest marker. The marker and the vocabulary types do not establish executed equation coverage. Reading a status table also does not establish its completeness, numerical correctness or freshness against the running code.
 
 ## Related pages
 
 - [System boundaries](../architecture/system-boundaries.md)
 - [Legacy correspondence](../concepts/legacy-correspondence.md)
+- [Method attribution](../concepts/method-attribution.md)
 - [Verification map](verification-map.md)

@@ -5,7 +5,7 @@ description: How frozen stormy source relates to import-time implementation pair
 tags: [legacy, correspondence, provenance, divergence]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-20T07:54:33.693Z
+    at: 2026-12-02T17:03:26.765Z
 sources:
   - id: openwiki-source-3bd4cb6c4bcb18e7402fe74b
     resource: repo://_old_code_to_refactor/LICENSE
@@ -23,11 +23,15 @@ sources:
     resource: repo://src/multidriver_swg/divergence_ledger.toml
   - id: openwiki-source-4454d8231da861a9d43fdabb
     resource: repo://src/multidriver_swg/divergence_report.py
+  - id: openwiki-source-3a10c8a620aceddcc9ceacf7
+    resource: repo://src/multidriver_swg/method_attribution/resolution.py
   - id: openwiki-source-f6a0a9a879630fb79950cd94
     resource: repo://src/multidriver_swg/pairs.py
   - id: openwiki-source-121b7cb515f2d231a10b2fce
     resource: repo://src/multidriver_swg/side_record.py
-generated: { by: "omp", at: "2026-11-20T07:54:33.693Z" }
+  - id: openwiki-source-0a1a55ae1a1203be303d69b5
+    resource: repo://src/multidriver_swg/workflow/end_of_run.py
+generated: { by: "omp", at: "2026-12-02T17:03:26.765Z" }
 ---
 
 # Legacy corpus, paired implementations, and deliberate divergence
@@ -44,7 +48,7 @@ Licenses have separate scopes: the corpus `LICENSE` is MIT, while `pyproject.tom
 
 A stable pair identifier associates a `pre_refactor` function with its `current` replacement. `@pair_side(pair="...", side="...")` registers at module import and returns the original callable unchanged. Registration does not discover or import every implementation automatically. A second registration for the same pair/side raises `DuplicatePairRegistration`; invalid side names are refused. Literal decorator arguments support the source-scanning contract documented by the module.
 
-`EXPECTED_PAIR_COUNT` is currently **zero**. This is the declared correspondence baseline, not proof that scientific ports or equivalence checks have been completed. An owning system is expected to raise the count when registering a pair.
+`EXPECTED_PAIR_COUNT` is **nine**: six observed-record pairs (gauge missing hour, product calendar, joint calendar, water-level fill, gauge end padding, nearest surge) and three event-selection pairs (event statistics, single-duration rain, surge peak kernel). Both sides are declared in source; the live registry contains only what has been imported. The count is a coverage expectation, not an equivalence result.
 
 `SideSelection` defaults to `current`, with per-pair overrides copied into an immutable mapping. Side spellings are validated at construction; registry membership is checked later because imports populate the registry. `side_for()` only resolves policy. `function_for()` consults the live registry and returns the selected callable. Unknown requested pairs or overrides raise `UnknownPairError`; a missing selected side raises `UnregisteredSideError`. **There is no fallback to the other implementation.** `selected_sides()` validates every registered pair and returns choices sorted by identifier.
 
@@ -54,12 +58,16 @@ A stable pair identifier associates a `pre_refactor` function with its `current`
 
 An empty mapping means no registered pairs were selected; it is distinct from an omitted record. Every registered pair appears, including those selected on `current`. The record establishes selection, not whether a function was actually called. Despite its name, `ran_pre_refactor` is computed from whether any recorded selection is `pre_refactor`.
 
+At run end, `run_side_record` populates the pair registry and captures the selector saved in the run-start record, not a later configuration edit. `end_of_run` writes provenance before optionally writing text and HTML divergence reports; the report condition is **any pre-refactor selection**, not proof that a legacy function ran. Publication [method attribution](method-attribution.md) instead reads method-entry files from reached producers and applies citation policy.
+
 ## Ledger: agreement and intentional disagreement
 
 The packaged `divergence_ledger.toml` distinguishes:
 
 - **Pair entries:** both implementations' callable/fingerprint descriptions, plus `diverges`. A true flag requires `changed`, `why`, and `judged_correct_when`; a false flag forbids those reason fields, making agreement explicit.
 - **Unpaired departure entries:** legacy unit/site, allowed kind (`licensed`, `finding-3`, or `finding-4`), register or triage grounds, replacement status, reason, and correctness criterion. Fingerprints may be added when replacement code is registered. `finding-4` requires a `future_pair`; other kinds cannot carry one.
+
+The ledger has nine pair entries. It marks joint-calendar agreement (`diverges = false`); the other eight record intentional changes. For example, the current gauge adapter keeps a marked missing hour missing rather than replacing it with zero, and nearest surge alignment refuses a reading outside half the target step rather than matching at any distance.
 
 The current ledger records planned corrections with `new_code = "not yet written"`, including density-product underflow, incorrect goodness-of-fit comparisons, unseeded draws, event-classification inconsistencies, and partial-overlap merging. These entries document intended departures, not implemented fixes.
 
@@ -75,5 +83,8 @@ The report does not prove that ledger identities match registered code and does 
 
 - [System boundaries](../architecture/system-boundaries.md)
 - [Provenance and randomness](provenance-and-randomness.md)
+- [Observed record](observed-record.md)
+- [Event selection](event-selection.md)
+- [Verification map](../testing/verification-map.md)
 - [Release verification](../operations/release-verification.md)
 - [Publication conformance](../testing/publication-conformance.md)

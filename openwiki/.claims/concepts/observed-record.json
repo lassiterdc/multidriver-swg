@@ -1,0 +1,120 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:d6a6d6d535bd124d1fb1d604ed9685dde11eb2c53035b3daa3a0b6e4940b1beb",
+  "claims": [
+    {
+      "id": "claim_7a9e2560b1854d549d17fbaf917b33e9",
+      "statement": "Observed-record APIs start at delivered products, not external acquisition, and the installed workflow does not yet invoke them in its observed-record rows.",
+      "evidence": [
+        {
+          "resource": "repo://_old_code_to_refactor/README.md#L62-L64",
+          "version": "repo-lines-v1:sha256:e2d30f42e5087f4af3baf6853fa9689b314f12355a32b17decc2fdf4f7b89366:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjZiYWZkMTkzOTZjNmUzZDQ4MDI1NmViNGNjMzliNDRjMzgxYmU4ZmJkYzNhYzNiZGY0Nzg2OGE3ZmMxNjUwOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjViYTYxMjg0ZTc5ZDMzYjFjMGMxOGVlMDkwNzIwMWU2ZmEzYmQyZWZmZTYyOTA0OWI2MjY4NTAwOWUzMzIwMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmM5YTMxNGJkOTZjMmVlMGE4ZDhkN2FhODdhN2Y4Zjg0OTk2NWYxYTY4NWY5ZWQ5YmRmMmUxYjM2ZTc0ZWZhZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/observed_record_assembly/source_inputs.py#L442-L451",
+          "version": "repo-lines-v1:sha256:4cc22e8900c84e6e4c42195da57776b8f3442b4ad6b8eb208122ac071ef91a85:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3OWE0ODNjMWQ3ZDlmMmM3ZjJmYjVhNzFhNmNjNmFiN2FjYmRmYzgwYWUzN2NhM2FkYzgwNDc1ZDg0NDVhYzMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYxNWVlNGVjNTAyMTRlZTEzNWYzMGM3OTJjNzU3YTA1ODk0NDIyMGYxYjA2MTI1NDhmMDNhMmUxYjJjY2NmYjEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE5OGIwNjNkOWI0N2U2NTM3OTYyNTU3MmNjZTE5NzY2OWQ1NzY3ZTEyYzE4YmUwNzU2NTJiOGNkOTgxY2U4ZDUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlmMWNlZTE3MjI0ZDgyNTg3ODY1ODM1MTdlZjJjNmI2Mzg4ZjMyNWJiNmFkOTRlNDJhODYxNzEwZGZlMjgyNjYifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/workflow/graph.py#L283-L312",
+          "version": "repo-lines-v1:sha256:d46a2255c0966cb0844fdf521249c162974a0733d372f15795729e734cb8cba2:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg3NWQ0NmUxY2U3MDcyNTljNzkyMGMxMTA2MmE3YTQyZTNjZDI3ZmQxNDQ4ZDdiMzVhZDJmMTM1NjcyYzY4NzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwMmM0MTRiNTRjZjg2ZGZiNGY5MGRmZTdkN2JkYmZhNjY2YjdkZGRkMzJmMTI4NmYyMzBhNWI1MzI0MTgxOGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFmNGFiZGI5YjFkZmFmNWRlN2M3YWIzNGY2YWY4YzgxZWI2MzZlMTE2MmY3MjkyM2E4OGIxMDhjYjhhNDEwZGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE1MWEwNGM1ZWYyNzAxOTBhNjVkZDU2MmY0YTkyYzliYjc2YmNhZWQ4MDAxNDhhMGU1M2Y0YmQ3OWZjMjRhMGUifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L92-L128",
+          "version": "repo-lines-v1:sha256:a2620a99f657be7a85bd32055d1319bfff5ca4680db83dd32501ea07050c4e57:eyJzZWxlY3RlZExpbmVDb3VudCI6MzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJhOWI1NmY2Y2I0OTdlMmUzYTIyY2FiMzRlMWY4ODQ5MjM3ZWY2MTllZTRkZTNlMWYwMTJmOTZlYWMyNzFhN2IiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZiMGI0NTM5MzNhNmNlM2NkZDEwODAxMDlmODczMThjZWU2YjYwMTM4MWQ0Zjg5MzAyNGJhNmEzMWY5NjYzZGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNjODFiYWZkNTM1MDI0NTgyYTVhYzgxNDRlNzBhOTM2NzczODI2OGMxNjgwOWZjODc0ZTJmMWRiNzc1OTVkYTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1f9b87275ff64b85afc787095fb7c2c0",
+      "statement": "The loader selects among five declared CSV forms and identifies each delivery by the caller's logical PathKey and a SHA-256 digest of the bytes it parsed.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/observed_record_assembly/source_inputs.py#L244-L307",
+          "version": "repo-lines-v1:sha256:592344689f927ca592d4a20428e94b62ba85151c67c7ebd5ebdf8ff53e3c70f4:eyJzZWxlY3RlZExpbmVDb3VudCI6NjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY3NjE5YjQ4NWM4YTM1OTUwMWEzZTExNjE1ODhjNjI2NTQyOWE1OTliY2I4M2M0N2Y4OTgyN2Y3OTAxNmVlZWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRmOTY3YTRhZTEzMGUxNTE2NWJmNmQ5ZTRkZDAwNTMyYTBhMzBkYjhmMmU5MDk5MzI0Yjg4YzExMWI3ZTJjMTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA4OGFiZGFhMmQwYzQ4NDA4MTQyMTY0YWY0MWVkNmNhYWE2MmZmODRiNGRiZWQ1MWUzNzFjNjkwOTU4YzljOTEifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/observed_record_assembly/source_inputs.py#L431-L451",
+          "version": "repo-lines-v1:sha256:e587c27de386909c5d8effd2d639a5bcf5bcb4928ec9fafc658d8c8d6a5cd4fd:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYyNGEwYjI3YTg2OGMyY2VkMmRmNjg3YjNiMmQxOTY0Njg0ZjU5N2MyYWJlYzg5OThhODRmMDFjMTI2OWQ5M2EiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYxNWVlNGVjNTAyMTRlZTEzNWYzMGM3OTJjNzU3YTA1ODk0NDIyMGYxYjA2MTI1NDhmMDNhMmUxYjJjY2NmYjEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNiMTQzNDRhMzc0ODlmNTU3OTUxOGI1YTgzODRiMmEwNWJhYmY4NGZjNzYzZjcxYzkwODNjOTBkNmZlMThlNTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlmMWNlZTE3MjI0ZDgyNTg3ODY1ODM1MTdlZjJjNmI2Mzg4ZjMyNWJiNmFkOTRlNDJhODYxNzEwZGZlMjgyNjYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_c2c3a09dae044fb68e3bc35a186f35ca",
+      "statement": "Delivered tables must match their declared value and status columns and use a naive ordered index on the declared grid; contiguous stamps are required for missing-value gaps, and legacy adapters also refuse a modal step mismatch.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/observed_record_assembly/source_inputs.py#L142-L230",
+          "version": "repo-lines-v1:sha256:d3614a351210a8225d84d5072ee38504d9ed8ba53b402f40a6b3d40c479490f1:eyJzZWxlY3RlZExpbmVDb3VudCI6ODksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNmYTBkMTExMmYwZDRkYjVkZjIzNmVlZTUxNGU0ZTgwODU3Mjk5NjZkMmU2ZDRjMTQ1NzY2MDgxZjk3ZWRhMWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZkYWFmNmY0YzUxODBkMmU5MzM5ZjExODUwOGIwNzU2ODhmZmZhZjZjODRjMzZlYTQ3NjNhMjJiZmUzZjdkYTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjcwY2UzZjI0YWI0N2MyZjVhOWQzMzdmMzc3ZWQ4NTczZmE1NjU4NDA3NjQwMmYxYWYwNTRhM2RlZDYxOTQ2MmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjcwY2UzZjI0YWI0N2MyZjVhOWQzMzdmMzc3ZWQ4NTczZmE1NjU4NDA3NjQwMmYxYWYwNTRhM2RlZDYxOTQ2MmYifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/observed_record_assembly/source_inputs.py#L327-L358",
+          "version": "repo-lines-v1:sha256:9df420be279becf84c606a6ba266a30b62ba0c9d9935b27e8467f93477acb99f:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBkNTQ1NmFjZmU4N2JiOTk5ZDdiNzE1MTYzMDM1NzE0YTZhZTY4OGRhZDA3NDU1NDg5MGMzNTQ5NGU1NWQxODAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI1ZmUwNTBkY2JlNDIxMjBjY2IwN2JjMDgxNzVkZjkwMmJkN2I3NDFmOGY2M2U2MDlmZmQ3NWU4MzIzMjY0NjUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhjYzRhN2QxY2M3OTZhYmEzZTQ2NzIzMzI3ZjUxN2U5ZjgxMTk4MmQyNTBmMDcwMjk4NmU0YjU3NjRhZDk1ODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUxOTQyYmRhOWRjNWM1NjBiNjNjNjQ3MjEwZWM5Y2VhZmEzMGE0OGQ1M2RkODBmMjVjYWVlOTllYTM0YjFiYzUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_ada15f732a974e64b5a4f0707fb002c0",
+      "statement": "Gauge adaptation removes exact duplicates and defaults to preserving the missing-hour marker as missing rather than zero; normalization preserves identity and converts declared local timestamps to naive UTC and rainfall depth per step to mm/h.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/observed_record_assembly/source_inputs.py#L381-L413",
+          "version": "repo-lines-v1:sha256:29b3c6a5e09f3575b5110fbfacb3382ec5251ca4b5fa2783974519fe34b19238:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIwYWIwNjk3NTg3ZGFkYWUzYjhhNmFlZGMxZDBkNTJlMDE2YzIxNWEyZjllNzg4ODVhNDQ0NGNmMDM0OGM2MmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNjM2RhMDM0MWIwMTBjZjllMTk4Y2QwMTE3ZTZmZTdkMjM1ZDM0MjdmMzUyZTkxMmQzOWI5YWJlNzVmNzJjZDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM4NWVkYjhhOTU2MWIzODM5N2IzYzk1NTAwYmNhYmE0ZWJhZjFjNGRkYzE2NWVjNDk5NWI3MTVlOTUxNTE2ZTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFmY2RiYmVmMGRiODk2NjgyYjMwZjdiMmI4YjNmYjRiMTRjZDk0ZWJkMjk5NjEwMTEwYjI4ZTBjYmExOTE0YjUifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/observed_record_assembly/source_inputs.py#L454-L496",
+          "version": "repo-lines-v1:sha256:ca0adb50f5f39866b408b9bdf2905071f86b41cf348568918570d1abd29752a0:eyJzZWxlY3RlZExpbmVDb3VudCI6NDMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZlZGM1Y2U0MDZkMTZmMWQ3MTg0M2QyNDM5ZDgyNzdhNjM3YWY2NzY2MTExOWQyZDlhZWU2NTg3YWNmNDFkYmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE3NmIwMDkzNWFjYmRiMDRjNGQwMzFiNWQ3YmI1YmNhOTdhMzI1Y2RiNWYxYzgxNWRkZGM2YmZiMmJlM2E1MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjcyNjk1M2M3OTA4OTJmNTA1ZDUzYTQ4MzZjMWEwYjBjMTg0NzI3MGI5NDFhMjhhNjFiMDMwZTdmNWYxYjk3YTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_9aae09aa97d94fe4b14978f5ccded7c6",
+      "statement": "The current product calendar requires a row with all requested values observed, where the legacy calendar needs only row presence; the joint calendar intersects any rainfall coverage with water-level coverage over the union of supplied date spans.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/divergence_ledger.toml#L29-L42",
+          "version": "repo-lines-v1:sha256:d489c966d7231e8d49493d1fbfca24d3133db0723ba6274814704a317b383853:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFiMThjNTFlYzczMjg2OTcyZTlmN2ZlNmFiYTRjZWFkMDkyN2VmM2U1ZTY4YTVkOTk3MDQ3ZjIzZDhmM2U3MjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNiYTNiZjczNDdlM2NiYTFkMTUyZGFhYjMyMGY4ZDBlYjk5MTQzNGY5MDlmNWJkZTM4YjFjNjEzOTYzNmEzNGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY0ZGM2MGU2MjZmYTk4OWVkMDM5ZjgwYzhlNjcxYzBjNWUwYjY5ZDk2MTFlYTg5YTM5MDQyNjExODAxNmVjMDIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU1NmZkYTkwOTg4MDgzNjA0ZWFjM2EzZGE2ZmE4NGVlNDNkMmE2MWQwYmIyYWE5NzUxYjNmODkxNjE0MjNhNWQifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/observed_record_assembly/calendar.py#L53-L113",
+          "version": "repo-lines-v1:sha256:0919424b5f11868e24bc42cb9f9912741286af16446de1541a6e4a3453900ec9:eyJzZWxlY3RlZExpbmVDb3VudCI6NjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI4NDdmZjNhMWJkZjIwNzljYjJkZDU2OTU5MGE4YmVkZjBkMDNiZjQzNzFjN2UwOTlmMzM5Yzk5YTkxMzVjNmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMxYWU4OTAwNDgzMTc5Mzk0OWMzZGUxNWYzMGM1OTQ0MDBjZWMwYmEyZjRiMzRiNzRiMTNmMWEwNWFiYzExNGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZmZDE0Zjc2MmNhODZiNjUyMmEyNWNhZTZlOGM5MTY3ZmIyNDEzNzJlNGZlNDEyOWVjYWVmNDVlN2FjZjM0OWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNkYjRkYzdmMjU0NDJmMTI1YjBiYzQyMzE3ODhmZTU0NWE2ZjE2MWUzNzkwZGI1ZGM3Mzc3MjFmMjJkZDMyY2YifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_aabfe66880f44654a158e1239db708a8",
+      "statement": "Rejected-period diagnostics select periods meeting a missing-day threshold and summarize their covered days by month; radar diagnostics can display intensity or step depth.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/observed_record_assembly/calendar.py#L116-L152",
+          "version": "repo-lines-v1:sha256:b47ed6b97b34e4c4862681df59c260c51310b0f05f87c4140ca3b6da3447bf32:eyJzZWxlY3RlZExpbmVDb3VudCI6MzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY5NDBiNDk1Y2I4Yjk5YTg1MDA3ZWYwZTY1NzM0YjE1YzA2NTdmOWYyMDcwYWUyM2RmNTIyNmFmMGE2MjVmOTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ2MTBjMzUyMTYwMDRiNWVkMjNjZjlkZmVhZWUzOWUyNDQ0Y2Q5NzA2Yjg5YjM3MDgzNzE5NGRhYzNkZjhlMDciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg4YTA0MzE0ZWNkYmVmYTgzM2NmYjIwOWM3MzMxN2JlYTUyMDQ0MTlkY2Q5ZmI3ZGU4ZTE5M2RlMzI4ZjkzODIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJmYzJhYzQwYjI0OTNhMTFmNWMzMTczODdhZTFlNDMzNTI2M2U2YWNmNjU0ODgzNzdjOWE2ZTZhNjA5YzJjNDEifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/observed_record_assembly/calendar.py#L50-L50",
+          "version": "repo-lines-v1:sha256:ea767cb72277f9b057aeca18c78b6ee5ea46d550229e4d78de1b0f59a2f85d71:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZWE3NjdjYjcyMjc3ZjliMDU3YWVjYTE4Yzc4YjZlZTVlYTQ2ZDU1MDIyOWU0ZDc4ZGUxYjBmNTlhMmY4NWQ3MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZWE3NjdjYjcyMjc3ZjliMDU3YWVjYTE4Yzc4YjZlZTVlYTQ2ZDU1MDIyOWU0ZDc4ZGUxYjBmNTlhMmY4NWQ3MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDEyNjA4OTQ1MGY2YjI2YjViNDc5Mjc2OWNiOTg0ODViNjllOWRhNTY3MWM3NmI2YzRiY2M0M2M0ZDc2MDA3OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNWExMmRlOGYxOGQ1ZTBjNTM5NDkyZGE2MWM0ZmZkOGExYTE3NDM1MjRlZjQ1YTU5M2Q3NmM1NDQwNzEyYTI0ZiJ9"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/observed_record_assembly/figures.py#L25-L93",
+          "version": "repo-lines-v1:sha256:59018dbc52a75a2a9743eed7849ae7300bc3657c36d75bb065f4bc0cbf40996d:eyJzZWxlY3RlZExpbmVDb3VudCI6NjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFiZTE1YWJjMDczYWY1ZjgzMTY4ZjBlOWI4ZTI4NDA0OWIxYTY0YTIzNzNiNjI3NzBjNjI2ZmU0ZDNlYjAyZmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE1ZTNjYWZhMDEzMjlkNTg2YjYwYjY3MmVjNjFlMWQwMmI3NjIzMjY0NWY3NjRlZGYwYzE4YzU5NTMzYzE5NWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZkMzA3NGVlMGM5MWZiZjdmODNmZTRiNmY1ZmEyNGRjMzIzOTY5NTRmZjlhZjJlZWNkOWE0MTM0N2QzMTU5ZDEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_62a73142bc0b430d9d02f8c213d17c54",
+      "statement": "The six declared alignment operations return resampled values; current water-level fill is source-step bounded, current gauge padding stops at the last source step, and current nearest surge accepts matches within half the target step. Explicit callable injection selects legacy alternatives for those three behaviors.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/observed_record_assembly/alignment.py#L146-L221",
+          "version": "repo-lines-v1:sha256:f90d3c03e781c0271ded0743a8f773d77bd76d61bb15c9ff8cd960f87e0f5159:eyJzZWxlY3RlZExpbmVDb3VudCI6NzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU5MmRiOTE3ODRjODM4NmExNjlmNDUwYjU1OGE5MzE2MjdhZDRjZWVmN2NlNTViNjg0OWJlMWYwZDcyNDA3M2UiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjljOGQxNThjMGFiN2I5ZTg3MmM5MmZkOTY1ZmEyZDhhMGIxZTE3MmM3OWZiYjVhZTJhNGJiMGIyYjhiODJhNmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk5OWYxZDE5YTVjMjQwMjdlMWUzMzViNzM1Mzk2ZDdkNjAxNWMyOTkwNjZkNjQxYzExZjVmZmVkMzMxODA2MzQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFiYzA1MzY1MWY3Zjg4OWNmNWI3Y2MxNTgyZDQ4ZjQyODJlMTgyNjhiMDU3NmU1Yjk4M2Q2YjgzOTIxZDg4NDUifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/observed_record_assembly/alignment.py#L246-L336",
+          "version": "repo-lines-v1:sha256:6c52f2b04a571ac2606af6ddcb17bbaea890815301145e7ce25f971165741020:eyJzZWxlY3RlZExpbmVDb3VudCI6OTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc1MTNlYzE0MWUxY2JhZTJlOTk1NWQ5YjhkOTA0ZmJhNDU3MDE0NjdlNmVkMjhhMWJiZWI2NTc1MzE4MzY3OWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjExZWY5ZTZhZWIwYTVlNTRlYjU4NjUzY2Q0NmMyYzAyOWQwOTE0OTNlNGIxZjkzZTk0ZDc3NmI3NWQwNWNjN2MiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRkOTczODYxYWNiNTc3YmU5OTc2YTdiMjg1MDZlZGI5NjZlNjA2ZWZiYmEyZjIyNWVhZGRjOTc0NDE2ZTczNGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-02T17:03:26.765Z"
+  }
+}

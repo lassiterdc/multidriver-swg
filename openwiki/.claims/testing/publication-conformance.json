@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:e7e8987f57bd8fa7df068361db76f5eafc71e861a8963408c23e25d528862c70",
+  "pageVersion": "sha256:12e23efb97e85646042a9f5a705b37c0713a243997914f749241de40c7d54aec",
   "claims": [
     {
       "id": "claim_6dbe67f7ce6a43a6b889651c6617e97d",
@@ -61,14 +61,46 @@
       "statement": "The pytest configuration declares a publication-math conformance marker but that declaration alone is not numerical equation coverage.",
       "evidence": [
         {
-          "resource": "repo://pyproject.toml#L92-L99",
-          "version": "repo-lines-v1:sha256:10d65c4afa794ec5f51e6be5f2ca97561f56e57f5ad1937eb3b528d064555b79:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODY3NmU2NDE0NjVhNjU1MWU5ZTljZmZkN2ZhYTFlNmE0MmY5YjcyNDgwOTgxM2M5MDNkN2VkY2I1MmYzMDA2ZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMGI0MzZmYzIxNmNjNjA0YmI3YjAwMjZkYWY5OTk5YWZlOGUxZjg4ZDY3MTAzNzE2Y2Q1Y2JjNTQ3OWY4Y2Y4MCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDU4YTAwMWM3MjEwNGJhMDdmOGE3NjEzMGI0OWE3MjM2ZTdkOTM3MjNiMDQyZDNkN2E5YzVmMzdlMTc0OTcyNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+          "resource": "repo://pyproject.toml#L107-L115",
+          "version": "repo-lines-v1:sha256:e89b129afe2bc1242d202b27b9a1b65d0b0911b66bb6c5c070e3c580719b1e1b:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODY3NmU2NDE0NjVhNjU1MWU5ZTljZmZkN2ZhYTFlNmE0MmY5YjcyNDgwOTgxM2M5MDNkN2VkY2I1MmYzMDA2ZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMGI0MzZmYzIxNmNjNjA0YmI3YjAwMjZkYWY5OTk5YWZlOGUxZjg4ZDY3MTAzNzE2Y2Q1Y2JjNTQ3OWY4Y2Y4MCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDU4YTAwMWM3MjEwNGJhMDdmOGE3NjEzMGI0OWE3MjM2ZTdkOTM3MjNiMDQyZDNkN2E5YzVmMzdlMTc0OTcyNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_ca22de9449bd4aa0a6581d6da6ec0327",
+      "statement": "Attribution reads a package-relative equation status table, treats absence as no table, and rejects invalid documents or Status values rather than skipping rows; reading does not verify freshness or correctness.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/method_attribution/status_table.py#L11-L28",
+          "version": "repo-lines-v1:sha256:4273a130d4aeade3f53d2f0f71a3d48fb14562ccbc97b581e0e4ddd8c2c3c1a2:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM4ZDNkZjc3ODZhZTljMDE3NzRiZmE1YTA1NzVjZmUxYTgwM2FhYjc0OTgwYWZkYzY3ZGZjMDMyNmVhZmIxNTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI2MTE0MmVmOTJjODkwOTE5ZjdhYmE5Yjg1MDJjMWZmMGRmNjY3M2FhZDg5ZDk0ZTQ5MzYxMjBmMWU0NzhiYTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVhZWQzMmM1NjRlMjVhYjQyOTc5MDIxODFkNTRmZDQwZTNhZTc5MDYwOWY5MTkyMWNlMmQ1MTI1ZWQ0YTc2ZjgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFhYWY3NjM3Y2I2ZTdlNWRiODVkNjM0Mjc0NjAxNGRmMDQxY2NkNTU4YTkyMGIyOWViNmFjNzE5ZDdiYWY1YzIifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/method_attribution/status_table.py#L37-L98",
+          "version": "repo-lines-v1:sha256:bdb316bbfb9dd52210ddfe1cd980fc5052a3561527c3a26f8b8edc1fc676c5c4:eyJzZWxlY3RlZExpbmVDb3VudCI6NjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU2Y2Y0ODU2ZGZiN2VhZjJkOTBjYjhlMDVmYjNlNzdiNTU3OTc4ZTM1MjQ1YWZlZTAwODBmMGIxMmYxOWM0MDUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgxZGZiNTQ4OTBkZWM5NWNkMGM1YjI5ZThmMjMyY2QwMjlkZTQ0M2MwNWQ3NDhiMTZlYTdlNGU4ZWFlNTAwYjQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFjZjBlOThmMzlhYWYwN2U2M2VmZmE1NWMzNDJlZTNhNjUxMzBiMjkzNzI5ZTYyZDRmY2ZmY2ZlY2YzNmRlZjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_ce4fda19debc4e0fb723b2b26818288b",
+      "statement": "A missing or blocking equation status blocks citation for the named method without itself stopping attribution output; only nonblocking rows count as conforming.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/method_attribution/resolution.py#L210-L229",
+          "version": "repo-lines-v1:sha256:34d8a1fc91018a6982d46a58a2c5ab2ad4deaece43f552ccc595d81299edcb8a:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVmYzE5NDFhODQzM2Y4NDJlNjUwNjNkZWUwYWNiNjE1YWEzNTZlZjgxZTQ1ZDY4YTBhNGFlYmNjODViYjMwMzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhjYzRhN2QxY2M3OTZhYmEzZTQ2NzIzMzI3ZjUxN2U5ZjgxMTk4MmQyNTBmMDcwMjk4NmU0YjU3NjRhZDk1ODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY4YjYxNzZhNTgzYmNmNTFhMGYyOTgzMTRlODI2YTdhMThjMjc0OTBiZWJlY2IzYTMxMWQxZmMzZDQwZGMwNjEifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/method_attribution/resolution.py#L291-L308",
+          "version": "repo-lines-v1:sha256:817ea0251c19f9da0f41ccc6edd31eff7c95e9a9b7d0fedfb29b2ad94ea21fef:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE3MjE5NGIyZmUwNWJmNGE3YjM3OTQzZGVmY2UyMzZkMDA3MjM4NDRlYzFlNTM1MDM3MzI0MzE3ODU5NzUxOTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcxMmZlYjRmZGE4MjNhNjFlZWI1ODhkMjEzMzM3MWQ2YjgwYzY3MjI0ODQ5NzMwNjE5NWI4ZDk0M2MwMDM4NjQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBiNGQ5NTcxMmE1MWVhMDkyY2ZlNGI2MWQ2MWU2NjE1MjZkNjI0MThkZGEyNWQwNWYwOTFkOWQ1OGEyMTc5YjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/method_attribution/resolution.py#L63-L82",
+          "version": "repo-lines-v1:sha256:f10caf0862c056d18c84632a56fa8a92f2a895b12464ef6477980fb4c4c7814c:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2OWExMzk3NWMyNTZlYzgzMjBlMjAxNjA4M2M5NmRmNjM3Y2EzZDM1YmViZGUyMzE0YmVlM2E0NzExYjU2Y2EiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRhNGViNzg2ZTlmODE5YzgwZTljNTFjMjUyMGUzMDYzOWM4YTQ2YmQyNDAxZDQxNGQ1MTYyNzAwMWNjZGViNTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVjZjNhNmRjNzQ0N2E3OWJmN2IzNGUzMzliNDRhMGNlYmQyYzE1NmE4NDA2NzE2ZDFkY2MzMjI4YmE5MTc3MWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjcwY2UzZjI0YWI0N2MyZjVhOWQzMzdmMzc3ZWQ4NTczZmE1NjU4NDA3NjQwMmYxYWYwNTRhM2RlZDYxOTQ2MmYifQ"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-20T07:54:33.693Z"
+    "at": "2026-12-02T17:03:26.765Z"
   }
 }

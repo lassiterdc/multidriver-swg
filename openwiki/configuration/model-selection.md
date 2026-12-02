@@ -1,30 +1,34 @@
 ---
 type: configuration
-title: Recorded marginal and dependence selection
-description: The versioned human-selection TOML contract, four-axis marginal identifiers, joint-model references, provenance stamps, and the workflow consequences of an absent selection.
+title: Model selection, frequency choices, and pooling rulings
+description: The versioned modelling-choice TOML contract, from marginal and joint selections to frequency choices, pooling rulings, stamps, and workflow stops.
 tags: [configuration, selection, marginals, dependence, provenance]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-20T07:54:33.693Z
+    at: 2026-12-02T17:03:26.765Z
 sources:
+  - id: openwiki-source-9fe9d3061e612c252889a866
+    resource: repo://src/multidriver_swg/run_configuration/seed_propagation.py
   - id: openwiki-source-643c9664231d31231875d321
     resource: repo://src/multidriver_swg/run_configuration/selection_artifact.py
   - id: openwiki-source-b27a2f93c215033e37aa355a
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-f0ef694cda92c207cdb31d2a
     resource: repo://src/multidriver_swg/workflow/pre_run.py
+  - id: openwiki-source-685829dfcc70e72379d29f44
+    resource: repo://src/multidriver_swg/workflow/ruling_stop.py
   - id: openwiki-source-e6732b5e2c894519d2f82693
     resource: repo://src/multidriver_swg/workflow/run_start.py
-generated: { by: "omp", at: "2026-11-20T07:54:33.693Z" }
+generated: { by: "omp", at: "2026-12-02T17:03:26.765Z" }
 ---
 
-# Recorded marginal and dependence selection
+# Model selection, frequency choices, and pooling rulings
 
 ## A recorded choice, not a fitted model
 
-`run_configuration/selection_artifact.py` validates the document intended to carry a recorded interactive modelling choice. It does not fit distributions, produce the document, or implement the interactive emission surface. The scientific workflow still uses empty-output stubs; accepting selection syntax does not establish scientific validity or completed consumer adoption.
+`run_configuration/selection_artifact.py` validates recorded choices; it does not fit distributions, write the document, or implement the interactive emission surface. Passing validation does not establish scientific validity or consumer adoption.
 
-The estate binding `{project}.selection` names the TOML file. `load_selection(path)` requires an explicit path, parses TOML, and constructs `SelectionArtifact`. Its exact rule is `modelled-selection:1`; the only top-level keys are `rule`, `selection`, `dependence`, and `stamp`. Unknown keys fail, and unsupported/absent version headers are refused, not migrated.
+`load_selection(path)` reads the explicit TOML file named by `{project}.selection`. The current `modelled-selection:3` allows only `rule`, `pooling`, `selection`, `dependence`, `stamp`, `copula_input`, and `frequency`. `:2` is read only without marginal selection, permits only the first five keys, and uses four-key seed origins. A `:2` marginal selection must be rewritten with the current copula input route; `:1` is refused.
 
 ## Marginal identifiers: four axes
 
@@ -46,7 +50,7 @@ Goodness-of-fit scores and fitted parameters are not identifier axes. This avoid
 
 ## Joint-model selection is separate
 
-A dependence entry is not a marginal identifier. The artifact requires a non-empty `dependence` array, with at most one entry per event class. Every entry has exactly:
+A dependence entry is not a marginal identifier. `selection` and `dependence` must be present together or both omitted. When present, `dependence` is a non-empty array with at most one entry per event class. Each entry has exactly:
 
 | Field | Contract |
 | --- | --- |
@@ -59,34 +63,43 @@ The artifact checks that every marginal reference exists in `selection` and belo
 
 The edge-count check is structural, not a vine implementation. Which edge a family position denotes depends on the structure convention shared by emitter and consumer; the validator does not enumerate structures or establish that convention. Additional fields such as fitted copula parameters are refused. It also does not require every selected marginal/event class to be used by a dependence entry: references must be sound, but coverage is not exhaustively checked. Multiple alternative structures for one event class cannot be represented in one artifact.
 
+In `:3`, a marginal selection also requires `[copula_input]`; the table is refused without marginal selection. Set `copula_input_values` to `fitted-marginal` or `rank` (no default route). The positive `m_out_bound_per_n` defaults to `0.5`; `m_out_bound(n)` divides it by the positive integer sample size.
+
+## Frequency choices and pooling rulings
+
+`[frequency.<statistic>.<duration>]` records a required `family` and an optional `method` (`annual-maxima` or `peaks-over-threshold`). The statistic, duration and family use the name-segment grammar. Use a nested table, not a quoted flat dotted key. `frequency_selection(statistic, duration)` returns the frozen choice or `None`; `holds_frequency` does not imply `holds_selection`.
+
+`[pooling.<statistic>]` records a decision and its writer, plus optional justification. It carries no fit or test statistic. Checkpoint requirements can name `event_class.statistic`, but the reader matches the statistic alone. A frequency choice or marginal fit does not meet a missing ruling. An unmet ruling prunes downstream targets, leaving the checkpoint, attribution, and closing record.
+
 ## Provenance stamp
 
 `stamp` contains exactly three tables: `inputs`, `seeds`, and `identities`.
 
 - `inputs` must be a table; it may be empty and its application-specific contents are not interpreted here.
-- `seeds` must be non-empty, with integer values and booleans explicitly refused. The implementation does not add a nonnegative-range check.
-- `identities` must be non-empty. Each system-keyed entry has exactly `system`, `implementation`, and `code_version`, all strings; the declared system must equal its mapping key.
+- `seeds` may be empty. If populated it holds seed-origin objects, not integers: `:3` requires all five keys including `extensions`, while `:2` takes the older four-key form.
+- `identities` must be non-empty if marginal fits or frequency choices are present; a rulings-only document can leave it empty. Each identity holds `system`, `implementation`, `code_version`, and `package_versions`. The system text must match its key; package version values must be non-empty text, but the table can be empty.
 
-Unlike persisted identity-file reading, this stamp constructor checks identity field types but not their non-emptiness. It does not compare code-version strings with Git or require a complete exercised-system census. A non-empty stamp is therefore weaker than complete producer provenance.
+The constructor checks types but not emptiness of the three identity text fields, Git versions, or exercised-system completeness.
 
-Before `capture()`, nested input/seed tables are frozen recursively into read-only proxies and arrays into tuples; identities are exposed through a read-only mapping. The artifact does not retain the mutable parsed document, so later edits to the source mapping cannot rewrite the validated selection.
+Before `capture()`, nested TOML input tables and arrays become read-only proxies and tuples. Parsed seed origins and identities are exposed through read-only mappings; later edits to the source document cannot rewrite the validated TOML values.
 
 ## Selection controls the target set
 
 `prepare_run()` first resolves estate paths and checks whether the selection path is a file. Inspection errors become `PreRunError`, not an invented absent selection. If the configuration names `judgement.automatic_selection`, preparation refuses it: no automatic-selection procedure is provided today.
 
-For the supported human-choice path:
+| Artifact state | Run-start selection field | Initial targets |
+| --- | --- | --- |
+| Missing file | `null` | Shortened, `kept-absent` |
+| Valid rulings-only or frequency-only file | Absolute path | Shortened, `kept-absent` |
+| Valid file holding marginal selection | Absolute path | All declared outputs plus final record, `present` |
 
-- **File present:** validate the artifact, target every graph output plus the final record, and record judgement `present` with the selection path.
-- **File absent:** do not invent a model. Exclude `reads_selection` rules and their transitive consumers, retain attribution, append the final record, and record judgement `kept-absent` with null selection.
+The shortened list excludes selection-reading rules and their transitive consumers, including the combined event set and downstream marginal fitting. It retains the pre-selection stages through `event_frequency_fit`, attribution and the final record. Checkpoints may then cut the list further.
 
-The current selection readers are dependence modelling, timeseries synthesis, and generator validation. Their downstream exclusions also remove boundary-condition output and Monte Carlo design storms. The shortened graph retains observed-record assembly, event identification, marginal fitting, frequency assessment, occurrence modelling, interactive decision support, and attribution. These remain stubs; a shortened run does not currently emit a usable human-selection artifact.
-
-`run_start.json` is the versioned `run-start:1` handoff to engine parsing. It carries configuration path, targets, selection path/null, and judgement. Its schema also admits `delegated`, but normal preparation refuses that route. The record checks path/target shape and permitted state names, not existence, scientific meaning, graph membership, or cross-field selection/judgement consistency.
+`run_start.json` (`run-start:4`) carries configuration path, targets, nullable selection path and judgement, plus the compute-system tables, seed, side selection and mixed-version switch. The schema also admits `delegated` although preparation refuses it. Path and target shape checks alone do not establish existence, graph membership or selection/judgement consistency.
 
 ## Errors and repair boundaries
 
-Catch `SelectionArtifactError` for all selection refusals. The loader retains specific subclasses while adding the document path: `UnsupportedSelectionVersionError` identifies a version mismatch, `UnstampedSelectionError` identifies missing/unusable stamp structure or empty seed/identity collections, and `UndescribedDependenceError` identifies missing/unusable dependence blocks or fields. Other content/identifier errors use the root class. Repair the recorded choice or emitter; bypassing it with a default family would erase the human decision the artifact exists to preserve.
+Catch `SelectionArtifactError` for selection-document refusals. `load_selection()` adds the path and preserves subclasses including `UnsupportedSelectionVersionError`, `UnstampedSelectionError` and `UndescribedDependenceError`; unreadable paths raise the underlying OS error. Repair the recorded choice or emitter rather than substituting a default model.
 
 ## Related pages
 

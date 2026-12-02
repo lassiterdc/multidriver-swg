@@ -1,0 +1,54 @@
+---
+type: concept
+title: Event definitions, statistics, and selection
+description: How the rain and surge APIs bound independent events, apply duration or peak criteria, and report missing-data exclusions.
+tags: [event-selection, rainfall, storm-surge, statistics]
+verified:
+  - by: openwiki/0.9.0
+    at: 2026-12-02T17:03:26.765Z
+sources:
+  - id: openwiki-source-9b81cc7255679ec1905ffd7e
+    resource: repo://src/multidriver_swg/combined_event_identification/configuration.py
+  - id: openwiki-source-fc5903de3bd215ffb8f65ca4
+    resource: repo://src/multidriver_swg/combined_event_identification/criterion.py
+  - id: openwiki-source-aa6ee90029ea96d75dc6d2bc
+    resource: repo://src/multidriver_swg/combined_event_identification/independence.py
+  - id: openwiki-source-afe2269d9e35f560da1161b1
+    resource: repo://src/multidriver_swg/combined_event_identification/missing_data.py
+  - id: openwiki-source-ffd0b59a59a7070e05cf75b0
+    resource: repo://src/multidriver_swg/combined_event_identification/rain_selection.py
+  - id: openwiki-source-28094a838cd966a4574a59bc
+    resource: repo://src/multidriver_swg/combined_event_identification/statistics.py
+  - id: openwiki-source-44992947d8bed6b047a4e249
+    resource: repo://src/multidriver_swg/combined_event_identification/surge_selection.py
+generated: { by: "omp", at: "2026-12-02T17:03:26.765Z" }
+---
+
+# Event definitions, statistics, and selection
+
+`select_rain_events` and `select_surge_events` are library entry points. They take one delivered series with naive UTC timestamps, its product name, an `EventDefinitionConfiguration`, a `SideSelection`, and any inputs declared by the named method. Event-definition configuration supplies the rain and surge definitions, method parameter tables, and optional exclusions. It is not the run's [modelled-selection document](../configuration/model-selection.md). A caller supplies fitted levels to a return-period method; the selection API does not fit them.
+
+## From readings to threshold evidence
+
+`independent_events` owns the current event boundaries. An inactive gap at least as long as the configured separation splits runs of active steps; missing steps count toward that gap only when treated as inactive. Events normally use half-open bounds `[start, end)`. When configured to cut long events, the algorithm keeps the highest-ranked window of the requested length, breaking ties toward the earliest window. `fit_sample_separation` is a separate rule for duration fit samples: it returns the greater of event separation and statistic duration.
+
+Both selection entry points check that the declared statistic durations are whole multiples of the series step before dispatch. `event_statistics` reads peaks and duration windows on the record grid. Rain can use window depth and mean; surge uses level means for duration statistics. A window statistic can be undefined if no usable window exists. `evaluate` returns a selection verdict **and** every unevaluated threshold pair: an absent or `None` statistic cannot satisfy its pair, but an `AnyOf` can still pass on another pair. Evaluation does not short-circuit away missing evidence.
+
+## Selection routes
+
+| Variable and method | What it tests |
+| --- | --- |
+| Rain `single_duration` | Current side compares a configured threshold with the window depth. Rain intensity is converted to per-step depth first. The pre-refactor side offers the legacy target-count route. |
+| Surge `peak_threshold` | Compares the event's peak with a configured level. |
+| Surge `annual_rate` | Uses covered years to resolve a target count into a peak level. The entry point rejects the other surge method's stop rule. |
+| Either `multi_duration_return_period` | Gates candidates by a floor, then selects an event if any configured duration's trailing mean reaches its fitted level. It has no pre-refactor side. |
+
+For the multi-duration route the floor is event depth in millimetres for rain and peak level in feet for surge. Rain trailing means remain rates, so the floor check converts a fitted rain rate to depth over its duration; surge thresholds and floor are already in feet. A level at or below the floor is refused. The caller supplies a covered-day calendar and one or more `LevelMap`s. The first refit supplies the selection criterion; the rate record reports that refit's realized rate, the across-refit rate band, the candidate rate, and per-statistic additions relative to the one-step statistic. Covered years are covered days divided by 365.25.
+
+## Publication and extension
+
+After method selection, the entry point measures each returned event on the source grid over `[start - separation, end + separation)`. Both absent timestamps and missing values count. IDs encode variable, source product, and ISO start time. An explicit ID must match a returned event; a percent-missing threshold excludes only events strictly above it. The returned `Selection` keeps the original method result, the surviving IDs, and a report of measures and exclusion reasons with undefined statistics. Read the surviving IDs for the final event set, not the original criterion result or its rate.
+
+`register_method` declares a parameter type, the statistic keys derived from it, extra input names, and an optional legacy pair. Configuration reads parameter tables through the variable's registry. Duplicate method names are refused at registration, and the entry points reject undeclared caller inputs. Paired methods dispatch the whole result through `SideSelection`; an unpaired current method can resolve a `Pair`, `AnyOf`, or `AllOf` from candidates and vectors, but a pre-refactor request raises `NoPreRefactorSideError`.
+
+See [Observed record](observed-record.md), [Legacy correspondence](legacy-correspondence.md), and [System boundaries](../architecture/system-boundaries.md) for the library-to-workflow boundary.

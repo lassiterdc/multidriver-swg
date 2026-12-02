@@ -1,11 +1,11 @@
 ---
 type: workflow
-title: From configuration to completed run
-description: The persisted handoff from CLI pre-run checks to graph parsing, target selection, ordered rules, and closing provenance/report artifacts.
+title: Run lifecycle and artifact handoffs
+description: From command admission and the run-start snapshot through Snakemake checkpoints to attribution, provenance, and the report.
 tags: [workflow, lifecycle, snakemake, provenance]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-20T07:54:33.693Z
+    at: 2026-12-02T17:03:26.765Z
 sources:
   - id: openwiki-source-642add6b4a8bd8436dd0bc71
     resource: repo://docs/usage.md
@@ -15,46 +15,53 @@ sources:
     resource: repo://src/multidriver_swg/workflow/end_of_run.py
   - id: openwiki-source-432e9e79a89827275cf0b537
     resource: repo://src/multidriver_swg/workflow/graph_start.py
+  - id: openwiki-source-b27a2f93c215033e37aa355a
+    resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-f0ef694cda92c207cdb31d2a
     resource: repo://src/multidriver_swg/workflow/pre_run.py
+  - id: openwiki-source-7e6fcbe79be386d124a4a73d
+    resource: repo://src/multidriver_swg/workflow/rule_bodies.py
+  - id: openwiki-source-4502e3299f4e21e60492892a
+    resource: repo://src/multidriver_swg/workflow/rule_runner.py
+  - id: openwiki-source-685829dfcc70e72379d29f44
+    resource: repo://src/multidriver_swg/workflow/ruling_stop.py
   - id: openwiki-source-e6732b5e2c894519d2f82693
     resource: repo://src/multidriver_swg/workflow/run_start.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
   - id: openwiki-source-de9274ba9e42deec3d3631b9
     resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-11-20T07:54:33.693Z" }
+generated: { by: "omp", at: "2026-12-02T17:03:26.765Z" }
 ---
 
-# From configuration to completed run
+# Run lifecycle and artifact handoffs
 
 ## Run success is not weather-generation capability
 
-The packaged Snakefile renders graph rows into jobs that currently call `write_stub_outputs`. Those jobs write empty declared artifacts and persist `implementation = stub` with the running revision. An engine success establishes execution of this graph and its closing rules, not computed rainfall, surge, tide, or scientifically valid forcing.
+Rendered compute rows use stub bodies, not the scientific routines. Ordinary stubs write empty artifacts; checkpoint stubs replace their first output with a requirements document. The shared runner writes method entries and the implementation identity after the body returns. Method attribution has a real body and produces a citation record and section. A successful engine run does not establish that rainfall, surge or tide were computed.
 
 ## 1. Command admission and preparation
 
 The CLI checks Snakemake availability, loads the main configuration, resolves run output and validates the launch plan before calling `prepare_run`. Mode errors therefore occur before preparation writes a new record. Preparation then:
 
 1. Resolves estate bindings for run output, project directory, and selection.
-2. Inspects whether the selection path is a file.
-3. Refuses any configured `judgement.automatic_selection`: no automatic procedure is provided.
-4. Computes the target list once.
-5. Reads `toolkit_revision.toml` from the project directory and requires the revision gate.
-6. Validates the selection document if present.
-7. Writes `run_start.json` in the existing run-output directory.
+2. Checks whether a selection document exists and refuses configured automatic selection: no automatic procedure is provided.
+3. Validates configured rerun names and pair overrides, then requires the revision gate against the project's `toolkit_revision.toml`.
+4. Validates the selection document if present and computes targets from whether it holds a marginal selection.
+5. Refuses a rerun list that would leave targeted downstream artifacts stale across checkpoint replanning.
+6. Writes `run_start.json` into the existing run-output directory.
 
 Binding, revision, selection, or write failures become pre-run refusals. Preparation does not create the output directory. A failure does not imply all records from previous invocations were removed.
 
 ## 2. Full versus shortened targets
 
-With a present selection, targets include every graph row's declared outputs. Without selection and with judgement retained, target computation excludes selection-reading rules and their downstream closure, then ensures method attribution remains included. In both cases `end_of_run/record` is appended last.
+A document holding a marginal selection gives full graph targets. If it holds only rulings or frequency choices, or if the document is absent, preparation excludes selection-reading rules and their downstream closure. The cut still retains method attribution and puts `end_of_run/record` last. A rulings-only or frequency-only document is kept by path for readers despite the shortened list.
 
 The pure `compute_targets` helper also treats delegated selection as a full graph, but the actual preparation path refuses delegation before reaching that branch. Selection absence is therefore a supported shorter run, not implicit automatic model choice.
 
 ## 3. Persisted handoff
 
-The versioned JSON object has exactly five fields: `format` (`run-start:1`), absolute `main_configuration`, nonempty relative `targets`, absolute-or-null `selection`, and `judgement`. The vocabulary accepts `present`, `kept-absent`, and `delegated`; current preparation emits only the first two.
+The closed `run-start:4` JSON object carries nine fields: `format`, absolute `main_configuration`, nonempty relative `targets`, absolute-or-null `selection`, `judgement`, `compute_system_tables`, `seed`, `side_selection`, and `allow_mixed_versions`. The last four capture preparation-time settings for jobs and closure rather than rereading them from an edited configuration. The command reads `rerun_rules` itself; it is not part of the handoff. Judgement accepts `present`, `kept-absent`, and `delegated`; preparation emits only the first two.
 
 The reader rejects missing/unknown fields, wrong format, malformed JSON, invalid paths, empty targets, or unknown judgement state. Validation is structural: it does not prove target membership, named file existence, or consistency of every field with operator intent. Writes replace the file rather than append, and are ordinary text writes rather than an atomic state transaction.
 
@@ -64,19 +71,27 @@ The Snakefile moves its own source root to the front of `sys.path` before import
 
 This backstop also applies to a direct Snakemake invocation; no environment switch disables it. It does not repeat all CLI/pre-run checks, such as selection-form validation or mode binding. Graph refusal occurs after the CLI has launched an engine and therefore belongs to execution failure, unlike pre-run refusal. See [execution and recovery](../operations/execution-and-recovery.md) for bands and interruption behavior.
 
-## 5. Default target and dependency ownership
+## 5. Runtime checkpoint cuts
 
-`all` is deliberately the first rule, so a launch with no explicit target builds the persisted target list rather than merely the first rendered compute rule. Both `all` and `end_of_run` are local rules.
+The graph names readers on `observed_record_licence` (`licence.json`) and `event_frequency_fit` (`exceedance_fits.json`). Snakemake renders those rows as checkpoints. Its target function starts with the prepared list, loads the selection document if named, and asks each applicable reader after the checkpoint output exists. A nonempty result removes downstream targets, not the checkpoint itself. A checkpoint cut by an earlier reader, or with no kept target downstream, is not queried.
 
-Normal row inputs are resolved through a producer map from artifact name to `<rule>/<output>`. Method attribution instead consumes this invocation's target list, excluding its own outputs and the final record. That exclusion prevents a cycle: the final record already waits on attribution. Shortened runs therefore do not make attribution depend on outputs the run intentionally omitted.
+Both shipped checkpoint rows use a stub reader that checks `required_entries` (`event_class.statistic`) against pooling rulings keyed by statistic. A marginal fit is not a pooling ruling. The shipped stub requirements are empty, so the default graph does not exercise a runtime cut. Unmet requirements produce a shorter successful run if retained work closes normally; malformed input or a failed job is not such a stop.
+
+To continue after a runtime stop, add the missing rulings and rerun against the same output directory. To extend a preparation-shortened run, supply a marginal selection. Existing upstream artifacts can be reused if Snakemake still considers them up to date and no explicit rerun forces them.
+
+## 6. Default target and dependency ownership
+
+`all` is the first rule, so a launch with no explicit target builds the prepared targets as filtered at runtime. Both `all` and `end_of_run` are local rules.
+
+Normal row inputs are resolved through a producer map from artifact name to `<rule>/<output>`. Method attribution consumes the same post-checkpoint targets, excluding its own outputs and the final record to avoid cycles. It therefore survives either cut without waiting for artifacts the run no longer targets.
 
 Rows bind system and rule name into `params` before execution; delayed rule bodies do not accidentally read the final loop iteration. Report items are flags on declared outputs selected by row metadata, not a separate inventory in the Snakefile.
 
-## 6. Closing record and engine report
+## 7. Closing record and engine report
 
-`end_of_run` depends on every target except its own directory output. It passes the working directory, targets, run-start record, and side selection to `write_end_of_run_record`. The workflow supplies the three provenance inputs together; partial sets are rejected. Provenance is written before optional divergence text and escaped HTML. Missing producer identity can prevent successful closure.
+`end_of_run` depends on every retained target except its own directory output. The writer takes the working directory, targets, and run-start record together or not at all. It uses the retained producers' identities to write provenance before any divergence text and escaped HTML. Missing identities or unequal identities within a system can refuse closure; `allow_mixed_versions` admits and records mixed systems, not missing identities.
 
-The standard CLI path selects current sides for registered pairs. The writer can also accept a side record containing pre-refactor selections; only that branch writes divergence files. Detailed identity and randomness semantics belong in [provenance and randomness](../concepts/provenance-and-randomness.md).
+The final rule resolves registered pair sides from the run-start snapshot. Current is the default; selecting a pre-refactor side adds divergence text and HTML. See [provenance and randomness](../concepts/provenance-and-randomness.md) for identity and seed semantics.
 
 Snakemake builds `report.html` after successful execution from report-flagged artifacts. The directory `end_of_run/record` is the declared final artifact, so an up-to-date invocation need not rerun or rewrite it. Preparation can still replace `run_start.json` on each CLI invocation. A failed attempt may leave partial or older files; their existence alone is not a completion receipt for the latest attempt.
 
@@ -86,3 +101,4 @@ Snakemake builds `report.html` after successful execution from report-flagged ar
 - [Estate and revision](../configuration/estate-and-revision.md)
 - [Model selection](../configuration/model-selection.md)
 - [Execution and recovery](../operations/execution-and-recovery.md)
+- [Method attribution](../concepts/method-attribution.md)
