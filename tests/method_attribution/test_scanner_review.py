@@ -43,7 +43,7 @@ def _one(tmp_path: Path, source: str) -> TagScan:
         'if False:\n    pass\nelse:\n    @implements_method("a-work")\n    def f():\n        return 1\n',
         'with open(__file__):\n    @implements_method("a-work")\n    def f():\n        return 1\n',
         'class Outer:\n    class Inner:\n        @implements_method("a-work")\n        def f(self):\n            return 1\n',
-        'class A:\n    if True:\n        @implements_method("a-work")\n        def f(self):\n            return 1\n',
+        'class Holder:\n    if True:\n        @implements_method("a-work")\n        def f(self):\n            return 1\n',
     ],
 )
 def test_a_tag_on_a_definition_that_is_not_directly_at_module_or_class_level_is_read(tmp_path: Path, source: str):
@@ -251,7 +251,7 @@ def test_a_renamed_import_is_read_wherever_it_is_written(tmp_path: Path):
     result = _one(
         tmp_path,
         "def f():\n    from a import implements_method as one\n\n"
-        "class C:\n    from a import implements_method as two\n\n"
+        "class Holder:\n    from a import implements_method as two\n\n"
         "try:\n    from a import implements_method as three\nexcept ImportError:\n    pass\n"
         "if True:\n    from a import implements_method as four\n",
     )
@@ -394,7 +394,7 @@ def test_the_package_exports_the_scan_names_in_a_sorted_literal_all():
         "try:\n    pass\nexcept ImportError:\n    @implements_method('a-work')\n    def f():\n        return 1\n",
         "try:\n    pass\nfinally:\n    @implements_method('a-work')\n    def f():\n        return 1\n",
         "try:\n    pass\nexcept* ImportError:\n    @implements_method('a-work')\n    def f():\n        return 1\n",
-        "async def outer():\n    pass\n\nclass A:\n    try:\n        pass\n    except ImportError:\n        @implements_method('a-work')\n        def f(self):\n            return 1\n",
+        "async def outer():\n    pass\n\nclass Holder:\n    try:\n        pass\n    except ImportError:\n        @implements_method('a-work')\n        def f(self):\n            return 1\n",
     ],
 )
 def test_every_block_a_module_or_class_can_hold_is_walked(tmp_path: Path, source: str):
