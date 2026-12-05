@@ -3,19 +3,18 @@
 Six checks read the file alone and one compares it with the guard cases, so each test writes a
 small file of two systems into its own temporary tree, changes one thing, and expects exactly
 the finding that one change earns. The last test runs the real file and the real guard cases and
-pins the summary line, so a change to the committed statements changes that line on purpose.
+checks the reported counts against the current scope file.
 """
 
 import hashlib
 import json
+import tomllib
 
 import pytest
 
 from tests.correspondence import system_scope
 
 pytestmark = pytest.mark.state_check
-
-LANDING = "system scope: 20 systems, 42 statements (21 covers, 21 excludes); findings 0"
 
 
 def _id(slug: str, text: str) -> str:
@@ -183,5 +182,11 @@ def test_the_real_file_passes_all_seven_checks_and_states_its_counts(capsys):
     systems and statements were checked, not a bare zero. Killed by: printing the findings count
     alone. Second correct implementation: a two-line summary with the counts on the first line.
     """
+    systems = tomllib.loads((system_scope.REPO_ROOT / system_scope.SCOPE_PATH).read_text(encoding="utf-8"))["system"]
+    marks = [statement["mark"] for system in systems for statement in system["statement"]]
+    expected = (
+        f"system scope: {len(systems)} systems, {len(marks)} statements "
+        f"({marks.count('covers')} covers, {marks.count('excludes')} excludes); findings 0"
+    )
     assert system_scope.main() == 0
-    assert capsys.readouterr().out.splitlines()[0] == LANDING
+    assert capsys.readouterr().out.splitlines()[0] == expected

@@ -71,6 +71,11 @@ text = "Fitting a single-variable distribution to each event statistic, with any
 id = "marginal-distribution-fitting/5549038b"
 
 [[system.statement]]
+mark = "covers"
+text = "Supplying other systems with the observed values of one event statistic for one event type, selected from the observed event record, or with a single-variable fit of that statistic that this system accepted."
+id = "marginal-distribution-fitting/cba56960"
+
+[[system.statement]]
 mark = "excludes"
 text = "Fitting distributions in order to estimate exceedance probabilities, and anything about the dependence between statistics."
 id = "marginal-distribution-fitting/111a50d3"
