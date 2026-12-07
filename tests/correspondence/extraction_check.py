@@ -132,14 +132,14 @@ def extraction_findings(root: Path = REPO_ROOT, unit: str | None = None) -> list
     rows, findings = _read_record(root)
     try:
         keys, cited = generate_extractions.population(root)
-        section = extent._section(root)["name"]
+        sections = {f: extent.section_of(root, f)["name"] for f, _a, _b in cited}
     except extraction.ExtractionError as exc:
         return [*findings, f"scope-in population: {exc}"]
-    wanted = {(section, f, a, b) for f, a, b in cited}
+    wanted = {(sections[f], f, a, b) for f, a, b in cited}
     if unit is not None:
         if unit not in keys:
             return [*findings, f"unit {unit!r}: not a scope-in key of the ledger"]
-        wanted = {(section, f, a, b) for f, a, b in generate_extractions._ranges(unit)}
+        wanted = {(extent.section_of(root, f)["name"], f, a, b) for f, a, b in generate_extractions._ranges(unit)}
     by_range = {(r.get("section"), r.get("file"), r.get("first"), r.get("last")): r for r in rows}
     # Deliberately NOT a comparison of every row as read: the generator writes one row per range, so a
     # second row for one range is itself the edit, and it is reported as such. Collapsing the rows into

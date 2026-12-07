@@ -65,7 +65,7 @@ def _unit_keys(root: Path) -> list[str]:
     """Every retained unit's key, as the extent rule cuts the retained files."""
     keys: list[str] = []
     for name in extent.retained_files(root):
-        found, _counts = extent.extents(name, extent._read(root, name))
+        found, _counts = extent.extents(name, extent._read(root, name), root=root)
         keys += [unit["key"] for unit in found]
     return keys
 

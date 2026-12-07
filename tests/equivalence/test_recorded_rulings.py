@@ -30,7 +30,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.correspondence import corpus_record, inventory, known_defects, ledger
+from tests.correspondence import corpus_record, extent, inventory, known_defects, ledger
 
 pytestmark = pytest.mark.state_check
 
@@ -121,10 +121,12 @@ def _expected(unit: str, entries: list[dict]) -> tuple[dict[int, str], list[str]
 def _legacy_tree(root: Path, name: str) -> ast.Module | None:
     """The syntax tree of a legacy file under `root`, or None when the corpus record or the file is not there."""
     try:
-        record = tomllib.loads((root / corpus_record.RECORD_NAME).read_text(encoding="utf-8"))
-        directory = record["section"][0]["directory"]
-        return ast.parse((root / directory / name).read_text(encoding="utf-8"))
-    except (OSError, KeyError, IndexError, SyntaxError, UnicodeDecodeError):
+        for section in extent.sections(root):
+            path = root / section["directory"] / name
+            if path.is_file():
+                return ast.parse(path.read_text(encoding="utf-8"))
+        return None
+    except (OSError, KeyError, SyntaxError, UnicodeDecodeError):
         return None
 
 

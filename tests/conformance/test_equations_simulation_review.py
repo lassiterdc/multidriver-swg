@@ -310,7 +310,7 @@ def _inverse_transform_cell(
         overrides = dict(overrides or {})
         assert unit == module_under_review.INVERSE_TRANSFORM_UNIT, unit
         table = overrides["pd"].read_csv(f"{overrides['dir_fitting_maringals']}surge_events_distributions.csv")
-        count = 2 * int(overrides["df_occurences_sim"]["surge"].sum())
+        count = 2 * int(overrides["dic_n_to_simulate"]["surge_events"])
         names = sorted(table["data"])
         probabilities = _draw(count, names, law)
         realspace = pd.DataFrame(
@@ -321,7 +321,7 @@ def _inverse_transform_cell(
             realspace["surge_event"] = True
             realspace["copula_source"] = "surge_events"
         reported = _draw(count, names, "grid") if foreign_probabilities else probabilities
-        return reduce({"df_simulated_cdf": reported, "dic_full_over_sim": {"surge_events": realspace}})
+        return reduce({"df_simulated_cdf": reported, "dic_realspace_draws": {"surge_events": realspace}})
 
     return standin
 

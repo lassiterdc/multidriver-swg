@@ -2,7 +2,7 @@
 
 from tests.correspondence import lift
 
-# (unit, part) -> `draws`, for the `_b6_simulate_from_vincop.py` units (`479-488` has a value test and a draw-law test)
+# (unit, part) -> `draws`, for the `_b6_simulate_from_vincop.py` units (`479-488` and `489-489,493-521,556-596` each have a value test and a draw-law test)
 TABLE = {
     ("_b6_simulate_from_vincop.py:100-216", None): "none",
     ("_b6_simulate_from_vincop.py:217-233", None): "none",
@@ -11,6 +11,8 @@ TABLE = {
     ("_b6_simulate_from_vincop.py:456-478", None): "none",
     ("_b6_simulate_from_vincop.py:479-488", None): "seeded",
     ("_b6_simulate_from_vincop.py:479-488", "draw-law"): "seeded",
+    ("_b6_simulate_from_vincop.py:489-489,493-521,556-596", None): "unseeded",
+    ("_b6_simulate_from_vincop.py:489-489,493-521,556-596", "draw-law"): "unseeded",
     ("_b6_simulate_from_vincop.py:627-745", None): "none",
 }
 

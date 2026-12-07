@@ -43,9 +43,9 @@ from multidriver_swg.run_configuration.selection_artifact import (
     SELECTION_RULE,
     DependenceSelection,
     FitIdentifier,
+    FitSetting,
     SelectionArtifact,
     SelectionArtifactError,
-    UndescribedDependenceError,
     UnstampedSelectionError,
     UnsupportedSelectionVersionError,
     load_selection,
@@ -85,7 +85,7 @@ def _document(**overrides: Any) -> dict[str, Any]:
     it; the artifact-level tests build their stamp through `_stamp`.
     """
     document: dict[str, Any] = {
-        "rule": "modelled-selection:3",
+        "rule": "modelled-selection:4",
         "copula_input": {"copula_input_values": "rank"},
         "pooling": {},
         "selection": ["compound.rainfall_depth.gamma.identity"],
@@ -317,14 +317,14 @@ def test_a_chain_must_carry_one_step_and_may_not_repeat_an_adjacent_one():
 
 
 def test_each_leaf_derives_from_the_refusal_root_and_the_root_is_not_a_key_error():
-    """Property: each of the three leaf refusals derives from `SelectionArtifactError` and is not the root itself, and the root derives from `Exception` but not from `KeyError`.
+    """Property: each of the two leaf refusals derives from `SelectionArtifactError` and is not the root itself, and the root derives from `Exception` but not from `KeyError`.
 
     Class: NEW CAPABILITY. The plausible wrong implementation is a leaf deriving from `Exception`
     directly, so a caller catching the module's root misses one refusal and a run proceeds on a
     document nothing validated; the other is a root deriving from `KeyError`, whose `__str__` renders
     the message inside repr quotes and so delivers the reader's whole recovery path as a quoted
     literal. The check is red under either.
-    Reachability: the input class is the module's four refusal classes, and all four are exercised, so
+    Reachability: the input class is the module's three refusal classes, and all three are exercised, so
     the assertion is shown to be reading a hierarchy that exists rather than an empty collection.
     Both-states anchor: the assertions turn on the subclass relation, a property of the import graph,
     not on wording this test introduces.
@@ -337,7 +337,6 @@ def test_each_leaf_derives_from_the_refusal_root_and_the_root_is_not_a_key_error
     leaves = (
         UnsupportedSelectionVersionError,
         UnstampedSelectionError,
-        UndescribedDependenceError,
     )
     assert leaves, "the leaf tuple is empty, so the subclass arms compare nothing"
 
@@ -382,7 +381,7 @@ def test_the_module_docstring_states_the_two_rulings():
 
 
 def test_the_document_rule_is_a_fixed_literal_compared_exactly():
-    """Property: the current literal is modelled-selection:3; the reader admits it and the bounded :2 form, refusing unknown headers.
+    """Property: `SELECTION_RULE` is the literal `"modelled-selection:4"`; `_require_rule` returns it for a document that declares it, returns `"modelled-selection:3"` and `"modelled-selection:2"` for a document of that form carrying neither a `selection` nor a `dependence` block, and raises `UnsupportedSelectionVersionError` for a document whose `rule` is absent, names another version, is not text, is a `:2` or `:3` document carrying a `dependence` block (the refusal names the replacing `fit_setting` table), or is a `:3` document carrying a `selection`.
 
     Class: NEW CAPABILITY. The plausible wrong implementation is a tolerant read that accepts any
     `modelled-selection:N` and warns on an unexpected one, or one that treats an ABSENT header as "the
@@ -397,26 +396,41 @@ def test_the_document_rule_is_a_fixed_literal_compared_exactly():
     for the admitted case, both consequences of the literal comparison rather than wording this test
     introduces.
     Killed by: the prefix mutation `rule.startswith(SELECTION_RULE)` on a string-typed `rule`, which
-    admits a later literal whose prefix is the current one, while exact comparison refuses it.
+    admits the `modelled-selection:40` member, whose prefix is the current literal, while the exact comparison
+    refuses it, and without it the prefix mutation is green on every other member; accepting an absent
+    `rule`; or bumping the literal without changing the admitted call.
     Second correct implementation: `rule != SELECTION_RULE`, or a type check followed by `str(rule) !=
     SELECTION_RULE` — the test asserts the raised class and the returned literal, never the expression.
     """
 
-    assert SELECTION_RULE == "modelled-selection:3", SELECTION_RULE
+    assert SELECTION_RULE == "modelled-selection:4", SELECTION_RULE
     assert selection_artifact._require_rule({"rule": SELECTION_RULE}) == SELECTION_RULE
+    # the two older forms are read only where their meaning is unchanged, and report their own literals
+    assert selection_artifact._require_rule({"rule": "modelled-selection:3"}) == "modelled-selection:3"
+    assert selection_artifact._require_rule({"rule": "modelled-selection:2"}) == "modelled-selection:2"
 
     for rule in (
         None,
         "modelled-selection:0",
         "modelled-selection:1",
-        "modelled-selection:4",
-        "modelled-selection:30",
+        "modelled-selection:5",
+        "modelled-selection:40",
         "modelled-selection",
         1,
     ):
         document = {} if rule is None else {"rule": rule}
         with pytest.raises(UnsupportedSelectionVersionError):
             selection_artifact._require_rule(document)
+
+    for older in ("modelled-selection:2", "modelled-selection:3"):
+        with pytest.raises(UnsupportedSelectionVersionError) as refused:
+            selection_artifact._require_rule({"rule": older, "dependence": [{}]})
+        assert "fit_setting" in str(refused.value), str(refused.value)
+        assert "reselect" in str(refused.value), str(refused.value)
+
+    with pytest.raises(UnsupportedSelectionVersionError) as refused:
+        selection_artifact._require_rule({"rule": "modelled-selection:3", "selection": ["compound.a.b.c"]})
+    assert "modelled-selection:4" in str(refused.value), str(refused.value)
 
 
 def test_the_previous_form_is_refused_with_the_selection_session_named_as_the_repair(tmp_path: Path):
@@ -436,7 +450,7 @@ def test_the_previous_form_is_refused_with_the_selection_session_named_as_the_re
     Second correct implementation: naming the session in a message built from any constant holding its
     name; the test asserts the raised class and the presence of the session's name.
     """
-    document = _FULL_TOML.replace("modelled-selection:3", "modelled-selection:1")
+    document = _FULL_TOML.replace("modelled-selection:4", "modelled-selection:1")
 
     assert "modelled-selection:1" in document
 
@@ -655,7 +669,7 @@ _LEVEL_MARGINAL = "compound.water_level.gaussian.identity"
 _SEED = SeedOrigin(run_seed=24, spawn_key=(458101277, 1142124451), wildcards=(), bit_generator="PCG64")
 # One conforming document as TOML, so the loader is exercised on bytes rather than on a mapping.
 _FULL_TOML = """
-rule = "modelled-selection:3"
+rule = "modelled-selection:4"
 
 selection = [
   "compound.rainfall_depth.gamma.identity",
@@ -687,8 +701,12 @@ marginals = [
   "compound.rainfall_depth.gamma.identity",
   "compound.rainfall_intensity.gev.log+identity",
 ]
-structure = "c_vine"
-copula_families = ["gaussian"]
+
+[dependence.fit_setting]
+selection_criterion = "aic"
+parametric_method = "mle"
+tree_criterion = "tau"
+select_trunc_lvl = true
 """
 
 
@@ -710,13 +728,22 @@ def _stamp(**overrides: Any) -> dict[str, Any]:
     return stamp
 
 
+# The fit setting every conforming dependence entry carries: the four required controls and no conditioning
+# set. A test that varies it builds a fresh table from this one, so no test mutates the shared value.
+_FIT_SETTING = {
+    "selection_criterion": "aic",
+    "parametric_method": "mle",
+    "tree_criterion": "tau",
+    "select_trunc_lvl": True,
+}
+
+
 def _entry(**overrides: Any) -> dict[str, Any]:
     """One well-formed dependence entry at d = 2, so a test states only the field it is proving something about."""
     entry: dict[str, Any] = {
         "event_class": "compound",
         "marginals": [_DEPTH_MARGINAL, _INTENSITY_MARGINAL],
-        "structure": "c_vine",
-        "copula_families": ["gaussian"],
+        "fit_setting": dict(_FIT_SETTING),
     }
     entry.update(overrides)
     return entry
@@ -736,15 +763,10 @@ def _full_document(**overrides: Any) -> dict[str, Any]:
 
 
 def _three_marginal_document(**overrides: Any) -> dict[str, Any]:
-    """One well-formed document at d = 3, whose dependence entry carries the three edges that arity requires."""
+    """One well-formed document at d = 3, whose dependence entry joins three marginals under one fit setting."""
     document = _full_document(
         selection=[_DEPTH_MARGINAL, _INTENSITY_MARGINAL, _LEVEL_MARGINAL],
-        dependence=[
-            _entry(
-                marginals=[_DEPTH_MARGINAL, _INTENSITY_MARGINAL, _LEVEL_MARGINAL],
-                copula_families=["gaussian", "gaussian", "gaussian"],
-            )
-        ],
+        dependence=[_entry(marginals=[_DEPTH_MARGINAL, _INTENSITY_MARGINAL, _LEVEL_MARGINAL])],
     )
     document.update(overrides)
     return document
@@ -791,7 +813,7 @@ def test_a_conforming_document_loads_and_carries_the_rule_it_declared(tmp_path):
 
     artifact = SelectionArtifact(_full_document())
     assert isinstance(artifact, SelectionArtifact)
-    assert artifact.rule == "modelled-selection:3"
+    assert artifact.rule == "modelled-selection:4"
 
     path = tmp_path / "selection.toml"
     path.write_text(_FULL_TOML, encoding="utf-8")
@@ -938,7 +960,7 @@ def test_a_stamp_naming_no_identity_only_without_a_selection_and_one_naming_no_s
             SelectionArtifact(_full_document(stamp=_stamp(**empty)))
 
     artifact = SelectionArtifact(_rulings_only_document())
-    assert artifact.holds_selection is False
+    assert artifact.readiness == "none"
     assert artifact.stamp.identities == {}
 
     assert SelectionArtifact(_full_document(stamp=_stamp(seeds={}))).stamp.seeds == {}
@@ -973,7 +995,7 @@ def test_the_artifact_carries_the_stamp_as_a_captured_record():
 
 
 def test_the_artifact_carries_its_values_and_keeps_no_copy_of_the_document():
-    """Property: the artifact carries its declared values, including copula and frequency choices, and retains no document.
+    """Property: `SelectionArtifact`'s fields are exactly `rule`, `fits`, `dependence`, `stamp`, `pooling`, `readiness`, `copula_input`, `frequency` and `holds_frequency`, and a document mutated AFTER construction does not change what the artifact carries.
 
     Class: NEW CAPABILITY. The plausible wrong implementation keeps the document as a field, so a
     caller that edits the mapping afterwards reads a value its own validated `rule` disagrees with —
@@ -995,7 +1017,7 @@ def test_the_artifact_carries_its_values_and_keeps_no_copy_of_the_document():
         "dependence",
         "stamp",
         "pooling",
-        "holds_selection",
+        "readiness",
         "copula_input",
         "frequency",
         "holds_frequency",
@@ -1012,50 +1034,126 @@ def test_the_artifact_carries_its_values_and_keeps_no_copy_of_the_document():
     assert len(artifact.fits) == 2
 
 
-def test_the_dependence_block_is_required_with_a_selection_and_absent_without_one():
-    """Property: with a selection present, an absent `dependence`, one that is not an array, an EMPTY array, and an entry that is not a table each raise `UndescribedDependenceError`, while a document carrying neither a selection nor a dependence block loads.
+def test_the_readiness_names_how_much_of_the_selection_a_document_holds():
+    """Property: a document holding rulings alone loads at readiness `none`, a `selection` with no `dependence` block loads at `marginals`, both load at `complete`; a present `dependence` that is not an array, is EMPTY, or holds an entry that is not a table is refused under the root class.
 
-    Class: NEW CAPABILITY. The plausible wrong implementation defaults an absent `dependence` to an
-    empty tuple, which makes the multivariate half of the selection optional — and the run configuration
-    routes the whole selection through this artifact, so a document with a selection and no joint model
-    holds half of what the run chose and says nothing about the other half. The mirror-image wrong
-    implementation keeps the block mandatory for every document, which refuses the rulings-only shape.
-    The third wrong implementation looks only for the key, so an empty block passes: present and holding
-    nothing, which is a shape-valid container with no content. The check is red under each.
-    Reachability: the input class is any value under `dependence` over both document kinds, and six
+    Class: NEW CAPABILITY. The plausible wrong implementation keeps the old pairing, which refuses
+    a `selection` with no `dependence` block and so makes the state where the marginal fits are chosen and
+    the joint fit setting is not unrepresentable; the mirror-image reads a `selection` as complete, so a
+    run that has only its marginals chosen would be targeted for the final fit. The third wrong
+    implementation looks only for the key, so an empty block passes: present and holding nothing.
+    Reachability: the input class is any value under `dependence` over the three document kinds, and seven
     members are exercised — the conforming block, an absent key beside a selection, a table, an empty
-    array, an array holding a string, and the absent key in a document of rulings alone.
-    Both-states anchor: the absent-key member is REFUSED beside a selection and ADMITTED without one, so
-    what separates them is the selection's presence rather than the block's value.
-    Killed by: defaulting an absent block; admitting an empty array; checking only element types; or
-    making the block mandatory for every document.
-    Second correct implementation: `if not declared` after a list test, inside a presence test — the test
-    asserts the raised class and the admitted construction.
+    array, an array holding a string, and the absent key in a document of rulings alone, which is also the
+    member that loads at `none`.
+    Both-states anchor: the absent-key member is ADMITTED beside a selection at `marginals`, and the same
+    document with its block is `complete`, so what separates the two states is the block's presence.
+    Killed by: refusing a selection with no dependence; reading it as `complete`; admitting an empty
+    array; or checking only element types.
+    Second correct implementation: computing the readiness from the parsed collections rather than from
+    the keys — the test asserts the carried value and the raised class.
     """
 
-    assert len(SelectionArtifact(_full_document()).dependence) == 1
+    complete = SelectionArtifact(_full_document())
+    assert len(complete.dependence) == 1
+    assert complete.readiness == "complete"
 
     without = _full_document()
     del without["dependence"]
-    with pytest.raises(UndescribedDependenceError):
-        SelectionArtifact(without)
+    marginals = SelectionArtifact(without)
+    assert marginals.dependence == ()
+    assert marginals.readiness == "marginals"
+    assert len(marginals.fits) == 2
 
-    with pytest.raises(UndescribedDependenceError):
-        SelectionArtifact(_full_document(dependence=_entry()))
-
-    with pytest.raises(UndescribedDependenceError):
-        SelectionArtifact(_full_document(dependence=[]))
-
-    with pytest.raises(UndescribedDependenceError):
-        SelectionArtifact(_full_document(dependence=["compound"]))
+    for broken in (_entry(), [], ["compound"]):
+        with pytest.raises(SelectionArtifactError) as refused:
+            SelectionArtifact(_full_document(dependence=broken))
+        assert "dependence" in str(refused.value), str(refused.value)
 
     rulings_only = SelectionArtifact(_rulings_only_document())
     assert rulings_only.dependence == ()
-    assert rulings_only.holds_selection is False
+    assert rulings_only.readiness == "none"
+
+
+_FOUR_KEY_SEEDS = {"fit_marginals": {key: value for key, value in _SEED.to_document().items() if key != "extensions"}}
+
+
+def test_the_older_forms_are_read_as_rulings_alone_and_a_frequency_only_document_keeps_its_choices():
+    """Property: a `modelled-selection:2` or `:3` document carrying neither a `selection` nor a `dependence` block loads at readiness `none` and reports its own literal, and a `:3` document holding only a `frequency` choice keeps it, at readiness `none`.
+
+    Class: the two earlier literals whose rulings-alone and frequency-only meaning this form leaves unchanged.
+    Why: regenerating a document nothing in it changed would send its writer through a session for no gain,
+    and reading it as the current form would hand a four-key stamp to the five-key decoder.
+    Reachability: the same rulings-only document at both literals, with the stamp each form reads, and the
+    `:3` document with a frequency table beside it.
+    Both-states anchor: the same document at the current literal is admitted by the readiness test above.
+    Killed by: refusing every older document; re-labelling the literal to the current one; or dropping the
+    frequency choice on the way in.
+    Second correct implementation: a version check in the loader before the constructor — the test asserts
+    the carried literal, the readiness and the carried choice.
+    """
+
+    two = "modelled-selection:2"
+    three = "modelled-selection:3"
+
+    rulings_two = SelectionArtifact(
+        _rulings_only_document(rule=two, stamp=_stamp(seeds=_FOUR_KEY_SEEDS, identities={}))
+    )
+    assert (rulings_two.rule, rulings_two.readiness) == (two, "none")
+
+    rulings_three = SelectionArtifact(_rulings_only_document(rule=three))
+    assert (rulings_three.rule, rulings_three.readiness) == (three, "none")
+
+    frequency_only = SelectionArtifact(
+        _rulings_only_document(rule=three, frequency={"rainfall_depth": {"1h": {"family": "gev"}}}, stamp=_stamp())
+    )
+    assert (frequency_only.rule, frequency_only.readiness, frequency_only.holds_frequency) == (three, "none", True)
+    choice = frequency_only.frequency_selection("rainfall_depth", "1h")
+    assert choice is not None and choice.family == "gev"
+
+
+def test_the_older_forms_are_refused_where_their_meaning_changed_with_the_repair_named():
+    """Property: a `:3` or `:2` document carrying a `dependence` block is refused as an unsupported version naming the reselection of the joint fit as a `fit_setting` entry, with no setting inferred from `structure` or `copula_families`; a `:3` document carrying a `selection` is refused naming `modelled-selection:4`; a `:2` document carrying a `selection` is refused naming its missing `copula_input.copula_input_values` and the `:4` rewrite.
+
+    Class: the older literals whose dependence entry or marginal selection this form changed.
+    Why: reading an old entry as the new one would load a structure and a family list nothing reads, and
+    inferring a `fit_setting` from them would invent the controls the library selects under.
+    Reachability: the same full document at each older literal, and the same with a block of the OLD entry,
+    so the refusal is attributable to the block or the selection and not to the literal alone.
+    Both-states anchor: the `:4` document with the block of the new entry is admitted by the readiness test.
+    Killed by: admitting an old block; inferring a `fit_setting`; or a message that does not name the repair.
+    Second correct implementation: a version check in the loader before the constructor — the test asserts
+    the raised classes and the words that name each repair.
+    """
+
+    old_entry = _entry(structure="c_vine", copula_families=["gaussian"])
+    del old_entry["fit_setting"]
+    for rule in ("modelled-selection:3", "modelled-selection:2"):
+        older = _full_document(rule=rule, dependence=[old_entry])
+        if rule == "modelled-selection:2":
+            del older["copula_input"]
+        with pytest.raises(UnsupportedSelectionVersionError) as refused:
+            SelectionArtifact(older)
+        assert "fit_setting" in str(refused.value), str(refused.value)
+        assert "reselect" in str(refused.value), str(refused.value)
+
+    marginals_three = _full_document(rule="modelled-selection:3")
+    del marginals_three["dependence"]
+    with pytest.raises(UnsupportedSelectionVersionError) as refused:
+        SelectionArtifact(marginals_three)
+    assert "modelled-selection:4" in str(refused.value), str(refused.value)
+
+    marginals_two = _full_document(rule="modelled-selection:2", stamp=_stamp(seeds=_FOUR_KEY_SEEDS))
+    del marginals_two["dependence"]
+    del marginals_two["copula_input"]
+    with pytest.raises(SelectionArtifactError) as refused:
+        SelectionArtifact(marginals_two)
+    assert "copula_input.copula_input_values" in str(refused.value), str(refused.value)
+    assert "modelled-selection:4" in str(refused.value), str(refused.value)
 
 
 def test_a_dependence_block_without_a_selection_is_refused_under_the_root_class():
-    """Property: a document carrying `dependence` and no `selection` raises the module's ROOT refusal — not one of the three leaves — naming the block, and no artifact is built.
+    """Property: a document carrying `dependence` and no `selection` raises the module's ROOT refusal — not one of the two leaves — naming the block, and no artifact is built.
 
     Class: NEW CAPABILITY. The plausible wrong implementation reads the dependence block against an empty
     selection, which reports every marginal as dangling and sends the reader to the marginal spellings
@@ -1081,72 +1179,63 @@ def test_a_dependence_block_without_a_selection_is_refused_under_the_root_class(
     assert "dependence" in str(refused.value)
 
 
-def test_a_dependence_entry_must_carry_exactly_its_four_fields():
-    """Property: a dependence entry carrying a fifth key, or omitting any one of `event_class`, `marginals`, `structure` and `copula_families`, raises `UndescribedDependenceError`.
+def test_a_dependence_entry_must_carry_exactly_its_three_fields():
+    """Property: a dependence entry carrying a fourth key, or omitting any one of `event_class`, `marginals` and `fit_setting`, raises the module's root refusal.
 
-    Class: NEW CAPABILITY. The plausible wrong implementation reads the four fields it knows and
+    Class: NEW CAPABILITY. The plausible wrong implementation reads the three fields it knows and
     ignores the rest, which is exactly how a fitted copula PARAMETER gets carried: a `theta = 0.31` key
     beside the others is written, maintained, and never read, while the document claims to hold a model
     class and silently holds a fitted model instead. The mirror is a check that reads the keys without
-    requiring the four, so an entry missing `structure` loads and a consumer reads `None`. The check is
+    requiring the three, so an entry missing `fit_setting` loads and a consumer reads `None`. The check is
     red under both.
-    Reachability: the input class is any entry mapping, and five members are exercised — a fifth key and
-    the four possible omissions — against the conforming entry.
+    Reachability: the input class is any entry mapping, and four members are exercised — a fourth key and
+    the three possible omissions — against the conforming entry.
     Both-states anchor: each refused member differs from the conforming one by exactly one key, so the
     check is shown to read the KEY SET rather than the values under it.
-    Killed by: reading the four fields without refusing an unnamed key; refusing an unnamed key without
-    requiring the four; or allowing `theta` through as a tolerated extra.
+    Killed by: reading the three fields without refusing an unnamed key; refusing an unnamed key without
+    requiring the three; or allowing `theta` through as a tolerated extra.
     Second correct implementation: `set(entry) != set(fields)` in one test, or a per-key loop in two
     passes — the test asserts the raised class only.
     """
 
     SelectionArtifact(_full_document())
 
-    with pytest.raises(UndescribedDependenceError):
+    with pytest.raises(SelectionArtifactError):
         SelectionArtifact(_full_document(dependence=[_entry(theta=0.31)]))
 
-    for field_name in ("event_class", "marginals", "structure", "copula_families"):
+    for field_name in ("event_class", "marginals", "fit_setting"):
         incomplete = _entry()
         del incomplete[field_name]
-        with pytest.raises(UndescribedDependenceError):
+        with pytest.raises(SelectionArtifactError):
             SelectionArtifact(_full_document(dependence=[incomplete]))
 
 
-def test_a_dependence_name_outside_the_identifier_charset_is_refused():
-    """Property: a `structure` or a `copula_families` member carrying a dot, an `=`, a space or a parenthesis raises the module's root refusal, while conforming names at both positions are admitted.
+def test_an_entry_still_naming_the_structure_or_the_families_is_refused_with_the_repair_named():
+    """Property: a dependence entry carrying `structure`, `copula_families` or both raises the module's root refusal that names the one `fit_setting` table replacing them, whether or not the entry also carries a `fit_setting`.
 
-    Class: NEW CAPABILITY. The plausible wrong implementation validates the entry's SHAPE and passes the
-    two name fields through unchecked, so `structure = "c.vine"` or a family written
-    `gaussian(theta=0.31)` is admitted and carries a parameter value inside what the form calls a name —
-    the same surface-form hole the identifier charset exists to close. The check is red under it.
-    Reachability: the input class is any name at either position, and four refused members are exercised
-    across both, with conforming names admitted at both in the first statement.
-    Both-states anchor: each refused member differs from an admitted one only in the characters it
-    carries, so the check is shown to be reading the charset and not the field.
-    Killed by: validating only `structure`; admitting `=` inside a family name; or applying the charset
-    to the first family only.
-    Second correct implementation: one predicate applied to all three positions, or three separate
-    checks — the test asserts the raised class and the admitted construction.
+    Class: the fields the fit setting replaced. The plausible wrong implementation tolerates them as extras beside
+    `fit_setting`, so a document written against the old form loads and its writer believes the structure it
+    named is the one fitted; the other refuses them only as unnamed keys, naming no repair.
+    Reachability: `structure` alone, `copula_families` alone and both, each with and without a `fit_setting`.
+    Both-states anchor: the entry without the retired keys is admitted by the test above.
+    Killed by: admitting a retired key beside `fit_setting`; or a message that does not name the repair.
+    Second correct implementation: checking the retired names before the generic key set — the test asserts
+    the class and the words `replace both` and `fit_setting` in the message.
     """
 
-    SelectionArtifact(_full_document())
-
-    for broken in ({"structure": "c.vine"}, {"structure": "c vine"}, {"structure": "c_vine=1"}):
-        with pytest.raises(SelectionArtifactError):
-            SelectionArtifact(_full_document(dependence=[_entry(**broken)]))
-
-    with pytest.raises(SelectionArtifactError):
-        SelectionArtifact(
-            _full_document(
-                dependence=[
-                    _entry(
-                        marginals=[_DEPTH_MARGINAL, _INTENSITY_MARGINAL, _LEVEL_MARGINAL],
-                        copula_families=["gaussian", "gaussian", "gaussian(theta=0.31)"],
-                    )
-                ],
-                selection=[_DEPTH_MARGINAL, _INTENSITY_MARGINAL, _LEVEL_MARGINAL],
-            )
-        )
+    for retired in (
+        {"structure": "c_vine"},
+        {"copula_families": ["gaussian"]},
+        {"structure": "c_vine", "copula_families": ["gaussian"]},
+    ):
+        for with_setting in (True, False):
+            entry = _entry(**retired)
+            if not with_setting:
+                del entry["fit_setting"]
+            with pytest.raises(SelectionArtifactError) as refused:
+                SelectionArtifact(_full_document(dependence=[entry]))
+            message = str(refused.value)
+            assert "replace both" in message and "fit_setting" in message, message
 
 
 def test_the_marginals_must_be_two_distinct_identifier_values():
@@ -1183,8 +1272,16 @@ def test_the_marginals_must_be_two_distinct_identifier_values():
         DependenceSelection(
             event_class="compound",
             marginals=(_DEPTH_MARGINAL, _INTENSITY_MARGINAL),
-            structure="c_vine",
-            copula_families=("gaussian",),
+            fit_setting=FitSetting(
+                selection_criterion="aic", parametric_method="mle", tree_criterion="tau", select_trunc_lvl=True
+            ),
+        )
+
+    with pytest.raises(SelectionArtifactError):
+        DependenceSelection(
+            event_class="compound",
+            marginals=(_identifier(), _identifier(statistic="rainfall_intensity", distribution_family="gev")),
+            fit_setting=dict(_FIT_SETTING),
         )
 
 
@@ -1259,62 +1356,127 @@ def test_two_entries_for_one_event_class_are_refused():
         SelectionArtifact(_full_document(dependence=[_entry(), _entry()]))
 
 
-def test_the_family_count_is_d_d_minus_one_over_two():
-    """Property: `copula_families` must hold exactly d(d-1)/2 names, where d is the entry's marginal count; a uniform selection is admitted when it is written by REPETITION, and a repeated family is never refused.
+def test_a_fit_setting_value_outside_its_closed_set_is_refused_with_the_set_named():
+    """Property: each of `selection_criterion`, `parametric_method` and `tree_criterion` outside its closed set, and a `select_trunc_lvl` that is not a boolean, raises the module's root refusal naming the set; every member of each set is admitted.
 
-    Class: NEW CAPABILITY. The plausible wrong implementation carries one family for the whole model,
-    which cannot denote a two-edge or three-edge vine and reads as complete. The mirror is one that
-    de-duplicates the family tuple, which silently turns a uniform three-edge selection into a
-    one-element tuple and then reds its own arity rule — so the encoding the form prescribes becomes
-    unwritable. The check is red under both.
-    Reachability: the input class is (marginal count, family count), and six members are exercised —
-    d = 2 with 1, d = 3 with 3, d = 3 with 1, 2 and 4, d = 2 with 2 — plus a repeated-family member at
-    d = 3 and a non-array member.
-    Both-states anchor: the admitted d = 3 member is three IDENTICAL names, so an implementation that
-    refuses a repeated family cannot pass it, and the admitted and refused members differ only in the
-    TUPLE'S LENGTH.
-    Killed by: requiring one family; requiring the count to equal the marginal count; de-duplicating
-    before the count; or accepting a non-array value.
-    Second correct implementation: an integer comparison against `d * (d - 1) // 2`, or a count built
-    from a pair enumeration — the test asserts the raised class, the admitted constructions, and the
-    required and given counts appearing in the message.
+    Class: NEW CAPABILITY. The plausible wrong implementation checks the four keys' presence and
+    passes the values through, so `selection_criterion = "likelihood"` loads and the vine library fails
+    deep in a fit instead of at the document; the mirror-image enumerates only the sets' first members.
+    Reachability: the input class is any value at each of the four positions; every member of the three
+    sets is admitted (nine constructions) and one outside value per position is refused (four), with an
+    integer standing in for the boolean, which Python would otherwise read as one.
+    Both-states anchor: each refused value differs from an admitted one only in the value, so the check
+    reads the set and not the key.
+    Killed by: dropping a member of a set; admitting a value outside one; accepting an integer for
+    `select_trunc_lvl`; or refusing without naming the set (the message arm).
+    Second correct implementation: a table of sets keyed by field, or three membership tests — the test
+    asserts the raised class, the admitted constructions and that the set's members are in the message.
     """
 
-    assert len(SelectionArtifact(_full_document()).dependence[0].copula_families) == 1
-    assert len(SelectionArtifact(_three_marginal_document()).dependence[0].copula_families) == 3
+    sets = {
+        "selection_criterion": ("loglik", "aic", "bic"),
+        "parametric_method": ("mle", "itau"),
+        "tree_criterion": ("tau", "hoeffd", "rho", "mcor"),
+    }
+    for field_name, members in sets.items():
+        for member in members:
+            setting = (
+                SelectionArtifact(_full_document(dependence=[_entry(fit_setting={**_FIT_SETTING, field_name: member})]))
+                .dependence[0]
+                .fit_setting
+            )
+            assert getattr(setting, field_name) == member
+        with pytest.raises(SelectionArtifactError) as refused:
+            SelectionArtifact(_full_document(dependence=[_entry(fit_setting={**_FIT_SETTING, field_name: "unknown"})]))
+        message = str(refused.value)
+        assert field_name in message and all(member in message for member in members), message
+
+    for broken in (1, "true", None):
+        with pytest.raises(SelectionArtifactError) as refused:
+            SelectionArtifact(
+                _full_document(dependence=[_entry(fit_setting={**_FIT_SETTING, "select_trunc_lvl": broken})])
+            )
+        assert "select_trunc_lvl" in str(refused.value), str(refused.value)
+
+    with pytest.raises(SelectionArtifactError):
+        FitSetting(selection_criterion="aic", parametric_method="mle", tree_criterion="tau", select_trunc_lvl=0)
+
+
+def test_a_conditioning_set_is_an_ordered_list_of_distinct_names_and_is_refused_under_truncation():
+    """Property: `conditioning_set` defaults to the empty tuple, keeps the document's order, refuses a repeated or ill-spelled name and a non-array, and a non-empty one with `select_trunc_lvl = true` is refused naming the untruncated-vine reason, while the same set with `select_trunc_lvl = false` is admitted.
+
+    Class: NEW CAPABILITY (the vine library conditions only on an untruncated vine). The plausible wrong implementation admits any
+    combination, so a document asks the library to condition a truncated vine, which it cannot do, and the
+    refusal comes from inside a fit; the mirror-image refuses every non-empty set. The order is the
+    library's conditioning order, so a sorted or de-duplicated tuple would change the model.
+    Reachability: the input class is any value under `conditioning_set` crossed with `select_trunc_lvl`,
+    and seven members are exercised — absent, a two-name list, the same list under truncation, a repeat, a
+    dotted name, a bare string and an empty list.
+    Both-states anchor: the admitted and refused two-name sets differ only in `select_trunc_lvl`.
+    Killed by: refusing the set whatever the truncation; admitting it under truncation; sorting the names;
+    or accepting a bare string, which is a sequence of characters.
+    Second correct implementation: a check in the type's own post-init or in the document parse — the
+    test asserts the raised class, the carried tuple and the reason's words in the message.
+    """
+
+    absent = SelectionArtifact(_full_document()).dependence[0].fit_setting
+    assert absent.conditioning_set == ()
+
+    free = {**_FIT_SETTING, "select_trunc_lvl": False}
+    names = ["water_level", "rainfall_depth"]
+    kept = SelectionArtifact(_full_document(dependence=[_entry(fit_setting={**free, "conditioning_set": names})]))
+    assert kept.dependence[0].fit_setting.conditioning_set == ("water_level", "rainfall_depth")
+    empty = SelectionArtifact(_full_document(dependence=[_entry(fit_setting={**free, "conditioning_set": []})]))
+    assert empty.dependence[0].fit_setting.conditioning_set == ()
 
     with pytest.raises(SelectionArtifactError) as refused:
         SelectionArtifact(
-            _three_marginal_document(
-                dependence=[
-                    _entry(
-                        marginals=[_DEPTH_MARGINAL, _INTENSITY_MARGINAL, _LEVEL_MARGINAL],
-                        copula_families=["gaussian"],
-                    )
-                ]
+            _full_document(
+                dependence=[_entry(fit_setting={**_FIT_SETTING, "select_trunc_lvl": True, "conditioning_set": names})]
             )
         )
-    message = str(refused.value)
-    assert "3" in message and "1" in message, message
+    assert "untruncated" in str(refused.value), str(refused.value)
 
-    for families in (["gaussian", "clayton"], ["gaussian", "clayton", "frank", "joe"]):
+    for broken in (["water_level", "water_level"], ["water.level"], "water_level", [1]):
         with pytest.raises(SelectionArtifactError):
-            SelectionArtifact(
-                _three_marginal_document(
-                    dependence=[
-                        _entry(
-                            marginals=[_DEPTH_MARGINAL, _INTENSITY_MARGINAL, _LEVEL_MARGINAL],
-                            copula_families=families,
-                        )
-                    ]
-                )
-            )
+            SelectionArtifact(_full_document(dependence=[_entry(fit_setting={**free, "conditioning_set": broken})]))
 
     with pytest.raises(SelectionArtifactError):
-        SelectionArtifact(_full_document(dependence=[_entry(copula_families=["gaussian", "clayton"])]))
+        FitSetting(
+            selection_criterion="aic",
+            parametric_method="mle",
+            tree_criterion="tau",
+            select_trunc_lvl=True,
+            conditioning_set=("water_level",),
+        )
 
-    with pytest.raises(SelectionArtifactError):
-        SelectionArtifact(_full_document(dependence=[_entry(copula_families="gaussian")]))
+
+def test_a_fit_setting_table_carries_exactly_its_fields():
+    """Property: a `fit_setting` that is not a table, carries a key the form does not name, or omits one of the four required keys raises the module's root refusal naming the table; the optional `conditioning_set` may be omitted.
+
+    Class: NEW CAPABILITY. The plausible wrong implementation reads the keys it knows and ignores the rest,
+    which is how a fitted quantity (`theta`, a structure) gets written into a selection; the mirror reads
+    the keys without requiring the four, so a missing control loads and the library's default decides.
+    Reachability: one non-table, one extra key and the four omissions against the conforming table.
+    Both-states anchor: each refused member differs from the conforming table by one key.
+    Killed by: tolerating an extra key; defaulting an omitted control; or reading a non-table.
+    Second correct implementation: `set(table) - allowed` plus a missing-key loop — the test asserts the
+    class and that the message names `fit_setting`.
+    """
+
+    SelectionArtifact(_full_document())
+
+    for broken in ("aic", ["aic"], {**_FIT_SETTING, "theta": 0.31}, {**_FIT_SETTING, "structure": "c_vine"}):
+        with pytest.raises(SelectionArtifactError) as refused:
+            SelectionArtifact(_full_document(dependence=[_entry(fit_setting=broken)]))
+        assert "fit_setting" in str(refused.value), str(refused.value)
+
+    for field_name in ("selection_criterion", "parametric_method", "tree_criterion", "select_trunc_lvl"):
+        incomplete = dict(_FIT_SETTING)
+        del incomplete[field_name]
+        with pytest.raises(SelectionArtifactError) as refused:
+            SelectionArtifact(_full_document(dependence=[_entry(fit_setting=incomplete)]))
+        assert field_name in str(refused.value), str(refused.value)
 
 
 def test_the_loader_refuses_invalid_toml_and_keeps_the_refusal_class(tmp_path):
@@ -1342,7 +1504,7 @@ def test_the_loader_refuses_invalid_toml_and_keeps_the_refusal_class(tmp_path):
         load_selection(garbage)
 
     versioned = tmp_path / "versioned.toml"
-    versioned.write_text(_FULL_TOML.replace("modelled-selection:3", "modelled-selection:0"), encoding="utf-8")
+    versioned.write_text(_FULL_TOML.replace("modelled-selection:4", "modelled-selection:0"), encoding="utf-8")
     with pytest.raises(UnsupportedSelectionVersionError) as refused:
         load_selection(versioned)
     assert str(versioned) in str(refused.value), str(refused.value)
@@ -1356,7 +1518,7 @@ def test_the_loader_refuses_invalid_toml_and_keeps_the_refusal_class(tmp_path):
     assert str(stamped) in str(unstamped.value), str(unstamped.value)
 
 
-_NON_TEXT_MARGINAL_TOML = """rule = "modelled-selection:3"
+_NON_TEXT_MARGINAL_TOML = """rule = "modelled-selection:4"
 selection = ["compound.rainfall_depth.gamma.identity", "compound.rainfall_intensity.gev.log"]
 
 [copula_input]
@@ -1381,8 +1543,12 @@ note = "scalar"
 [[dependence]]
 event_class = "compound"
 marginals = __MARGINALS__
-structure = "cvine"
-copula_families = ["gaussian"]
+
+[dependence.fit_setting]
+selection_criterion = "aic"
+parametric_method = "mle"
+tree_criterion = "tau"
+select_trunc_lvl = true
 """
 
 
@@ -1444,18 +1610,18 @@ def test_a_non_text_dependence_marginal_refuses_inside_the_modules_hierarchy(tmp
         load_selection(held)
 
 
-# The nine names this module's surface is promised under, and the two constants deliberately withheld
+# The names this module's surface is promised under, and the two constants deliberately withheld
 # from it. Both tuples are the ENUMERATION the membership arms range over, so a name added to either
 # side of the promise is visibly a change to this list as well.
 _SELECTION_EXPORTS = (
     "CopulaInput",
     "DependenceSelection",
     "FitIdentifier",
+    "FitSetting",
     "FrequencySelection",
     "PoolingRuling",
     "SelectionArtifact",
     "SelectionArtifactError",
-    "UndescribedDependenceError",
     "UnsupportedSelectionVersionError",
     "UnstampedSelectionError",
     "load_selection",
@@ -1537,10 +1703,10 @@ def test_the_package_reexports_the_whole_selection_artifact_surface():
     assert _unexported_defined_names(selection_artifact, trimmed) == ["SelectionArtifact"]
 
 
-# A second conforming document at d = 3, whose dependence entry carries the three edge positions that
-# arity requires. Written as its own literal rather than derived, so the fixture is what a hand-authored
-# document looks like and not what this test computed.
-_THREE_MARGINAL_TOML = """rule = "modelled-selection:3"
+# A second conforming document at d = 3, whose dependence entry joins three marginals under a fit setting
+# that conditions on one statistic. Written as its own literal rather than derived, so the fixture is what a
+# hand-authored document looks like and not what this test computed.
+_THREE_MARGINAL_TOML = """rule = "modelled-selection:4"
 
 selection = [
   "compound.rainfall_depth.gamma.identity",
@@ -1574,13 +1740,17 @@ marginals = [
   "compound.rainfall_intensity.gev.log+identity",
   "compound.water_level.gaussian.identity",
 ]
-structure = "c_vine"
-copula_families = ["gaussian", "gaussian", "gaussian"]
+[dependence.fit_setting]
+selection_criterion = "bic"
+parametric_method = "itau"
+tree_criterion = "hoeffd"
+select_trunc_lvl = false
+conditioning_set = ["water_level"]
 """
 
 # A conforming document whose first marginal carries a metric ENCODED inside a legal segment. It must
 # LOAD, and that is deliberate: it pins the unclosable hole rather than asserting it in prose.
-_ENCODED_METRIC_TOML = """rule = "modelled-selection:3"
+_ENCODED_METRIC_TOML = """rule = "modelled-selection:4"
 
 selection = [
   "compound.rainfall_depth.gamma.identity+ks0_03",
@@ -1612,8 +1782,11 @@ marginals = [
   "compound.rainfall_depth.gamma.identity+ks0_03",
   "compound.rainfall_intensity.gev.log+identity",
 ]
-structure = "c_vine"
-copula_families = ["gaussian"]
+[dependence.fit_setting]
+selection_criterion = "aic"
+parametric_method = "mle"
+tree_criterion = "tau"
+select_trunc_lvl = true
 """
 
 # The three spellings a write would take in this module, as the names an AST scan looks for, and the
@@ -1728,7 +1901,7 @@ def test_the_conforming_fixture_round_trips_every_selection_it_declares(tmp_path
         _DEPTH_MARGINAL,
         _INTENSITY_MARGINAL,
     ]
-    assert artifact.rule == "modelled-selection:3"
+    assert artifact.rule == "modelled-selection:4"
 
     assert artifact.stamp.inputs == {"mrms": "mrms-2020"}
     assert artifact.stamp.seeds == {"fit_marginals": _SEED}
@@ -1744,27 +1917,28 @@ def test_the_conforming_fixture_round_trips_every_selection_it_declares(tmp_path
     (entry,) = artifact.dependence
     assert entry.event_class == "compound"
     assert entry.marginals == artifact.fits[:2]
+    assert entry.fit_setting == FitSetting(
+        selection_criterion="aic", parametric_method="mle", tree_criterion="tau", select_trunc_lvl=True
+    )
     for marginal in entry.marginals:
         assert isinstance(marginal, FitIdentifier), marginal
 
     assert run_configuration.load_selection is load_selection
 
 
-def test_a_three_marginal_fixture_carries_three_family_positions(tmp_path):
-    """Property: a conforming document at d = 3 loads, its dependence entry carries three marginals and exactly three family positions, and the uniform selection it expresses by repetition is preserved rather than collapsed.
+def test_a_three_marginal_fixture_carries_its_marginals_in_order_and_its_fit_setting(tmp_path):
+    """Property: a conforming document at d = 3 loads, its dependence entry carries three marginals in the document's order and the fit setting the document declares.
 
-    Class: NEW CAPABILITY. The plausible wrong implementation de-duplicates the family tuple, which
-    turns the three identical names into one and then fails its own arity rule — making the encoding the
-    form prescribes unwritable. The mirror-image wrong implementation accepts the document but returns
-    fewer marginals than it declared. The check is red under both.
-    Reachability: the input class is any d = 3 document, and the member exercised carries the maximum
-    the fixture set builds; the d = 2 document in the test above is the second member.
-    Both-states anchor: the assertion turns on the LENGTH of a tuple the document declares, and on the
-    three names being equal to each other, so a de-duplicating implementation cannot pass it.
-    Killed by: de-duplicating `copula_families`; truncating `marginals`; or requiring one family per
-    entry regardless of arity.
+    Class: NEW CAPABILITY. The plausible wrong implementation returns fewer marginals than the document
+    declared, or reorders them, which changes the vine's first tree. The mirror-image drops the fit setting
+    or reads the first entry's setting for every entry. The check is red under each.
+    Reachability: the input class is any d = 3 document, and the member exercised carries the maximum the
+    fixture set builds; the d = 2 document in the test above is the second member.
+    Both-states anchor: the assertion turns on the LENGTH and order of a tuple the document declares and on
+    the declared setting's four controls, so an implementation that returns a default cannot pass it.
+    Killed by: truncating `marginals`; sorting them; or building the fit setting from defaults.
     Second correct implementation: any construction that preserves the tuple as written — the test
-    asserts length and equality, never how the tuple is assembled.
+    asserts length, order and the four values, never how the tuple is assembled.
     Not established: that three is the largest arity a real run uses; the fixture pins the encoding, not
     the population.
     """
@@ -1780,12 +1954,17 @@ def test_a_three_marginal_fixture_carries_three_family_positions(tmp_path):
         _INTENSITY_MARGINAL,
         _LEVEL_MARGINAL,
     )
-    assert entry.copula_families == ("gaussian", "gaussian", "gaussian")
-    assert len(set(entry.copula_families)) == 1
+    assert entry.fit_setting == FitSetting(
+        selection_criterion="bic",
+        parametric_method="itau",
+        tree_criterion="hoeffd",
+        select_trunc_lvl=False,
+        conditioning_set=("water_level",),
+    )
 
 
 def test_the_artifact_is_read_only_at_every_depth():
-    """Property: no field of `SelectionArtifact`, `FitIdentifier` or `DependenceSelection` can be rebound; the artifact's `fits`, `dependence` and each entry's `copula_families` are tuples; the stamp's mappings refuse assignment; and a container INSIDE a stamp mapping refuses mutation — while the same document held by a record built WITHOUT the recursive freeze admits exactly that mutation.
+    """Property: no field of `SelectionArtifact`, `FitIdentifier`, `DependenceSelection` or `FitSetting` can be rebound; the artifact's `fits`, `dependence` and each fit setting's `conditioning_set` are tuples; the stamp's mappings refuse assignment; and a container INSIDE a stamp mapping refuses mutation — while the same document held by a record built WITHOUT the recursive freeze admits exactly that mutation.
 
     Class: NEW CAPABILITY. The plausible wrong implementation wraps the stamp in a top-level
     `MappingProxyType` and stops, which refuses `record.seeds["x"] = 1` and admits BOTH
@@ -1797,7 +1976,7 @@ def test_the_artifact_is_read_only_at_every_depth():
     rather than to assert an absence.
     Both-states anchor: the must-fire control performs the SAME append on the SAME value held by an
     unfrozen record and it SUCCEEDS, so what separates the two is the freeze and not the container's kind.
-    Killed by: a shallow proxy; freezing only the top level; leaving `copula_families` a list; or making
+    Killed by: a shallow proxy; freezing only the top level; leaving `conditioning_set` a list; or making
     any of the three types non-frozen.
     Second correct implementation: a recursive freeze by `MappingProxyType` plus `tuple`, or a custom
     read-only mapping class — the test asserts the raised exception types and the container kinds, never
@@ -1815,10 +1994,12 @@ def test_the_artifact_is_read_only_at_every_depth():
 
     assert isinstance(artifact.fits, tuple)
     assert isinstance(artifact.dependence, tuple)
-    assert isinstance(artifact.dependence[0].copula_families, tuple)
+    assert isinstance(artifact.dependence[0].fit_setting.conditioning_set, tuple)
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        artifact.dependence[0].fit_setting.select_trunc_lvl = False
 
     with pytest.raises(dataclasses.FrozenInstanceError):
-        artifact.dependence[0].structure = "d_vine"
+        artifact.dependence[0].fit_setting = None
     with pytest.raises(dataclasses.FrozenInstanceError):
         artifact.fits[0].statistic = "other"
 

@@ -12,7 +12,7 @@ one cause instead of hundreds. Today the extent check calls it, from `extent.req
 and the known-defect register's test reaches it through that call; `extraction_check.require_extractions`
 calls it, through `extraction_check.require_chain`, before it compares any stored text, while
 `extraction_findings` calls no record gate; the lift runner calls no record gate either, but it
-reads this record file through `extent._section` to find the section, so a record file that
+reads this record file through `extent.sections` to find the sections, so a record file that
 cannot be read stops it; the ledger's checks read the
 corpus through `extent` and call neither.
 
@@ -212,6 +212,26 @@ def _section_findings(root: Path, section: dict, tracked: list[str]) -> tuple[li
     return findings, {"files": len(rels), "unparseable": unparseable, "sites": len(sites)}
 
 
+def _duplicate_candidate_findings(sections: list[dict]) -> list[str]:
+    """Name each candidate file name that occurs in two sections.
+
+    A key is `{file}:{ranges}` and names no section, so a file name in two sections would make a
+    key ambiguous; `extent.section_of` resolves a file to the one section that lists it.
+    """
+    first_seen: dict[str, int] = {}
+    findings = []
+    for index, section in enumerate(sections):
+        for entry in section.get("file", []):
+            path = entry.get("path")
+            if not isinstance(path, str) or not _is_candidate(path):
+                continue
+            if path in first_seen and first_seen[path] != index:
+                a, b = sections[first_seen[path]].get("name", "?"), section.get("name", "?")
+                findings.append(f"candidate file {path} occurs in sections {a} and {b}")
+            first_seen.setdefault(path, index)
+    return findings
+
+
 def _check(root: Path) -> tuple[list[str], list[dict]]:
     """Read the record under `root` and return every finding plus per-section figures."""
     path = root / RECORD_NAME
@@ -233,6 +253,7 @@ def _check(root: Path) -> tuple[list[str], list[dict]]:
         section_findings, section_figures = _section_findings(root, section, tracked)
         findings.extend(section_findings)
         figures.append(section_figures)
+    findings.extend(_duplicate_candidate_findings(sections))
     return findings, figures
 
 

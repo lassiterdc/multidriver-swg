@@ -62,7 +62,7 @@ ALL_TARGETS = tuple(f"{rule.name}/{output}" for rule in GRAPH for output in rule
 
 # The rules a run with no selection builds: the four rows that neither read the selection nor sit below a
 # reader, the fit the run judges before the event set exists, and the attribution row. Written out by hand
-# from the table's `reads_selection` fields.
+# from the table's `selection_stage` fields and the producers each row's reads name.
 KEPT_RULES = (
     "observed_record_pre_selection",
     "per_source_event_selection",
@@ -91,7 +91,7 @@ FIRST_TARGET = f"{GRAPH[0].name}/{GRAPH[0].outputs[0]}"
 # A selection document the artifact's own reader admits, holding two marginals of one event class: the
 # shape a run has once the modelling step has written a selection, which is what the stacking checks need
 # so the run builds every row a rerun list can force.
-HELD_SELECTION = """rule = "modelled-selection:3"
+HELD_SELECTION = """rule = "modelled-selection:4"
 selection = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]
 
 [copula_input]
@@ -100,8 +100,12 @@ copula_input_values = "rank"
 [[dependence]]
 event_class = "compound"
 marginals = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]
-structure = "d-vine"
-copula_families = ["gaussian"]
+
+[dependence.fit_setting]
+selection_criterion = "aic"
+parametric_method = "mle"
+tree_criterion = "tau"
+select_trunc_lvl = true
 
 [stamp.inputs]
 source = "test"

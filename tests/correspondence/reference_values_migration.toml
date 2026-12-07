@@ -1,0 +1,144 @@
+# The record of what moved when the reference values were recomputed under Python 3.12.
+#
+# `python -m tests.correspondence.reference_values` reads this file when a stored descriptor records the
+# source interpreter. It refuses, writing nothing, when a moved unit has no entry here, when a unit listed
+# here did not move, when a `rounding` unit moves more than its bound (in units in the last place of the
+# stored element) or moves anything but numbers, and when the running interpreter is not the target. A
+# `sampling` unit is admitted by name only. The file stays as the history of what moved and why.
+#
+# Each rounding unit's `bound_ulp` covers numeric leaves and numbers in text.
+#
+# Measured under Python 3.12.16 (numpy 2.4.6, scipy 1.17.1, pandas 2.3.3, pyvinecopulib 1.0.1,
+# scipy-openblas 0.3.31) against values stored under Python 3.11.17 (pyvinecopulib 1.0.0, conda
+# openblas 0.3.34). All 103 recomputed exactly in the 3.11 environment; 84 did not move in 3.12.
+# All seven sampling units use seeded pyvinecopulib simulation. The effect of the library version
+# was not isolated from the interpreter or BLAS changes.
+
+source_interpreter = "3.11.17"
+target_interpreter = "3.12.16"
+
+[[unit]]
+system = "dependence_modelling"
+unit = "_b5_fit_vine_copulas.py:76-96"
+class = "sampling"
+reason = "seeded pyvinecopulib simulation changes observed and simulated Cramer-von Mises statistics"
+
+[[unit]]
+system = "dependence_modelling"
+unit = "_b5_fit_vine_copulas.py:97-119"
+class = "sampling"
+reason = "seeded pyvinecopulib simulation changes the observed statistic, Kendall's tau in the second decimal and one test verdict"
+
+[[unit]]
+system = "dependence_modelling"
+unit = "_b5_fit_vine_copulas.py:120-127"
+class = "sampling"
+reason = "seeded pyvinecopulib simulation changes the observed statistic"
+
+[[unit]]
+system = "dependence_modelling"
+unit = "_b5_fit_vine_copulas.py:128-240"
+class = "sampling"
+reason = "seeded pyvinecopulib simulation changes 48 observed statistics and 40 of 48 p-values"
+
+[[unit]]
+system = "dependence_modelling"
+unit = "_b5_fit_vine_copulas.py:297-328"
+class = "sampling"
+reason = "seeded pyvinecopulib simulation changes the observed statistic, rejection rates and Kendall's tau in the second decimal"
+
+[[unit]]
+system = "dependence_modelling"
+unit = "_utils.py:421-434"
+class = "sampling"
+reason = "pyvinecopulib simulation changes all 12 draws from each of four calls; the lift supplies a seed for each call"
+
+[[unit]]
+system = "interactive_decision_support"
+unit = "_b5_fit_vine_copulas.py:253-291"
+class = "sampling"
+reason = "seeded pyvinecopulib simulation changes 21 figures' bar heights, Kendall's tau in the second decimal, one test verdict and rejection rates"
+
+[[unit]]
+system = "interactive_decision_support"
+unit = "__ref_ams_functions.py:215-324"
+class = "rounding"
+bound_ulp = 21
+reason = "140 of 800 plotted line values move up to 21 ulp"
+
+[[unit]]
+system = "interactive_decision_support"
+unit = "_b2_event_selection.py:412-552"
+class = "rounding"
+bound_ulp = 111
+reason = "numbers in four plot-line texts move up to 111 ulp and one axis limit moves 1 ulp; the text around the numbers is equal"
+
+[[unit]]
+system = "interactive_decision_support"
+unit = "_b4_selecting_marginals.py:182-188"
+class = "rounding"
+bound_ulp = 172
+reason = "numbers in two plot-line texts move up to 172 ulp; the text around the numbers is equal"
+
+[[unit]]
+system = "interactive_decision_support"
+unit = "_b4_selecting_marginals.py:209-221"
+class = "rounding"
+bound_ulp = 128
+reason = "numbers in one plot-line text move up to 128 ulp; the text around the numbers is equal"
+
+[[unit]]
+system = "interactive_decision_support"
+unit = "_b4_selecting_marginals.py:222-249"
+class = "rounding"
+bound_ulp = 172
+reason = "numbers in one plot-line text move up to 172 ulp; the text around the numbers is equal"
+
+[[unit]]
+system = "interactive_decision_support"
+unit = "_utils.py:1065-1197"
+class = "rounding"
+bound_ulp = 172
+reason = "numbers printed in two plot-line texts move up to 172 ulp and one printed fit value moves 2 ulp; the text around the numbers is equal"
+
+[[unit]]
+system = "marginal_distribution_fitting"
+unit = "__ref_ams_functions.py:105-107"
+class = "rounding"
+bound_ulp = 1
+reason = "the one perturbed value moves 1 ulp"
+
+[[unit]]
+system = "marginal_distribution_fitting"
+unit = "__ref_ams_functions.py:108-110"
+class = "rounding"
+bound_ulp = 3
+reason = "the one perturbed value moves 3 ulp"
+
+[[unit]]
+system = "marginal_distribution_fitting"
+unit = "__ref_ams_functions.py:111-214"
+class = "rounding"
+bound_ulp = 2
+reason = "6 goodness-of-fit statistics move up to 2 ulp"
+
+[[unit]]
+system = "marginal_distribution_fitting"
+unit = "_b4_selecting_marginals.py:66-181"
+class = "rounding"
+bound_ulp = 15
+reason = "61 of 654 fit statistics across 6 arrays move up to 15 ulp"
+
+[[unit]]
+system = "marginal_distribution_fitting"
+unit = "_b4_selecting_marginals.py:268-316"
+class = "rounding"
+bound_ulp = 37
+reason = "6 of 24 fit statistics move up to 7 ulp; the plotted line data fig08__line_data moves 173 of 3392 elements up to 37 ulp"
+
+[[unit]]
+system = "marginal_distribution_fitting"
+unit = "_utils.py:1198-1238"
+class = "rounding"
+bound_ulp = 4
+reason = "5 of 14 fit statistics move up to 4 ulp"

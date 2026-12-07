@@ -292,3 +292,58 @@ def sim_cdf_compound(rng: np.random.Generator) -> pd.DataFrame:
 def seed(rng: np.random.Generator) -> int:
     """The seed of the legacy bootstrap cell (`random_seed = 24`, line 22 of `_b6_simulate_from_vincop.py`), whatever the generator draws."""
     return 24
+
+
+# ---- the inputs of the counting and sampling ranges of the legacy simulation script's simulation cell (lines 489, 493-521 and 556-596) ----
+
+B6_EVENT_TYPES = ("surge_events", "rain_events", "compound_events")
+B6_OCCURRENCES_SEED = 20262713
+
+
+def _b6_occurrences(rng):
+    """The simulated yearly event counts: surge-only, rain-only and compound events for ten years, and their total."""
+    table = pd.DataFrame(
+        {
+            "surge": rng.integers(0, 3, size=10),
+            "rain": rng.integers(0, 3, size=10),
+            "compound": rng.integers(1, 3, size=10),
+        },
+        index=pd.Index(np.arange(10), name="year"),
+    )
+    table["any"] = table["surge"] + table["rain"] + table["compound"]
+    return table
+
+
+@generates_fixture(name="b6_occurrences", seed=B6_OCCURRENCES_SEED)
+def b6_occurrences(rng):
+    """The simulated yearly event counts: surge-only, rain-only and compound events for ten years, and their total (a copy of dependence-modelling's fixture of the same name and seed)."""
+    return _b6_occurrences(rng)
+
+
+@generates_fixture(name="b6_labelled_draws", seed=20262733)
+def b6_labelled_draws(rng):
+    """The per-type real-space draws after combined-event-identification's labelling, one table with an `event_type` column: twice each type's event count of rows of the type its filter keeps (surge-only, rain-only, compound), and two more rows with a missing depth, so the fraction invalid is not zero and the pool a kept sample is drawn from is twice its size."""
+    counts = _b6_occurrences(np.random.default_rng(B6_OCCURRENCES_SEED)).sum()
+    parts = []
+    for event_type, size in zip(B6_EVENT_TYPES, (counts["surge"], counts["rain"], counts["compound"]), strict=True):
+        rows = 2 * int(size) + 2
+        rain = event_type != "surge_events"
+        surge = event_type != "rain_events"
+        frame = pd.DataFrame(
+            {
+                "precip_depth_mm": np.round(
+                    rng.uniform(11.0, 60.0, size=rows) if rain else rng.uniform(2.0, 8.0, size=rows), 3
+                ),
+                "surge_peak_ft": np.round(
+                    rng.uniform(2.2, 5.0, size=rows) if surge else rng.uniform(0.5, 1.9, size=rows), 3
+                ),
+                "duration_hr": np.round(rng.uniform(5.0, 40.0, size=rows), 3),
+                "rain_event": rain,
+                "surge_event": surge,
+                "compound_event": event_type == "compound_events",
+                "event_type": event_type,
+            }
+        )
+        frame.loc[:1, "precip_depth_mm"] = np.nan
+        parts.append(frame)
+    return pd.concat(parts, ignore_index=True)

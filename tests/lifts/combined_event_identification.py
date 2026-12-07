@@ -1402,3 +1402,47 @@ def declare_classify_events_function(fixtures):
         return xarray.Dataset(data)
 
     return bindings, reduce
+
+
+@declares_lift(
+    unit="_b6_simulate_from_vincop.py:490-492,549-555",
+    form="adapted",
+    draws="none",
+    fixtures=["b6_surge_events", "b6_rain_events", "b6_realspace_draws"],
+)
+def declare_event_thresholds_and_labels(fixtures):
+    """Run the adapted threshold and label ranges over three event types' real-space draws; reduce to the two thresholds and the three label columns of each type.
+
+    The first range sets the surge and rain thresholds from the smallest observed peak and depth; the second labels
+    each draw as a surge, rain and compound event against them. Its adapted copy heads the per-type loop over
+    `dic_realspace_draws`, the real-space draws of each type that the dependence-modelling ranges leave, which the
+    fixture holds. The ranges hold no draw.
+    """
+    import numpy
+    import xarray
+
+    event_types = ("surge_events", "rain_events", "compound_events")
+    draws = fixtures["b6_realspace_draws"]
+    bindings = {
+        "df_surge_events": fixtures["b6_surge_events"],
+        "df_rain_events": fixtures["b6_rain_events"],
+        "dic_realspace_draws": {
+            key: draws[draws["event_type"] == key].drop(columns="event_type").reset_index(drop=True)
+            for key in event_types
+        },
+    }
+
+    def reduce(finished):
+        """The two thresholds and, for each event type, its three label columns."""
+        data = {
+            "surge_event_threshold": ((), float(finished["surge_event_threshold"])),
+            "rain_event_threshold": ((), float(finished["rain_event_threshold"])),
+        }
+        for key in event_types:
+            frame = finished["dic_realspace_draws"][key]
+            dimension = f"labelled_{key}"
+            for column in ("rain_event", "surge_event", "compound_event"):
+                data[f"{dimension}__{column}"] = (dimension, numpy.asarray(frame[column].to_numpy(), dtype=bool))
+        return xarray.Dataset(data)
+
+    return bindings, reduce

@@ -14,12 +14,19 @@ it claims constrains nothing.
 from __future__ import annotations
 
 import inspect
+import json
+import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
 
+import multidriver_swg.dependence_modelling.selection_procedure as selection_procedure
 import multidriver_swg.workflow.pre_run as pre_run
+from multidriver_swg.dependence_modelling import diagnostics
+from multidriver_swg.dependence_modelling.fit import refit
+from multidriver_swg.dependence_modelling.fit_input import read_fit_input
+from multidriver_swg.run_configuration import FitSetting, load_selection, seeded_generator
 from multidriver_swg.run_configuration.main_configuration import MainConfiguration
 from multidriver_swg.workflow.end_of_run import END_OF_RUN_RECORD
 from multidriver_swg.workflow.graph import GRAPH, RuleSpec
@@ -47,7 +54,7 @@ ALL_TARGETS = tuple(f"{rule.name}/{output}" for rule in GRAPH for output in rule
 
 # A selection document the artifact's own reader admits: two marginals of one event class, one edge's
 # family, and a non-empty stamp. Its content is irrelevant to this step, which reads only its FORM.
-VALID_SELECTION = """rule = "modelled-selection:3"
+VALID_SELECTION = """rule = "modelled-selection:4"
 selection = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]
 
 [copula_input]
@@ -56,8 +63,12 @@ copula_input_values = "rank"
 [[dependence]]
 event_class = "compound"
 marginals = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]
-structure = "d-vine"
-copula_families = ["gaussian"]
+
+[dependence.fit_setting]
+selection_criterion = "aic"
+parametric_method = "mle"
+tree_criterion = "tau"
+select_trunc_lvl = true
 
 [stamp.inputs]
 source = "test"
@@ -147,25 +158,25 @@ def _prepare(monkeypatch: pytest.MonkeyPatch, toolkit: ToolkitCopy, estate: _Est
 
 
 def test_the_pure_target_function_takes_exactly_the_two_facts() -> None:
-    """Property: `compute_targets`'s parameters are exactly `selection_present` and `delegated`, both keyword-only.
+    """Property: `compute_targets`'s parameters are exactly `readiness` and `delegated`.
 
     Class: the function's signature.
     Why it is required: the function is the one place the cut is made, and the shape says it takes the
     delegation as an argument; a third parameter — a configuration, a path, a directory — would make the
     branch a function of machine state the record cannot show.
-    What kills it: adding a parameter, or making either one positional-only-hidden by a default.
+    What kills it: adding a parameter, or giving either one a default.
     Second correct implementation: none — the signature is the contract, and any extra operand is red.
     """
     parameters = inspect.signature(compute_targets).parameters
 
-    assert tuple(parameters) == ("selection_present", "delegated")
-    assert all(parameter.kind is inspect.Parameter.KEYWORD_ONLY for parameter in parameters.values())
+    assert tuple(parameters) == ("readiness", "delegated")
+    assert all(parameter.default is inspect.Parameter.empty for parameter in parameters.values())
 
 
 def test_an_absent_selection_keeps_the_pre_choice_rows_and_the_attribution_row() -> None:
-    """Property: `compute_targets(selection_present=False, delegated=False)` is exactly the kept rows' outputs plus the attribution row's.
+    """Property: `compute_targets("none", False)` is exactly the kept rows' outputs plus the attribution row's.
 
-    Class: the kept-absent branch, over the stub graph's seventeen rows.
+    Class: the kept-absent branch, over the stub graph's eighteen rows.
     Why it is required: this is the cut the run makes when no selection exists — every rule that neither
     reads the selection nor is downstream of a reader, plus the row whose inputs are that list — and a
     wrong cut either strands a rule or builds the judgement branch with nothing to read.
@@ -174,7 +185,7 @@ def test_an_absent_selection_keeps_the_pre_choice_rows_and_the_attribution_row()
     Second correct implementation: an excluded-set computation from the graph's own functions; the same
     eight paths result.
     """
-    targets = compute_targets(selection_present=False, delegated=False)
+    targets = compute_targets("none", False)
 
     assert targets == KEPT_TARGETS
     for excluded in (
@@ -183,6 +194,7 @@ def test_an_absent_selection_keeps_the_pre_choice_rows_and_the_attribution_row()
         "event_occurrence_modelling/occurrence_model.json",
         "interactive_decision_support/decision_views.html",
         "marginal_acceptance/accepted_marginals.json",
+        "dependence_diagnostics/dependence_diagnostics.json",
         "dependence_modelling/joint_model.json",
         "timeseries_synthesis/synthetic_forcing.json",
         "event_frequency_labelling/univariate_labels.json",
@@ -194,21 +206,21 @@ def test_an_absent_selection_keeps_the_pre_choice_rows_and_the_attribution_row()
 
 
 @pytest.mark.parametrize(
-    ("selection_present", "delegated"),
-    [(True, False), (False, True), (True, True)],
+    ("readiness", "delegated"),
+    [("complete", False), ("none", True), ("complete", True)],
     ids=["selection", "delegation", "both"],
 )
-def test_a_present_selection_or_a_delegation_targets_the_whole_graph(selection_present: bool, delegated: bool) -> None:
+def test_a_complete_selection_or_a_delegation_targets_the_whole_graph(readiness: str, delegated: bool) -> None:
     """Property: either fact targets every rule's declared outputs, in table order.
 
     Class: the three fact combinations that do not shorten the list.
     Why it is required: a present selection is read by the judgement rows, so the branch must build; and a
-    delegation is not shortened by the shape's own wording, even though the step refuses one today.
+    delegation is not shortened by the shape's own wording.
     What kills it: shortening whenever the selection file is missing, regardless of the delegation fact.
     Second correct implementation: returning the full list before any branch is read; the same
     twenty-one paths result.
     """
-    assert compute_targets(selection_present=selection_present, delegated=delegated) == ALL_TARGETS
+    assert compute_targets(readiness, delegated) == ALL_TARGETS
 
 
 def test_the_target_list_is_deterministic_for_the_same_facts() -> None:
@@ -220,9 +232,9 @@ def test_the_target_list_is_deterministic_for_the_same_facts() -> None:
     What kills it: deriving the order from a set or a mapping.
     Second correct implementation: any table-order traversal; the equality and the order both hold.
     """
-    for facts in ({"selection_present": False, "delegated": False}, {"selection_present": True, "delegated": False}):
-        first = compute_targets(**facts)
-        second = compute_targets(**facts)
+    for facts in (("none", False), ("marginals", False), ("complete", False)):
+        first = compute_targets(*facts)
+        second = compute_targets(*facts)
         assert first == second
         assert len(first) == len(set(first))
         assert list(first) == sorted(first, key=ALL_TARGETS.index)
@@ -278,6 +290,108 @@ def test_a_present_selection_is_validated_and_the_whole_graph_is_targeted(
     assert record.selection == str(estate.selection)
 
 
+_MARGINALS_ONLY_SELECTION = VALID_SELECTION.replace(
+    """[[dependence]]
+event_class = "compound"
+marginals = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]
+
+[dependence.fit_setting]
+selection_criterion = "aic"
+parametric_method = "mle"
+tree_criterion = "tau"
+select_trunc_lvl = true
+
+""",
+    "",
+)
+
+# The rows each readiness adds to the one before, stated by hand from the rows' stages and edges.
+NONE_ROWS = (
+    "observed_record_pre_selection",
+    "per_source_event_selection",
+    "observed_record_licence",
+    "observed_record_assembly",
+    "event_frequency_fit",
+    "method_attribution",
+)
+MARGINALS_ADDED = (
+    "combined_event_identification",
+    "marginal_distribution_fitting",
+    "event_occurrence_modelling",
+    "interactive_decision_support",
+    "marginal_acceptance",
+    "dependence_diagnostics",
+)
+
+
+def _rows_of(targets: tuple[str, ...]) -> set[str]:
+    """Return the names of the rows a target list builds, leaving out the end-of-run record."""
+    return {target.split("/", 1)[0] for target in targets if target != END_OF_RUN_RECORD}
+
+
+def test_each_readiness_targets_the_rows_its_stage_and_producers_allow() -> None:
+    """Property: readiness `none` builds the six pre-selection rows, `marginals` adds the six rows that need only the marginal fits, and `complete` builds all eighteen.
+
+    Class: the three readiness states the selection document can hold.
+    Why it is required: the marginals state exists so the diagnostics can run before a joint fit setting is
+    chosen; a list that kept the final fit at that readiness would fit a model nobody selected, and one that
+    left the diagnostics out would give the person choosing nothing to choose from.
+    What kills it: reading a row's stage without its producers (the diagnostics would be built at `none`
+    with nothing writing their input), or treating `marginals` like `complete`.
+    Second correct implementation: a fixed point over the rows' reads; the same three sets result.
+    """
+    none = _rows_of(compute_targets("none", False))
+    marginals = _rows_of(compute_targets("marginals", False))
+    complete = _rows_of(compute_targets("complete", False))
+
+    assert none == set(NONE_ROWS)
+    assert marginals - none == set(MARGINALS_ADDED)
+    assert none < marginals < complete
+    assert complete == {rule.name for rule in GRAPH}
+    assert len(complete) == 18
+    for readiness in ("none", "marginals", "complete"):
+        assert compute_targets(readiness, False)[-1] == END_OF_RUN_RECORD
+
+
+def test_a_readiness_outside_the_three_stages_is_refused() -> None:
+    """Property: a readiness the selection document cannot hold is refused naming the three, instead of being read as `none`.
+
+    Class: a misspelled state and an old boolean.
+    Why it is required: the old call passed a boolean, so a caller not yet moved would otherwise pass a value
+    that silently reads as the shortest list.
+    What kills it: indexing with a default, or treating any unknown text as the absent selection.
+    Second correct implementation: a membership test before the walk; the same refusal.
+    """
+    for readiness in ("marginal", True):
+        with pytest.raises(PreRunError) as caught:
+            compute_targets(readiness, False)  # type: ignore[arg-type]
+        assert "'marginals'" in str(caught.value)
+
+
+def test_a_selection_without_a_joint_fit_records_the_marginals_selected_state(
+    tmp_path: Path, toolkit_copy: ToolkitCopy, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Property: a document holding the marginal fits and no joint fit setting is recorded as `marginals-selected` with the list of readiness `marginals`.
+
+    Class: the `marginals` document, read through the step.
+    Why it is required: the third state exists so a person can see the diagnostics before choosing a joint
+    fit setting; recording `present` would build the final fit, and `kept-absent` would build neither.
+    What kills it: deciding the state from whether a selection exists, or from the dependence block alone.
+    Second correct implementation: the state answered from the artifact's readiness through any mapping; the
+    same record fields.
+    """
+    estate = _estate(tmp_path, toolkit_copy)
+    estate.selection.write_text(_MARGINALS_ONLY_SELECTION, encoding="utf-8")
+
+    record = _prepare(monkeypatch, toolkit_copy, estate)
+
+    assert record.judgement == "marginals-selected"
+    assert record.targets == compute_targets("marginals", False)
+    assert record.selection == str(estate.selection)
+    assert "dependence_modelling/joint_model.json" not in record.targets
+    assert "dependence_diagnostics/dependence_diagnostics.json" in record.targets
+
+
 def test_a_malformed_selection_is_refused_naming_it(
     tmp_path: Path, toolkit_copy: ToolkitCopy, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -291,7 +405,7 @@ def test_a_malformed_selection_is_refused_naming_it(
     refusal and the same absent record result.
     """
     estate = _estate(tmp_path, toolkit_copy)
-    estate.selection.write_text('rule = "modelled-selection:2"\n', encoding="utf-8")
+    estate.selection.write_text('rule = "modelled-selection:4"\n', encoding="utf-8")
 
     with pytest.raises(PreRunError) as caught:
         _prepare(monkeypatch, toolkit_copy, estate)
@@ -300,32 +414,339 @@ def test_a_malformed_selection_is_refused_naming_it(
     assert not (estate.run_output / RUN_START_FILE).exists()
 
 
-def test_a_configuration_naming_a_procedure_is_refused_naming_it(
-    tmp_path: Path, toolkit_copy: ToolkitCopy, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Property: an `automatic_selection` procedure stops the step, and the message names the procedure and says none is provided.
+_FIXTURES = Path(__file__).resolve().parents[1] / "dependence_modelling" / "fixtures"
+_VOCABULARY = json.loads((_FIXTURES / "modelled_statistics.json").read_text(encoding="utf-8"))
+_GRID = tuple(
+    FitSetting(criterion, "mle", "tau", truncation)
+    for criterion in ("bic", "loglik", "aic")
+    for truncation in (True, False)
+)
 
-    Class: a configuration whose `[judgement]` names a procedure.
-    Why it is required: the toolkit provides no procedure, so a run prepared for one would claim a choice
-    nothing can make; the operator needs to know the field's value was read and is the blocker.
-    What kills it: computing the full list and writing the record for a delegation.
-    Second correct implementation: refusing before the target computation or after it; the same class and
-    the same named value arrive.
-    """
-    estate = _estate(tmp_path, toolkit_copy)
+# The marginals document over the two classes of the dependence-modelling fixtures.
+_FIXTURE_MARGINALS = _MARGINALS_ONLY_SELECTION.replace(
+    'selection = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]',
+    'selection = ["rain.volume.gamma.identity", "rain.intensity.gamma.identity", "rain.duration.gamma.identity", '
+    '"surge.surge_peak.gamma.identity", "surge.surge_volume.gamma.identity"]',
+)
+
+
+@pytest.fixture(scope="module")
+def diagnostic_record():
+    """One record per grid setting of each fixture class, at a small B so the module runs in seconds."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(diagnostics, "TAU_SAMPLES", 20)
+        patch.setattr(diagnostics, "MARGIN_SAMPLES", 3)
+        patch.setattr(diagnostics, "MARGIN_NULL", 2)
+        return diagnostics.pre_selection(
+            _FIXTURES / "accepted_marginals.json",
+            _FIXTURES / "copula_input.json",
+            _GRID,
+            lambda name: seeded_generator(7, "dependence_modelling", {"event_class": name})[0],
+            vocabulary=_VOCABULARY,
+            replicates=3,
+        )
+
+
+def _name_route(estate: _Estate, name: str) -> None:
+    """Name `name` as the configuration's `judgement.automatic_selection`."""
     estate.configuration.write_text(
         estate.configuration.read_text(encoding="utf-8").replace(
-            "[local]", '[judgement]\nautomatic_selection = "nearest"\n\n[local]'
+            "[local]", f'[judgement]\nautomatic_selection = "{name}"\n\n[local]'
         ),
         encoding="utf-8",
     )
+
+
+def _stage_record(estate: _Estate, records: object) -> Path:
+    """Put the published inputs and the diagnostic record where the run output holds them."""
+    acceptance = estate.run_output / "marginal_acceptance"
+    acceptance.mkdir()
+    for name in ("accepted_marginals.json", "copula_input.json"):
+        (acceptance / name).write_bytes((_FIXTURES / name).read_bytes())
+    record = estate.run_output / "dependence_diagnostics" / "dependence_diagnostics.json"
+    record.parent.mkdir()
+    record.write_text(json.dumps(records), encoding="utf-8")
+    return record
+
+
+def test_a_configuration_naming_no_route_in_the_registry_is_refused_naming_the_field_and_the_value(
+    tmp_path: Path, toolkit_copy: ToolkitCopy, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Property: a `judgement.automatic_selection` the registry does not hold stops the step naming the field and the value, and no record is written.
+
+    Class: a configuration whose `[judgement]` names a route no registry entry carries.
+    Why it is required: a run prepared for a route nothing can call would claim a choice nothing makes; the
+    operator must learn which field and which value are the blocker.
+    What kills it: reading any name as a delegation, or checking the name after the record is written.
+    Second correct implementation: refusing before or after the other checks; the same class and the same
+    field and value arrive.
+    """
+    estate = _estate(tmp_path, toolkit_copy)
+    _name_route(estate, "nearest")
 
     with pytest.raises(PreRunError) as caught:
         _prepare(monkeypatch, toolkit_copy, estate)
 
     message = str(caught.value)
+    assert "judgement.automatic_selection" in message
     assert "'nearest'" in message
-    assert "provides no such procedure" in message
+    assert not (estate.run_output / RUN_START_FILE).exists()
+
+
+def test_the_interactive_route_and_no_route_prepare_the_same_undelegated_run(
+    tmp_path: Path, toolkit_copy: ToolkitCopy, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Property: naming `interactive` and naming nothing give the same judgement and the same target list, undelegated.
+
+    Class: the two spellings of the named default, over a `marginals` document with a diagnostic record present.
+    Why it is required: the default is a route of the registry and a configuration naming it must not differ
+    from one that does not; a record that a procedure would use must not be read under it.
+    What kills it: treating any present name as a delegation, or calling the registry's `None` entry.
+    Second correct implementation: resolving the default before or after the registry lookup; the same lists.
+    """
+    assert selection_procedure.DEFAULT_ROUTE == "interactive"
+    assert selection_procedure.ROUTES["interactive"] is None
+    runs = []
+    for name in (None, "interactive"):
+        (tmp_path / str(name)).mkdir()
+        estate = _estate(tmp_path / str(name), toolkit_copy)
+        estate.selection.write_text(_FIXTURE_MARGINALS, encoding="utf-8")
+        _stage_record(estate, {"rain": [{"bic": 1.0}]})
+        if name is not None:
+            _name_route(estate, name)
+        record = _prepare(monkeypatch, toolkit_copy, estate)
+        assert estate.selection.read_text(encoding="utf-8") == _FIXTURE_MARGINALS
+        runs.append((record.judgement, record.targets))
+    assert runs[0] == runs[1] == ("marginals-selected", compute_targets("marginals", False))
+
+
+@pytest.mark.parametrize("held", [False, True], ids=["no-document", "rulings-only"])
+def test_a_procedure_over_a_document_holding_no_marginal_selection_is_refused_naming_the_reason(
+    held: bool, tmp_path: Path, toolkit_copy: ToolkitCopy, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Property: a named procedure with no marginal selection stops the step saying the marginals must be chosen first, and no record is written.
+
+    Class: an absent document and a document of rulings alone, readiness `none`.
+    Why it is required: the procedure chooses the joint fit setting only, so over no marginals it would claim
+    a choice it cannot make.
+    What kills it: treating readiness `none` as a run the procedure may complete, or ignoring the name.
+    Second correct implementation: refusing before or after the revision gate; the same class and reason.
+    """
+    estate = _estate(tmp_path, toolkit_copy)
+    _name_route(estate, "lowest-bic-calibrated")
+    if held:
+        estate.selection.write_text(
+            'rule = "modelled-selection:4"\n\n[pooling.rainfall_depth]\ndecision = "pool"\nwriter = "test"\n\n'
+            '[stamp.inputs]\nsource = "test"\n\n[stamp.seeds]\n\n[stamp.identities]\n',
+            encoding="utf-8",
+        )
+
+    with pytest.raises(PreRunError) as caught:
+        _prepare(monkeypatch, toolkit_copy, estate)
+
+    message = str(caught.value)
+    assert "marginals must be chosen first" in message
+    assert "'lowest-bic-calibrated'" in message
+    assert not (estate.run_output / RUN_START_FILE).exists()
+
+
+def test_a_procedure_over_marginals_without_a_record_targets_the_diagnostics_and_changes_nothing(
+    tmp_path: Path, toolkit_copy: ToolkitCopy, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Property: a `marginals` document with no diagnostic record is prepared as `marginals-selected` with the diagnostics targeted, undelegated, and the document is not written.
+
+    Class: the named procedure over a `marginals` document, run output without the record.
+    Why it is required: the procedure ranks the record, so the first preparation must build it; a delegated
+    list would claim a choice over diagnostics that do not exist.
+    What kills it: calling the procedure without a record, or delegating on the name alone.
+    Second correct implementation: any order of the readiness and record checks; the same record fields.
+    """
+    estate = _estate(tmp_path, toolkit_copy)
+    estate.selection.write_text(_FIXTURE_MARGINALS, encoding="utf-8")
+    _name_route(estate, "lowest-bic-calibrated")
+
+    record = _prepare(monkeypatch, toolkit_copy, estate)
+
+    assert record.judgement == "marginals-selected"
+    assert record.targets == compute_targets("marginals", False)
+    assert "dependence_diagnostics/dependence_diagnostics.json" in record.targets
+    assert estate.selection.read_text(encoding="utf-8") == _FIXTURE_MARGINALS
+
+
+def test_an_empty_diagnostic_record_is_refused_naming_the_unregistered_body(
+    tmp_path: Path, toolkit_copy: ToolkitCopy, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Property: a record with no event class, the stub body's output, stops the step naming the record and the unregistered diagnostics body, leaving the document as it was.
+
+    Class: the named procedure over a `marginals` document and a record of `{}`.
+    Why it is required: the procedure would rank nothing and either fail obscurely or complete a document no
+    ranking chose.
+    What kills it: passing the empty record on, or reading it as a missing one.
+    Second correct implementation: refusing in the entrance or in the procedure; the same class and message.
+    """
+    estate = _estate(tmp_path, toolkit_copy)
+    estate.selection.write_text(_FIXTURE_MARGINALS, encoding="utf-8")
+    _name_route(estate, "lowest-bic-calibrated")
+    record_path = _stage_record(estate, {})
+
+    with pytest.raises(PreRunError) as caught:
+        _prepare(monkeypatch, toolkit_copy, estate)
+
+    assert str(record_path) in str(caught.value)
+    assert "not registered" in str(caught.value)
+    assert estate.selection.read_text(encoding="utf-8") == _FIXTURE_MARGINALS
+    assert not (estate.run_output / RUN_START_FILE).exists()
+
+
+def test_a_complete_document_is_used_as_it_stands_and_the_procedure_is_not_called(
+    tmp_path: Path, toolkit_copy: ToolkitCopy, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Property: a `complete` document under a named route is recorded `present` with every target, and the route's function is never called.
+
+    Class: a stand-in route that fails when called, over the complete fixture document.
+    Why it is required: a person-written choice must not be overwritten by a procedure.
+    What kills it: calling the procedure whenever a name is present.
+    Second correct implementation: checking the readiness before or after the record; the same record.
+    """
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("the procedure was called over a complete document")
+
+    monkeypatch.setitem(selection_procedure.ROUTES, "stand-in", refuse)
+    estate = _estate(tmp_path, toolkit_copy)
+    estate.selection.write_text(VALID_SELECTION, encoding="utf-8")
+    _name_route(estate, "stand-in")
+
+    record = _prepare(monkeypatch, toolkit_copy, estate)
+
+    assert record.judgement == "present"
+    assert record.targets == ALL_TARGETS
+    assert estate.selection.read_text(encoding="utf-8") == VALID_SELECTION
+
+
+def test_a_route_added_to_the_registry_is_called_with_the_record_and_the_document_and_prepares_a_delegated_run(
+    tmp_path: Path, toolkit_copy: ToolkitCopy, monkeypatch: pytest.MonkeyPatch, diagnostic_record
+) -> None:
+    """Property: a function registered in `ROUTES` alone is the procedure `prepare_run` calls, and its completed document is the one the run reads.
+
+    Class: a stand-in that returns the complete fixture document with its own name in the stamp.
+    Why it is required: adding a route must take only its code and its registry entry.
+    What kills it: a second list of names in the entrance, or a call that ignores the returned document.
+    Second correct implementation: the entrance writing the returned mapping itself or the route writing it;
+    the same document on disk.
+    """
+    received = {}
+
+    def stand_in(records, document, **inputs):
+        received.update(records=records, document=document, inputs=inputs)
+        completed = tomllib.loads(VALID_SELECTION)
+        completed["stamp"]["identities"]["swg"]["implementation"] = "stand-in"
+        return completed
+
+    monkeypatch.setitem(selection_procedure.ROUTES, "stand-in", stand_in)
+    assert "stand-in" in selection_procedure.PROCEDURES
+    estate = _estate(tmp_path, toolkit_copy)
+    estate.selection.write_text(_MARGINALS_ONLY_SELECTION, encoding="utf-8")
+    _name_route(estate, "stand-in")
+    _stage_record(estate, diagnostic_record)
+
+    record = _prepare(monkeypatch, toolkit_copy, estate)
+
+    assert record.judgement == "delegated"
+    assert record.targets == ALL_TARGETS
+    assert received["records"] == json.loads(json.dumps(diagnostic_record))
+    assert received["document"] == tomllib.loads(_MARGINALS_ONLY_SELECTION)
+    assert received["inputs"]["seed"] == 12345
+    completed = load_selection(estate.selection)
+    assert completed.readiness == "complete"
+    assert completed.stamp.identities["swg"].implementation == "stand-in"
+
+
+def test_the_registry_holds_the_two_routes_and_the_procedures_are_computed_from_it_on_each_read(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Property: `PROCEDURES` is the non-`None` entries of `ROUTES` at the time it is read, holding `lowest-bic-calibrated` alone as shipped.
+
+    Class: the registry as shipped and with an entry added and removed.
+    Why it is required: a stored copy would make an added route a second edit.
+    What kills it: binding `PROCEDURES` once at import.
+    Second correct implementation: a property or a function over the registry; the same contents.
+    """
+    assert list(selection_procedure.ROUTES) == ["interactive", "lowest-bic-calibrated"]
+    assert {"lowest-bic-calibrated": selection_procedure.lowest_bic_calibrated} == selection_procedure.PROCEDURES
+    monkeypatch.setitem(selection_procedure.ROUTES, "added", selection_procedure.lowest_bic_calibrated)
+    assert set(selection_procedure.PROCEDURES) == {"lowest-bic-calibrated", "added"}
+
+
+def test_lowest_bic_calibrated_completes_the_document_the_loader_accepts_and_the_fit_runs_on(
+    tmp_path: Path, toolkit_copy: ToolkitCopy, monkeypatch: pytest.MonkeyPatch, diagnostic_record
+) -> None:
+    """Property: the named procedure over a `marginals` document and a record writes a `complete` document with each class's lowest-BIC setting and its own name in the stamp, and prepares a delegated run over every target.
+
+    Class: the two fixture classes, six settings each, B lowered so that every first-ranked setting calibrates.
+    Why it is required: the written document is what the final fit reads, so it must load, hold one entry per
+    class over that class's marginals, and carry the setting the ranking chose.
+    What kills it: ranking by another column or in another order, dropping a class, or not naming the
+    procedure in the stamp.
+    Second correct implementation: ranking with a stable sort or an explicit tie-break; the same settings.
+    """
+    monkeypatch.setattr(selection_procedure, "CALIBRATION_REPLICATES", 3)
+    estate = _estate(tmp_path, toolkit_copy)
+    estate.selection.write_text(_FIXTURE_MARGINALS, encoding="utf-8")
+    _name_route(estate, "lowest-bic-calibrated")
+    _stage_record(estate, diagnostic_record)
+
+    record = _prepare(monkeypatch, toolkit_copy, estate)
+
+    assert record.judgement == "delegated"
+    assert record.targets == ALL_TARGETS
+    completed = load_selection(estate.selection)
+    assert completed.readiness == "complete"
+    assert completed.stamp.identities["dependence-modelling"].implementation == "lowest-bic-calibrated"
+    assert [entry.event_class for entry in completed.dependence] == ["rain", "surge"]
+    for entry in completed.dependence:
+        entries = diagnostic_record[entry.event_class]
+        lowest = min(range(len(entries)), key=lambda position: (entries[position]["bic"], position))
+        expected = entries[lowest]["setting"]
+        assert entry.fit_setting == FitSetting(
+            expected["selection_criterion"],
+            expected["parametric_method"],
+            expected["tree_criterion"],
+            expected["select_trunc_lvl"],
+        )
+        assert [fit.statistic for fit in entry.marginals] == _VOCABULARY[entry.event_class]
+    inputs = read_fit_input(
+        _FIXTURES / "accepted_marginals.json", _FIXTURES / "copula_input.json", _VOCABULARY, completed.dependence
+    )
+    for name, fit_input in inputs.items():
+        refit(name, fit_input.statistics, fit_input.table, fit_input.fit_setting, seeded_generator(1, "fit", {})[0])
+
+
+def test_a_ranking_no_setting_of_which_calibrates_is_refused_naming_every_setting_tried(
+    tmp_path: Path, toolkit_copy: ToolkitCopy, monkeypatch: pytest.MonkeyPatch, diagnostic_record
+) -> None:
+    """Property: when no setting of a class reaches the threshold the step stops naming each setting tried, and the document is not written.
+
+    Class: a threshold above every p-value, over the six settings of a class.
+    Why it is required: the procedure must not choose a setting the test rejects, and the operator needs the
+    list to choose by hand.
+    What kills it: returning the first-ranked setting regardless of its p-value, or naming only the last tried.
+    Second correct implementation: any order of fitting and testing; the same six names.
+    """
+    monkeypatch.setattr(selection_procedure, "CALIBRATION_REPLICATES", 3)
+    monkeypatch.setattr(selection_procedure, "CALIBRATION_THRESHOLD", 1.5)
+    estate = _estate(tmp_path, toolkit_copy)
+    estate.selection.write_text(_FIXTURE_MARGINALS, encoding="utf-8")
+    _name_route(estate, "lowest-bic-calibrated")
+    _stage_record(estate, diagnostic_record)
+
+    with pytest.raises(PreRunError) as caught:
+        _prepare(monkeypatch, toolkit_copy, estate)
+
+    message = str(caught.value)
+    for setting in _GRID:
+        assert diagnostics.setting_key(setting) in message
+    assert estate.selection.read_text(encoding="utf-8") == _FIXTURE_MARGINALS
     assert not (estate.run_output / RUN_START_FILE).exists()
 
 
@@ -471,7 +892,7 @@ def test_a_one_row_rerun_list_over_the_shipped_table_returns_the_rows_to_add(row
     through a row above it, or naming a row the run does not build.
     Second correct implementation: any computation of the same sets; only the returned rows are compared.
     """
-    targets = compute_targets(selection_present=held, delegated=False)
+    targets = compute_targets("complete" if held else "none", False)
     expected = (_HELD_ADDITIONS if held else _KEPT_ADDITIONS).get(row, ())
 
     assert pre_run._rerun_additions((row,), targets) == expected
@@ -486,7 +907,7 @@ def test_the_lists_the_stacking_tests_name_are_admitted_over_the_shipped_table()
     What kills it: refusing every list that names a row above a checkpoint.
     Second correct implementation: a different rule that admits the same two lists.
     """
-    held = compute_targets(selection_present=True, delegated=False)
+    held = compute_targets("complete", False)
 
     assert pre_run._rerun_additions(("observed_record_assembly", "combined_event_identification"), held) == ()
     assert (

@@ -1,0 +1,27 @@
+    # sys.exit("work")
+    cop_fitted = dic_copulas[event_type_key]
+    df_event_summaries = dic_event_summaries[event_type_key]
+    n_to_simulate = dic_n_to_simulate[event_type_key] * n_oversimulate_multiplier
+    df_marginal_fits = pd.read_csv(f"{dir_fitting_maringals}{event_type_key}_distributions.csv")
+    df_obs = format_fitted_cdf_values_for_fitting_copula(event_type_key=event_type_key)
+    # simulate from copula
+    df_simulated_cdf = simulate_from_copula(df_obs=df_obs, n=n_to_simulate, cop_fitted=cop_fitted, seeds = random_seed)
+    df_simulated_realspace = pd.DataFrame(index = df_simulated_cdf.index, columns = df_simulated_cdf.columns)
+    for idx, fitted_row in df_marginal_fits.iterrows():
+        dataset = fitted_row["data"]
+        s_data_sim = df_simulated_cdf[dataset]
+        # if there is an upper bound, need to flip the simulated cdf values before transforming back to real space
+        if not np.isnan(fitted_row["upper_bound"]):
+            print(f"Flipping cdf values for copula simluated {event_type_key} {dataset} because an upper bound transformation was applied to this dataset")
+            s_data_sim_untransformed = s_data_sim.copy()
+            s_data_sim = 1 - s_data_sim
+        #     sys.exit("work")
+        n_params = fitted_row["n_params"]
+        fx = getattr(stats, fitted_row.loc["distribution"])
+        if n_params == 3:
+            x_sim = pd.Series(fx.ppf(s_data_sim, fitted_row["shape"], fitted_row["loc"], fitted_row["scale"]), name = "x_fit_at_empirical_cdf_val")
+        if n_params == 2:
+            x_sim = pd.Series(fx.ppf(s_data_sim, fitted_row["loc"], fitted_row["scale"]), name = "x_fit_at_empirical_cdf_val")
+        # only has an effect if a transformation was applied
+        x_sim_realspace = backtransform_data(x_sim, fitted_row)
+        df_simulated_realspace.loc[:,dataset] = x_sim_realspace

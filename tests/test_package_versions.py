@@ -310,7 +310,7 @@ def test_an_old_selection_document_is_refused_naming_the_selection_session(tmp_p
     assert "selection session" in str(refused.value), str(refused.value)
 
     current = tmp_path / "current.toml"
-    current.write_text('rule = "modelled-selection:3"\n', encoding="utf-8")
+    current.write_text('rule = "modelled-selection:4"\n', encoding="utf-8")
 
     with pytest.raises(SelectionArtifactError) as refused_current:
         load_selection(current)

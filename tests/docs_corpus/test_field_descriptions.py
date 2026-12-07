@@ -40,6 +40,7 @@ LOADER_KEY_SETS = {
     "SlurmConfiguration": main_configuration._SLURM_KEYS,
     "MarginalDistributionFittingConfiguration": main_configuration._MARGINAL_DISTRIBUTION_FITTING_KEYS,
     "VersionStackingConfiguration": main_configuration._VERSION_STACKING_KEYS,
+    "DependenceModellingConfiguration": main_configuration._DEPENDENCE_MODELLING_KEYS,
 }
 
 DIRECTIVE = re.compile(r"^:::\s+(?P<target>\S+)\s*$")

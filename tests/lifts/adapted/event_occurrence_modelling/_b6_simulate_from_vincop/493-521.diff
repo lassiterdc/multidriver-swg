@@ -1,6 +1,6 @@
 --- stored
 +++ adapted
-@@ -27,7 +27,7 @@
+@@ -23,7 +23,7 @@
  lst_df_simulated_realspace = []
  dic_frac_invalid = {}
  dic_full_over_sim = {}

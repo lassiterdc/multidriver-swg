@@ -32,8 +32,8 @@ from multidriver_swg.workflow.run_start import (
     read_run_start,
 )
 
-# The three judgement states, as the record's own tuple declares them.
-EXPECTED_STATES = ("present", "kept-absent", "delegated")
+# The four judgement states, as the record's own tuple declares them.
+EXPECTED_STATES = ("present", "marginals-selected", "kept-absent", "delegated")
 
 # The record's nine keys, in the order its document carries them. The version literal is first so a reader
 # learns the form before any value, and the mixed-version flag is last because it is the one field with a
@@ -151,8 +151,8 @@ def test_the_record_is_frozen_and_its_targets_are_a_tuple() -> None:
         record.judgement = "delegated"  # type: ignore[misc]
 
 
-def test_the_form_constants_are_the_file_name_the_literal_and_the_three_states() -> None:
-    """Property: the module publishes `run_start.json`, `run-start:4` and the three judgement states.
+def test_the_form_constants_are_the_file_name_the_literal_and_the_four_states() -> None:
+    """Property: the module publishes `run_start.json`, `run-start:4` and the four judgement states.
 
     Class: the three module constants.
     Why it is required: two parties spell the file name and the version literal — the preparer writes,
@@ -358,7 +358,7 @@ def test_a_field_outside_the_form_is_refused_by_construction_and_by_read(
     """Property: each malformed value is refused both by direct construction and by the file reader, with the field named.
 
     Class: a relative or non-text configuration path, the same for the selection, four malformed target
-    collections, a judgement state outside the three, three compute-system table documents outside their
+    collections, a judgement state outside the four, three compute-system table documents outside their
     form, three seeds that are not the non-negative integer the field is, five selector documents outside
     its two-part form, and a mixed-versions flag that is not a boolean.
     Why it is required: the construct is public, so validating only in `read_run_start` would leave a

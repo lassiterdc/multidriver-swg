@@ -16,7 +16,7 @@ pip install multidriver-swg
 import multidriver_swg
 ```
 
-The package does not yet contain the weather generator described above. Its public surface is the eleven modules and subpackages the root `multidriver_swg.__all__` declares: `combined_event_identification`, `conformance`, `dispatch`, `divergence_ledger`, `divergence_report`, `method_attribution`, `observed_record_assembly`, `pairs`, `run_configuration`, `side_record` and `workflow`. Its two submodules record how new code relates to the pre-refactor scripts in `_old_code_to_refactor/`: `multidriver_swg.pairs` pairs each new function with the legacy function it replaces (`pair_side`, `registered_pairs`), and `multidriver_swg.divergence_ledger` reads and checks the record of deliberate departures from legacy behaviour (`load`, `validate`). The subpackage `multidriver_swg.observed_record_assembly` holds the declared form in which a rainfall or water-level record is delivered and the adaptors that put the five legacy files into it (`DeliveredProduct`, `read_legacy_product`, `to_record_units`), and the radar rainfall figure drawn from it.
+The package does not yet contain the weather generator described above. Its public surface is the thirteen modules and subpackages the root `multidriver_swg.__all__` declares: `combined_event_identification`, `conformance`, `dependence_modelling`, `dispatch`, `divergence_ledger`, `divergence_report`, `generator_validation`, `method_attribution`, `observed_record_assembly`, `pairs`, `run_configuration`, `side_record` and `workflow`. Its two submodules record how new code relates to the pre-refactor scripts in `_old_code_to_refactor/`: `multidriver_swg.pairs` pairs each new function with the legacy function it replaces (`pair_side`, `registered_pairs`), and `multidriver_swg.divergence_ledger` reads and checks the record of deliberate departures from legacy behaviour (`load`, `validate`). The subpackage `multidriver_swg.observed_record_assembly` holds the declared form in which a rainfall or water-level record is delivered and the adaptors that put the five legacy files into it (`DeliveredProduct`, `read_legacy_product`, `to_record_units`), and the radar rainfall figure drawn from it. The subpackage `multidriver_swg.dependence_modelling` holds the joint dependence model of each event class: its saved form, fit, draws, diagnostics and the procedure that chooses its fit setting. The subpackage `multidriver_swg.generator_validation` holds the statistical tests the dependence model and the generator's validation share.
 
 ## Documentation
 
@@ -33,8 +33,10 @@ Full documentation at [ReadTheDocs](https://multidriver-swg.readthedocs.io/).
 
 The toolkit is licensed under the GNU Affero General Public License, version 3 or
 any later version (AGPL-3.0-or-later; `LICENSE`).
-That licence does not cover `_old_code_to_refactor/`, which is MIT-licensed
-(`_old_code_to_refactor/LICENSE`). Its 15 scripts and its `LICENSE` are
+That licence does not cover the MIT-licensed legacy corpora in
+[`_old_code_to_refactor/`](_old_code_to_refactor/LICENSE) and
+[`_old_code_to_refactor_flood_frequency/`](_old_code_to_refactor_flood_frequency/LICENSE).
+The first corpus's 15 scripts and its `LICENSE` are
 byte-identical copies of files of `stormy@c74c8a4`
 (<https://github.com/lassiterdc/stormy>); its `README.md` and `NOTICE.md` are
 not. One block of
@@ -42,6 +44,9 @@ not. One block of
 party, whose notice is `_old_code_to_refactor/NOTICE.md`. Text copied from that
 directory into the test tree carries the same MIT notice beside it, in
 `tests/correspondence/extractions/LICENSE`.
+
+The flood-frequency corpus's three scripts and its `LICENSE` are byte-identical
+copies from the revision pinned in the [corpus record](legacy_corpus_record.toml).
 
 ## Development
 

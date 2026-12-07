@@ -7,11 +7,12 @@ lift = "lift:1:0e541d359313fbeef1b92be8fde5d8dac78f4238afb1f3c02943a69b1e3b3963"
 environment = "UNCHARACTERIZED"
 
 [diagnostics]
-python = "3.11.17"
+python = "3.12.16"
 numpy = "2.4.6"
 pandas = "2.3.3"
 xarray = "2026.9.0"
 scipy = "1.17.1"
+pyvinecopulib = "1.0.1"
 
 [payload]
 file = "_b6_simulate_from_vincop.py_377-383.npz"

@@ -311,10 +311,10 @@ def test_the_three_forms_carry_their_moved_literals():
     """
     assert IDENTITY_RULE == "implementation-identity:3"
     assert PROVENANCE_RULE == "end-of-run-provenance:4"
-    assert SELECTION_RULE == "modelled-selection:3"
+    assert SELECTION_RULE == "modelled-selection:4"
 
 
-_STAMPED = """rule = "modelled-selection:3"
+_STAMPED = """rule = "modelled-selection:4"
 selection = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]
 
 [copula_input]
@@ -323,8 +323,12 @@ copula_input_values = "rank"
 [[dependence]]
 event_class = "compound"
 marginals = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]
-structure = "d-vine"
-copula_families = ["gaussian"]
+
+[dependence.fit_setting]
+selection_criterion = "aic"
+parametric_method = "mle"
+tree_criterion = "tau"
+select_trunc_lvl = true
 
 [stamp.inputs]
 source = "test"
@@ -344,7 +348,7 @@ code_version = "0"
 
 
 def test_a_current_selection_stamp_carries_package_versions_and_refuses_a_stamp_without_them(tmp_path: Path):
-    """Property: a `modelled-selection:3` document whose stamp identity holds a package table loads and exposes the parsed pairs, and the same document without the table is refused naming the field.
+    """Property: a `modelled-selection:4` document whose stamp identity holds a package table loads and exposes the parsed pairs, and the same document without the table is refused naming the field.
 
     Class: the selection-form criterion's positive and negative arms through the public loader.
     Why it is required: the stamp is what says which libraries produced the selection; a document that

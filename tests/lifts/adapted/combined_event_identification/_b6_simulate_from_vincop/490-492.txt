@@ -1,0 +1,3 @@
+# define surge event and rain event thresholds from event time series
+surge_event_threshold = df_surge_events.surge_peak_ft.min()
+rain_event_threshold = df_rain_events.precip_depth_mm.min()

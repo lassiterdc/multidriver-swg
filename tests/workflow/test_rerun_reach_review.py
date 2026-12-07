@@ -118,8 +118,8 @@ def prototype(listed: tuple[str, ...], targets: tuple[str, ...], table: tuple[Ru
         added.append(missing[0])
 
 
-HELD = compute_targets(selection_present=True, delegated=False)
-KEPT = compute_targets(selection_present=False, delegated=False)
+HELD = compute_targets("complete", False)
+KEPT = compute_targets("none", False)
 GRAPH_NAMES = [rule.name for rule in GRAPH]
 
 

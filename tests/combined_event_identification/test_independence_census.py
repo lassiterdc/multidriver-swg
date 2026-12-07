@@ -200,6 +200,7 @@ def test_the_census_reads_every_module_the_package_holds():
     read = {module.name for module in _modules(PACKAGE_DIRECTORY)}
     assert read == {
         "__init__.py",
+        "classification.py",
         "configuration.py",
         "criterion.py",
         "independence.py",

@@ -35,12 +35,14 @@ def _swap(text: str, old: str, new: str) -> str:
     return text.replace(old, new)
 
 
-def _store(*, numpy: str | None = None, pandas: str | None = None) -> list[tuple[str, dict[str, str]]]:
+def _store(
+    *, numpy: str | None = None, pandas: str | None = None, pyvinecopulib: str | None = None
+) -> list[tuple[str, dict[str, str]]]:
     """The real stores with the one named version replaced, or with that key removed when the value is None."""
     changed = []
     for path, diagnostics in REAL_DESCRIPTORS:
         edited = dict(diagnostics)
-        for name, version in (("numpy", numpy), ("pandas", pandas)):
+        for name, version in (("numpy", numpy), ("pandas", pandas), ("pyvinecopulib", pyvinecopulib)):
             if version is None:
                 continue
             if version == "":
@@ -77,7 +79,7 @@ def _case(pyproject: str = REAL_PYPROJECT, descriptors=None, workflow: str = REA
             id="correct: the members in another order",
         ),
         pytest.param(
-            _case(workflow=_swap(REAL_WORKFLOW, "python-version: '3.11'", 'python-version: "3.11"')),
+            _case(workflow=_swap(REAL_WORKFLOW, "python-version: '3.12'", 'python-version: "3.12"')),
             False,
             id="correct: the interpreter in double quotes",
         ),
@@ -113,9 +115,12 @@ def _case(pyproject: str = REAL_PYPROJECT, descriptors=None, workflow: str = REA
         ),
         pytest.param(_case(descriptors=_store(pandas="3.1.1")), True, id="wrong: the stores record another pandas"),
         pytest.param(_case(descriptors=_store(numpy="")), True, id="wrong: a store records no numpy"),
+        pytest.param(
+            _case(descriptors=_store(pyvinecopulib="1.0.0")), True, id="wrong: the stores record another pyvinecopulib"
+        ),
         pytest.param(_case(descriptors=[]), True, id="wrong: no stored value at all"),
         pytest.param(
-            _case(workflow=_swap(REAL_WORKFLOW, "python-version: '3.11'", "python-version: '3.12'")),
+            _case(workflow=_swap(REAL_WORKFLOW, "python-version: '3.12'", "python-version: '3.11'")),
             True,
             id="wrong: the job runs another interpreter",
         ),
@@ -125,8 +130,8 @@ def test_the_environment_rule_admits_a_matching_declaration_and_refuses_any_drif
     """Property: the rule's verdict is the agreement of the group, the stores and the job's interpreter.
 
     Class: NEW CAPABILITY — the group's members, the stores' `[diagnostics]` and the workflow's
-    `python-version`. The plausible wrong implementations are the thirteen cases above, five correct
-    and eight refused; each of the eight is a declaration that has stopped being the environment the
+    `python-version`. The plausible wrong implementations are the fourteen cases above, five correct
+    and nine refused; each of the nine is a declaration that has stopped being the environment the
     stored values were computed in, and each of the five is a correct declaration in a spelling other
     than the tree's.
 

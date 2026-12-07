@@ -102,3 +102,10 @@ cuts = ["cut-lines:1:bc1a50ae5fa3b0464dcbf4884ae120e201747a1a0693ac749e0d1de82fe
 lift = "lift:1:f98e04fc1642fb932f398fe9f6fbd478c51e9bd8799cd07aaac95ee6a432e5cc"
 measured = "2026-10-29"
 lines = [2062, 2063, 2064, 2065, 2066, 2067, 2068, 2069, 2070, 2071]
+
+[[entry]]
+unit = "_b6_simulate_from_vincop.py:490-492,549-555"
+cuts = ["cut-lines:1:4d640f610f6d4fd956ce13fd23346a6e2ed9ac423e76eb8eb0e8898452c21fec", "cut-lines:1:bf4140f8cb9a2e9be7154c2c1738a37b32a75847251fc896a574ca24c2172f8e"]
+lift = "lift:1:1709b7ed60055c1c43cf7ca296b378750b24394a55d974f9d01b6c51dd6454d7"
+measured = "2026-10-30"
+lines = [491, 492, 550, 551, 552, 553, 554, 555]

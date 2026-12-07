@@ -47,8 +47,7 @@ def load(root: Path = REPO_ROOT) -> tuple[list[dict], list[dict], list[str]]:
     folder = root / LEDGER_DIR
     findings: list[str] = []
     retained = set(extent.retained_files(root))
-    section = extent._section(root)
-    ceded_group = {e["path"] for e in section["file"] if e.get("group") == "ceded"}
+    ceded_group = {e["path"] for section in extent.sections(root) for e in section["file"] if e.get("group") == "ceded"}
     rows: list[dict] = []
     script_files = {p.name for p in folder.glob("*.toml") if p.name != CEDED_FILE}
     for name in sorted(retained):
@@ -112,7 +111,7 @@ def check_1(root: Path = REPO_ROOT) -> list[str]:
         counts[row.get("key")] = counts.get(row.get("key"), 0) + 1
     keys = []
     for name in extent.retained_files(root):
-        found, _ = extent.extents(name, extent._read(root, name))
+        found, _ = extent.extents(name, extent._read(root, name), root=root)
         keys += [unit["key"] for unit in found]
     findings = [f"unit {k}: no row" for k in keys if counts.get(k, 0) == 0]
     findings += [f"unit {k}: {counts[k]} rows" for k in keys if counts.get(k, 0) > 1]
@@ -173,7 +172,7 @@ WHOLE_LEDGER_CHECKS = (check_format, check_1, check_2, check_3)
 def main(root: Path = REPO_ROOT) -> int:
     """Print the ledger's summary line; return 0 when every whole-ledger check is clean, 1 otherwise."""
     rows, ceded, _ = load(root)
-    unit_count = sum(len(extent.extents(n, extent._read(root, n))[0]) for n in extent.retained_files(root))
+    unit_count = sum(len(extent.extents(n, extent._read(root, n), root=root)[0]) for n in extent.retained_files(root))
     one = check_1(root)
     ceded_units = sum(extent.unit_count_without_preamble(extent._read(root, r["legacy_file"])) for r in ceded)
     outs, open_outs = scope_out_counts(root)

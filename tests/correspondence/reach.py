@@ -110,7 +110,7 @@ def _targets(declaration: lift.LiftDeclaration) -> dict[str, dict[int, int] | No
     None (the identity). An adapted lift is compiled under its adapted copy's own path, one per range,
     and each map is that range's stored-diff mapping.
     """
-    _, directory = lift._section(declaration.root)
+    _, directory = lift._section(declaration)
     if declaration.form != "adapted":
         return {f"{directory}/{file}": None for file, _first, _last in lift._ranges(declaration)}
     mapping = lift.legacy_lines(declaration)
@@ -189,7 +189,7 @@ def _read_inputs(declaration: lift.LiftDeclaration, directory: Path) -> dict[str
 
 def _cut_labels(declaration: lift.LiftDeclaration) -> list[str]:
     """The cut-rule digest of each stored text of the unit, read from the stored extraction in range order."""
-    name, _ = lift._section(declaration.root)
+    name, _ = lift._section(declaration)
     return [
         extraction.label(
             extraction.CUT_RULE, (declaration.root / extraction.stored_path(name, file, first, last)).read_bytes()

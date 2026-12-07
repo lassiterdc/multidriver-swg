@@ -544,3 +544,41 @@ def ov_rain_summary(rng: np.random.Generator) -> pd.DataFrame:
 def ov_rain_tseries(rng: np.random.Generator) -> pd.DataFrame:
     """The long table of those two rain events, indexed by (event id, time)."""
     return _overlap_tables()[3]
+
+
+# ---- the inputs of the threshold and label ranges of the legacy simulation script's simulation cell (lines 490-492, 549-555) ----
+
+B6_EVENT_TYPES = ("surge_events", "rain_events", "compound_events")
+
+
+@generates_fixture(name="b6_surge_events", seed=20262711)
+def b6_surge_events(rng):
+    """The table of observed surge events; the cell reads its smallest peak as the surge-event threshold (2.0 ft). A copy of dependence-modelling's fixture of the same name and seed."""
+    peaks = np.concatenate([[2.0], np.round(rng.uniform(2.2, 5.0, size=5), 3)])
+    return pd.DataFrame({"surge_peak_ft": peaks})
+
+
+@generates_fixture(name="b6_rain_events", seed=20262712)
+def b6_rain_events(rng):
+    """The table of observed rain events; the cell reads its smallest depth as the rain-event threshold (10.0 mm). A copy of dependence-modelling's fixture of the same name and seed."""
+    depths = np.concatenate([[10.0], np.round(rng.uniform(11.0, 60.0, size=5), 2)])
+    return pd.DataFrame({"precip_depth_mm": depths})
+
+
+@generates_fixture(name="b6_realspace_draws", seed=20262731)
+def b6_realspace_draws(rng):
+    """The real-space draws of each event type before they are labelled, one table with an `event_type` column: twelve draws of each type, some below each threshold, one with a missing depth."""
+    parts = []
+    for event_type in B6_EVENT_TYPES:
+        frame = pd.DataFrame(
+            {
+                "precip_depth_mm": np.round(rng.uniform(2.0, 40.0, size=12), 3),
+                "surge_peak_ft": np.round(rng.uniform(0.5, 5.0, size=12), 3),
+                "duration_hr": np.round(rng.uniform(5.0, 40.0, size=12), 3),
+                "event_type": event_type,
+            }
+        )
+        parts.append(frame)
+    table = pd.concat(parts, ignore_index=True)
+    table.loc[3, "precip_depth_mm"] = np.nan
+    return table

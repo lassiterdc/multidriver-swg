@@ -64,7 +64,7 @@ STOPPED_DIRECTORIES = {
 CONSTANT_LINE = "STUB_REQUIRED_ENTRIES: dict[str, tuple[str, ...]] = {}"
 
 # A selection document the artifact's own reader admits, holding the fit `compound.rainfall_depth`.
-_SELECTION_BODY = """rule = "modelled-selection:3"
+_SELECTION_BODY = """rule = "modelled-selection:4"
 selection = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]
 
 [copula_input]
@@ -73,8 +73,12 @@ copula_input_values = "rank"
 [[dependence]]
 event_class = "compound"
 marginals = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]
-structure = "d-vine"
-copula_families = ["gaussian"]
+
+[dependence.fit_setting]
+selection_criterion = "aic"
+parametric_method = "mle"
+tree_criterion = "tau"
+select_trunc_lvl = true
 
 [stamp.inputs]
 source = "test"
@@ -273,7 +277,7 @@ def test_stop_targets_on_the_kept_absent_list_drops_the_merge_row_and_keeps_the_
     What kills it: a cut that reads the list's own order rather than the table's edges.
     Second correct implementation: the same set difference; the same four rows and the record.
     """
-    kept_absent = pre_run.compute_targets(selection_present=False, delegated=False)
+    kept_absent = pre_run.compute_targets("none", False)
 
     stopped = stop_targets(kept_absent, _lacking(CHECKPOINT.name))
 
@@ -302,7 +306,7 @@ def test_the_table_holds_two_checkpoints_the_licence_and_the_fit_in_that_order()
 
 
 def test_every_row_that_reads_the_selection_is_downstream_of_the_checkpoint() -> None:
-    """Property: each `reads_selection` row is in `downstream_of(<the checkpoint row>)`, so the stop always precedes a stage that needs an entry.
+    """Property: each row whose `selection_stage` is not `none` is in `downstream_of(<the checkpoint row>)`, so the stop always precedes a stage that needs an entry.
 
     Class: the rows that read the selection, evaluated over the constant table.
     Why it is required: a stage that needs a selection entry but does not follow the licence could run
@@ -313,8 +317,8 @@ def test_every_row_that_reads_the_selection_is_downstream_of_the_checkpoint() ->
     downstream = {rule.name for rule in downstream_of(CHECKPOINT.name)}
 
     for rule in GRAPH:
-        if rule.reads_selection:
-            assert rule.name in downstream, f"{rule.name} reads the selection but is not downstream of the licence"
+        if rule.selection_stage != "none":
+            assert rule.name in downstream, f"{rule.name} needs the selection but is not downstream of the licence"
 
 
 def _commit(repository: Path, message: str) -> str:

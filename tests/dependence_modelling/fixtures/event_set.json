@@ -1,0 +1,217 @@
+{
+  "events": [
+    {
+      "id": "rain-01",
+      "class": "rain",
+      "statistics": {
+        "volume": 2.2017,
+        "intensity": 6.6491,
+        "duration": 27.5106
+      }
+    },
+    {
+      "id": "rain-02",
+      "class": "rain",
+      "statistics": {
+        "volume": 1.0269,
+        "intensity": 25.3902,
+        "duration": 7.9591
+      }
+    },
+    {
+      "id": "rain-03",
+      "class": "rain",
+      "statistics": {
+        "volume": 5.9569,
+        "intensity": 10.1523,
+        "duration": 47.9506
+      }
+    },
+    {
+      "id": "rain-04",
+      "class": "rain",
+      "statistics": {
+        "volume": 5.249,
+        "intensity": 16.0434,
+        "duration": 8.747
+      }
+    },
+    {
+      "id": "rain-05",
+      "class": "rain",
+      "statistics": {
+        "volume": 1.5429,
+        "intensity": 22.1912,
+        "duration": null
+      }
+    },
+    {
+      "id": "rain-06",
+      "class": "rain",
+      "statistics": {
+        "volume": 11.4024,
+        "intensity": 7.7683,
+        "duration": 41.9502
+      }
+    },
+    {
+      "id": "rain-07",
+      "class": "rain",
+      "statistics": {
+        "volume": 0.5743,
+        "intensity": 27.5122,
+        "duration": 67.1765
+      }
+    },
+    {
+      "id": "rain-08",
+      "class": "rain",
+      "statistics": {
+        "volume": 3.6628,
+        "intensity": 27.7765,
+        "duration": 20.0843
+      }
+    },
+    {
+      "id": "rain-09",
+      "class": "rain",
+      "statistics": {
+        "volume": 2.0566,
+        "intensity": 18.6142,
+        "duration": 13.9386
+      }
+    },
+    {
+      "id": "rain-10",
+      "class": "rain",
+      "statistics": {
+        "volume": 3.2123,
+        "intensity": null,
+        "duration": 7.2297
+      }
+    },
+    {
+      "id": "rain-11",
+      "class": "rain",
+      "statistics": {
+        "volume": 0.815,
+        "intensity": 13.31,
+        "duration": 16.0351
+      }
+    },
+    {
+      "id": "rain-12",
+      "class": "rain",
+      "statistics": {
+        "volume": 4.2561,
+        "intensity": 20.7272,
+        "duration": 16.4731
+      }
+    },
+    {
+      "id": "rain-13",
+      "class": "rain",
+      "statistics": {
+        "volume": 0.6449,
+        "intensity": 7.2433,
+        "duration": 4.3511
+      }
+    },
+    {
+      "id": "rain-14",
+      "class": "rain",
+      "statistics": {
+        "volume": 2.6707,
+        "intensity": 29.0776,
+        "duration": 26.5874
+      }
+    },
+    {
+      "id": "surge-01",
+      "class": "surge",
+      "statistics": {
+        "surge_peak": 0.3301,
+        "surge_volume": 9.0274
+      }
+    },
+    {
+      "id": "surge-02",
+      "class": "surge",
+      "statistics": {
+        "surge_peak": 9.8639,
+        "surge_volume": 12.4674
+      }
+    },
+    {
+      "id": "surge-03",
+      "class": "surge",
+      "statistics": {
+        "surge_peak": 3.6833,
+        "surge_volume": 10.8439
+      }
+    },
+    {
+      "id": "surge-04",
+      "class": "surge",
+      "statistics": {
+        "surge_peak": 4.5369,
+        "surge_volume": 13.6107
+      }
+    },
+    {
+      "id": "surge-05",
+      "class": "surge",
+      "statistics": {
+        "surge_peak": 2.616,
+        "surge_volume": 3.5643
+      }
+    },
+    {
+      "id": "surge-06",
+      "class": "surge",
+      "statistics": {
+        "surge_peak": 2.0282,
+        "surge_volume": 8.6181
+      }
+    },
+    {
+      "id": "surge-07",
+      "class": "surge",
+      "statistics": {
+        "surge_peak": 6.9265,
+        "surge_volume": null
+      }
+    },
+    {
+      "id": "surge-08",
+      "class": "surge",
+      "statistics": {
+        "surge_peak": 0.9264,
+        "surge_volume": 7.2429
+      }
+    },
+    {
+      "id": "surge-09",
+      "class": "surge",
+      "statistics": {
+        "surge_peak": 6.6586,
+        "surge_volume": 39.3272
+      }
+    },
+    {
+      "id": "surge-10",
+      "class": "surge",
+      "statistics": {
+        "surge_peak": 5.6634,
+        "surge_volume": 9.361
+      }
+    },
+    {
+      "id": "other-01",
+      "class": "other",
+      "statistics": {
+        "x": 1.0
+      }
+    }
+  ]
+}

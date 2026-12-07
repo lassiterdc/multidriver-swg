@@ -39,7 +39,7 @@ from tests.correspondence import compare
 # draw; E-19's is the cell that turns each copula-simulated probability back into a real-space value.
 PREAMBLE_UNIT = "_b6_simulate_from_vincop.py:1-99"
 BOOTSTRAP_UNIT = "_b6_simulate_from_vincop.py:479-488"
-INVERSE_TRANSFORM_UNIT = "_b6_simulate_from_vincop.py:489-596"
+INVERSE_TRANSFORM_UNIT = "_b6_simulate_from_vincop.py:522-548"
 
 # The comparison policy these tests take by default, the equivalence family's own: numbers within `1e-9 * |reference|`,
 # and every other kind exact. `Tolerance` loosens numeric data and nothing else, so a boolean, integer or label carried
@@ -173,14 +173,9 @@ MARGINAL_FITS = pd.DataFrame(
     ],
     columns=MARGINAL_COLUMNS,
 )
-# The cell classifies each simulated row against the smallest observed peak and depth, so the two literal event tables
-# below set thresholds no drawn row crosses on the rain side and every drawn row crosses on the surge side: the drawn
-# rows are all surge events, none is a compound event, and the cell's own four count checks therefore agree.
-SURGE_EVENTS = pd.DataFrame({"surge_peak_ft": [2.0, 3.0]})
-RAIN_EVENTS = pd.DataFrame({"precip_depth_mm": [10.0, 25.0]})
-# Five surge events over three observed years, so the cell over-simulates ten rows and returns five. Rain-only and
-# compound counts are zero, which is what makes the cell's count checks agree.
-OCCURRENCES = pd.DataFrame({"surge": [2, 1, 2], "rain": [0, 0, 0], "compound": [0, 0, 0], "any": [2, 1, 2]})
+# Five surge events over three observed years, so the cell over-simulates ten rows. The dependence-modelling key of the
+# cell draws and transforms only, so the thresholds, labels and kept samples of the cell's other keys play no part.
+SURGE_EVENT_COUNT = 5
 
 
 @pytest.mark.conformance(unit="E-19", part="test_eq19_inverse_transform", system="publication-math-conformance")
@@ -232,7 +227,7 @@ def test_eq19_inverse_transform(request: pytest.FixtureRequest, tmp_path: pathli
     def reduce(finished):
         """The cell's own simulated probabilities, and the real-space value it produced for each marginal."""
         draws = finished["df_simulated_cdf"].copy()
-        frame = finished["dic_full_over_sim"]["surge_events"]
+        frame = finished["dic_realspace_draws"]["surge_events"]
         return draws, {column: frame[column].to_numpy(dtype=float) for column in DATA_COLUMNS}
 
     with seeded_global_numpy(SEED):
@@ -245,9 +240,7 @@ def test_eq19_inverse_transform(request: pytest.FixtureRequest, tmp_path: pathli
                 # is the one the compared real-space frame was built from. The copula is the independence vine over
                 # the table's three variables: the transform composition is this row's subject, not the dependence.
                 "dic_copulas": {"surge_events": pv.Vinecop(len(DATA_COLUMNS))},
-                "df_occurences_sim": OCCURRENCES,
-                "df_rain_events": RAIN_EVENTS,
-                "df_surge_events": SURGE_EVENTS,
+                "dic_n_to_simulate": {"surge_events": SURGE_EVENT_COUNT},
                 "dir_fitting_maringals": f"{tmp_path}/",
                 "pd": PdBinding(),
             },

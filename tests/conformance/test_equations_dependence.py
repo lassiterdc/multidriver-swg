@@ -1,17 +1,18 @@
-r"""The five dependence equations of the SWG supplement, each checked against the code that runs it.
+r"""The six dependence equations of the SWG supplement, each checked against the code that runs it.
 
 Every function here is one equation of the supplementary manuscript's dependence section, named by the name the
 equation register proposes for it and carrying that equation's id in its conformance marker. The observed side is
 the legacy unit that executes the published mathematics today, reached as its stored extraction through the lift
-harness and run by `equation_check.implementation` (nothing under `src/` implements these equations yet). The
+harness and run by `equation_check.implementation` (nothing under `src/` implements these equations yet, except
+E-14, whose rule is the pre-refactor sister `lower_tail_cvm_rule` that the test calls directly). The
 reference side is the manuscript's formula, computed in the test's own body over literal inputs. One `check` call
 compares them, so a disagreement arrives as a `ConformanceDivergence` carrying the ledger's binding for that row.
 
-Four of the five diverge, and each divergence is the register's own record rather than a surprise: E-11 keeps
+Four of the six diverge, and each divergence is the register's own record rather than a surprise: E-11 keeps
 a different pair set and ranks each column over its own sample, E-13's empirical CDF divides by `n + 1` where
 the manuscript's `\hat{F}` divides by `n`, E-15's `scipy.stats.kendalltau` is tau-b where the manuscript writes
-tau-a, and E-16 reads the null distribution at the nearest simulated value instead of at `t_{obs}`. E-30 is
-green: the bootstrap draws `b = n_samples` samples of the observed row count, which is what the manuscript
+tau-a, and E-16 reads the null distribution at the nearest simulated value instead of at `t_{obs}`. E-14 and E-30 are
+green: E-14 runs the manuscript's own rule, and E-30's bootstrap draws `b = n_samples` samples of the observed row count, which is what the manuscript
 asks for, and the recording frame observes both numbers separately.
 
 What this module does NOT establish: that the class a reader assigns to each divergence (D1..D9) is right. A
@@ -30,10 +31,11 @@ import pandas as pd
 import pytest
 import xarray as xr
 
+from multidriver_swg.dependence_modelling.manuscript_cvm_rule import lower_tail_cvm_rule
 from tests.conformance.equation_check import check, implementation, seeded_global_numpy
 from tests.correspondence import compare
 
-# The legacy units the five equations run — the register's implementation unit for each: the tau test shared by
+# The legacy units the equations run — the register's implementation unit for each: the tau test shared by
 # E-15, E-16 and E-30, the two halves of E-13's CVM statistic, and E-11's quantile-correlation listing.
 TAU_UNIT = "_utils.py:718-746"
 EMPIRICAL_CDF_UNIT = "_b5_fit_vine_copulas.py:58-71"
@@ -171,6 +173,95 @@ def test_eq13_cvm_statistic(request: pytest.FixtureRequest) -> None:
     )
 
     check(request, observed, expected, TOLERANCE)
+
+
+@pytest.mark.conformance(unit="E-14", part="test_eq14_cvm_null_and_rejection", system="publication-math-conformance")
+def test_eq14_cvm_null_and_rejection(request: pytest.FixtureRequest) -> None:
+    r"""E-14: the null distribution of the Cramer-von Mises statistic, its critical threshold and the lower-tail rejection.
+
+    The register's span for this equation, verbatim:
+
+    $\hat{F}_{\text{cvm},n}(t) = P(T_{\text{cvm}}\leq t|n, H_{0})$
+    \t\t\t\item critical threshold $c$ given by the inverse null distribution operated at target significance level $\alpha$, $c=\hat{F}^{-1}_{\text{cvm},n}(\alpha)$
+    \t\t\t\item rejection region $R = \left\{t: t < c\right\}$
+    \t\t\t\item p-value is given by the null distribution operated at the test statistic of the observed sample, $t_{obs}$, $\text{p-value}=\hat{F}_{\text{cvm},n}(t_{obs})$.
+
+    The code under test is the manuscript's rule itself, `lower_tail_cvm_rule`, which the legacy two-sided test of
+    `_b5:76-96` is not: the legacy rejects at `\alpha/2` in both tails. The fitted vine is a stand-in whose
+    distribution function is the first column of the table it is given and whose draws are eight fixed tables, so
+    the null of eight statistics is known exactly and no draw or integral is random.
+
+    Discriminating inputs. The observed table's first column equals its own empirical distribution function, so its
+    statistic is `0.0`, below every statistic of the eight null tables: the p-value is exactly `0.0` and the fit is
+    rejected in the LOWER tail. A rule that rejected only the upper tail, or at `\alpha/2` on both sides, would
+    answer `fail to reject` or a different p-value here. With `\alpha = 0.25` and eight distinct null statistics the
+    critical value is the second smallest, which separates `F^{-1}(\alpha)` read as the smallest `t` with
+    `F(t) >= \alpha` from the one-above and one-below readings.
+
+    The readings this equation needs. `F^{-1}(p)` is the smallest `t` with `F(t) >= p` (numpy's `inverted_cdf`).
+    The empirical distribution function of the statistic's own sample is the legacy one, which divides by
+    `n + 1`, the denominator E-13's ledger row records as the code's own and not the manuscript's: the rule is
+    the sister of the legacy test and keeps it, and this test states it in its reference.
+    """
+    observed_table = pd.DataFrame({"a": [0.25, 0.50, 0.75], "b": [0.10, 0.50, 0.90]})
+    null_tables = [
+        np.array([[0.30 + 0.04 * k, 0.20], [0.55 + 0.03 * k, 0.50], [0.80 - 0.02 * k, 0.90]]) for k in range(8)
+    ]
+    significance = 0.25
+
+    class StandInVine:
+        """A vine whose distribution function is the first column and whose draws are the fixed null tables."""
+
+        def __init__(self):
+            self.draws = 0
+
+        def cdf(self, table, **_keywords):
+            return np.asarray(table, dtype=float)[:, 0]
+
+        def simulate(self, n, **_keywords):
+            drawn = null_tables[self.draws % len(null_tables)]
+            self.draws += 1
+            assert len(drawn) == n
+            return drawn
+
+    verdict, pvalue, statistic, critical, null = lower_tail_cvm_rule(
+        len(null_tables), observed_table, StandInVine(), significance
+    )
+
+    def reference_statistic(table):
+        """The squared discrepancy between the empirical joint distribution over `n + 1` and the first column."""
+        rows = np.asarray(table, dtype=float)
+        counts = [int(np.all(rows <= rows[position], axis=1).sum()) for position in range(len(rows))]
+        return float(sum((count / (len(rows) + 1) - rows[position, 0]) ** 2 for position, count in enumerate(counts)))
+
+    expected_null = sorted(reference_statistic(table) for table in null_tables)
+    expected_observed = reference_statistic(observed_table)
+    expected_pvalue = sum(value <= expected_observed for value in expected_null) / len(expected_null)
+    expected_critical = next(
+        value
+        for value in expected_null
+        if sum(other <= value for other in expected_null) / len(expected_null) >= significance
+    )
+    expected_verdict = "reject" if expected_observed < expected_critical else "fail to reject"
+
+    def rendered(decision, p_value, observed_statistic, threshold, null_statistics):
+        """One value holding the decision, which is text, beside the numbers the equation names."""
+        return xr.Dataset(
+            {
+                "decision": ((), decision),
+                "p_value": ((), p_value),
+                "statistic": ((), observed_statistic),
+                "critical": ((), threshold),
+                "null": (("draw",), sorted(null_statistics)),
+            }
+        )
+
+    check(
+        request,
+        rendered(verdict, float(pvalue), float(statistic), float(critical), [float(value) for value in null]),
+        rendered(expected_verdict, expected_pvalue, expected_observed, expected_critical, expected_null),
+        TOLERANCE,
+    )
 
 
 @pytest.mark.conformance(unit="E-15", part="test_eq15_kendall_tau_statistic", system="publication-math-conformance")

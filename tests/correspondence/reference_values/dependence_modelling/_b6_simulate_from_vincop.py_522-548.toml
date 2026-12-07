@@ -1,0 +1,18 @@
+unit = "_b6_simulate_from_vincop.py:522-548"
+
+[key]
+cuts = ["cut-lines:1:dd9962670bec5e54420e77633f0968150a5487d511c287c22f217b268df838b9"]
+fixtures = ["b6_occurrences=npz-bytes:1:578fe29680c4d4e95554c679bcc7beebc1e75dede000d37f2cbcc7eca1237b4b", "b6_cdf_long_surge=npz-bytes:1:8c4f366142775ecbd20988e0494d2c23bde2ccfa02f13e370aba26ad2a0fd3b4", "b6_cdf_long_rain=npz-bytes:1:e7a59f9ccbd72b3405d34c09f20ee3559249e037db1830671893a334f2876562", "b6_cdf_long_compound=npz-bytes:1:ae0b2ba415ff7c61e22088aab1c49307e4671fcb91f4d0cd3ec5ff7c821a9f75", "b6_marginals_surge=npz-bytes:1:42a49120afddbe6e318be7299f62783feafb1b87fd8966e789efecf65f381379", "b6_marginals_rain=npz-bytes:1:a53e5059bb3d6b928fcdbe066d1b826df1e8a9afa64a0e80ebc5d40396fced11", "b6_marginals_compound=npz-bytes:1:3035d4a9c38b67abdc2c7eba95e8aba4f1e3e8a620798662677dec73bf3c17a8", "b6_vinecop_surge=npz-bytes:1:90db71d207d5376a27e24b11e19dd80d624ec635e1ca985d17c0903b855a3698", "b6_vinecop_rain=npz-bytes:1:d39c56216105872e11c032efa2b48dd7e015e4c20832a6620b72c99423bb0c84", "b6_vinecop_compound=npz-bytes:1:1fb775a7588b8c83c4cdb9c42da4652fcc3d38d3ac5c723a66db2c7cc0ee69cc", "seed=npz-bytes:1:369e29bf1dd97b8813d953dd0ab5ca10b2c691029984c3b6dee43a3a9c81ed06"]
+lift = "lift:1:e3b836405ff7fdd8bdbdd0668f1eef1bd0b5b7be3f8d0ac071a9ac25202125af"
+environment = "UNCHARACTERIZED"
+
+[diagnostics]
+python = "3.11.17"
+numpy = "2.4.6"
+pandas = "2.3.3"
+xarray = "2026.9.0"
+scipy = "1.17.1"
+
+[payload]
+file = "_b6_simulate_from_vincop.py_522-548.npz"
+digest = "npz-bytes:1:216550fef2c3e7d4fd6ee01a2d5801a26634799a1be34cf90a725eb7e7ce89d7"

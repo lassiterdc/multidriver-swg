@@ -10,7 +10,7 @@ The finding set and the partition are asserted together because neither alone st
 row moved off `TEST` takes its own test with it: the row now owes nothing, so a ledger that retired
 both the binding and the function in one edit draws no finding at all — and the partition is exactly
 what notices that a published obligation was retired. In the other direction, a ledger whose partition
-still reads 21/6/6/3 can have lost a bound test name to a rename nobody re-listed, which only the
+still reads 22/6/5/3 can have lost a bound test name to a rename nobody re-listed, which only the
 finding set reports.
 
 What this does NOT establish: that the 36 binding assignments are the RIGHT ones. `coverage_findings`
@@ -41,12 +41,12 @@ REPO_ROOT = corpus_record.REPO_ROOT
 )
 def test_the_real_tree_binds_every_equation_and_covers_every_bound_test() -> None:
     """Property: over the real ledger and the real conformance listing, `coverage_findings` reports no
-    defect at all, and the ledger partitions 21 `TEST`, 6 `CROSS-REPO`, 6 `UNREACHABLE`,
+    defect at all, and the ledger partitions 22 `TEST`, 6 `CROSS-REPO`, 5 `UNREACHABLE`,
     3 `NO-MANUSCRIPT-TEXT`.
 
     Class: NEW CAPABILITY — the plausible wrong implementation is a ledger written from § B2's Status
     column that names the tests § B2 PROPOSES: every row is well formed, the partition is right, and
-    21 of the names point at functions that were never written. No arm of the equation suite can see
+    22 of the names point at functions that were never written. No arm of the equation suite can see
     that, because an equation nobody tested and an equation that owes no test are the same green.
     This assertion is red under it with one finding per missing test.
 
@@ -80,4 +80,4 @@ def test_the_real_tree_binds_every_equation_and_covers_every_bound_test() -> Non
     assert findings == [], message
 
     partition = Counter(row["binding"] for row in ledger.values())
-    assert dict(partition) == {"TEST": 21, "CROSS-REPO": 6, "UNREACHABLE": 6, "NO-MANUSCRIPT-TEXT": 3}
+    assert dict(partition) == {"TEST": 22, "CROSS-REPO": 6, "UNREACHABLE": 5, "NO-MANUSCRIPT-TEXT": 3}

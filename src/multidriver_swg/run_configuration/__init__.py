@@ -25,14 +25,15 @@ Its fourth component is the selection artifact, re-exported from `selection_arti
 provenance-stamped document holds a run's TWO selections — the marginal fits, each named by a four-part
 fit identifier, and the joint model, whose marginals reference those identifiers — beside a table of
 pooling rulings keyed by statistic, and `load_selection` is the only route to any of them, so a consumer
-that reads the file itself bypasses the form this package enforces. The two selections are held together
-or not at all, so a document may hold rulings alone: that is the state of a pooling decision recorded
-before any model is chosen, `SelectionArtifact.holds_selection` says which kind a reader has, and
-`SelectionArtifact.pooling_ruling` is the lookup a stopped run makes. The refusals a reader will meet are
-`SelectionArtifactError` for a document that is malformed,
-and three leaves it raises where the recovery differs: `UnsupportedSelectionVersionError` for a header
-this code does not read, `UnstampedSelectionError` for a selection carrying no usable provenance record,
-and `UndescribedDependenceError` for one that names no joint model.
+that reads the file itself bypasses the form this package enforces. The joint model names the fit setting the
+vine library selects it under (`FitSetting`), not a structure or a pair-copula family. A document holds as
+much of the two selections as its run has chosen, and `SelectionArtifact.readiness` says how much: `none` for
+rulings alone, which is the state of a pooling decision recorded before any model is chosen, `marginals` for
+the marginal fits with no joint model yet, and `complete` for both. `SelectionArtifact.pooling_ruling` is
+the lookup a stopped run makes. The refusals a reader will meet are `SelectionArtifactError` for a document
+that is malformed, and two leaves it raises where the recovery differs: `UnsupportedSelectionVersionError`
+for a header this code does not read, and `UnstampedSelectionError` for a selection carrying no usable
+provenance record.
 
 Its fifth component is the main configuration, re-exported from `main_configuration`: one file, held by
 the estate, states this machine's estate root, binding document, project and launch mode, plus the
@@ -120,11 +121,11 @@ from multidriver_swg.run_configuration.selection_artifact import (
     CopulaInput,
     DependenceSelection,
     FitIdentifier,
+    FitSetting,
     FrequencySelection,
     PoolingRuling,
     SelectionArtifact,
     SelectionArtifactError,
-    UndescribedDependenceError,
     UnstampedSelectionError,
     UnsupportedSelectionVersionError,
     load_selection,
@@ -137,6 +138,7 @@ __all__ = [
     "DependenceSelection",
     "EstateNotConfiguredError",
     "FitIdentifier",
+    "FitSetting",
     "FrequencySelection",
     "IdentityDeclaration",
     "ImplementationIdentity",
@@ -162,7 +164,6 @@ __all__ = [
     "SelectionArtifactError",
     "SlurmConfiguration",
     "UnboundPathKeyError",
-    "UndescribedDependenceError",
     "UnstampedSelectionError",
     "UnsupportedSelectionVersionError",
     "capture",

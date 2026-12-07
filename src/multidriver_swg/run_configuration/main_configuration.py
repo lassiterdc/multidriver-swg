@@ -30,6 +30,10 @@ compute system's rule reads before any selection exists, and it is required in t
 fields are also the side overrides of two pairs, so a pair's side is stated once — by the field, or by
 `[pre_refactor_pairs]`, never both — and `side_selection` derives each pair's side from the field.
 
+The optional table `[dependence_modelling]` carries `candidate_grid`, an array of fit-setting tables that
+the joint-model diagnostics compare before any selection exists. Absent, it is the legacy grid of 48
+settings; an empty grid and a repeated setting are refused. The final fit never reads it.
+
 The refusals are the mechanism, not an error-reporting detail. An operator holding a refused
 configuration has to repair one field of a file they cannot see from inside the toolkit, so every
 refusal names the FIELD in the configuration's own spelling (`slurm.partition`, not `partition`) and
@@ -78,6 +82,7 @@ import multidriver_swg
 from multidriver_swg import pairs
 from multidriver_swg.dispatch import SideSelection
 from multidriver_swg.run_configuration.path_resolver import PathKey, PathResolutionError
+from multidriver_swg.run_configuration.selection_artifact import FitSetting, SelectionArtifactError
 
 MAIN_CONFIGURATION_RULE = "main-configuration:1"
 
@@ -107,6 +112,7 @@ _TOP_LEVEL_KEYS = (
     "local",
     "slurm",
     "version_stacking",
+    "dependence_modelling",
 )
 
 _JUDGEMENT_KEYS = ("automatic_selection",)
@@ -116,6 +122,34 @@ _LOCAL_KEYS = ("cores",)
 _SLURM_KEYS = ("partition", "account", "time_minutes", "jobs", "cpus_per_task")
 
 _VERSION_STACKING_KEYS = ("rerun_rules", "allow_mixed_versions")
+
+_DEPENDENCE_MODELLING_KEYS = ("candidate_grid",)
+
+# The keys one candidate setting of `[dependence_modelling]` names: the four controls and the optional
+# conditioning set of the selection document's `fit_setting` table.
+_CANDIDATE_SETTING_KEYS = (
+    "selection_criterion",
+    "parametric_method",
+    "tree_criterion",
+    "select_trunc_lvl",
+    "conditioning_set",
+)
+_CANDIDATE_SETTING_REQUIRED_KEYS = _CANDIDATE_SETTING_KEYS[:4]
+
+# The legacy grid of joint-model settings, in nested order: selection criterion outermost, then
+# parametric method, tree criterion and truncation, each with an empty conditioning set.
+LEGACY_CANDIDATE_GRID = tuple(
+    FitSetting(
+        selection_criterion=criterion,
+        parametric_method=method,
+        tree_criterion=tree,
+        select_trunc_lvl=truncation,
+    )
+    for criterion in ("loglik", "aic", "bic")
+    for method in ("mle", "itau")
+    for tree in ("tau", "hoeffd", "rho", "mcor")
+    for truncation in (True, False)
+)
 
 # The two route fields' closed value sets. Each value names the side its pair runs, so a value outside
 # its set selects no function, and the set is stated here once rather than restated in the page and in
@@ -306,6 +340,56 @@ class VersionStackingConfiguration:
         """Store the rule names as a tuple, then refuse a name that is not non-empty text and a flag that is not a boolean."""
         object.__setattr__(self, "rerun_rules", _name_list_value(self.rerun_rules, "version_stacking.rerun_rules"))
         _boolean_value(self.allow_mixed_versions, "version_stacking.allow_mixed_versions")
+
+
+@dataclass(frozen=True)
+class DependenceModellingConfiguration:
+    """The `[dependence_modelling]` table: the candidate settings the pre-selection diagnostics compare.
+
+    The one field is `candidate_grid`, an ordered tuple of `FitSetting` values. It defaults to the legacy
+    grid of 48 settings. Only the diagnostics that run before a selection exists read it; the final fit
+    reads the selection document and never this table.
+
+    Not established: that a setting is admissible for a class's statistics; a conditioning set is checked
+    against the class's statistics where the grid is used.
+    """
+
+    candidate_grid: tuple[FitSetting, ...] = LEGACY_CANDIDATE_GRID
+    """The ordered joint-model settings the diagnostics compare before a selection exists.
+
+    Written as one `[[dependence_modelling.candidate_grid]]` table per setting, each naming the four fit
+    controls and optionally a conditioning set. The default, used when the table or the field is absent,
+    is the legacy grid of 48 settings. An empty grid and a repeated setting are refused, and the order
+    written is the order compared.
+
+    Not established: that a setting suits a class's data; the grid is a list of candidates, not a choice.
+    """
+
+    def __post_init__(self) -> None:
+        """Store the grid as a tuple, then refuse an empty grid, a non-setting entry and a repeated setting."""
+        if isinstance(self.candidate_grid, str) or not isinstance(self.candidate_grid, list | tuple):
+            raise MainConfigurationError(
+                f"field 'dependence_modelling.candidate_grid' is {self.candidate_grid!r}: it is a list of "
+                "fit settings, and a value of another kind names no setting to compare"
+            )
+        grid = tuple(self.candidate_grid)
+        object.__setattr__(self, "candidate_grid", grid)
+        if not grid:
+            raise MainConfigurationError(
+                "field 'dependence_modelling.candidate_grid' is empty: a grid with no setting compares "
+                "nothing; name at least one setting, or omit the table to use the legacy grid of 48"
+            )
+        for index, setting in enumerate(grid):
+            if not isinstance(setting, FitSetting):
+                raise MainConfigurationError(
+                    f"field 'dependence_modelling.candidate_grid' entry {index} is {setting!r}: every entry is "
+                    "a FitSetting"
+                )
+            if setting in grid[:index]:
+                raise MainConfigurationError(
+                    f"field 'dependence_modelling.candidate_grid' entry {index} repeats an earlier setting "
+                    f"{setting!r}: a repeated setting would be fitted and tested twice for one model; remove it"
+                )
 
 
 @dataclass(frozen=True)
@@ -582,6 +666,9 @@ class MainConfiguration:
     version_stacking: VersionStackingConfiguration = field(default_factory=VersionStackingConfiguration)
     """The `[version_stacking]` table, or the default table when the file omits it; no mode requires it."""
 
+    dependence_modelling: DependenceModellingConfiguration = field(default_factory=DependenceModellingConfiguration)
+    """The `[dependence_modelling]` table, or the default table (the legacy grid of 48 settings) when the file omits it."""
+
     def __post_init__(self) -> None:
         """Refuse a value outside the form, then the fields the chosen mode requires but this one omits."""
         if self.rule != MAIN_CONFIGURATION_RULE:
@@ -721,6 +808,12 @@ class MainConfiguration:
                 f"field 'slurm' is {self.slurm!r}: the form's [slurm] table is a SlurmConfiguration, so "
                 "a value of another kind carries settings nothing reads"
             )
+        if not isinstance(self.dependence_modelling, DependenceModellingConfiguration):
+            raise MainConfigurationError(
+                f"field 'dependence_modelling' is {self.dependence_modelling!r}: the form's [dependence_modelling] "
+                "table is a DependenceModellingConfiguration, so a value of another kind carries settings "
+                "nothing reads"
+            )
         if not isinstance(self.version_stacking, VersionStackingConfiguration):
             raise MainConfigurationError(
                 f"field 'version_stacking' is {self.version_stacking!r}: the form's [version_stacking] table is "
@@ -832,6 +925,7 @@ class MainConfiguration:
             local=_local_configuration(document),
             slurm=_slurm_configuration(document),
             version_stacking=_version_stacking_configuration(document),
+            dependence_modelling=_dependence_modelling_configuration(document),
             pre_refactor_method=_optional_boolean(document, "pre_refactor_method", "pre_refactor_method"),
             pre_refactor_pairs=_pre_refactor_pairs(document),
         )
@@ -1129,6 +1223,53 @@ def _version_stacking_configuration(document: Mapping[str, object]) -> VersionSt
             declared.get("allow_mixed_versions", False), "version_stacking.allow_mixed_versions"
         ),
     )
+
+
+def _dependence_modelling_configuration(document: Mapping[str, object]) -> DependenceModellingConfiguration:
+    """Return the `[dependence_modelling]` table as a configuration, or the default table when it is absent."""
+    declared = _table(document, "dependence_modelling", "dependence_modelling")
+    if declared is None:
+        return DependenceModellingConfiguration()
+    _require_named_keys(declared, _DEPENDENCE_MODELLING_KEYS, label="'dependence_modelling' table")
+    if "candidate_grid" not in declared:
+        return DependenceModellingConfiguration()
+    entries = declared["candidate_grid"]
+    if not isinstance(entries, list):
+        raise MainConfigurationError(
+            f"field 'dependence_modelling.candidate_grid' is {entries!r}: it is an array of tables, one per "
+            "setting, each naming selection_criterion, parametric_method, tree_criterion and select_trunc_lvl"
+        )
+    return DependenceModellingConfiguration(
+        candidate_grid=tuple(_candidate_setting(entry, index) for index, entry in enumerate(entries))
+    )
+
+
+def _candidate_setting(entry: object, index: int) -> FitSetting:
+    """Return one `candidate_grid` entry as a `FitSetting`, refusing a malformed table under its own position."""
+    where = f"dependence_modelling.candidate_grid entry {index}"
+    if not isinstance(entry, dict):
+        raise MainConfigurationError(f"field '{where}' is {entry!r}: it is a table of fit-setting controls")
+    _require_named_keys(entry, _CANDIDATE_SETTING_KEYS, label=f"'{where}' table")
+    for key in _CANDIDATE_SETTING_REQUIRED_KEYS:
+        if key not in entry:
+            raise MainConfigurationError(
+                f"field '{where}.{key}' is absent: a setting names {', '.join(_CANDIDATE_SETTING_REQUIRED_KEYS)}"
+            )
+    conditioning = entry.get("conditioning_set", [])
+    if not isinstance(conditioning, list):
+        raise MainConfigurationError(
+            f"field '{where}.conditioning_set' is {conditioning!r}: it is an ordered array of statistic names"
+        )
+    try:
+        return FitSetting(
+            selection_criterion=entry["selection_criterion"],
+            parametric_method=entry["parametric_method"],
+            tree_criterion=entry["tree_criterion"],
+            select_trunc_lvl=entry["select_trunc_lvl"],
+            conditioning_set=tuple(conditioning),
+        )
+    except SelectionArtifactError as error:
+        raise MainConfigurationError(f"field '{where}': {error}") from error
 
 
 def _marginal_distribution_fitting_configuration(

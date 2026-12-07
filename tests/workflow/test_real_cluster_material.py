@@ -55,7 +55,7 @@ _COMPUTE_SYSTEM_TABLES = ComputeSystemTables(
 # A selection document the artifact's own reader admits, holding the fit `compound.rainfall_depth` and the
 # pooling ruling the resume arm's licence requirement waits on. The ruling is part of the document because
 # a resumed run continues on a DECISION, not on the fit the modelling step had already written.
-SELECTION = """rule = "modelled-selection:3"
+SELECTION = """rule = "modelled-selection:4"
 selection = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]
 
 [copula_input]
@@ -64,8 +64,12 @@ copula_input_values = "rank"
 [[dependence]]
 event_class = "compound"
 marginals = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]
-structure = "d-vine"
-copula_families = ["gaussian"]
+
+[dependence.fit_setting]
+selection_criterion = "aic"
+parametric_method = "mle"
+tree_criterion = "tau"
+select_trunc_lvl = true
 
 [stamp.inputs]
 source = "test"

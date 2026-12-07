@@ -231,3 +231,63 @@ path = "_utils.py"
 line = 1563
 runs = "DOES-NOT-RUN-PAST"
 runs_ground = "an unconditional sys.exit stop marker: an ast.Call of sys.exit not lexically inside If, Try or ExceptHandler (the stop-marker test in tests/correspondence/corpus_record.py); the call sits in the body of a loop inside a function, so it stops the script only when that function is called and that loop's body runs"
+
+[[section]]
+name = "flood-frequency-toolkit"
+directory = "_old_code_to_refactor_flood_frequency"
+upstream = "https://github.com/lassiterdc/flood-frequency-toolkit"
+upstream_branch = "develop"
+revision = "a53adf20910bbe6e0fc0e686cf8fe2592071548d"
+upstream_path = "_old_code_to_refactor"
+candidate_rule = "A tracked top-level file of the directory whose name ends in .py is a candidate for unit extraction; every other tracked file of the directory is NOT A UNIT SOURCE."
+extent_rule = "the six-part rule implemented in tests/correspondence/extent.py; lines counted by str.splitlines()"
+lifetime = "removed in the same change that removes _old_code_to_refactor/"
+set_digest = "sha256-manifest:1:5b10feb517a670c2fbf4e5f2e7e466ad1e16fe1abd69a92533f0b86f47e2cb5f"  # derived
+unparseable_candidate_files = 0  # derived
+verification_date = "2026-12-03"
+verification_command = '''n=0; for f in __inputs.py __utils.py d0_computing_event_statistic_probabilities.py LICENSE; do src="_old_code_to_refactor/$f"; if [ "$f" = LICENSE ]; then src=LICENSE; fi; gh api -H "Accept: application/vnd.github.raw" "repos/lassiterdc/flood-frequency-toolkit/contents/$src?ref=a53adf20910bbe6e0fc0e686cf8fe2592071548d" | cmp -s - "_old_code_to_refactor_flood_frequency/$f" && n=$((n+1)); done; echo "$n of 4 upstream-sourced files byte-identical"; test "$n" -eq 4'''
+verification_result = "4 of 4 upstream-sourced files byte-identical"
+
+[[section.file]]
+path = "LICENSE"  # derived
+role = "NOT A UNIT SOURCE"  # derived
+upstream_sourced = true
+sha256 = "9f1eda924ff8b980d92c833f0a7d3e0d318fa39022124ad83e77460b851f9c99"  # derived
+lines = 21  # derived
+
+[[section.file]]
+path = "README.md"  # derived
+role = "NOT A UNIT SOURCE"  # derived
+upstream_sourced = false
+sha256 = "c01ab766212960ad3c908b05a147d0391a1457159272f8d0375cc034a01d875e"  # derived
+lines = 9  # derived
+
+[[section.file]]
+path = "__inputs.py"  # derived
+role = "candidate"  # derived
+group = "retained"
+upstream_sourced = true
+sha256 = "8d0d066ed6e991a634eab326fcadb294207423ade5f589968089cfa401876ed5"  # derived
+lines = 369  # derived
+runs = "UNESTABLISHED"
+runs_ground = "the pinned file has not been run by the toolkit"
+
+[[section.file]]
+path = "__utils.py"  # derived
+role = "candidate"  # derived
+group = "retained"
+upstream_sourced = true
+sha256 = "1e36487aac314c3ad74d7689dfc620ba07601d677f17df8462a844e57dccfedd"  # derived
+lines = 3072  # derived
+runs = "UNESTABLISHED"
+runs_ground = "the pinned file has not been run by the toolkit"
+
+[[section.file]]
+path = "d0_computing_event_statistic_probabilities.py"  # derived
+role = "candidate"  # derived
+group = "retained"
+upstream_sourced = true
+sha256 = "6f7e7555d869ac6b54789237bb88c860979379c4dcce248333fe8f85f0d4d058"  # derived
+lines = 463  # derived
+runs = "UNESTABLISHED"
+runs_ground = "the pinned file has not been run by the toolkit"

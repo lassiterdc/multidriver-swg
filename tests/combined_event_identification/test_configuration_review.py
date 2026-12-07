@@ -308,15 +308,17 @@ def test_dr_5_every_combination_of_the_three_axes_reads_or_is_refused_consistent
 # The public surface and its documents --------------------------------------------------------------------------------------
 
 
-def test_ac_k1_2_the_root_all_holds_eleven_names_including_the_subpackage_in_alphabetical_order():
-    """Eleven names, the new one among them, sorted."""
+def test_ac_k1_2_the_root_all_holds_thirteen_names_including_the_subpackages_in_alphabetical_order():
+    """Thirteen names, the subpackages among them, sorted."""
     names = list(multidriver_swg.__all__)
 
-    assert len(names) == 11
+    assert len(names) == 13
     assert "combined_event_identification" in names
+    assert "dependence_modelling" in names
+    assert "generator_validation" in names
     assert "method_attribution" in names
     assert names == sorted(names)
-    assert len(set(names)) == 11
+    assert len(set(names)) == 13
 
 
 def test_ac_k1_2_every_root_name_is_importable_from_the_root():
@@ -335,13 +337,14 @@ def test_ac_k1_2_the_subpackage_all_holds_the_six_settings_names_among_its_publi
         assert hasattr(package, name)
 
 
-def test_ac_k1_2_readme_and_usage_say_eleven_and_the_old_count_is_gone():
-    """README.md and docs/usage.md state eleven, name the subpackage, and no longer say ten or nine."""
+def test_ac_k1_2_readme_and_usage_say_thirteen_and_the_old_count_is_gone():
+    """README.md and docs/usage.md state thirteen, name the subpackage, and no longer say eleven, ten or nine."""
     readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
     usage = (REPO_ROOT / "docs" / "usage.md").read_text(encoding="utf-8")
 
     for text in (readme, usage):
-        assert "eleven modules and subpackages" in text
+        assert "thirteen modules and subpackages" in text
+        assert "eleven modules and subpackages" not in text
         assert "ten modules and subpackages" not in text
         assert "nine modules and subpackages" not in text
         assert "combined_event_identification" in text
@@ -352,8 +355,8 @@ def test_ac_k1_2_the_document_lines_sit_where_the_design_names_them():
     readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8").splitlines()
     usage = (REPO_ROOT / "docs" / "usage.md").read_text(encoding="utf-8").splitlines()
 
-    assert "eleven modules and subpackages" in readme[18]
-    assert "eleven modules and subpackages" in usage[23]
+    assert "thirteen modules and subpackages" in readme[18]
+    assert "thirteen modules and subpackages" in usage[23]
     assert usage[25] == "# " + repr(list(multidriver_swg.__all__))
 
 

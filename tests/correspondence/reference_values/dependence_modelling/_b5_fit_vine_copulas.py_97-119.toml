@@ -7,12 +7,13 @@ lift = "lift:1:c6da728ad2ad37428cb927718e551f4d321b7cf11d86e68e344ba35503096c19"
 environment = "UNCHARACTERIZED"
 
 [diagnostics]
-python = "3.11.17"
+python = "3.12.16"
 numpy = "2.4.6"
 pandas = "2.3.3"
 xarray = "2026.9.0"
 scipy = "1.17.1"
+pyvinecopulib = "1.0.1"
 
 [payload]
 file = "_b5_fit_vine_copulas.py_97-119.npz"
-digest = "npz-bytes:1:f6ab59d9348d2b177d7b999f3dc1109103a9d99272d63f264af0295ad88ef55d"
+digest = "npz-bytes:1:5b848c39b4d26db2efccebae95fbf03b3f104577dafff32d73d5c0b1b7d80d3e"

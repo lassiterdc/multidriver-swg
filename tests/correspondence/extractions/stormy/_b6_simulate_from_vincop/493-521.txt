@@ -1,0 +1,29 @@
+
+n_surge_events = df_occurences_sim["surge"].sum()
+n_rain_events = df_occurences_sim["rain"].sum()
+n_combo_events = df_occurences_sim["compound"].sum()
+n_total_events = df_occurences_sim["any"].sum()
+
+dic_event_category = {"compound_events":"compound",
+                "rain_events":"rain",
+                "surge_events":"surge"}
+
+df_marginals_compound = f"{dir_fitting_maringals}compound_events_distributions.csv"
+df_marginals_rain = f"{dir_fitting_maringals}rain_events_distributions.csv"
+df_marginals_surge = f"{dir_fitting_maringals}surge_events_distributions.csv"
+
+n_to_oversimulate = n_years_to_simulate * 10
+dic_n_to_simulate = {"compound_events":n_combo_events,
+                     "rain_events":n_rain_events,
+                     "surge_events":n_surge_events}
+
+lst_sim_to_skip = []#, "compound_events", "rain_events"]
+
+n_oversimulate_multiplier = 2
+lst_df_simulated_realspace = []
+dic_frac_invalid = {}
+dic_full_over_sim = {}
+from __ref_ams_functions import *
+for event_type_key in dic_copulas:
+    if event_type_key in lst_sim_to_skip: # not modeling all events at the same time since the marginal fit qualities were poor
+        continue 

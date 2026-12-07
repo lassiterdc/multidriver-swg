@@ -7,11 +7,12 @@ lift = "lift:1:3960ad15b40b7297eadaef7d68c4e464554a8876bc358f42e8dd0cbcd16cdc26"
 environment = "UNCHARACTERIZED"
 
 [diagnostics]
-python = "3.11.17"
+python = "3.12.16"
 numpy = "2.4.6"
 pandas = "2.3.3"
 xarray = "2026.9.0"
 scipy = "1.17.1"
+pyvinecopulib = "1.0.1"
 
 [payload]
 file = "_b3_event_analysis.py_52-61.npz"

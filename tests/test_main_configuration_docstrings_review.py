@@ -20,6 +20,7 @@ import multidriver_swg.run_configuration.main_configuration as main_configuratio
 from multidriver_swg.run_configuration.main_configuration import (
     MAIN_CONFIGURATION_RULE,
     MODES,
+    DependenceModellingConfiguration,
     JudgementConfiguration,
     LocalConfiguration,
     MainConfiguration,
@@ -46,6 +47,10 @@ CLASSES = {
         main_configuration._MARGINAL_DISTRIBUTION_FITTING_KEYS,
     ),
     "VersionStackingConfiguration": (VersionStackingConfiguration, main_configuration._VERSION_STACKING_KEYS),
+    "DependenceModellingConfiguration": (
+        DependenceModellingConfiguration,
+        main_configuration._DEPENDENCE_MODELLING_KEYS,
+    ),
 }
 
 

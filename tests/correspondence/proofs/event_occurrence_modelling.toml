@@ -89,3 +89,20 @@ route = "authoring-red"
 site = "tests/correspondence/compare.py:180"
 exception = "AssertionError"
 commit = "4a39c5bcf029538455889bd0e8579f0712b6533f"
+
+[[proof]]
+family = "equivalence"
+unit = "_b6_simulate_from_vincop.py:489-489,493-521,556-596"
+route = "authoring-red"
+site = "tests/correspondence/compare.py:180"
+exception = "AssertionError"
+commit = "48bfe2ac7c169847e56ff1d1d2a169f17abf8749"
+
+[[proof]]
+family = "equivalence"
+unit = "_b6_simulate_from_vincop.py:489-489,493-521,556-596"
+part = "draw-law"
+route = "authoring-red"
+site = "tests/correspondence/compare.py:180"
+exception = "AssertionError"
+commit = "48bfe2ac7c169847e56ff1d1d2a169f17abf8749"

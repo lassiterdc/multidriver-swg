@@ -1,4 +1,4 @@
-"""Independent checks of the five dependence equation tests: can a correct implementation pass them, and does each
+"""Independent checks of the six dependence equation tests: can a correct implementation pass them, and does each
 wrong one fail them?
 
 A conformance test is only evidence about the code when a red means "the code departs from the manuscript". Two
@@ -6,7 +6,7 @@ things break that without anyone noticing. A test can be red for a reason no cod
 own reference differently from the value it compares), so the divergence it reports can never be fixed. And a test
 can stay green on a wrong implementation (its literal input does not separate the right form from the wrong one),
 so a later change that breaks the code goes unseen. Neither shows up by running the tests against the legacy code,
-because the legacy code is wrong for the four rows that are red and the one green row agrees with the manuscript.
+because the legacy code is wrong for the four rows that are red and the two green rows agree with the manuscript.
 
 So these tests replace the code under test with stand-ins written here from the manuscript's formulas. Each
 equation test in `test_equations_dependence.py` obtains its observed value by calling `implementation(unit, part,
@@ -21,7 +21,7 @@ What is covered, by class:
 - every wrong form named below fails with a `ConformanceDivergence` and not with another exception;
 - the two rows that draw random numbers seed numpy's global stream before the draw, whatever the ambient state;
 - every equation test hands numpy's global stream back as it found it;
-- the five tests keep the structure the family relies on: one marker on the function that names its ledger row,
+- the six tests keep the structure the family relies on: one marker on the function that names its ledger row,
   no skip and no expected failure, no handler that could turn a refusal into a pass, one final `check` call, and
   no reference computed through the comparison module.
 
@@ -51,7 +51,7 @@ from tests.conformance import bindings, equation_check
 from tests.conformance import test_equations_dependence as module_under_review
 
 SYSTEM = "publication-math-conformance"
-EQUATION_IDS = ("E-11", "E-13", "E-15", "E-16", "E-30")
+EQUATION_IDS = ("E-11", "E-13", "E-14", "E-15", "E-16", "E-30")
 SOURCE = inspect.getsource(module_under_review)
 TREE = ast.parse(SOURCE)
 
@@ -265,7 +265,7 @@ def _shifted_p_value(inner):
 
 
 def _namespace(**callables) -> dict:
-    """The finished namespace a reduction reads: the names the five tests look up, with `callables` overriding."""
+    """The finished namespace a reduction reads: the names the six tests look up, with `callables` overriding."""
     base = {
         "calculate_quantile_correlations": _quantile_correlations(),
         "empirical_multivariate_cdf": _empirical_cdf(),
@@ -297,7 +297,7 @@ def test_a_manuscript_faithful_implementation_passes_the_equation_test(monkeypat
     """Property: with the code replaced by a function that computes the manuscript's formula on the test's own
     literal input, the equation test returns without raising.
 
-    Class: each of the five equation tests against a faithful stand-in, and E-11 against every layout a faithful
+    Class: each of the six equation tests against a faithful stand-in, and E-11 against every layout a faithful
     listing can take (which member of a pair comes first, and the row order). REGRESSION: red on the tree at the
     reviewed tip for the six E-11 cases, output in the round file.
     Reachability: the layouts are free choices of any implementation of the listing; the test's reduction sorts
@@ -439,7 +439,7 @@ def test_a_row_that_draws_seeds_numpys_global_stream_before_the_draw(monkeypatch
 def test_an_equation_test_hands_numpys_global_stream_back_as_it_found_it(monkeypatch, equation_id):
     """Property: after the equation test returns or raises, numpy's global stream is what it was on entry.
 
-    Class: all five equation tests, with the faithful stand-in. HELD: green on the tree at the reviewed tip.
+    Class: all six equation tests, with the faithful stand-in. HELD: green on the tree at the reviewed tip.
     Reachability: a seed set for one test and left in place changes every later draw in the session.
     Both-states anchor: the oracle compares the stream before and after, true of any way of seeding and restoring.
     Why: a leaked seed turns a later test's input into a function of test order and shows as a flaky red elsewhere.
@@ -464,7 +464,7 @@ def test_an_equation_test_hands_numpys_global_stream_back_as_it_found_it(monkeyp
 
 
 def test_each_equation_test_carries_one_function_marker_naming_its_ledger_row():
-    """Property: the module's marked functions are exactly the five equations of this package; each carries one
+    """Property: the module's marked functions are exactly the six equations of this package; each carries one
     `conformance` marker on the function, `unit` is its equation id, `part` is its own name, `system` is the
     system slug, and the ledger binds that id as a test of that name. The module sets no module-level marks.
 
@@ -473,7 +473,7 @@ def test_each_equation_test_carries_one_function_marker_naming_its_ledger_row():
     Both-states anchor: the ledger and the marker are two homes of one fact; the oracle is their agreement.
     Why: a marker that names the wrong id or part makes the coverage check pass or fail on the wrong function.
     Kills: a module-level `pytestmark`; a `part` that is not the function name; a function bound to another id.
-    Second correct implementation: the same five functions in a different order, or with extra helper functions.
+    Second correct implementation: the same six functions in a different order, or with extra helper functions.
     """
     functions = _equation_functions()
     assert not hasattr(module_under_review, "pytestmark")
@@ -497,10 +497,10 @@ def _equation_function_nodes() -> list[ast.FunctionDef]:
 
 
 def test_no_equation_test_can_pass_by_skipping_or_by_swallowing_its_refusal():
-    """Property: none of the five functions is marked `skip`, `skipif` or `xfail`; the module calls no
+    """Property: none of the six functions is marked `skip`, `skipif` or `xfail`; the module calls no
     `pytest.skip`, `pytest.xfail` or `pytest.importorskip`; and no function contains an exception handler.
 
-    Class: the five marked functions and the module's calls. HELD: green.
+    Class: the six marked functions and the module's calls. HELD: green.
     Reachability: a divergence is a red by design; a skip or an expected failure or a handler around `check` turns
     it into a result the family's census counts as green.
     Both-states anchor: a syntactic property of the source, true of any correct version of these tests.
@@ -520,10 +520,10 @@ def test_no_equation_test_can_pass_by_skipping_or_by_swallowing_its_refusal():
 
 
 def test_each_equation_test_ends_in_one_check_call_and_computes_no_reference_through_the_comparison_module():
-    """Property: each of the five functions makes exactly one call to `check` and it is the function's last
+    """Property: each of the six functions makes exactly one call to `check` and it is the function's last
     statement; and the only names the function takes from the `compare` module are the two licences.
 
-    Class: the five marked functions. HELD: green.
+    Class: the six marked functions. HELD: green.
     Reachability: a reference computed through `compare` would make the comparison its own oracle, and a second
     `check` call or a statement after it would hide a refusal behind later code.
     Both-states anchor: a syntactic property of the source, true of any correct version of these tests.

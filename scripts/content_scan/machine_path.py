@@ -42,6 +42,7 @@ PATTERN = re.compile(
 ALLOWLIST = re.compile(
     r"^(\.copier-answers\.yml"
     r"|_old_code_to_refactor/_inputs\.py"
+    r"|_old_code_to_refactor_flood_frequency/__inputs\.py"
     r"|tests/correspondence/test_pair_scan\.py"
     r"|tests/correspondence/test_write_root\.py"
     r"|tests/correspondence/write_root\.py"

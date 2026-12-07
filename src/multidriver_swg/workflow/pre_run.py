@@ -8,9 +8,10 @@ The command runs this before it starts an engine. Three jobs, in the order the r
    one the project declares, and the checkout is clean; then the selection artifact's form, when the run
    has one. Both callers of those mechanisms exist because a parse-time gate cannot run before `sbatch`: a
    dirty tree must refuse here, at band 2, rather than queue an allocation whose engine refuses at parse.
-2. **The target list, computed ONCE** from the rule table and three facts: whether the selection document
-   HOLDS a selection — a document of rulings alone does not, and its file existing is a different fact —
-   whether the configuration names an automatic-selection procedure, and which rows read the selection.
+2. **The target list, computed ONCE** from the rule table and two facts: how much of a selection the document
+   HOLDS — its readiness: `none` for rulings alone or no document, `marginals` for the marginal fits without a
+   joint fit setting, `complete` for both, and its file existing is a different fact — and whether the
+   configuration names an automatic-selection procedure. Each row declares the stage it needs.
    One list is computed and then written into the record, so the step that prepares a run and the engine
    that runs it cannot disagree about what the run builds. The run's end-of-run record is the last target
    in every branch: the final rule depends on every other target of the list and nothing depends on it,
@@ -22,13 +23,20 @@ The surface is three names: `prepare_run`, which performs the step and returns t
 `compute_targets`, the pure function the step calls once; and `PreRunError`, the one class every refusal
 arrives under.
 
-The target list's three branches are the whole of the cut, and each is stated in the shape: a document
-holding a marginal selection builds every rule's declared outputs; a document that holds no marginal
-selection — absent, or present with pooling rulings or frequency choices alone — with the judgement kept builds every rule that neither reads the selection nor is
-downstream of one, plus the attribution row; and a configuration naming an automatic-selection procedure is
-refused, because the toolkit provides no such procedure and a list computed for one would claim a choice
-nothing can make. The record names the selection path whenever the document exists, so a run that stopped
-for want of a ruling is still told which document to write it into, while its judgement state and target
+The target list follows the readiness: a `complete` document builds every rule's declared outputs; a
+`marginals` document builds each row whose stage is at most `marginals` and whose every producer is built,
+which leaves out the joint fit and everything after it; a document that holds no marginal selection —
+absent, or present with pooling rulings or frequency choices alone — builds the rows at stage `none` whose
+producers are built, plus the attribution row. A configuration names how the joint fit setting is chosen in
+`judgement.automatic_selection`: absent or `interactive`, the person-written document is used as it stands and
+the run is not delegated; a name the dependence-modelling system's route registry does not hold is refused; and
+a named procedure chooses the joint fit setting only. A `complete` document is used as it stands and the
+procedure is not called; a document holding no marginal selection is refused, because the marginals are chosen
+first; a `marginals` document whose run output holds no diagnostic record targets the diagnostics, as without a
+procedure; and a `marginals` document whose run output holds the record is completed by the procedure, called
+here at preparation, and the run is prepared as delegated with every target. The record names the selection
+path whenever the document exists, so a run that stopped for want of a ruling is still told which document to
+write it into, while its judgement state and target
 list follow the selection the document holds.
 
 Nothing here prompts, sleeps or waits: the step either finishes with a record or raises, and the command
@@ -42,9 +50,18 @@ record and re-runs the revision checks, and the engine is the judge of the targe
 
 from __future__ import annotations
 
+import json
+import tomllib
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
+from multidriver_swg.dependence_modelling.selection_procedure import (
+    DEFAULT_ROUTE,
+    ROUTES,
+    RouteFunction,
+    write_selection,
+)
 from multidriver_swg.run_configuration.main_configuration import (
     PATH_KEY_KINDS,
     MainConfiguration,
@@ -71,10 +88,10 @@ from multidriver_swg.run_configuration.selection_artifact import (
 from multidriver_swg.workflow.end_of_run import END_OF_RUN_RECORD
 from multidriver_swg.workflow.graph import (
     GRAPH,
+    SELECTION_STAGES,
     GraphLookupError,
     RuleSpec,
     downstream_of,
-    judgement_rules,
     rule_named,
 )
 from multidriver_swg.workflow.run_start import RUN_START_FILE, RunStart
@@ -88,6 +105,9 @@ REVISION_FILE = "toolkit_revision.toml"
 # from the list itself, so it is kept even when the branch it would read from is cut.
 ATTRIBUTION_RULE = "method_attribution"
 
+# The judgement state the run-start record names for each readiness the selection document can hold.
+_JUDGEMENT_OF_READINESS = {"none": "kept-absent", "marginals": "marginals-selected", "complete": "present"}
+
 
 class PreRunError(Exception):
     """The pre-run step refused the run: a check failed, or the list or the record could not be produced.
@@ -97,44 +117,47 @@ class PreRunError(Exception):
     """
 
 
-def compute_targets(*, selection_present: bool, delegated: bool) -> tuple[str, ...]:
-    """Return the paths the run builds, from the three facts the shape names and nothing else.
+def compute_targets(readiness: str, delegated: bool) -> tuple[str, ...]:
+    """Return the paths the run builds, from the two facts the shape names and nothing else.
 
-    - `selection_present` — the selection document HOLDS a selection. Its file existing is a weaker fact:
-      a document of rulings alone exists, is the run's record of a pooling decision, and still schedules
-      nothing the judgement rows would read.
+    - `readiness` — how much of a selection the document HOLDS: one of `SELECTION_STAGES`. Its file existing
+      is a weaker fact: a document of rulings alone exists, is the run's record of a pooling decision, and
+      holds readiness `none`, which schedules nothing the judgement rows would read.
     - `delegated` — the configuration names an automatic-selection procedure. The pure function does not
       refuse it: it answers the branch the shape names — the list is NOT shortened — and the refusal of a
       configuration that names one belongs to `prepare_run`, which knows the toolkit provides none.
 
-    A held selection, or a delegated choice, targets every rule's declared outputs. A document holding
-    none, with the judgement kept, targets every rule that neither reads the selection nor is downstream
-    of a reader, plus the attribution rule's output, whose inputs are that list. The end-of-run record is
-    the LAST target of both lists, because the final rule depends on every other target and nothing
-    depends on it: a list without it would build every step and never produce the run's record.
+    A delegated choice targets every rule's declared outputs. Otherwise a row is built when its
+    `selection_stage` is at or below `readiness` and every row that writes a file it reads is built too, so a
+    row at stage `none` that reads a file only a judgement row writes is left out with it. The attribution
+    rule reads nothing the table names and needs no stage, so it is always built. The end-of-run record is
+    the LAST target of every list, because the final rule depends on every other target and nothing depends
+    on it: a list without it would build every step and never produce the run's record.
 
     The list is in table order, so two runs' lists are comparable and a shortened run's `all` rule is built
     from the shortened list.
 
     The pure function deliberately takes no configuration, no path and no filesystem: the caller answers
-    the two booleans, and a test can drive both branches without an estate.
+    the two facts, and a test can drive every branch without an estate.
     """
-    all_targets = tuple(f"{rule.name}/{output}" for rule in GRAPH for output in rule.outputs)
-    if selection_present or delegated:
-        return (*all_targets, END_OF_RUN_RECORD)
+    if readiness not in SELECTION_STAGES:
+        raise PreRunError(
+            f"readiness is {readiness!r}: the selection document's readiness is one of "
+            f"{', '.join(repr(stage) for stage in SELECTION_STAGES)}"
+        )
+    if delegated:
+        return (*(f"{rule.name}/{output}" for rule in GRAPH for output in rule.outputs), END_OF_RUN_RECORD)
 
-    excluded = {rule.name for rule in judgement_rules()}
-    for reader in tuple(excluded):
-        excluded |= {rule.name for rule in downstream_of(reader)}
-
-    kept = [rule for rule in GRAPH if rule.name not in excluded]
-    targets = [f"{rule.name}/{output}" for rule in kept for output in rule.outputs]
-    attribution = rule_named(ATTRIBUTION_RULE)
-    targets.extend(
-        f"{attribution.name}/{output}"
-        for output in attribution.outputs
-        if f"{attribution.name}/{output}" not in targets
-    )
+    producers = {output: rule.name for rule in GRAPH for output in rule.outputs}
+    reached = SELECTION_STAGES.index(readiness)
+    built: set[str] = set()
+    for rule in GRAPH:
+        if SELECTION_STAGES.index(rule.selection_stage) > reached:
+            continue
+        if all(producers[read] in built for read in rule.reads if read in producers):
+            built.add(rule.name)
+    built.add(ATTRIBUTION_RULE)
+    targets = [f"{rule.name}/{output}" for rule in GRAPH if rule.name in built for output in rule.outputs]
     return (*targets, END_OF_RUN_RECORD)
 
 
@@ -259,19 +282,22 @@ def prepare_run(configuration: MainConfiguration, configuration_path: str | Path
 
     Raises `PreRunError` naming the file or field every refusal acts on: a binding document that cannot be
     read or does not bind one of the three keys; a projection whose revision declaration cannot be read; a
-    revision gate refusal; a selection artifact the artifact's own reader refuses; a configuration that
-    names an automatic-selection procedure; a `pre_refactor_pairs` override naming a pair the registry does
+    revision gate refusal; a selection artifact the artifact's own reader refuses; a configuration whose
+    `judgement.automatic_selection` names a route the registry does not hold, or a procedure whose preconditions are
+    unmet (a document with no marginal selection, an empty diagnostic record, a selection the procedure cannot make);
+    a `pre_refactor_pairs` override naming a pair the registry does
     not hold, which the configuration module refuses and this step re-raises under its own class so the
     command reports one band; a `version_stacking.rerun_rules` name the rule table does not hold; a
     `version_stacking.rerun_rules` list whose rebuild would stop at a checkpoint and leave a row the run
     builds, or the method record, holding the previous run's outputs, which the message answers with the rows
     to add; and an unwritable run output.
 
-    The record names the selection path whenever the document exists, and its judgement state is `present`
-    only when that document HOLDS a marginal selection: a document that holds no marginal selection is
-    recorded with its path and the shortened list, even if it holds frequency choices or pooling rulings. That is
+    The record names the selection path whenever the document exists, and its judgement state follows the
+    document's readiness: `present` for a complete selection, `marginals-selected` for marginal fits without
+    a joint fit setting, and `kept-absent` for a document that holds no marginal selection, which is recorded
+    with its path and the shortened list even if it holds frequency choices or pooling rulings. That is
     what lets a resumed run continue — the next preparation reads the document again, and one that now
-    holds a selection beside its rulings targets the whole graph.
+    holds a fuller selection beside its rulings targets more of the graph.
 
     The record carries the configuration's four copied values: the compute-system tables, the seed and the
     side selection, which a rule body reads at job time, and `version_stacking.allow_mixed_versions`, which
@@ -285,14 +311,14 @@ def prepare_run(configuration: MainConfiguration, configuration_path: str | Path
     selection_path = keys["selection"]
 
     selection_present = _selection_present(selection_path)
-    delegated = configuration.judgement.automatic_selection is not None
-    if delegated:
+    route_name = configuration.judgement.automatic_selection or DEFAULT_ROUTE
+    if route_name not in ROUTES:
         raise PreRunError(
-            f"the configuration's judgement.automatic_selection names the procedure "
-            f"{configuration.judgement.automatic_selection!r}, and this toolkit provides no such procedure: "
-            "the interactive decision surfaces are the design's to provide, so a run that would delegate the "
-            "model choice cannot be prepared; remove the field to keep the judgement stage"
+            f"the configuration's judgement.automatic_selection is {route_name!r}, which names no route that "
+            f"chooses the joint fit setting: it is one of {', '.join(repr(name) for name in ROUTES)}; "
+            "remove the field to keep the person-written selection"
         )
+    procedure = ROUTES[route_name]
 
     for name in configuration.version_stacking.rerun_rules:
         try:
@@ -311,8 +337,14 @@ def prepare_run(configuration: MainConfiguration, configuration_path: str | Path
 
     _require_declared_revision(project_directory)
     artifact = _require_selection_form(selection_path, present=selection_present)
-    holds_selection = artifact is not None and artifact.holds_selection
-    targets = compute_targets(selection_present=holds_selection, delegated=False)
+    readiness = "none" if artifact is None else artifact.readiness
+    delegated = False
+    if procedure is not None:
+        delegated = _delegate(route_name, procedure, configuration, selection_path, run_output, readiness)
+        if delegated:
+            artifact = _require_selection_form(selection_path, present=True)
+            readiness = "none" if artifact is None else artifact.readiness
+    targets = compute_targets(readiness, delegated)
 
     rerun_rules = configuration.version_stacking.rerun_rules
     rows_to_add = _rerun_additions(rerun_rules, targets)
@@ -330,7 +362,7 @@ def prepare_run(configuration: MainConfiguration, configuration_path: str | Path
         main_configuration=str(Path(configuration_path).resolve()),
         targets=targets,
         selection=str(selection_path) if selection_present else None,
-        judgement="present" if holds_selection else "kept-absent",
+        judgement="delegated" if delegated else _JUDGEMENT_OF_READINESS[readiness],
         compute_system_tables=configuration.compute_system_tables(),
         seed=configuration.seed,
         side_selection=side_selection,
@@ -343,6 +375,64 @@ def prepare_run(configuration: MainConfiguration, configuration_path: str | Path
             f"the run-start record cannot be written into the run output {run_output}: {error}"
         ) from error
     return record
+
+
+# The published files of the run output that a procedure reads, as the target list names them.
+_DIAGNOSTIC_RECORD = ("dependence_diagnostics", "dependence_diagnostics.json")
+_ACCEPTED_MARGINALS = ("marginal_acceptance", "accepted_marginals.json")
+_COPULA_INPUT = ("marginal_acceptance", "copula_input.json")
+
+
+def _delegate(
+    route_name: str,
+    procedure: RouteFunction,
+    configuration: MainConfiguration,
+    selection_path: Path,
+    run_output: Path,
+    readiness: str,
+) -> bool:
+    """Complete the selection document with `procedure` when it can, and say whether it did.
+
+    A `complete` document is used as it stands and a `marginals` document with no diagnostic record in the run
+    output is left for the run to build the diagnostics from, so both answer False and nothing is written. A
+    document holding no marginal selection is refused, because the procedure chooses the joint fit setting only.
+    A `marginals` document with the record is completed and written back, and the answer is True.
+    """
+    if readiness == "complete":
+        return False
+    if readiness == "none":
+        raise PreRunError(
+            f"the configuration's judgement.automatic_selection names the procedure {route_name!r}, and the "
+            f"selection document {selection_path} holds no marginal selection: the marginals must be chosen "
+            "first, because the procedure chooses the joint fit setting only"
+        )
+    record_path = run_output.joinpath(*_DIAGNOSTIC_RECORD)
+    if not record_path.is_file():
+        return False
+    try:
+        records = json.loads(record_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise PreRunError(f"the diagnostic record {record_path} cannot be read as JSON: {error}") from error
+    if not isinstance(records, dict) or not records:
+        raise PreRunError(
+            f"the diagnostic record {record_path} holds no event class, so the procedure {route_name!r} has "
+            "nothing to rank: the diagnostics body is not registered yet, and the record it writes is empty"
+        )
+    document: dict[str, Any] = tomllib.loads(selection_path.read_text(encoding="utf-8"))
+    try:
+        completed = procedure(
+            records,
+            document,
+            accepted_marginals=run_output.joinpath(*_ACCEPTED_MARGINALS),
+            copula_input=run_output.joinpath(*_COPULA_INPUT),
+            seed=configuration.seed,
+        )
+        write_selection(selection_path, completed)
+    except (ValueError, OSError) as error:
+        raise PreRunError(
+            f"the procedure {route_name!r} could not complete the selection document {selection_path}: {error}"
+        ) from error
+    return True
 
 
 def _resolved_keys(configuration: MainConfiguration) -> dict[str, Path]:
@@ -398,8 +488,8 @@ def _require_selection_form(selection_path: Path, *, present: bool) -> Selection
     """Validate the selection artifact's form when the run has one, and return the artifact it read.
 
     `None` when the run has no document at all. A document that EXISTS is always validated, whatever it
-    holds, and one holding rulings alone is a valid document: its artifact answers `holds_selection`
-    false, which is what the caller needs in order to shorten the target list while still recording the
+    holds, and one holding rulings alone is a valid document: its artifact answers `readiness` `none`, which
+    is what the caller needs in order to shorten the target list while still recording the
     path the run's stop reads a ruling from. A reader refusal is this step's refusal, so a document that
     is not the form stops the run rather than being read optimistically.
     """

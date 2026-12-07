@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.correspondence import corpus_record, extraction, extraction_check, generate_extractions
+from tests.correspondence import corpus_record, extent, extraction, extraction_check, generate_extractions
 
 pytestmark = pytest.mark.state_check
 
@@ -33,7 +33,7 @@ def _copy(tmp_path: Path, monkeypatch) -> Path:
         monkeypatch.delenv(var, raising=False)
     for rel in ("_old_code_to_refactor", "tests/correspondence/ledger", extraction.STORED_DIR):
         shutil.copytree(REAL / rel, tmp_path / rel)
-    for rel in (corpus_record.RECORD_NAME, generate_extractions.RECORD_PATH):
+    for rel in (corpus_record.RECORD_NAME, generate_extractions.RECORD_PATH, str(extent.SPLITS_PATH)):
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(REAL / rel, tmp_path / rel)
     subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
@@ -57,6 +57,7 @@ def test_a_second_record_row_for_one_range_with_an_edited_digest_is_a_finding(tm
     root = _copy(tmp_path, monkeypatch)
     record = root / generate_extractions.RECORD_PATH
     text = record.read_text(encoding="utf-8")
+    before = len(tomllib.loads(text)["extraction"])
     row = tomllib.loads(text)["extraction"][4]
     edited = row["stored"][:-1] + ("0" if row["stored"][-1] != "0" else "1")
     block = (
@@ -69,6 +70,6 @@ def test_a_second_record_row_for_one_range_with_an_edited_digest_is_a_finding(tm
     else:
         text = f"{text.rstrip(chr(10))}\n\n{block}"
     record.write_text(text, encoding="utf-8")
-    assert len(tomllib.loads(text)["extraction"]) == 131
+    assert len(tomllib.loads(text)["extraction"]) == before + 1
     findings = extraction_check.extraction_findings(root)
     assert any(f"{row['file']}:{row['first']}-{row['last']}" in f for f in findings), findings

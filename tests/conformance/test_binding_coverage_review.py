@@ -6,7 +6,7 @@ strengthened or weakened by the file that grades it.
 
 The assertion under review is the one place the obligation becomes a claim about this repository rather
 than about a synthetic tree: `bindings.coverage_findings` over the checked-in ledger, the checked-in
-register and the checked-in conformance markers, followed by the ledger's 21/6/6/3 partition. A claim of
+register and the checked-in conformance markers, followed by the ledger's 22/6/5/3 partition. A claim of
 that shape fails in three ways nobody sees from its green, so the checks here make each one visible.
 
 - It can pass over the WRONG SUBJECT. The checks show that the root and the ledger resolve from the
@@ -49,7 +49,7 @@ SUBJECT_FILE = "tests/conformance/test_binding_coverage.py"
 SUBJECT_FUNCTION = "test_the_real_tree_binds_every_equation_and_covers_every_bound_test"
 SYSTEM = "publication-math-conformance"
 EQUATION_LIKE = re.compile(r"[Ee]-?\d+")
-PARTITION = {"TEST": 21, "CROSS-REPO": 6, "UNREACHABLE": 6, "NO-MANUSCRIPT-TEXT": 3}
+PARTITION = {"TEST": 22, "CROSS-REPO": 6, "UNREACHABLE": 5, "NO-MANUSCRIPT-TEXT": 3}
 
 
 @pytest.fixture(scope="module")
@@ -285,7 +285,7 @@ def test_renamed_bound_functions_red_the_finding_arm_and_every_finding_is_in_the
     Reachability: a rename nobody re-listed in the ledger is the usual edit that arrives here.
     Both-states anchor: the oracle is the finding list computed by the function itself over the same
     copy, compared with the exception's text; the control arm shows the same copy green first.
-    Why: the finding is how an author finds which of 21 names went stale.
+    Why: the finding is how an author finds which of 22 names went stale.
     Kills: dropping the findings from the message; asserting the partition before the finding set.
     Second correct implementation: a message that formats the findings differently passes, since each
     is looked for as a substring.
@@ -491,7 +491,7 @@ def test_a_second_reader_of_the_markers_finds_the_criterion_true_on_the_real_tre
     """Property: read independently of `inventory.listing` and of `bindings.coverage_findings`, the real
     tree holds exactly one function under `tests/conformance/` for each `TEST` row's id and named as the
     row names it, none for any other id, and no equation-like unit that is not a `TEST` row's id; the
-    ledger's ids are `E-01`..`E-36` and its partition is 21/6/6/3.
+    ledger's ids are `E-01`..`E-36` and its partition is 22/6/5/3.
 
     Class: the criterion's own sentences, recounted by a reader that shares no code with the checker.
     NEW CAPABILITY: a defect in the shared listing, or in the coverage function, that makes both

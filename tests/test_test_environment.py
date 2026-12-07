@@ -55,7 +55,7 @@ GROUP = "test"
 LOCK_REQUIREMENTS = "requirements.txt"
 # The distributions whose versions decide a stored value: `reference_values._diagnostics` records
 # exactly these beside the payload, and the comparison moves when one of them moves.
-REFERENCE_DISTRIBUTIONS = ("numpy", "pandas", "xarray", "scipy")
+REFERENCE_DISTRIBUTIONS = ("numpy", "pandas", "xarray", "scipy", "pyvinecopulib")
 
 # A group member that pins a distribution exactly, as `name==version` or `name[extras]==version`.
 # `version` admits the local and post-release spellings a pin may carry (`2.9.0.post0`), and the
@@ -67,7 +67,7 @@ _PIN = re.compile(
 # with a trailing `# comment` admitted as TOML admits it.
 _TABLE = re.compile(r"^\[(?P<name>[A-Za-z0-9_.-]+)\]$")
 _DIAGNOSTIC = re.compile(r'^(?P<name>[A-Za-z0-9_.-]+)\s*=\s*"(?P<value>[^"]*)"(?:\s+#.*)?$')
-# The `python-version` the job sets up, in the spellings a workflow may write it: `'3.11'` or `3.11`.
+# The `python-version` the job sets up, in the spellings a workflow may write it: `'3.12'` or `3.12`.
 _PYTHON_VERSION = re.compile(r"^\s*python-version:\s*[\"']?(?P<version>[0-9]+(?:\.[0-9]+)*)[\"']?\s*$", re.MULTILINE)
 # The `run:` value that installs with pip, which both suite jobs carry exactly once.
 _INSTALL = re.compile(r"^\s*run:\s*(?P<command>python -m pip install\s.*)$", re.MULTILINE)
@@ -239,7 +239,7 @@ def test_the_test_group_pins_the_environment_every_stored_value_records():
 
     Killed by: any of the seven edits above. Second correct implementation: the same group with another
     pinned distribution beside the sixteen (`joblib==1.4.2`), with a descriptor carrying a trailing
-    comment on a `[diagnostics]` line, with `python-version` written `"3.11"`, and with the members in
+    comment on a `[diagnostics]` line, with `python-version` written `"3.12"`, and with the members in
     another order.
 
     Not established: that the store corpus under `tests/correspondence/reference_values/` is the whole

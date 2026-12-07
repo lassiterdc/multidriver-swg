@@ -32,7 +32,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.12'
       - name: Install the toolkit and the test runner
         run: python -m pip install --disable-pip-version-check "pip>=25.1" && python -m pip install --disable-pip-version-check --require-hashes -r requirements.txt && python -m pip install --disable-pip-version-check --no-deps -e . && python -m pip install --disable-pip-version-check --group test
       - name: Run the whole suite

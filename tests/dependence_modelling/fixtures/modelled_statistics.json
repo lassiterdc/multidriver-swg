@@ -1,0 +1,11 @@
+{
+  "rain": [
+    "volume",
+    "intensity",
+    "duration"
+  ],
+  "surge": [
+    "surge_peak",
+    "surge_volume"
+  ]
+}

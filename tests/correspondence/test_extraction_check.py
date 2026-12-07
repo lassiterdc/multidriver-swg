@@ -33,7 +33,7 @@ def _copy(tmp_path: Path, monkeypatch) -> Path:
         monkeypatch.delenv(var, raising=False)
     for rel in COPIED:
         shutil.copytree(REAL / rel, tmp_path / rel)
-    for rel in (corpus_record.RECORD_NAME, generate_extractions.RECORD_PATH):
+    for rel in (corpus_record.RECORD_NAME, generate_extractions.RECORD_PATH, str(extent.SPLITS_PATH)):
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(REAL / rel, tmp_path / rel)
     subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
@@ -68,8 +68,8 @@ def _one(findings: list[str], needle: str) -> str:
     return findings[0]
 
 
-def test_the_check_passes_on_the_real_tree_with_130_rows():
-    """Property: on this checkout the chain passes and the check has no finding over 130 record rows.
+def test_the_check_passes_on_the_real_tree_with_a_row_for_every_cited_range():
+    """Property: on this checkout the chain passes and the check has no finding over one record row for each cited range.
 
     Class: the committed record and the committed stored texts. Why it is required: the
     check ranges over a real population from the day it lands. Killed by: a check that reads no
@@ -79,7 +79,7 @@ def test_the_check_passes_on_the_real_tree_with_130_rows():
     """
     extraction_check.require_chain(REAL)
     assert extraction_check.extraction_findings(REAL) == []
-    assert len(_rows(REAL)) == 130
+    assert len(_rows(REAL)) == len(generate_extractions.population(REAL)[1]) > 0
     assert extraction_check.main(REAL) == 0
 
 

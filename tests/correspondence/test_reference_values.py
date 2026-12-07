@@ -13,9 +13,12 @@ import sys
 import warnings
 from pathlib import Path
 
+import numpy as np
+import pandas as pd
 import pytest
 
 from tests.correspondence import (
+    compare,
     corpus_record,
     extraction,
     extraction_check,
@@ -23,6 +26,7 @@ from tests.correspondence import (
     generate_extractions,
     lift,
     reference_values,
+    value_codec,
 )
 
 pytestmark = pytest.mark.state_check
@@ -374,6 +378,211 @@ def test_main_prints_one_line_naming_the_uncharacterized_count(tmp_path, monkeyp
     assert reference_values.main(root) == 0
     out = capsys.readouterr().out
     assert out.count("\n") == 1 and "1 UNCHARACTERIZED" in out and out.startswith("reference values: 1 stored")
+
+
+RUNNING = ".".join(map(str, sys.version_info[:3]))
+FLOAT_DECLARATION = DECLARATION.replace('int(fixtures["numbers"].sum())', 'float(fixtures["numbers"].sum())')
+
+
+def _record_under_another_interpreter(
+    root: Path, stored_value: float | np.ndarray, record: str | None = None
+) -> list[Path]:
+    """Store `stored_value` for the one lift, rewrite its descriptor to record Python 2.7.1, write the migration record; return both files."""
+    descriptor = reference_values.store(_declaration(root), stored_value)
+    descriptor.write_text(
+        descriptor.read_text(encoding="utf-8").replace(f'python = "{RUNNING}"', 'python = "2.7.1"'), encoding="utf-8"
+    )
+    assert 'python = "2.7.1"' in descriptor.read_text(encoding="utf-8")
+    if record is not None:
+        header = f'source_interpreter = "2.7.1"\ntarget_interpreter = "{RUNNING}"\n\n'
+        (root / reference_values.MIGRATION_RECORD).write_text(
+            header + record.format(system=descriptor.parent.name), encoding="utf-8"
+        )
+    return [descriptor, descriptor.with_suffix(".npz")]
+
+
+def _entry(cls: str, extra: str = "") -> str:
+    return f'[[unit]]\nsystem = "{{system}}"\nunit = "mod.py:1-3"\nclass = "{cls}"\n{extra}\n'
+
+
+def _float_root(tmp_path: Path, monkeypatch) -> Path:
+    """The fixture tree with a lift that returns the float 12.0."""
+    root = _build(tmp_path, monkeypatch)
+    (root / lift.LIFTS / "sys_a.py").write_text(FLOAT_DECLARATION.format(extra=""), encoding="utf-8")
+    return root
+
+
+def _ulps_above_twelve(count: int) -> float:
+    """The float `count` units in the last place above 12.0, which the float lift recomputes."""
+    return float(12.0 + count * np.spacing(12.0))
+
+
+def _migrate_case(root, capsys, files):
+    """Run `main` and return (exit code, printed lines, whether every file is byte-identical)."""
+    before = [f.read_bytes() for f in files]
+    code = reference_values.main(root)
+    lines = capsys.readouterr().out.splitlines()
+    return code, lines, [f.read_bytes() for f in files] == before
+
+
+def test_main_refuses_a_moved_value_with_no_entry_and_writes_nothing(tmp_path, monkeypatch, capsys):
+    """Property: a value that moved and has no entry in the migration record makes `main` print one line naming the unit and return 1, with every file byte-identical.
+
+    Class: a store holding 13 for a lift that computes 12, recorded under Python 2.7.1, and no record. Why it is
+    required: a migration that rewrote the diagnostics over an unrecorded move would hide it under a new
+    interpreter label. Killed by: rewriting before judging, or admitting a move because no record exists.
+    Second correct implementation: judging every unit first and writing in a second pass passes.
+    """
+    root = _build(tmp_path, monkeypatch)
+    files = _record_under_another_interpreter(root, 13)
+    code, lines, unchanged = _migrate_case(root, capsys, files)
+    assert code == 1 and unchanged
+    assert len(lines) == 1 and "mod.py_1-3" in lines[0] and "no entry" in lines[0]
+
+
+def test_main_migrates_a_store_whose_values_all_recompute_equal(tmp_path, monkeypatch):
+    """Property: with a descriptor recording another interpreter and a value that recomputes equal, `main` returns 0 and the descriptor records the running interpreter, its payload unchanged.
+
+    Class: a store holding 12 for a lift that computes 12, recorded under Python 2.7.1. Why it is required:
+    the migration is how the store moves to a new interpreter. Killed by: returning 0 without rewriting, or
+    rewriting the payload from a different value. Second correct implementation: any rewrite through `store` passes.
+    """
+    root = _build(tmp_path, monkeypatch)
+    descriptor, payload = _record_under_another_interpreter(root, 12)
+    payload_before = payload.read_bytes()
+    assert reference_values.main(root) == 0
+    assert f'python = "{RUNNING}"' in descriptor.read_text(encoding="utf-8")
+    assert payload.read_bytes() == payload_before
+
+
+@pytest.mark.parametrize("entry_class", ["rounding", "unknown"], ids=["valid class", "invalid class"])
+def test_main_refuses_a_listed_unit_that_did_not_move(tmp_path, monkeypatch, capsys, entry_class):
+    """Property: a unit the record lists that recomputes equal makes `main` print a line saying it did not move and return 1, writing nothing.
+
+    Class: a record naming an exact stored value, with either a valid rounding class or an invalid class.
+    The rule is independent of class: filtering by known classes would let an unchanged listed value be
+    rewritten. Comparing the set of listed units with the set of moved ones satisfies the rule.
+    """
+    root = _float_root(tmp_path, monkeypatch)
+    files = _record_under_another_interpreter(root, 12.0, _entry(entry_class, "bound_ulp = 5"))
+    code, lines, unchanged = _migrate_case(root, capsys, files)
+    assert code == 1 and unchanged
+    assert len(lines) == 1 and "mod.py:1-3" in lines[0] and "did not move" in lines[0]
+
+
+def test_main_refuses_a_rounding_unit_past_its_own_bound(tmp_path, monkeypatch, capsys):
+    """Property: a rounding unit whose largest move exceeds its bound makes `main` return 1 naming the figure and the bound, writing nothing.
+
+    Class: a stored value 6 ulp from the recomputed one under a bound of 5. Why it is required: the bound is the
+    record's claim about how far rounding may move the unit. Killed by: admitting any listed rounding unit.
+    Second correct implementation: comparing the largest ulp distance with the bound passes.
+    """
+    root = _float_root(tmp_path, monkeypatch)
+    files = _record_under_another_interpreter(root, _ulps_above_twelve(6), _entry("rounding", "bound_ulp = 5"))
+    code, lines, unchanged = _migrate_case(root, capsys, files)
+    assert code == 1 and unchanged
+    assert len(lines) == 1 and "past its bound of 5" in lines[0]
+
+
+def test_main_rewrites_a_listed_rounding_unit_within_its_bound(tmp_path, monkeypatch, capsys):
+    """Property: a listed rounding unit within its bound is rewritten, its descriptor records the running interpreter and `main` returns 0.
+
+    Class: a stored value 5 ulp from the recomputed one under a bound of 5, so the figure meets the bound.
+    Why it is required: the admitted path must write, and at the bound exactly. Killed by: a strict `<`, or
+    refusing every moved value. Second correct implementation: any bound check that admits equality passes.
+    """
+    root = _float_root(tmp_path, monkeypatch)
+    descriptor, payload = _record_under_another_interpreter(
+        root, _ulps_above_twelve(5), _entry("rounding", "bound_ulp = 5")
+    )
+    assert reference_values.main(root) == 0
+    assert f'python = "{RUNNING}"' in descriptor.read_text(encoding="utf-8")
+    assert capsys.readouterr().out == ""
+    assert compare.Exact().admits(value_codec.decode(payload.read_bytes()), 12.0)
+
+
+def test_a_sampling_unit_is_admitted_by_name_whatever_it_moves(tmp_path, monkeypatch):
+    """Property: a unit the record lists as sampling is rewritten however far it moved.
+
+    Class: a stored value 1000 ulp from the recomputed one. Why it is required: a seeded draw that follows the
+    library has no ulp bound. Killed by: bounding a sampling unit. Second correct implementation: none.
+    """
+    root = _float_root(tmp_path, monkeypatch)
+    _record_under_another_interpreter(root, _ulps_above_twelve(1000), _entry("sampling"))
+    assert reference_values.main(root) == 0
+
+
+@pytest.mark.parametrize(
+    ("stored", "recomputed_expression", "reason"),
+    [
+        (np.array(["fit a: 1.5 ok"]), "np.array(['fit a: 1.5 bad'])", "text around its numbers"),
+        (np.array([1.0, np.nan]), "np.array([1.0, 2.0])", "missing-value pattern"),
+    ],
+    ids=["other text", "changed missing value"],
+)
+def test_main_refuses_rounding_moves_not_confined_to_numbers(
+    tmp_path, monkeypatch, capsys, stored, recomputed_expression, reason
+):
+    """Changing words or replacing a missing value is not rounding, whatever the bound."""
+    root = _build(tmp_path, monkeypatch)
+    declaration = DECLARATION.format(extra="").replace('ns["y"]', recomputed_expression)
+    (root / lift.LIFTS / "sys_a.py").write_text("import numpy as np\n" + declaration, encoding="utf-8")
+    files = _record_under_another_interpreter(root, stored, _entry("rounding", "bound_ulp = 1000000"))
+    code, lines, unchanged = _migrate_case(root, capsys, files)
+    assert code == 1 and unchanged
+    assert len(lines) == 1 and reason in lines[0]
+
+
+@pytest.mark.parametrize("as_text", [False, True], ids=["numeric leaf", "number in text"])
+def test_each_rounding_unit_is_held_to_its_own_bound_not_the_largest_bound(as_text):
+    """Property: a unit that moves 172 ulp is refused under a 1 ulp bound although another unit's bound is 172.
+
+    Class: the same 172 ulp move judged under two entries. Why it is required: a bound read from the largest
+    entry would admit every unit. Killed by: sharing one bound across the record.
+    Second correct implementation: looking the entry up by the unit's key passes.
+    """
+    stored, moved = 12.0, _ulps_above_twelve(172)
+    if as_text:
+        move = reference_values.characterise(np.array([f"fit: {stored}"]), np.array([f"fit: {moved}"]))
+    else:
+        move = reference_values.characterise(np.array([stored]), np.array([moved]))
+    assert reference_values._judge({"class": "rounding", "bound_ulp": 172}, move) == []
+    assert reference_values._judge({"class": "rounding", "bound_ulp": 1}, move)
+
+
+@pytest.mark.parametrize("axis", ["index", "columns", "multiindex"])
+def test_frame_axis_values_round_at_the_bound_but_not_beyond_it(axis):
+    def frame(label):
+        if axis == "multiindex":
+            return pd.DataFrame([[1.0]], index=pd.MultiIndex.from_tuples([("site", label)], names=["site", "sample"]))
+        return pd.DataFrame([[1.0]], **{axis: pd.Index([label], name="sample")})
+
+    entry = {"class": "rounding", "bound_ulp": 1}
+    stored = frame(12.0)
+    at_bound = reference_values.characterise(stored, frame(_ulps_above_twelve(1)))
+    assert reference_values._judge(entry, at_bound) == []
+    beyond_bound = reference_values.characterise(stored, frame(_ulps_above_twelve(2)))
+    assert any("past its bound" in reason for reason in reference_values._judge(entry, beyond_bound))
+
+
+@pytest.mark.parametrize(
+    ("stored", "now"),
+    [
+        (pd.Index(["station 1.0"]), pd.Index(["station 1.0000000000000002"])),
+        (pd.Index([12.0]), pd.Index([12.0], dtype="float32")),
+        (pd.Index([np.nan]), pd.Index([12.0])),
+        (pd.Index([12.0]), pd.Index([12.0, 12.0])),
+        (pd.Index([12.0], name="sample"), pd.Index([12.0], name="quantile")),
+    ],
+    ids=["text label", "dtype", "missing value", "shape", "name"],
+)
+def test_rounding_never_admits_a_nonrounding_change_to_frame_columns(stored, now):
+    before = pd.DataFrame(np.zeros((1, len(stored))), columns=stored)
+    after = pd.DataFrame(np.zeros((1, len(now))), columns=now)
+    movement = reference_values.characterise(before, after)
+    assert any(
+        "$.columns:" in reason for reason in reference_values._judge({"class": "rounding", "bound_ulp": 1}, movement)
+    )
 
 
 def _expected_counts(root: Path) -> dict[str, int]:

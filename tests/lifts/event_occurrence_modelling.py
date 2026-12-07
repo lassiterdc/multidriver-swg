@@ -969,3 +969,91 @@ def declare_simulated_vs_observed_occurrence_histograms(fixtures):
         return xarray.Dataset(data)
 
     return bindings, reduce
+
+
+@declares_lift(
+    unit="_b6_simulate_from_vincop.py:489-489,493-521,556-596",
+    form="adapted",
+    draws="unseeded",
+    fixtures=["b6_occurrences", "b6_labelled_draws"],
+)
+def declare_event_counts_and_kept_samples(fixtures):
+    """Run the adapted header, counting and sampling ranges over three event types' labelled draws; reduce to the counts, the fraction invalid of each type, the number, source and columns of the events returned for each type, and the four count checks.
+
+    The text counts the simulated events of each type, sizes the over-simulation, tags each type's draws with their
+    copula source and measures the fraction invalid, then keeps a random sample of each type's filtered valid draws
+    (the pandas `sample` calls read numpy's global state, which is not seeded, so the lift declares `unseeded`) and
+    checks the totals. The adapted copy of the third range heads the per-type loop over `dic_labelled_draws`, the
+    per-type real-space draws after combined-event-identification's labelling (lines 549-555), which the fixture
+    holds; the adapted copy of the second range replaces the star-import of the legacy functions module by a comment.
+    """
+    import numpy
+    import pandas
+    import xarray
+
+    event_types = ("surge_events", "rain_events", "compound_events")
+    occurrences = fixtures["b6_occurrences"]
+    draws = fixtures["b6_labelled_draws"]
+    labelled = {
+        key: draws[draws["event_type"] == key].drop(columns="event_type").reset_index(drop=True) for key in event_types
+    }
+    bindings = {
+        "df_occurences_sim": occurrences,
+        "n_years_to_simulate": len(occurrences),
+        "dir_fitting_maringals": "marginals/",
+        "dic_copulas": dict.fromkeys(event_types),
+        "dic_labelled_draws": labelled,
+        "pd": pandas,
+    }
+
+    def reduce(finished):
+        """The four event counts, the fraction invalid of each type, what each type returned and the four checks."""
+        data = {}
+        for name in ("n_surge_events", "n_rain_events", "n_combo_events", "n_total_events"):
+            data[name] = ((), int(finished[name]))
+        for key in event_types:
+            data[f"frac_invalid_{key}"] = ((), float(finished["dic_frac_invalid"][key]))
+        for key, returned in zip(event_types, finished["lst_df_simulated_realspace"], strict=True):
+            data[f"n_returned_{key}"] = ((), int(len(returned)))
+            data[f"returned_source_{key}"] = ((), str(returned["copula_source"].iloc[0]))
+            data[f"returned_columns_{key}"] = (
+                f"returned_columns_{key}_axis",
+                numpy.asarray(list(returned.columns), dtype=str),
+            )
+        for name in ("chk1", "chk2", "chk3", "chk4"):
+            data[name] = ((), bool(finished[name]))
+        return xarray.Dataset(data)
+
+    return bindings, reduce
+
+
+@declares_lift(
+    unit="_b6_simulate_from_vincop.py:489-489,493-521,556-596",
+    form="adapted",
+    part="draw-law",
+    draws="unseeded",
+    fixtures=["b6_occurrences", "b6_labelled_draws"],
+)
+def declare_event_sampling_law(fixtures):
+    """Run the adapted header, counting and sampling ranges over the compound type's labelled draws alone; reduce to the parameters of the law the kept-sample draw follows."""
+    import pandas
+
+    occurrences = fixtures["b6_occurrences"]
+    draws = fixtures["b6_labelled_draws"]
+    compound = draws[draws["event_type"] == "compound_events"].drop(columns="event_type").reset_index(drop=True)
+    bindings = {
+        "df_occurences_sim": occurrences,
+        "n_years_to_simulate": len(occurrences),
+        "dir_fitting_maringals": "marginals/",
+        "dic_copulas": {"compound_events": None},
+        "dic_labelled_draws": {"compound_events": compound},
+        "pd": pandas,
+    }
+
+    def reduce(finished):
+        """The rows the compound sampling draws from, after the filter, and the rows it draws."""
+        return pandas.Series(
+            {"pool": len(finished["df_realspace_valid"]), "k": int(finished["dic_n_to_simulate"]["compound_events"])}
+        )
+
+    return bindings, reduce

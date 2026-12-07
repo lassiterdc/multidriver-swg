@@ -4,11 +4,15 @@
 
 ::: multidriver_swg.conformance
 
+::: multidriver_swg.dependence_modelling
+
 ::: multidriver_swg.dispatch
 
 ::: multidriver_swg.divergence_ledger
 
 ::: multidriver_swg.divergence_report
+
+::: multidriver_swg.generator_validation
 
 ::: multidriver_swg.method_attribution
 

@@ -7,11 +7,12 @@ lift = "lift:1:65ed9fe4a90a1b3b5cbafcc39952a56d244a3d38dd8c325c9f27dabac3765518"
 environment = "UNCHARACTERIZED"
 
 [diagnostics]
-python = "3.11.17"
+python = "3.12.16"
 numpy = "2.4.6"
 pandas = "2.3.3"
 xarray = "2026.9.0"
 scipy = "1.17.1"
+pyvinecopulib = "1.0.1"
 
 [payload]
 file = "_utils.py_29-95.npz"

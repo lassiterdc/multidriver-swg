@@ -59,23 +59,6 @@ commit = "ef1d2231dddce29336f0739d9b27aee8f860add9"
 
 [[proof]]
 family = "equivalence"
-unit = "_b6_simulate_from_vincop.py:489-596"
-route = "authoring-red"
-site = "tests/correspondence/compare.py:180"
-exception = "AssertionError"
-commit = "ef1d2231dddce29336f0739d9b27aee8f860add9"
-
-[[proof]]
-family = "equivalence"
-unit = "_b6_simulate_from_vincop.py:489-596"
-part = "draw-law"
-route = "authoring-red"
-site = "tests/correspondence/compare.py:180"
-exception = "AssertionError"
-commit = "ef1d2231dddce29336f0739d9b27aee8f860add9"
-
-[[proof]]
-family = "equivalence"
 unit = "_utils.py:421-434"
 route = "authoring-red"
 site = "tests/correspondence/compare.py:180"
@@ -90,3 +73,19 @@ route = "authoring-red"
 site = "tests/correspondence/compare.py:180"
 exception = "AssertionError"
 commit = "ef1d2231dddce29336f0739d9b27aee8f860add9"
+
+[[proof]]
+family = "equivalence"
+unit = "_b6_simulate_from_vincop.py:522-548"
+route = "authoring-red"
+site = "tests/correspondence/compare.py:180"
+exception = "AssertionError"
+commit = "48bfe2ac7c169847e56ff1d1d2a169f17abf8749"
+
+[[proof]]
+family = "equivalence"
+unit = "_b6_simulate_from_vincop.py:597-626"
+route = "authoring-red"
+site = "tests/correspondence/compare.py:180"
+exception = "AssertionError"
+commit = "38a4050eb5e01bc7df1cf3b40f0446612a12a7f8"

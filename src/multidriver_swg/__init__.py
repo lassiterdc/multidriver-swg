@@ -5,9 +5,11 @@ __version__ = "0.2.0.dev0"
 __all__ = [
     "combined_event_identification",
     "conformance",
+    "dependence_modelling",
     "dispatch",
     "divergence_ledger",
     "divergence_report",
+    "generator_validation",
     "method_attribution",
     "observed_record_assembly",
     "pairs",

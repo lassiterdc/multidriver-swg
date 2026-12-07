@@ -14,11 +14,11 @@ against them rather than against a paraphrase:
 
     The rule-to-system mapping is a FIELD of the row, never a naming convention, so a row renamed for clarity keeps its owner.
 
-    A rule that reads the run's selection artifact says so with its own field, so the set of such rules is computed from the table and never listed anywhere.
+    A rule that needs part of the run's selection artifact says how much with its own field, `selection_stage`, so the set of such rules is computed from the table and never listed anywhere.
 
 The functions over the table are `rule_named`, which answers by the row's name; `downstream_of`, which
-answers a row's transitive consumers; `judgement_rules`, which answers which rows read the selection
-artifact; and `output_classes`, which lists every artifact with the register's class. A system's rules
+answers a row's transitive consumers; `judgement_rules`, which answers which rows need a selection
+stage above `none`; and `output_classes`, which lists every artifact with the register's class. A system's rules
 are read by filtering `GRAPH` on the `system` field: a system may own several rows, so no lookup by
 system exists.
 
@@ -90,6 +90,11 @@ class GraphLookupError(Exception):
     """
 
 
+# How much of the selection document a row needs, in the order a document grows: nothing, the marginal fits
+# without a joint fit setting, or both. The order is the meaning, so a comparison reads a stage's position.
+SELECTION_STAGES = ("none", "marginals", "complete")
+
+
 @dataclass(frozen=True)
 class RuleSpec:
     """One validated row of the graph: the rule, its owning system, its edges and its declared outputs.
@@ -107,7 +112,9 @@ class RuleSpec:
       appears under. Empty means the rule publishes nothing in the page. A field for the same reason
       `reads` is one: what a run publishes is a fact about its rules, and a list elsewhere would have to
       be edited with them.
-    - `reads_selection` — whether the rule consumes the run's recorded model selection. A property of
+    - `selection_stage` — how much of the run's recorded model selection the rule needs: one of
+      `SELECTION_STAGES`, ordered `none`, `marginals`, `complete`. A row is built only when the selection
+      document holds at least this much and every row that writes a file it reads is built too. A property of
       the row rather than a list elsewhere, because the set of consumers moves whenever a compute
       system's plan gives it a reason to read the selection.
     - `checkpoint_reader` — the import path of the function that decides whether the run stops after this
@@ -140,7 +147,7 @@ class RuleSpec:
     reads: tuple[str, ...] = ()
     outputs: tuple[str, ...] = ()
     report_items: tuple[ReportItem, ...] = ()
-    reads_selection: bool = False
+    selection_stage: str = "none"
     checkpoint_reader: str | None = None
 
     @property
@@ -163,6 +170,12 @@ class RuleSpec:
             if not isinstance(value, str) or not value.strip():
                 raise GraphLookupError(f"rule row {role} is {value!r}: a row is named by non-empty text")
         _reader_path(self.checkpoint_reader, self.name)
+        if self.selection_stage not in SELECTION_STAGES:
+            raise GraphLookupError(
+                f"rule {self.name!r} carries selection_stage {self.selection_stage!r}: the stages are "
+                f"{', '.join(repr(stage) for stage in SELECTION_STAGES)}, ordered by how much of the selection "
+                "the row needs"
+            )
         if not self.outputs:
             raise GraphLookupError(
                 f"rule {self.name!r} declares no output: a step that writes nothing is not a rule another "
@@ -324,7 +337,7 @@ GRAPH: tuple[RuleSpec, ...] = (
         system="combined-event-identification",
         reads=("observed_record.json", "exceedance_fits.json"),
         outputs=("event_set.json",),
-        reads_selection=True,
+        selection_stage="marginals",
     ),
     RuleSpec(
         name="marginal_distribution_fitting",
@@ -349,21 +362,29 @@ GRAPH: tuple[RuleSpec, ...] = (
         system="marginal-distribution-fitting",
         reads=("candidate_marginals.json", "event_set.json"),
         outputs=("accepted_marginals.json", "copula_input.json"),
-        reads_selection=True,
+        selection_stage="marginals",
+    ),
+    # The pre-selection diagnostics: they read the accepted input and need no chosen fit setting, so a
+    # document holding no selection at all still schedules them once the row that writes their input is built.
+    RuleSpec(
+        name="dependence_diagnostics",
+        system="dependence-modelling",
+        reads=("accepted_marginals.json", "copula_input.json"),
+        outputs=("dependence_diagnostics.json",),
     ),
     RuleSpec(
         name="dependence_modelling",
         system="dependence-modelling",
-        reads=("candidate_marginals.json",),
-        outputs=("joint_model.json",),
-        reads_selection=True,
+        reads=("accepted_marginals.json", "copula_input.json", "event_set.json"),
+        outputs=("joint_model.json", "fit_input_census.json"),
+        selection_stage="complete",
     ),
     RuleSpec(
         name="timeseries_synthesis",
         system="timeseries-synthesis",
         reads=("joint_model.json", "occurrence_model.json", "observed_record.json"),
         outputs=("synthetic_forcing.json",),
-        reads_selection=True,
+        selection_stage="complete",
     ),
     RuleSpec(
         name="event_frequency_labelling",
@@ -376,7 +397,7 @@ GRAPH: tuple[RuleSpec, ...] = (
             "occurrence_model.json",
         ),
         outputs=("univariate_labels.json", "multivariate_labels.json"),
-        reads_selection=True,
+        selection_stage="complete",
     ),
     RuleSpec(
         name="boundary_condition_output",
@@ -389,7 +410,7 @@ GRAPH: tuple[RuleSpec, ...] = (
         system="generator-validation",
         reads=("observed_record.json", "event_set.json", "boundary_conditions.json"),
         outputs=("validation_results.json",),
-        reads_selection=True,
+        selection_stage="complete",
     ),
     RuleSpec(
         name="monte_carlo_design_storms",
@@ -476,13 +497,14 @@ def downstream_of(name: str, *, table: tuple[RuleSpec, ...] | None = None) -> tu
 
 
 def judgement_rules() -> tuple[RuleSpec, ...]:
-    """Return the rows that consume the run's recorded model selection, in table order.
+    """Return the rows that need part of the run's recorded model selection, in table order.
 
-    Computed from `reads_selection` rather than listed, because whether a row consumes the selection is
+    Computed from `selection_stage` rather than listed, because how much of the selection a row needs is
     the row's own property: a compute system's plan that gives its rule a reason to read the selection
-    changes one field, and a second list here would have to be remembered in the same edit.
+    changes one field, and a second list here would have to be remembered in the same edit. A row at stage
+    `none` is not returned, even when it is built only after a row that needs a selection.
     """
-    return tuple(rule for rule in GRAPH if rule.reads_selection)
+    return tuple(rule for rule in GRAPH if rule.selection_stage != "none")
 
 
 def output_classes() -> tuple[tuple[str, str, str], ...]:

@@ -72,8 +72,9 @@ test = "test_eq13_cvm_statistic"
 ground = '''Implemented exactly — `compute_cvm_criterion` `_b5:75-77` over `empirical_multivariate_cdf` `_b5:61-72`. Manuscript does not state the ECDF's `$n+1$` denominator (`_b5:69`)'''
 
 [E-14]
-binding = "UNREACHABLE"
-ground = '''**DIVERGENT and UNREACHABLE** — `_b5:90-95` implements a TWO-sided rejection at `$\alpha/2$`; the paper specifies one-sided. Author-acknowledged verbatim at `_b5:78`: `sys.exit("i need to update this function so that it is a one-sided test")`, which is the first statement of the function'''
+binding = "TEST"
+test = "test_eq14_cvm_null_and_rejection"
+ground = '''Implemented by the pre-refactor sister `lower_tail_cvm_rule` of pair `dependence-modelling.manuscript-lower-tail-cvm`, which applies the manuscript's one-sided lower-tail rule to the legacy statistic and a null drawn from the fitted vine without refitting. **DIVERGENT** in the legacy unit: `_b5:90-95` rejects TWO-sided at `$\alpha/2$` where the paper specifies one-sided, and the author's own stop at `_b5:78` (`sys.exit("i need to update this function so that it is a one-sided test")`) is the first statement of that function; the current method rejects the upper tail and refits each replicate, both recorded in the pair's ledger entry'''
 
 [E-15]
 binding = "TEST"

@@ -7,6 +7,7 @@ git identity is needed.
 
 import shutil
 import subprocess
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -20,13 +21,16 @@ CORPUS = "_old_code_to_refactor"
 
 def _corpus_fixture(tmp_path: Path) -> Path:
     """Copy the record and every tracked corpus file into a fresh git repository and stage them."""
+    record_path = corpus_record.REPO_ROOT / corpus_record.RECORD_NAME
+    sections = tomllib.loads(record_path.read_text(encoding="utf-8"))["section"]
+    directories = [section["directory"] for section in sections]
     listed = subprocess.run(
-        ["git", "ls-files", "-z", "--", CORPUS], cwd=corpus_record.REPO_ROOT, capture_output=True, check=True
+        ["git", "ls-files", "-z", "--", *directories], cwd=corpus_record.REPO_ROOT, capture_output=True, check=True
     ).stdout.decode("utf-8")
     for rel in (p for p in listed.split("\0") if p):
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(corpus_record.REPO_ROOT / rel, tmp_path / rel)
-    shutil.copyfile(corpus_record.REPO_ROOT / corpus_record.RECORD_NAME, tmp_path / corpus_record.RECORD_NAME)
+    shutil.copyfile(record_path, tmp_path / corpus_record.RECORD_NAME)
     subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
     subprocess.run(["git", "add", "-A"], cwd=tmp_path, check=True)
     return tmp_path
@@ -104,8 +108,13 @@ def test_a_missing_hand_written_field_is_named(tmp_path):
     root = _corpus_fixture(tmp_path)
     path = root / corpus_record.RECORD_NAME
     text = path.read_text(encoding="utf-8")
-    lines = [line for line in text.splitlines() if not line.startswith("revision = ")]
-    assert len(lines) == len(text.splitlines()) - 1
+    original_lines = text.splitlines()
+    lines = original_lines.copy()
+    for index, line in enumerate(lines):
+        if line.startswith("revision = "):
+            del lines[index]
+            break
+    assert len(lines) == len(original_lines) - 1
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     findings = corpus_record.record_findings(root)
     assert any("revision" in f for f in findings), "\n".join(findings)

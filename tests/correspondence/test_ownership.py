@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.correspondence import corpus_record, ledger, ownership, system_scope
+from tests.correspondence import corpus_record, extent, ledger, ownership, system_scope
 from tests.correspondence import test_guard_cases as guard_cases
 
 pytestmark = pytest.mark.state_check
@@ -348,3 +348,45 @@ def test_on_the_real_tree_the_summary_line_states_denominators_counted_independe
     line, findings = ownership.summary()
     assert not findings, "\n".join(findings)
     assert line == f"checks 4 to 7: scoped-in rows {rows}, family tests {tests}{nothing}; findings 0"
+
+
+B6_FILE = "_b6_simulate_from_vincop.py"
+# Rows 6 and 7 of the project architecture's section 5 name these ranges of `_b6`: row 6 gives dependence-modelling
+# the draw and the inverse transform (522-548) and the cross-copula comparison cell (597-626), row 7 gives
+# event-occurrence-modelling 489-521 and 556-596. DQ-3's option (2) keeps the threshold values and labels (490-492,
+# 549-555) with combined-event-identification (DR-20, G34 Q2).
+ROW_6_RANGES = ((522, 548), (597, 626))
+SIMULATION_OWNERS = {
+    "dependence-modelling": [*range(522, 549), *range(597, 627)],
+    "combined-event-identification": [*range(490, 493), *range(549, 556)],
+    "event-occurrence-modelling": [489, *range(493, 522), *range(556, 597)],
+}
+
+
+def test_each_line_of_the_simulation_cells_is_owned_by_the_system_row_6_names():
+    """Property: every line of `_b6:489-626` lies in exactly one scope-in row, owned by the system DQ-3's option (2) gives it, and row 6's own ranges lie in dependence-modelling's rows.
+
+    Class: each of the 138 lines, on the real tree, by the system whose scope statement the row owning the line cites.
+    Why: the simulation cell is cut into three systems' keys and a line left in no row, or in two, or in the system
+    row 6 does not name, would give two systems one statement or none. The statement-level reading, line by line,
+    catches a key whose ranges are right and whose scope is not, which the unit-level checks 4 and 7 cannot see
+    while the key's tests name the same wrong owner. Killed by: leaving the 597-626 row's scope at generator-validation
+    (those lines then name the wrong system), or merging two of the three keys. Second correct implementation: resolving
+    each line through the extent rule's units and the ledger's rows by key gives the same owners.
+    """
+    root = ownership.REPO_ROOT
+    owner_of: dict[int, list[str]] = {}
+    for row in ownership._scoped_in(root):
+        key = row["key"]
+        if key.split(":", 1)[0] != B6_FILE:
+            continue
+        slug = system_scope.statement(row["scope"], root)["slug"]
+        for line in extent.resolve(key, root) or []:
+            owner_of.setdefault(line, []).append(slug)
+    expected = {line: [slug] for slug, lines in SIMULATION_OWNERS.items() for line in lines}
+    held = {line: owner_of.get(line) for line in range(489, 627)}
+    assert held == expected, {
+        line: (held[line], expected.get(line)) for line in held if held[line] != expected.get(line)
+    }
+    for first, last in ROW_6_RANGES:
+        assert all(owner_of[line] == ["dependence-modelling"] for line in range(first, last + 1)), (first, last)

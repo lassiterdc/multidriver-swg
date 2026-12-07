@@ -7,11 +7,12 @@ lift = "lift:1:a4b13c703040639ebdeede8678ffaba5d1b2a080e7fd286c268f4248f77a38c1"
 environment = "UNCHARACTERIZED"
 
 [diagnostics]
-python = "3.11.17"
+python = "3.12.16"
 numpy = "2.4.6"
 pandas = "2.3.3"
 xarray = "2026.9.0"
 scipy = "1.17.1"
+pyvinecopulib = "1.0.1"
 
 [payload]
 file = "__ref_ams_functions.py_23-30.npz"

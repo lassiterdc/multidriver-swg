@@ -657,10 +657,55 @@ stored = "stored-text:1:7e8b9b2c95c60823c5f2ac771c9cd3aa3a2f3e34e80e92cc89a89d08
 section = "stormy"
 file = "_b6_simulate_from_vincop.py"
 first = 489
+last = 489
+path = "tests/correspondence/extractions/stormy/_b6_simulate_from_vincop/489-489.txt"
+cut = "cut-lines:1:d493cce278bd98ec526871ecce9ebb14411f2c15cc89b4720703ed9ed44704c0"
+stored = "stored-text:1:d493cce278bd98ec526871ecce9ebb14411f2c15cc89b4720703ed9ed44704c0"
+
+[[extraction]]
+section = "stormy"
+file = "_b6_simulate_from_vincop.py"
+first = 490
+last = 492
+path = "tests/correspondence/extractions/stormy/_b6_simulate_from_vincop/490-492.txt"
+cut = "cut-lines:1:4d640f610f6d4fd956ce13fd23346a6e2ed9ac423e76eb8eb0e8898452c21fec"
+stored = "stored-text:1:4d640f610f6d4fd956ce13fd23346a6e2ed9ac423e76eb8eb0e8898452c21fec"
+
+[[extraction]]
+section = "stormy"
+file = "_b6_simulate_from_vincop.py"
+first = 493
+last = 521
+path = "tests/correspondence/extractions/stormy/_b6_simulate_from_vincop/493-521.txt"
+cut = "cut-lines:1:aeb831e3bd5897b4b2eb647a635c5013f13c398998507b6b2d4bee797c5bb3e2"
+stored = "stored-text:1:aeb831e3bd5897b4b2eb647a635c5013f13c398998507b6b2d4bee797c5bb3e2"
+
+[[extraction]]
+section = "stormy"
+file = "_b6_simulate_from_vincop.py"
+first = 522
+last = 548
+path = "tests/correspondence/extractions/stormy/_b6_simulate_from_vincop/522-548.txt"
+cut = "cut-lines:1:dd9962670bec5e54420e77633f0968150a5487d511c287c22f217b268df838b9"
+stored = "stored-text:1:dd9962670bec5e54420e77633f0968150a5487d511c287c22f217b268df838b9"
+
+[[extraction]]
+section = "stormy"
+file = "_b6_simulate_from_vincop.py"
+first = 549
+last = 555
+path = "tests/correspondence/extractions/stormy/_b6_simulate_from_vincop/549-555.txt"
+cut = "cut-lines:1:bf4140f8cb9a2e9be7154c2c1738a37b32a75847251fc896a574ca24c2172f8e"
+stored = "stored-text:1:bf4140f8cb9a2e9be7154c2c1738a37b32a75847251fc896a574ca24c2172f8e"
+
+[[extraction]]
+section = "stormy"
+file = "_b6_simulate_from_vincop.py"
+first = 556
 last = 596
-path = "tests/correspondence/extractions/stormy/_b6_simulate_from_vincop/489-596.txt"
-cut = "cut-lines:1:e2a633f75d8d75c0fbb288b40aa2904193041268ced38046a04a67ed32700f1a"
-stored = "stored-text:1:e2a633f75d8d75c0fbb288b40aa2904193041268ced38046a04a67ed32700f1a"
+path = "tests/correspondence/extractions/stormy/_b6_simulate_from_vincop/556-596.txt"
+cut = "cut-lines:1:9c10ac0546916b4c8bdd83a5b64f87c11ababc4ee436e888e34e49b95ed8bc64"
+stored = "stored-text:1:9c10ac0546916b4c8bdd83a5b64f87c11ababc4ee436e888e34e49b95ed8bc64"
 
 [[extraction]]
 section = "stormy"

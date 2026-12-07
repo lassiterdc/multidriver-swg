@@ -1,11 +1,4 @@
 [[entry]]
-unit = "_b6_simulate_from_vincop.py:597-626"
-cuts = ["cut-lines:1:7f37494e6d7038aa3d5633aaa7683b4552d653ed9955e49774441bcd692811d1"]
-lift = "lift:1:99a3134011cd1b2fd788df3d2db23b111d0e0933a5a16a7b7168675854152c54"
-measured = "2026-10-29"
-lines = [598, 599, 600, 601, 602, 603, 604, 605, 606, 607, 609, 610, 611, 612, 613, 614, 615, 616, 617, 618, 619, 620, 621, 622, 623]
-
-[[entry]]
 unit = "_b6_simulate_from_vincop.py:746-770"
 cuts = ["cut-lines:1:dfec7794cf68f35d696ec25e024974fccc739f8d3429a046fa5f8b3df9f4f21e"]
 lift = "lift:1:4962caff6c4a287f40cfd2d6acd622ff5cd9c43b3d374c52a88b8e1e28e81f9f"

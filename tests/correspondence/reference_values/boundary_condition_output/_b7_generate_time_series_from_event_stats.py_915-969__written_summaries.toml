@@ -8,11 +8,12 @@ lift = "lift:1:29f6ca2957293094b934626323c916f9cf1b31d879c2bafa69c1333a6cb262c9"
 environment = "UNCHARACTERIZED"
 
 [diagnostics]
-python = "3.11.17"
+python = "3.12.16"
 numpy = "2.4.6"
 pandas = "2.3.3"
 xarray = "2026.9.0"
 scipy = "1.17.1"
+pyvinecopulib = "1.0.1"
 
 [payload]
 file = "_b7_generate_time_series_from_event_stats.py_915-969__written_summaries.npz"

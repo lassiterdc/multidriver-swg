@@ -22,7 +22,7 @@ these tests pin the schema, the two derivations and the five checks, and no read
 answer whether `E-06` is genuinely unreachable.
 
 Retirement disposition: this file guards `tests/conformance/bindings.py`'s refusals, its two
-derivations and `coverage_findings`. Its partition assertion pins the published absolute 21/6/6/3
+derivations and `coverage_findings`. Its partition assertion pins the published absolute 22/6/5/3
 figure, which `test_binding_coverage.py` asserts again on the real tree when the equation tests
 land; on promotion that assertion moves there and the rest is promoted as a module test of
 `bindings.py`.
@@ -157,8 +157,8 @@ def _tree(pytester, source: str):
     system="publication-math-conformance",
 )
 def test_the_real_ledger_loads_with_the_published_partition() -> None:
-    """Property: the checked-in ledger loads, carries the register's 36 ids in order, and partitions 21
-    `TEST`, 6 `CROSS-REPO`, 6 `UNREACHABLE`, 3 `NO-MANUSCRIPT-TEXT`.
+    """Property: the checked-in ledger loads, carries the register's 36 ids in order, and partitions 22
+    `TEST`, 6 `CROSS-REPO`, 5 `UNREACHABLE`, 3 `NO-MANUSCRIPT-TEXT`.
 
     Class: NEW CAPABILITY — the plausible wrong implementation is a ledger transcribed from § B2's
     Status column without its test column, which yields `TEST` rows carrying no function name; this
@@ -174,7 +174,7 @@ def test_the_real_ledger_loads_with_the_published_partition() -> None:
     rows = bindings.load()
     assert tuple(rows) == EXPECTED_IDS
     partition = Counter(row["binding"] for row in rows.values())
-    assert dict(partition) == {"TEST": 21, "CROSS-REPO": 6, "UNREACHABLE": 6, "NO-MANUSCRIPT-TEXT": 3}
+    assert dict(partition) == {"TEST": 22, "CROSS-REPO": 6, "UNREACHABLE": 5, "NO-MANUSCRIPT-TEXT": 3}
     assert [equation_id for equation_id, row in rows.items() if not row["ground"].strip()] == []
     assert [
         equation_id for equation_id, row in rows.items() if row["binding"] == "TEST" and not row["test"].strip()

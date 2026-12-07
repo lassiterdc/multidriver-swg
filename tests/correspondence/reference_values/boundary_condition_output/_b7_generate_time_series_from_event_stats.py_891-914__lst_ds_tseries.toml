@@ -8,11 +8,12 @@ lift = "lift:1:63bff146b19e9b86e993c562c0d9d5e666a84b93785a53b80730c5609c47b117"
 environment = "UNCHARACTERIZED"
 
 [diagnostics]
-python = "3.11.17"
+python = "3.12.16"
 numpy = "2.4.6"
 pandas = "2.3.3"
 xarray = "2026.9.0"
 scipy = "1.17.1"
+pyvinecopulib = "1.0.1"
 
 [payload]
 file = "_b7_generate_time_series_from_event_stats.py_891-914__lst_ds_tseries.npz"

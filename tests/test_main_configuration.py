@@ -27,9 +27,11 @@ import pytest
 
 import multidriver_swg.run_configuration.main_configuration as main_configuration
 from multidriver_swg.run_configuration.main_configuration import (
+    LEGACY_CANDIDATE_GRID,
     MAIN_CONFIGURATION_RULE,
     MODES,
     PATH_KEY_KINDS,
+    DependenceModellingConfiguration,
     JudgementConfiguration,
     LocalConfiguration,
     MainConfiguration,
@@ -39,6 +41,7 @@ from multidriver_swg.run_configuration.main_configuration import (
     VersionStackingConfiguration,
 )
 from multidriver_swg.run_configuration.path_resolver import PathKey, PathResolutionError
+from multidriver_swg.run_configuration.selection_artifact import FitSetting
 
 # A sentinel for a test that removes a key from the conforming document. `None` cannot serve: it is a
 # value a malformed document can legitimately carry, and the refusal for an absent field and the one
@@ -135,7 +138,16 @@ def _toml(document: Mapping[str, object]) -> str:
         lines.append("")
         lines.append(f"[{key}]")
         for inner_key, inner_value in table.items():
+            if isinstance(inner_value, list) and inner_value and all(isinstance(item, dict) for item in inner_value):
+                continue
             lines.append(f"{inner_key} = {_toml_scalar(inner_value)}")
+        for inner_key, inner_value in table.items():
+            if isinstance(inner_value, list) and inner_value and all(isinstance(item, dict) for item in inner_value):
+                for item in inner_value:
+                    lines.append("")
+                    lines.append(f"[[{key}.{inner_key}]]")
+                    for item_key, item_value in item.items():
+                        lines.append(f"{item_key} = {_toml_scalar(item_value)}")
     return "\n".join(lines) + "\n"
 
 
@@ -424,6 +436,7 @@ def test_an_unnamed_top_level_key_is_refused(tmp_path: Path) -> None:
         pytest.param("marginal_distribution_fitting", "threshold", id="marginal_distribution_fitting"),
         pytest.param("slurm", "queue", id="slurm"),
         pytest.param("version_stacking", "rerun", id="version_stacking"),
+        pytest.param("dependence_modelling", "grid", id="dependence_modelling"),
     ],
 )
 def test_an_unnamed_key_inside_a_named_table_is_refused(tmp_path: Path, table: str, key: str) -> None:
@@ -445,7 +458,10 @@ def test_an_unnamed_key_inside_a_named_table_is_refused(tmp_path: Path, table: s
     assert table in message
 
 
-@pytest.mark.parametrize("table", ["judgement", "local", "marginal_distribution_fitting", "slurm", "version_stacking"])
+@pytest.mark.parametrize(
+    "table",
+    ["judgement", "local", "marginal_distribution_fitting", "slurm", "version_stacking", "dependence_modelling"],
+)
 def test_a_named_table_that_is_not_a_table_is_refused(tmp_path: Path, table: str) -> None:
     """Property: a named table given as a scalar is refused, naming the field.
 
@@ -761,3 +777,123 @@ def test_a_version_stacking_value_of_the_wrong_kind_is_refused_naming_its_field(
 
     with pytest.raises(MainConfigurationError):
         VersionStackingConfiguration(**table)  # type: ignore[arg-type]
+
+
+_ONE_SETTING = {
+    "selection_criterion": "aic",
+    "parametric_method": "itau",
+    "tree_criterion": "rho",
+    "select_trunc_lvl": False,
+}
+
+
+def test_an_absent_dependence_modelling_table_is_the_legacy_grid_of_48_settings(tmp_path: Path) -> None:
+    """Property: with no `[dependence_modelling]` table, or a table without `candidate_grid`, the grid is the 48 settings the legacy method searched, in nested order, each with an empty conditioning set.
+
+    Class: the conforming document without the table, and with an empty one.
+    Why it is required: the default is the legacy search, so a run that names no grid compares exactly what the
+    legacy method compared; a shorter or reordered default would change which settings are compared with no
+    word in the file.
+    What kills it: a default of an empty or one-setting grid, a set-ordered grid, or a missing truncation value.
+    Second correct implementation: a grid built by any loop order that yields the same sequence.
+    """
+    absent = MainConfiguration.load(_written(tmp_path, _document()))
+    empty_table = MainConfiguration.load(_written(tmp_path, _document(dependence_modelling={})))
+
+    for configuration in (absent, empty_table):
+        grid = configuration.dependence_modelling.candidate_grid
+        assert grid == LEGACY_CANDIDATE_GRID
+        assert len(grid) == 48
+        assert len(set(grid)) == 48
+        assert all(setting.conditioning_set == () for setting in grid)
+        assert grid[0] == FitSetting("loglik", "mle", "tau", True)
+        assert grid[1] == FitSetting("loglik", "mle", "tau", False)
+        assert grid[2] == FitSetting("loglik", "mle", "hoeffd", True)
+        assert grid[8] == FitSetting("loglik", "itau", "tau", True)
+        assert grid[-1] == FitSetting("bic", "itau", "mcor", False)
+
+
+def test_a_present_candidate_grid_is_read_in_the_order_written(tmp_path: Path) -> None:
+    """Property: a written grid replaces the default and keeps its order and each conditioning set.
+
+    Class: two settings, the second carrying a conditioning set under an untruncated vine.
+    Why it is required: the grid is the list the diagnostics compare, so a reordered or dropped entry would
+    compare something the operator did not write.
+    What kills it: sorting or de-duplicating through a set, or ignoring `conditioning_set`.
+    Second correct implementation: any reading that keeps the array's order; the same value results.
+    """
+    second = {**_ONE_SETTING, "parametric_method": "mle", "conditioning_set": ["rainfall_depth"]}
+    configuration = MainConfiguration.load(
+        _written(tmp_path, _document(dependence_modelling={"candidate_grid": [dict(_ONE_SETTING), second]}))
+    )
+
+    assert configuration.dependence_modelling == DependenceModellingConfiguration(
+        candidate_grid=(
+            FitSetting("aic", "itau", "rho", False),
+            FitSetting("aic", "mle", "rho", False, ("rainfall_depth",)),
+        )
+    )
+
+
+@pytest.mark.parametrize(
+    ("table", "needle"),
+    [
+        pytest.param({"candidate_grid": "all"}, "candidate_grid", id="text"),
+        pytest.param({"candidate_grid": []}, "candidate_grid", id="empty"),
+        pytest.param({"candidate_grid": [dict(_ONE_SETTING), dict(_ONE_SETTING)]}, "repeats", id="repeated"),
+        pytest.param({"candidate_grid": [{**_ONE_SETTING, "tree_criterion": "kendall"}]}, "tree_criterion", id="value"),
+        pytest.param(
+            {"candidate_grid": [{k: v for k, v in _ONE_SETTING.items() if k != "tree_criterion"}]},
+            "tree_criterion",
+            id="missing-key",
+        ),
+        pytest.param({"candidate_grid": [{**_ONE_SETTING, "structure": "c_vine"}]}, "structure", id="unnamed-key"),
+        pytest.param(
+            {"candidate_grid": [{**_ONE_SETTING, "conditioning_set": ["x"], "select_trunc_lvl": True}]},
+            "untruncated",
+            id="conditioning-under-truncation",
+        ),
+    ],
+)
+def test_an_empty_repeating_or_malformed_candidate_grid_is_refused(
+    tmp_path: Path, table: dict[str, object], needle: str
+) -> None:
+    """Property: an empty grid, a repeated setting and a malformed entry are each refused, naming the field.
+
+    Class: a grid given as text, an empty array, two equal settings, an out-of-set value, a missing control,
+    an unnamed key and a conditioning set beside truncation.
+    Why it is required: an empty grid compares nothing, and a repeated setting would be fitted and tested
+    twice for one model; a malformed entry would otherwise reach the diagnostics as a setting nobody checked.
+    What kills it: treating an empty list as the default, or comparing entries by position instead of value.
+    Second correct implementation: validation in the loader only; the construction half below would then be red.
+    """
+    document = _document(dependence_modelling=table)
+    path = tmp_path / "run_configuration.toml"
+    if table["candidate_grid"] == []:
+        path.write_text(_toml(_document()) + "\n[dependence_modelling]\ncandidate_grid = []\n", encoding="utf-8")
+    else:
+        path.write_text(_toml(document), encoding="utf-8")
+    with pytest.raises(MainConfigurationError) as caught:
+        MainConfiguration.load(path)
+
+    assert needle in str(caught.value)
+    assert "dependence_modelling" in str(caught.value)
+
+
+def test_a_hand_built_candidate_grid_is_validated_at_construction() -> None:
+    """Property: constructing the table with an empty grid, a repeated setting or a non-setting entry is refused, and a list is stored as a tuple.
+
+    Class: the construction route, which the file route does not reach.
+    Why it is required: a hand-built configuration must not hold a grid the loader would refuse.
+    What kills it: validating only inside the loader.
+    Second correct implementation: validation in `__post_init__` as here, or in a factory every caller uses.
+    """
+    setting = FitSetting("aic", "itau", "rho", False)
+
+    with pytest.raises(MainConfigurationError, match="empty"):
+        DependenceModellingConfiguration(candidate_grid=())
+    with pytest.raises(MainConfigurationError, match="repeats"):
+        DependenceModellingConfiguration(candidate_grid=(setting, setting))
+    with pytest.raises(MainConfigurationError, match="FitSetting"):
+        DependenceModellingConfiguration(candidate_grid=(dict(_ONE_SETTING),))  # type: ignore[arg-type]
+    assert DependenceModellingConfiguration(candidate_grid=[setting]).candidate_grid == (setting,)  # type: ignore[arg-type]

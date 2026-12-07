@@ -1,0 +1,8 @@
+for event_type_key, df_simulated_realspace in dic_realspace_draws.items():
+    # classify events
+    filter_surge_event = df_simulated_realspace["surge_peak_ft"] >= surge_event_threshold
+    filter_rain_event = df_simulated_realspace["precip_depth_mm"] >= rain_event_threshold
+    filter_compound_event = filter_surge_event & filter_rain_event
+    df_simulated_realspace["rain_event"] = filter_rain_event
+    df_simulated_realspace["surge_event"] = filter_surge_event
+    df_simulated_realspace["compound_event"] = filter_compound_event

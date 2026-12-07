@@ -7,12 +7,13 @@ lift = "lift:1:116c31932d30f3059502169af8f56d3b33621279c97f002aea6fdd4f6969b93a"
 environment = "UNCHARACTERIZED"
 
 [diagnostics]
-python = "3.11.17"
+python = "3.12.16"
 numpy = "2.4.6"
 pandas = "2.3.3"
 xarray = "2026.9.0"
 scipy = "1.17.1"
+pyvinecopulib = "1.0.1"
 
 [payload]
 file = "_b4_selecting_marginals.py_66-181.npz"
-digest = "npz-bytes:1:4bc96c2811968d03b01fbae675b39de8fe107ad608991186ccf9ee4be1ccffa0"
+digest = "npz-bytes:1:958f7edc7b59397ea11750e2ce84cfe57b44e3a51308cd0a56b268172f0db3c0"

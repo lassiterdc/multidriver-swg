@@ -10,7 +10,7 @@ authors = [
     {name = "Daniel Lassiter", email = "daniel.lassiter@outlook.com"},
 ]
 requires-python = ">= 3.11"
-# The scan's set: `matplotlib`, `numpy`, `pandas` and `snakemake` are the only third-party imports under `src/`.
+# The declared set: `matplotlib`, `numpy`, `pandas` and `snakemake` are third-party imports under `src/` today; `pyvinecopulib` and `scipy` are declared exactly for the dependence-modelling package, which imports them.
 # `matplotlib` is imported by `observed_record_assembly/figures.py`, `combined_event_identification/statistics.py`
 # and `combined_event_identification/surge_selection.py`;
 # `pandas` by `observed_record_assembly/source_inputs.py`, whose product tables are pandas frames; `numpy` by
@@ -20,7 +20,7 @@ requires-python = ">= 3.11"
 # engine version the workflow command starts. `xarray` is the test environment's, declared in the `test` group
 # below: no module under `src/` imports it, and a runtime declaration that carries it installs a library a user of
 # this package never imports.
-dependencies = ["matplotlib>=3.11.2,<4", "numpy>=2,<3", "pandas>=2.3.3,<3", "snakemake==9.15.0"]
+dependencies = ["matplotlib>=3.11.2,<4", "numpy>=2,<3", "pandas>=2.3.3,<3", "pyvinecopulib==1.0.1", "scipy==1.17.1", "snakemake==9.15.0"]
 readme = "README.md"
 # NOTE: do NOT add a `License :: ...` trove classifier. With PEP 639
 # `license = "AGPL-3.0-or-later"` + setuptools>=77, a legacy License
@@ -99,6 +99,7 @@ exclude-newer = "2026-11-16T00:00:00Z"
 
 [tool.ruff]
 line-length = 120
+extend-exclude = ["./_old_code_to_refactor_flood_frequency"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "N", "UP", "B", "C4", "SIM"]

@@ -7,12 +7,13 @@ lift = "lift:1:6984ac8b9f0340d2544f95299c88ff1bcb7f24fe2d1dcd3a3f457627849f925a"
 environment = "UNCHARACTERIZED"
 
 [diagnostics]
-python = "3.11.17"
+python = "3.12.16"
 numpy = "2.4.6"
 pandas = "2.3.3"
 xarray = "2026.9.0"
 scipy = "1.17.1"
+pyvinecopulib = "1.0.1"
 
 [payload]
 file = "_b2_event_selection.py_412-552.npz"
-digest = "npz-bytes:1:a3a8a5b32500cbdf49294ed91a6f84f0314758255499c9ba6bd34ef2af178771"
+digest = "npz-bytes:1:8ec7dbe1ec1b418da25669509da82b94834d02665c35ed1cadbfc73386dc85f3"

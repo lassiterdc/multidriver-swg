@@ -4,7 +4,9 @@ repos:
     hooks:
       - id: ruff
         args: [--fix]
+        exclude: ^_old_code_to_refactor_flood_frequency/
       - id: ruff-format
+        exclude: ^_old_code_to_refactor_flood_frequency/
 
   # Anonymization guard (the identity class of scripts/content_scan, the one
   # content scanner; its other classes are run on push and before a release).

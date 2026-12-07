@@ -21,13 +21,15 @@ The refusal is `RunStartError` for every defect in the file, because every repai
 person on one file: rewrite the flagged field. The graph-start gate catches it and re-raises the engine's
 own error, so an engine started without a valid record exits non-zero before a job is scheduled.
 
-The judgement state is one of three strings rather than a boolean, because the three states ask for
-different work: `present` means the run has a recorded selection to consume, `kept-absent` means the run
+The judgement state is one of four strings rather than a boolean, because the four states ask for
+different work: `present` means the run has a complete recorded selection to consume, `marginals-selected`
+means its document holds the marginal fits and no joint fit setting yet, so the run builds the rows that need
+only the marginals and the judgement stage is kept for the joint fit, `kept-absent` means the run
 holds no marginal selection — its document is absent, or present without marginal fits, even if it
 holds frequency choices or pooling rulings, in which case its path is still recorded for a resumed run —
 and the judgement stage is kept (so the run builds the smaller graph), and `delegated` means the configuration names a
-procedure that would choose the models without a human. A boolean would collapse the last two, and the
-step that computes the target list branches on all three.
+procedure that would choose the models without a human. A boolean would collapse the last three, and the
+step that computes the target list branches on the readiness the document holds.
 
 The seed, the side selection and the compute-system tables are the run's three values that a rule body
 reads at job time. They are copied from the configuration by the preparing step, so the values a run's jobs
@@ -61,9 +63,10 @@ RUN_START_RULE = "run-start:4"
 # two would make the gate refuse every run.
 RUN_START_FILE = "run_start.json"
 
-# The three judgement states, as strings. Ordered as the run's lifecycle meets them: a recorded selection
-# is present, or it is absent and the judgement stage is kept, or the run delegates the choice.
-JUDGEMENT_STATES = ("present", "kept-absent", "delegated")
+# The four judgement states, as strings. Ordered as the run's lifecycle meets them: a complete recorded
+# selection is present, or only the marginal fits are selected, or it is absent and the judgement stage is
+# kept, or the run delegates the choice.
+JUDGEMENT_STATES = ("present", "marginals-selected", "kept-absent", "delegated")
 
 # The side selection's own two parts, in the order its document states them. The tuple is that document's
 # CLOSED key set: a key it does not name is refused, because a setting its writer believes is live while
@@ -143,7 +146,7 @@ class RunStart:
     allow_mixed_versions: bool = False
 
     def __post_init__(self) -> None:
-        """Refuse a path that is not absolute as the field requires, a target that is not relative, a judgement state outside the three, a compute-system tables value that is not the tables type, a seed that is not a non-negative integer, and a side selection that is not the selector type."""
+        """Refuse a path that is not absolute as the field requires, a target that is not relative, a judgement state outside the four, a compute-system tables value that is not the tables type, a seed that is not a non-negative integer, and a side selection that is not the selector type."""
         _require_absolute_text("main_configuration", self.main_configuration)
 
         if not isinstance(self.targets, tuple) or not self.targets:
@@ -242,7 +245,7 @@ def read_run_start(path: str | Path) -> RunStart:
       makes a misspelled field loud instead of silently absent;
     - `format` is not the literal `RUN_START_RULE`;
     - `main_configuration` or `selection` is present but not absolute text, `targets` is not a non-empty
-      array of relative paths, `judgement` is outside its three states, `compute_system_tables` is not a
+      array of relative paths, `judgement` is outside its four states, `compute_system_tables` is not a
       table of the compute-system tables the configuration returned, `seed` is not a non-negative integer,
       `side_selection` is not a table of its two parts or names a side the toolkit does not hold, or
       `allow_mixed_versions` is not a boolean.

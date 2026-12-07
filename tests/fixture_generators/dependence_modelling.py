@@ -96,7 +96,7 @@ def _b6_cdf_table(rng: np.random.Generator, strength: float) -> pd.DataFrame:
     return long[["observation_id", "data", "cdf_fit"]].reset_index(drop=True)
 
 
-# The simulation cell the two declarations of `_b6_simulate_from_vincop.py:489-596` run is per event type: for each
+# The simulation cell the declaration of `_b6_simulate_from_vincop.py:522-548` runs is per event type: for each
 # type it pairs THAT type's fitted copula with THAT type's table of fitted probabilities, so the six fixtures below
 # exist one per type rather than as one shared pair. The run's own six values are the estate's
 # `b5_vinecop_modeling/vinecop_params_{surge,rain,compound}_events.json` and
@@ -151,7 +151,7 @@ def seed(rng):
     return int(rng.integers(1, 2**31 - 1))
 
 
-# ---- the inputs of the simulation cell of the legacy simulation script (lines 489-596) ----
+# ---- the inputs of the copula-draw part of the simulation cell of the legacy simulation script (lines 522-548 of the simulation cell) ----
 
 B6_COLUMNS = ["precip_depth_mm", "surge_peak_ft", "duration_hr"]
 _MARGINAL_COLUMNS = [
@@ -259,3 +259,73 @@ def b6_marginals_rain(rng):
             ("duration_hr", "norm", 2, _NAN, 10.0, 2.0, _NAN, False, _NAN, 0.0, False, _NAN, _NAN, 0.0),
         ]
     )
+
+
+# ---- the inputs of the moved comparison cell of the legacy simulation script (lines 597-626) ----
+# Copies, under the same names and seeds, of the two generators `tests/fixture_generators/generator_validation.py` keeps
+# for its own `_b6:746-770` lift, so each system's fixture directory holds the files its lifts load (DR-17).
+
+GV_EVENT_TYPES = ("rain", "surge", "compound")
+GV_STATISTICS = {
+    "rain": ("rain_depth_mm", "rain_duration_hr"),
+    "surge": ("surge_peak_ft",),
+    "compound": ("rain_depth_mm", "rain_duration_hr", "surge_peak_ft"),
+}
+GV_N_SIMULATED = 40
+GV_N_OBSERVED = 14
+
+
+def _gv_draw(rng: np.random.Generator, count: int, names: tuple[str, ...]) -> pd.DataFrame:
+    """`count` events with positive, skewed statistics; the first two statistics of a type are mildly correlated."""
+    base = rng.normal(size=(count, len(names)))
+    if len(names) > 1:
+        base[:, 1] += 0.6 * base[:, 0]
+    scales = {"rain_depth_mm": 3.0, "rain_duration_hr": 2.0, "surge_peak_ft": 1.2}
+    return pd.DataFrame({name: scales[name] * np.exp(0.5 * base[:, i]) for i, name in enumerate(names)})
+
+
+@generates_fixture(name="gv_sim_realspace", seed=4301)
+def gv_sim_realspace(rng: np.random.Generator) -> pd.DataFrame:
+    """Simulated events of the three types: the copula that made each, three event flags, and the statistics of its type (the others missing)."""
+    parts = []
+    for event_type in GV_EVENT_TYPES:
+        frame = _gv_draw(rng, GV_N_SIMULATED, GV_STATISTICS[event_type])
+        frame.insert(0, "copula_source", event_type)
+        frame.insert(1, "rain_event", event_type in ("rain", "compound"))
+        frame.insert(2, "surge_event", event_type in ("surge", "compound"))
+        frame.insert(3, "compound_event", event_type == "compound")
+        parts.append(frame)
+    table = pd.concat(parts, ignore_index=True)
+    return table[
+        [
+            "copula_source",
+            "rain_event",
+            "surge_event",
+            "compound_event",
+            "rain_depth_mm",
+            "rain_duration_hr",
+            "surge_peak_ft",
+        ]
+    ]
+
+
+@generates_fixture(name="gv_obs_summaries", seed=4302)
+def gv_obs_summaries(rng: np.random.Generator) -> pd.DataFrame:
+    """Observed event summaries of the three types in one table with an `event_type` column; the compound type misses one rain depth."""
+    parts = []
+    for event_type in GV_EVENT_TYPES:
+        frame = _gv_draw(rng, GV_N_OBSERVED, GV_STATISTICS[event_type])
+        frame.insert(0, "event_type", event_type)
+        frame.insert(1, "event_id", np.arange(1, GV_N_OBSERVED + 1))
+        parts.append(frame)
+    table = pd.concat(parts, ignore_index=True)
+    table.loc[(table["event_type"] == "compound") & (table["event_id"] == 5), "rain_depth_mm"] = np.nan
+    return table[
+        [
+            "event_type",
+            "event_id",
+            "rain_depth_mm",
+            "rain_duration_hr",
+            "surge_peak_ft",
+        ]
+    ]

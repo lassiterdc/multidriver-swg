@@ -1,0 +1,27 @@
+{
+  "classes": {
+    "rain": {
+      "accepted": {
+        "volume": {
+          "fit_identifier": "rain.volume.gamma.identity"
+        },
+        "intensity": {
+          "fit_identifier": "rain.intensity.gamma.identity"
+        },
+        "duration": {
+          "fit_identifier": "rain.duration.gamma.identity"
+        }
+      }
+    },
+    "surge": {
+      "accepted": {
+        "surge_peak": {
+          "fit_identifier": "surge.surge_peak.gamma.identity"
+        },
+        "surge_volume": {
+          "fit_identifier": "surge.surge_volume.gamma.identity"
+        }
+      }
+    }
+  }
+}

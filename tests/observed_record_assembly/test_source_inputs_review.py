@@ -248,8 +248,10 @@ def test_the_radar_figure_returns_a_figure_and_registers_nothing_with_pyplot():
 def test_every_module_importing_a_plotting_library_is_a_drawing_module():
     """Every module that imports a plotting library is one of the drawing modules the design names.
 
-    The three are the record's figure module and the combined-event package's two chart modules, and each is named by its
-    path under the package, which tells two modules of one basename apart. A module of another name importing a plotting
+    The seven are the record's figure module, the combined-event package's two chart modules, the three modules of the
+    dependence-modelling package that draw (the legacy fit checks' figures, the legacy source comparison's figures and the
+    current source comparison's) and the generator-validation package's pairwise comparison figures, and each is named by its path under the package, which tells two modules of one
+    basename apart. A module of another name importing a plotting
     library is refused, and the scan asserts it reached at least one drawing module so a path or parse that found
     nothing cannot pass as agreement.
     """
@@ -269,6 +271,10 @@ def test_every_module_importing_a_plotting_library_is_a_drawing_module():
         "observed_record_assembly/figures.py",
         "combined_event_identification/statistics.py",
         "combined_event_identification/surge_selection.py",
+        "dependence_modelling/legacy_comparison.py",
+        "dependence_modelling/legacy_fit_tests.py",
+        "dependence_modelling/source_comparison.py",
+        "generator_validation/figures.py",
     }
 
 
@@ -281,10 +287,10 @@ def test_no_computing_module_of_the_subpackage_imports_dispatch_or_a_star():
                 assert all(alias.name != "*" for alias in node.names), path
 
 
-def test_the_runtime_declaration_names_matplotlib_numpy_pandas_and_snakemake():
+def test_the_runtime_declaration_names_the_six_runtime_distributions():
     project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
     names = sorted(entry.split(">")[0].split("=")[0].split("<")[0].strip() for entry in project["dependencies"])
-    assert names == ["matplotlib", "numpy", "pandas", "snakemake"]
+    assert names == ["matplotlib", "numpy", "pandas", "pyvinecopulib", "scipy", "snakemake"]
     assert pairs.EXPECTED_PAIR_COUNT >= 1
     ledger = tomllib.loads((ROOT / "src" / "multidriver_swg" / "divergence_ledger.toml").read_text())
     entry = [p for p in ledger["pair"] if p["id"] == PAIR]

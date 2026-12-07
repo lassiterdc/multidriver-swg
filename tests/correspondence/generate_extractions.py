@@ -15,11 +15,10 @@ resolve is refused, naming it, before anything is written, so a refusal leaves t
 A stored text whose range is no longer cited is deleted and named on standard error. The file
 `extractions/LICENSE`, the MIT notice that sits beside the copies, is never written or deleted.
 
-Only the first corpus-record section is read, because `extent.resolve` resolves keys in that
-section alone, so a second section's directory is never read and no copy of it is written. The
-stale-text sweep covers every `.txt` under `extractions/` and not that section alone, so a
-second section's stored copies, having no cited range in the population, are deleted and named
-like any other stale text.
+Every corpus-record section is read: each cited range is cut from the directory of the section that
+lists its file (`extent.section_of`), and its stored copy is written under that section's name. The
+stale-text sweep covers every `.txt` under `extractions/` and deletes, naming it on standard error,
+only a text whose range no section's ledger cites, so a second section's cited copies are kept.
 """
 
 from __future__ import annotations
@@ -111,12 +110,15 @@ def generate(root: Path = REPO_ROOT) -> dict:
     file there, `LICENSE` included, is left alone.
     """
     keys, ranges = population(root)
-    section = extent._section(root)["name"]
-    cuts = [(file, first, last, extraction.cut(root, section, file, first, last)) for file, first, last in ranges]
+    owners = {file: extent.section_of(root, file)["name"] for file, _first, _last in ranges}
+    cuts = [
+        (owners[file], file, first, last, extraction.cut(root, owners[file], file, first, last))
+        for file, first, last in ranges
+    ]
     rows: list[dict] = []
     wanted: set[Path] = set()
     lines_written = 0
-    for file, first, last, data in cuts:
+    for section, file, first, last, data in cuts:
         relative = extraction.stored_path(section, file, first, last)
         target = root / relative
         target.parent.mkdir(parents=True, exist_ok=True)

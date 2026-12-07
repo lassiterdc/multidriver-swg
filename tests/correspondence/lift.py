@@ -306,9 +306,13 @@ def discover(root: Path = REPO_ROOT) -> list[LiftDeclaration]:
 # ---- the lift's stored texts ----
 
 
-def _section(root: Path) -> tuple[str, str]:
-    """Return the first corpus-record section's name and its directory, the section the extraction store covers."""
-    section = extent._section(root)
+def _section(declaration: LiftDeclaration) -> tuple[str, str]:
+    """Return the name and directory of the corpus-record section that lists the declaration's legacy file."""
+    file = declaration.unit.split(":", 1)[0]
+    try:
+        section = extent.section_of(declaration.root, file)
+    except KeyError as exc:
+        raise LiftError(f"{declaration.unit}: {exc.args[0]}") from exc
     return section["name"], section["directory"].rstrip("/")
 
 
@@ -318,7 +322,7 @@ def _ranges(declaration: LiftDeclaration) -> list[tuple[str, int, int]]:
 
 def _stored_texts(declaration: LiftDeclaration) -> list[tuple[str, int, int, bytes, Path]]:
     """Return each range of the unit as (file, first, last, bytes, path) from the stored extraction or the adapted copy."""
-    name, _ = _section(declaration.root)
+    name, _ = _section(declaration)
     out = []
     for file, first, last in _ranges(declaration):
         stored = declaration.root / extraction.stored_path(name, file, first, last)
@@ -342,7 +346,7 @@ def _adapted_diff(old: bytes, new: bytes) -> str:
 
 def _check_adapted(declaration: LiftDeclaration) -> None:
     """Refuse an adapted lift whose stored diff is not the diff of its stored text to its adapted copy."""
-    name, _ = _section(declaration.root)
+    name, _ = _section(declaration)
     for file, first, last, adapted, path in _stored_texts(declaration):
         stored = declaration.root / extraction.stored_path(name, file, first, last)
         diff_path = path.with_suffix(".diff")
@@ -401,7 +405,7 @@ def _map_range(first: int, last: int, diff: str) -> dict[int, int]:
 
 def _compile(declaration: LiftDeclaration) -> list[types.CodeType]:
     """Compile each stored text of the unit, under the legacy path or the adapted copy's own path."""
-    _, directory = _section(declaration.root)
+    _, directory = _section(declaration)
     codes = []
     for file, first, _last, data, path in _stored_texts(declaration):
         try:

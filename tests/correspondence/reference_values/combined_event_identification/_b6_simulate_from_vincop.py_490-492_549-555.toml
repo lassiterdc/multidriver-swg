@@ -1,0 +1,18 @@
+unit = "_b6_simulate_from_vincop.py:490-492,549-555"
+
+[key]
+cuts = ["cut-lines:1:4d640f610f6d4fd956ce13fd23346a6e2ed9ac423e76eb8eb0e8898452c21fec", "cut-lines:1:bf4140f8cb9a2e9be7154c2c1738a37b32a75847251fc896a574ca24c2172f8e"]
+fixtures = ["b6_surge_events=npz-bytes:1:e5e70fb5f646f3d7c9ab88ea1d236535be73ada7331865e880638b9257d1ae0a", "b6_rain_events=npz-bytes:1:7a4128e858ebe531677481382a00ce60309fd1fe966b326ffe7914b69e651118", "b6_realspace_draws=npz-bytes:1:f65318a3ee20f04cb9c7f399bafbedfdbd366cc32df3ea5b06ec4d7639d6b62f"]
+lift = "lift:1:1709b7ed60055c1c43cf7ca296b378750b24394a55d974f9d01b6c51dd6454d7"
+environment = "UNCHARACTERIZED"
+
+[diagnostics]
+python = "3.11.17"
+numpy = "2.4.6"
+pandas = "2.3.3"
+xarray = "2026.9.0"
+scipy = "1.17.1"
+
+[payload]
+file = "_b6_simulate_from_vincop.py_490-492_549-555.npz"
+digest = "npz-bytes:1:4f60b861db3935f137007482c681ee96ee1c9e976c5752ea8222bfda1ca15432"

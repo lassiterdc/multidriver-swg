@@ -34,6 +34,7 @@ EXPECTED_PUBLIC_NAMES = {
     "GraphLookupError",
     "IDENTITY_FILE",
     "RuleSpec",
+    "SELECTION_STAGES",
     "downstream_of",
     "judgement_rules",
     "output_classes",
@@ -208,7 +209,7 @@ def test_the_package_reexports_exactly_the_governed_names() -> None:
 def test_a_row_never_stores_its_reads_or_outputs_as_a_string_or_a_list(field: str, value: object, expected: tuple):
     """Property: a row built with a bare string or a list for `reads` or `outputs` is either refused with `GraphLookupError` or stores the names as the tuple of those names; it never stores the value as given.
 
-    Shape row: DR-1 — `GRAPH` is "a tuple of frozen `RuleSpec(name, system, reads, outputs, reads_selection,
+    Shape row: DR-1 — `GRAPH` is "a tuple of frozen `RuleSpec(name, system, reads, outputs, selection_stage,
     local)` records", and "a compute system's own plan replaces a stub by editing its row"; DR-7 — the target
     cut is computed from `downstream_of`.
     Class: the two name-collection fields crossed with the two non-tuple forms a one-name edit produces: a

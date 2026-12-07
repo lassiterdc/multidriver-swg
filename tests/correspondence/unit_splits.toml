@@ -1,0 +1,10 @@
+# The units the extent rule's seventh part cuts out of a cell that holds no definition (DR-17). Each `[[split]]` names
+# the canonical key the six-part rule gives the cell and the canonical keys that replace it, in ascending order of first line.
+
+[[split]]
+unit = "_b6_simulate_from_vincop.py:489-596"
+parts = [
+  "_b6_simulate_from_vincop.py:489-489,493-521,556-596",
+  "_b6_simulate_from_vincop.py:490-492,549-555",
+  "_b6_simulate_from_vincop.py:522-548",
+]

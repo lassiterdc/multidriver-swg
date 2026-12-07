@@ -30,7 +30,7 @@ RULE_TEXT = (
     "passed in the given run against new code its system registered"
 )
 ZERO_LINE = (
-    "port state: files 18 in the corpus manifest, 0 the parser cannot read; units 188 enumerated, "
+    "port state: files 18 in the corpus manifest, 0 the parser cannot read; units 190 enumerated, "
     "0 dispositioned, 0 ported (50 more units in 4 ceded-file scope-out records); tests 0 unproven of "
     f"0 equivalence tests; {RULE_TEXT}"
 )
@@ -50,13 +50,16 @@ def _tree(tmp_path: Path, parts: list[str], proof_parts: list[str] = ()) -> tupl
     # The ledger's check reads a scope-in row's scope from this file, so a copied ledger holding such a
     # row raises FileNotFoundError without it.
     paths.append(str(system_scope.SCOPE_PATH))
+    # The extent rule reads its declared splits from this file, so a copied ledger naming the split keys needs it to
+    # enumerate the same units.
+    paths.append(str(extent.SPLITS_PATH))
     for rel in paths:
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(root / rel, tmp_path / rel)
     subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
     subprocess.run(["git", "add", "-A"], cwd=tmp_path, check=True)
     name = extent.retained_files(tmp_path)[0]
-    key = extent.extents(name, extent._read(tmp_path, name))[0][0]["key"]
+    key = extent.extents(name, extent._read(tmp_path, name), root=tmp_path)[0][0]["key"]
     tests = ["import pytest\n"]
     for part in parts:
         tests.append(
@@ -280,7 +283,7 @@ def test_the_declaration_line_on_the_real_tree(capsys):
     """
     counts = _independent_counts(corpus_record.REPO_ROOT)
     expected = (
-        "port state: files 18 in the corpus manifest, 0 the parser cannot read; units 188 enumerated, "
+        "port state: files 18 in the corpus manifest, 0 the parser cannot read; units 190 enumerated, "
         f"{counts['dispositioned']} dispositioned, {counts['ported']} ported "
         "(50 more units in 4 ceded-file scope-out records); "
         f"tests {counts['unproven']} unproven of {counts['equivalence_tests']} equivalence tests; {RULE_TEXT}"

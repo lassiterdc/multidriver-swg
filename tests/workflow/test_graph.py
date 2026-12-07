@@ -1,4 +1,4 @@
-"""Check the run's rule table: the seventeen rows, their order, their edges and the functions over them.
+"""Check the run's rule table: the eighteen rows, their order, their edges and the functions over them.
 
 Each check here is written against a form the defect takes when the table stops being the single
 statement of the graph: a row whose system is derived from its name instead of carried as a field, an
@@ -34,7 +34,7 @@ from multidriver_swg.workflow.graph import (
     rule_named,
 )
 
-# The owning system of each of the seventeen rows, in execution order, as the approved rows state them. Kept as a tuple so the
+# The owning system of each of the eighteen rows, in execution order, as the approved rows state them. Kept as a tuple so the
 # order is asserted too: a table reordered without its edges moving would invert an edge and still hold
 # every name.
 EXPECTED_SYSTEMS = (
@@ -49,6 +49,7 @@ EXPECTED_SYSTEMS = (
     "interactive-decision-support",
     "marginal-distribution-fitting",
     "dependence-modelling",
+    "dependence-modelling",
     "timeseries-synthesis",
     "event-frequency-assessment",
     "boundary-condition-output",
@@ -57,7 +58,7 @@ EXPECTED_SYSTEMS = (
     "method-attribution",
 )
 
-# The whole table as the approved rows state it: name, system, reads, reads_selection and declared
+# The whole table as the approved rows state it: name, system, reads, selection stage and declared
 # outputs, per row. The comparison below is deliberately a second copy of those values: a property over
 # the table cannot see a value that changed while every property still holds, and this test can.
 EXPECTED_ROWS = (
@@ -65,84 +66,91 @@ EXPECTED_ROWS = (
         "observed_record_pre_selection",
         "observed-record-assembly",
         (),
-        False,
+        "none",
         ("pre_selection.json",),
     ),
     (
         "per_source_event_selection",
         "combined-event-identification",
         ("pre_selection.json",),
-        False,
+        "none",
         ("per_source_event_sets.json",),
     ),
     (
         "observed_record_licence",
         "observed-record-assembly",
         ("per_source_event_sets.json",),
-        False,
+        "none",
         ("licence.json",),
     ),
     (
         "observed_record_assembly",
         "observed-record-assembly",
         ("licence.json",),
-        False,
+        "none",
         ("observed_record.json",),
     ),
     (
         "event_frequency_fit",
         "event-frequency-assessment",
         ("observed_record.json",),
-        False,
+        "none",
         ("exceedance_fits.json",),
     ),
     (
         "combined_event_identification",
         "combined-event-identification",
         ("observed_record.json", "exceedance_fits.json"),
-        True,
+        "marginals",
         ("event_set.json",),
     ),
     (
         "marginal_distribution_fitting",
         "marginal-distribution-fitting",
         ("event_set.json",),
-        False,
+        "none",
         ("candidate_marginals.json",),
     ),
     (
         "event_occurrence_modelling",
         "event-occurrence-modelling",
         ("observed_record.json", "event_set.json"),
-        False,
+        "none",
         ("occurrence_model.json",),
     ),
     (
         "interactive_decision_support",
         "interactive-decision-support",
         ("event_set.json", "candidate_marginals.json"),
-        False,
+        "none",
         ("decision_views.html",),
     ),
     (
         "marginal_acceptance",
         "marginal-distribution-fitting",
         ("candidate_marginals.json", "event_set.json"),
-        True,
+        "marginals",
         ("accepted_marginals.json", "copula_input.json"),
+    ),
+    (
+        "dependence_diagnostics",
+        "dependence-modelling",
+        ("accepted_marginals.json", "copula_input.json"),
+        "none",
+        ("dependence_diagnostics.json",),
     ),
     (
         "dependence_modelling",
         "dependence-modelling",
-        ("candidate_marginals.json",),
-        True,
-        ("joint_model.json",),
+        ("accepted_marginals.json", "copula_input.json", "event_set.json"),
+        "complete",
+        ("joint_model.json", "fit_input_census.json"),
     ),
     (
         "timeseries_synthesis",
         "timeseries-synthesis",
         ("joint_model.json", "occurrence_model.json", "observed_record.json"),
-        True,
+        "complete",
         ("synthetic_forcing.json",),
     ),
     (
@@ -155,35 +163,35 @@ EXPECTED_ROWS = (
             "joint_model.json",
             "occurrence_model.json",
         ),
-        True,
+        "complete",
         ("univariate_labels.json", "multivariate_labels.json"),
     ),
     (
         "boundary_condition_output",
         "boundary-condition-output",
         ("synthetic_forcing.json",),
-        False,
+        "none",
         ("boundary_conditions.json",),
     ),
     (
         "generator_validation",
         "generator-validation",
         ("observed_record.json", "event_set.json", "boundary_conditions.json"),
-        True,
+        "complete",
         ("validation_results.json",),
     ),
     (
         "monte_carlo_design_storms",
         "monte-carlo-design-storms",
         ("exceedance_fits.json", "joint_model.json"),
-        False,
+        "none",
         ("design_storm_realizations.json",),
     ),
     (
         "method_attribution",
         "method-attribution",
         (),
-        False,
+        "none",
         ("method_citations.json", "citation_section.html"),
     ),
 )
@@ -199,6 +207,7 @@ EXPECTED_DOWNSTREAM = {
         "event_occurrence_modelling",
         "interactive_decision_support",
         "marginal_acceptance",
+        "dependence_diagnostics",
         "dependence_modelling",
         "timeseries_synthesis",
         "event_frequency_labelling",
@@ -209,6 +218,7 @@ EXPECTED_DOWNSTREAM = {
     "marginal_distribution_fitting": (
         "interactive_decision_support",
         "marginal_acceptance",
+        "dependence_diagnostics",
         "dependence_modelling",
         "timeseries_synthesis",
         "event_frequency_labelling",
@@ -223,6 +233,7 @@ EXPECTED_DOWNSTREAM = {
         "generator_validation",
         "monte_carlo_design_storms",
     ),
+    "dependence_diagnostics": (),
     "boundary_condition_output": ("generator_validation",),
     "monte_carlo_design_storms": (),
     "method_attribution": (),
@@ -234,12 +245,12 @@ OUTPUT_CLASS = "Run reports, figures and outputs small enough to track"
 IDENTITY_CLASS = "Run provenance records"
 
 
-def test_the_table_carries_seventeen_rows_over_the_twelve_systems() -> None:
-    """Property: the graph's rows are the seventeen named rows' systems in execution order, and they cover exactly the twelve systems.
+def test_the_table_carries_eighteen_rows_over_the_twelve_systems() -> None:
+    """Property: the graph's rows are the eighteen named rows' systems in execution order, and they cover exactly the twelve systems.
 
-    Class: the seventeen-row population the approved table closes over.
+    Class: the eighteen-row population the approved table closes over.
     Why it is required: the rule-to-system mapping is a field, so the systems are the graph's coverage
-    of the run's compute systems; four systems own several rows, and a missing system would be one the
+    of the run's compute systems; five systems own several rows, and a missing system would be one the
     run never builds.
     What kills it: dropping a row, adding an eighteenth, or reordering the tuple — all three change the
     sequence this test compares.
@@ -247,22 +258,22 @@ def test_the_table_carries_seventeen_rows_over_the_twelve_systems() -> None:
     defects are refused.
     """
     assert tuple(rule.system for rule in GRAPH) == EXPECTED_SYSTEMS
-    assert len(GRAPH) == 17
+    assert len(GRAPH) == 18
     assert len(set(EXPECTED_SYSTEMS)) == 12
 
 
 def test_the_table_matches_the_approved_rows_value_for_value() -> None:
-    """Property: every row's name, system, reads, selection flag and declared outputs are the approved values.
+    """Property: every row's name, system, reads, selection stage and declared outputs are the approved values.
 
     Class: the twelve rows as the approved table states them.
     Why it is required: this is the comparison the table exists for — the graph is a transcription of
     an approved set of rows, and a property over the table cannot notice a value that changed while
     every property still holds.
-    What kills it: any edit to a row's name, system, edge list, selection flag or outputs.
+    What kills it: any edit to a row's name, system, edge list, selection stage or outputs.
     Second correct implementation: comparing the rows one at a time in a loop; the same twelve values
     are compared.
     """
-    actual = tuple((rule.name, rule.system, rule.reads, rule.reads_selection, rule.outputs) for rule in GRAPH)
+    actual = tuple((rule.name, rule.system, rule.reads, rule.selection_stage, rule.outputs) for rule in GRAPH)
 
     assert actual == EXPECTED_ROWS
 
@@ -454,7 +465,7 @@ def test_a_rule_and_the_table_are_frozen() -> None:
 def test_rule_named_returns_the_named_row_for_every_row() -> None:
     """Property: `rule_named` returns the row whose name equals the argument, for every row of the table.
 
-    Class: the seventeen rows the table holds, three sharing one system, two sharing another, and two
+    Class: the eighteen rows the table holds, three sharing one system, two sharing another, and two
     each sharing two more.
     Why it is required: a system may own several rows, so the lookup must read the NAME; a lookup by
     system would return the first row of a multi-row system for every one of its rows.
@@ -519,7 +530,7 @@ def test_downstream_of_refuses_a_name_the_table_does_not_hold() -> None:
 
 
 def test_judgement_rules_are_the_six_rows_that_read_the_selection() -> None:
-    """Property: `judgement_rules` returns exactly the six rows whose `reads_selection` is true, in table order.
+    """Property: `judgement_rules` returns exactly the six rows whose `selection_stage` is not `none`, in table order.
 
     Class: the selection-consuming rows the approved table marks.
     Why it is required: the set is computed from the field so a later row that gains the property joins
@@ -574,7 +585,7 @@ def test_the_module_docstring_states_the_three_commitments() -> None:
 
     assert "The table is the single statement of step order and of data dependency" in docstring
     assert "The rule-to-system mapping is a FIELD of the row, never a naming convention" in docstring
-    assert "A rule that reads the run's selection artifact says so with its own field" in docstring
+    assert "A rule that needs part of the run's selection artifact says how much with its own field" in docstring
     for name in ("rule_named", "output_classes", "downstream_of", "judgement_rules"):
         assert name in docstring
     assert "implementation_identity.json" in docstring

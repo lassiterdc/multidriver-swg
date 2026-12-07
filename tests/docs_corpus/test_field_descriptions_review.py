@@ -38,6 +38,7 @@ CLASSES = (
     "SlurmConfiguration",
     "MarginalDistributionFittingConfiguration",
     "VersionStackingConfiguration",
+    "DependenceModellingConfiguration",
 )
 
 

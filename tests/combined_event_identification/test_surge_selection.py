@@ -474,8 +474,15 @@ def test_the_report_refuses_an_empty_selection():
 
 
 def test_the_pair_is_registered_with_both_sides_and_each_surge_method_is_held_once():
-    """The surge pair joins the registry, the count is raised with it, and each surge method is held by name once."""
-    assert pairs.EXPECTED_PAIR_COUNT == 9
+    """The surge pair joins the registry, the declared count covers the registry, and each surge method is held by name once.
+
+    The count is stated against the registry and not as a literal, because every system that registers a pair raises
+    `EXPECTED_PAIR_COUNT` in its own change and a literal here would go stale with each of them. It is a bound and not an
+    equality because the registry fills at import: this module imports only the pairs it needs, and the tests that import
+    every module state the equality.
+    """
+    assert len(pairs.registered_pairs()) <= pairs.EXPECTED_PAIR_COUNT
+    assert PAIR in pairs.registered_pairs()
     assert set(pairs.registered_pairs()[PAIR]) == set(pairs.SIDES)
     assert dispatch.function_for(PAIR, dispatch.SideSelection()) is peak_kernel
     assert dispatch.function_for(PAIR, dispatch.SideSelection(default_side="pre_refactor")) is legacy_peak_selection

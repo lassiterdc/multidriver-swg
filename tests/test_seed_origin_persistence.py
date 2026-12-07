@@ -289,7 +289,7 @@ _ORIGIN_TOML = (
 
 
 def test_an_empty_seeds_table_in_a_stamp_loads_and_an_integer_entry_is_refused(tmp_path: Path):
-    """Property: a `modelled-selection:3` document whose stamp carries an empty `seeds` table loads and its record carries no origin; the same document with an integer seeds entry is refused, and one with a whole origin entry carries the parsed `SeedOrigin`.
+    """Property: a `modelled-selection:4` document whose stamp carries an empty `seeds` table loads and its record carries no origin; the same document with an integer seeds entry is refused, and one with a whole origin entry carries the parsed `SeedOrigin`.
 
     Class: three documents over one conforming selection and dependence block, differing only in the
     stamp's seeds section.
@@ -328,15 +328,19 @@ def _selection_document(seeds: str) -> str:
     `seeds` is the body under `[stamp.seeds]`, so the empty string declares the table with no entry in it.
     """
     return (
-        'rule = "modelled-selection:3"\n'
+        'rule = "modelled-selection:4"\n'
         'selection = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]\n'
         "\n"
         '[copula_input]\ncopula_input_values = "rank"\n\n'
         "[[dependence]]\n"
         'event_class = "compound"\n'
         'marginals = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]\n'
-        'structure = "d-vine"\n'
-        'copula_families = ["gaussian"]\n'
+        "\n"
+        "[dependence.fit_setting]\n"
+        'selection_criterion = "aic"\n'
+        'parametric_method = "mle"\n'
+        'tree_criterion = "tau"\n'
+        "select_trunc_lvl = true\n"
         "\n"
         "[stamp.inputs]\n"
         'source = "test"\n'

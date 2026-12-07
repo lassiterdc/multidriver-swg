@@ -5,7 +5,7 @@ which of the two fired.
 
 - A selection document may hold a pooling table and NO selection. The two halves of a selection are
   written together or not at all, so this one shape exists so that a pooling decision can be recorded
-  before any model is chosen; the artifact says so through `holds_selection`, and the preparation step
+  before any model is chosen; the artifact says so through `readiness`, and the preparation step
   reads that fact rather than the file's existence.
 - A ruling is keyed by STATISTIC, holds the decision's own words and its writer, and refuses a key
   outside the identifier charset and a field value that states nothing.
@@ -38,7 +38,6 @@ from multidriver_swg.run_configuration import PoolingRuling, SeedOrigin, Selecti
 from multidriver_swg.run_configuration.main_configuration import MainConfiguration
 from multidriver_swg.run_configuration.selection_artifact import (
     SelectionArtifact,
-    UndescribedDependenceError,
 )
 from multidriver_swg.workflow.end_of_run import END_OF_RUN_RECORD
 from multidriver_swg.workflow.pre_run import compute_targets, prepare_run
@@ -62,8 +61,12 @@ copula_input_values = "rank"
 [[dependence]]
 event_class = "compound"
 marginals = ["{MARGINAL}", "{OTHER_MARGINAL}"]
-structure = "d-vine"
-copula_families = ["gaussian"]
+
+[dependence.fit_setting]
+selection_criterion = "aic"
+parametric_method = "mle"
+tree_criterion = "tau"
+select_trunc_lvl = true
 """
 
 # The one seed origin the fixtures' stamps carry: the run seed and the key a drawing rule of this run
@@ -99,28 +102,28 @@ justification = "one population, one gauge"
 
 # A document of rulings alone, as a person writes one by hand: a stamp naming energy for the run and no
 # producer, a pooling table, and neither half of a selection.
-RULINGS_ONLY_TOML = f"""rule = "modelled-selection:3"
+RULINGS_ONLY_TOML = f"""rule = "modelled-selection:4"
 {_STAMP_SEEDS}
 [stamp.identities]
 {_RULING}"""
 
 # The same document holding both halves of a selection beside the ruling: the shape a resumed run reads
 # once a person has answered the pooling question the first run stopped on.
-RULED_SELECTION_TOML = f"""rule = "modelled-selection:3"
+RULED_SELECTION_TOML = f"""rule = "modelled-selection:4"
 {_SELECTION_HALVES}
 {_STAMP_SEEDS}
 {_STAMP_IDENTITY}
 {_RULING}"""
 
 # A selection with no answer to the pooling question, which is every document a run has written so far.
-UNRULED_SELECTION_TOML = f"""rule = "modelled-selection:3"
+UNRULED_SELECTION_TOML = f"""rule = "modelled-selection:4"
 {_SELECTION_HALVES}
 {_STAMP_SEEDS}
 {_STAMP_IDENTITY}"""
 
 # One half of a selection written without the other: what a writer produces by deleting a block rather
 # than by choosing not to hold a selection.
-SELECTION_WITHOUT_DEPENDENCE_TOML = f"""rule = "modelled-selection:3"
+SELECTION_WITHOUT_DEPENDENCE_TOML = f"""rule = "modelled-selection:4"
 selection = ["{MARGINAL}", "{OTHER_MARGINAL}"]
 [copula_input]
 copula_input_values = "rank"
@@ -158,7 +161,7 @@ def _ruling(**overrides: object) -> dict[str, object]:
 def _rulings_only_document(**overrides: object) -> dict[str, object]:
     """One well-formed document of rulings alone, in the shape `tomllib` yields for it."""
     document: dict[str, object] = {
-        "rule": "modelled-selection:3",
+        "rule": "modelled-selection:4",
         "pooling": {STATISTIC: _ruling()},
         "stamp": _stamp(),
     }
@@ -169,15 +172,19 @@ def _rulings_only_document(**overrides: object) -> dict[str, object]:
 def _selection_document(**overrides: object) -> dict[str, object]:
     """One well-formed document holding a selection: two marginal fits, their joint model, and a producer."""
     document: dict[str, object] = {
-        "rule": "modelled-selection:3",
+        "rule": "modelled-selection:4",
         "copula_input": {"copula_input_values": "rank"},
         "selection": [MARGINAL, OTHER_MARGINAL],
         "dependence": [
             {
                 "event_class": "compound",
                 "marginals": [MARGINAL, OTHER_MARGINAL],
-                "structure": "d_vine",
-                "copula_families": ["gaussian"],
+                "fit_setting": {
+                    "selection_criterion": "aic",
+                    "parametric_method": "mle",
+                    "tree_criterion": "tau",
+                    "select_trunc_lvl": True,
+                },
             }
         ],
         "stamp": _stamp({"swg": dict(_SWG_IDENTITY)}),
@@ -237,7 +244,7 @@ def _prepare(estate: Estate, toolkit: ToolkitCopy, monkeypatch: pytest.MonkeyPat
 
 
 def test_a_document_of_rulings_alone_loads_and_returns_the_ruling_it_records(tmp_path):
-    """Property: a document holding a pooling table and neither a selection nor a dependence block loads through the file reader; `holds_selection` is false; `pooling_ruling` returns the ruling's own words for the statistic it names and `None` for one it does not; and the mapping route yields the same facts.
+    """Property: a document holding a pooling table and neither a selection nor a dependence block loads through the file reader; `readiness` is `none`; `pooling_ruling` returns the ruling's own words for the statistic it names and `None` for one it does not; and the mapping route yields the same facts.
 
     Class: the rulings-only shape, read from a file and constructed from a mapping.
     Why it is required: this is the one document shape that lets a pooling decision be recorded before any
@@ -247,7 +254,7 @@ def test_a_document_of_rulings_alone_loads_and_returns_the_ruling_it_records(tmp
     mapping form are shown to carry the same facts rather than one of them only.
     Both-states anchor: the same call answers with a ruling for the statistic the table names and with
     `None` for one it does not, so what separates them is the lookup key and not the document.
-    Killed by: refusing a document with no selection; answering `holds_selection` true for one; returning
+    Killed by: refusing a document with no selection; answering `readiness` other than `none` for one; returning
     a default ruling for an unnamed statistic; or returning the document's raw table.
     Second correct implementation: a lookup into a frozen mapping built in the constructor — the test
     asserts the carried values, never the storage.
@@ -261,7 +268,7 @@ def test_a_document_of_rulings_alone_loads_and_returns_the_ruling_it_records(tmp
     built = SelectionArtifact(_rulings_only_document())
 
     for artifact in (loaded, built):
-        assert artifact.holds_selection is False
+        assert artifact.readiness == "none"
         assert artifact.fits == ()
         assert artifact.dependence == ()
         ruling = artifact.pooling_ruling(STATISTIC)
@@ -273,36 +280,31 @@ def test_a_document_of_rulings_alone_loads_and_returns_the_ruling_it_records(tmp
         assert artifact.pooling_ruling("surge_height") is None
 
 
-def test_a_selection_with_no_dependence_block_is_refused(tmp_path):
-    """Property: a document holding a `selection` and no `dependence` block is refused with `UndescribedDependenceError` naming the block, through the file reader as through the constructor.
+def test_a_selection_with_no_dependence_block_loads_at_the_marginals_readiness(tmp_path):
+    """Property: a document holding a `selection` and no `dependence` block loads, through the file reader as through the constructor, at readiness `marginals`, holding its fits and no joint model.
 
-    Class: one half of a selection written without the other, which is the shape a writer produces by
-    deleting a block rather than by choosing not to have one.
-    Why it is required: the joint half references the marginal half, so half a selection says nothing about
-    the other half and the artifact would hold a model over nothing.
-    Reachability: both routes are exercised, and the file route also shows the refusal class survives the
-    loader rather than being flattened to the root.
-    Both-states anchor: the same document WITH the block is admitted in the test above, so what separates
+    Class: the marginal fits chosen and the joint fit setting not (the readiness states).
+    Why it is required: the joint half references the marginal half and not the reverse, so the state where
+    the marginals are chosen first is a state a run has to be able to load, and refusing it would send the
+    writer back to invent a joint model before it is chosen.
+    Reachability: both routes are exercised, so the file form and the mapping form carry the same facts.
+    Both-states anchor: the same document WITH the block is `complete` in the test above, so what separates
     them is the block's presence.
-    Killed by: admitting a selection without a dependence block now that the block is optional; or
-    reporting the refusal as the root class, which sends the reader to the document's spelling.
-    Second correct implementation: the pairing checked before the block is parsed — the test asserts the
-    class and the named block.
+    Killed by: refusing a selection without a dependence block; or reading it as `complete`.
+    Second correct implementation: the readiness computed from the parsed collections — the test asserts
+    the carried readiness, the fits and the empty dependence.
     """
 
     path = tmp_path / "selection.toml"
     path.write_text(SELECTION_WITHOUT_DEPENDENCE_TOML, encoding="utf-8")
 
-    with pytest.raises(UndescribedDependenceError) as from_file:
-        load_selection(path)
-
     document = _selection_document()
     del document["dependence"]
-    with pytest.raises(UndescribedDependenceError) as from_mapping:
-        SelectionArtifact(document)
 
-    for refused in (from_file, from_mapping):
-        assert "dependence" in str(refused.value)
+    for artifact in (load_selection(path), SelectionArtifact(document)):
+        assert artifact.readiness == "marginals"
+        assert [str(fit) for fit in artifact.fits] == [MARGINAL, OTHER_MARGINAL]
+        assert artifact.dependence == ()
 
 
 @pytest.mark.parametrize(
@@ -418,7 +420,7 @@ def test_a_document_with_a_selection_and_no_pooling_table_holds_no_ruling():
 
     artifact = SelectionArtifact(_selection_document())
 
-    assert artifact.holds_selection is True
+    assert artifact.readiness == "complete"
     assert artifact.pooling == {}
     assert artifact.pooling_ruling(STATISTIC) is None
 
@@ -510,7 +512,7 @@ def test_the_preparation_records_a_rulings_only_document_path_with_the_kept_abse
     and the full list in the test below, so what separates the records is the document's contents.
     Killed by: recording `None` for a document that exists; judging presence from the file's existence; or
     refusing the document for holding no selection.
-    Second correct implementation: the artifact's own `holds_selection` read in either order against the
+    Second correct implementation: the artifact's own `readiness` read in either order against the
     path's existence — the test asserts the record's fields and its forwarded reader.
     """
 
@@ -525,7 +527,7 @@ def test_the_preparation_records_a_rulings_only_document_path_with_the_kept_abse
     assert read_run_start(estate.run_output / RUN_START_FILE) == record
     assert record.selection == str(selection_path)
     assert record.judgement == "kept-absent"
-    assert record.targets == compute_targets(selection_present=False, delegated=False)
+    assert record.targets == compute_targets("none", False)
     assert "dependence_modelling/joint_model.json" not in record.targets
     assert END_OF_RUN_RECORD in record.targets
 
@@ -559,5 +561,5 @@ def test_the_preparation_records_a_selection_document_with_the_present_state_and
     assert read_run_start(estate.run_output / RUN_START_FILE) == record
     assert record.selection == str(selection_path)
     assert record.judgement == "present"
-    assert record.targets == compute_targets(selection_present=True, delegated=False)
+    assert record.targets == compute_targets("complete", False)
     assert "dependence_modelling/joint_model.json" in record.targets

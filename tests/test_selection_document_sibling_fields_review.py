@@ -23,22 +23,26 @@ MARGINALS = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lo
 IDENTITY = {"system": "swg", "implementation": "vine", "code_version": "0", "package_versions": {}}
 
 
-def _base(rule: str = "modelled-selection:3") -> dict:
+def _base(rule: str = "modelled-selection:4") -> dict:
     return {
         "rule": rule,
         "stamp": {"inputs": {}, "seeds": {}, "identities": {"swg": copy.deepcopy(IDENTITY)}},
     }
 
 
-def _with_selection(copula_input: object = None, rule: str = "modelled-selection:3") -> dict:
+def _with_selection(copula_input: object = None, rule: str = "modelled-selection:4") -> dict:
     document = _base(rule)
     document["selection"] = list(MARGINALS)
     document["dependence"] = [
         {
             "event_class": "compound",
             "marginals": list(MARGINALS),
-            "structure": "d-vine",
-            "copula_families": ["gaussian"],
+            "fit_setting": {
+                "selection_criterion": "aic",
+                "parametric_method": "mle",
+                "tree_criterion": "tau",
+                "select_trunc_lvl": True,
+            },
         }
     ]
     if copula_input is not None:
@@ -49,8 +53,8 @@ def _with_selection(copula_input: object = None, rule: str = "modelled-selection
 def test_current_rule_literal_is_reported():
     document = _with_selection({"copula_input_values": "fitted-marginal"})
     artifact = SelectionArtifact(document)
-    assert artifact.rule == SELECTION_RULE == "modelled-selection:3"
-    assert artifact.holds_selection and not artifact.holds_frequency
+    assert artifact.rule == SELECTION_RULE == "modelled-selection:4"
+    assert artifact.readiness == "complete" and not artifact.holds_frequency
 
 
 def test_default_bound_is_written_in_and_gives_c_over_n():
@@ -123,7 +127,7 @@ def test_frequency_choice_is_read_and_looked_up_by_pair():
         "surge_height": {"24h": {"family": "gumbel_r", "method": "peaks-over-threshold"}},
     }
     artifact = SelectionArtifact(document)
-    assert artifact.holds_selection and artifact.holds_frequency
+    assert artifact.readiness == "complete" and artifact.holds_frequency
     assert artifact.frequency_selection("rainfall_depth", "24h") == FrequencySelection("genextreme", "annual-maxima")
     assert artifact.frequency_selection("rainfall_depth", "1h") == FrequencySelection("gamma", None)
     assert artifact.frequency_selection("surge_height", "24h").method == "peaks-over-threshold"
@@ -208,14 +212,14 @@ def test_frequency_only_document_requires_an_identity():
         SelectionArtifact(document)
     document["stamp"]["identities"] = {"swg": dict(IDENTITY)}
     artifact = SelectionArtifact(document)
-    assert artifact.holds_frequency and not artifact.holds_selection
+    assert artifact.holds_frequency and artifact.readiness == "none"
 
 
 def test_document_of_rulings_alone_still_needs_no_identity():
     document = _base()
     document["stamp"]["identities"] = {}
     artifact = SelectionArtifact(document)
-    assert not artifact.holds_selection and not artifact.holds_frequency
+    assert artifact.readiness == "none" and not artifact.holds_frequency
     assert artifact.copula_input is None
     assert dict(artifact.frequency) == {}
 
@@ -231,12 +235,32 @@ def test_older_form_without_selection_loads_and_keeps_its_literal():
     artifact = SelectionArtifact(_base("modelled-selection:2"))
     assert artifact.rule == "modelled-selection:2"
     assert artifact.copula_input is None
-    assert not artifact.holds_selection and not artifact.holds_frequency
+    assert artifact.readiness == "none" and not artifact.holds_frequency
 
 
 def test_older_form_with_selection_names_the_missing_route():
+    document = _with_selection(rule="modelled-selection:2")
+    del document["dependence"]
     with pytest.raises(SelectionArtifactError, match=r"copula_input\.copula_input_values"):
-        SelectionArtifact(_with_selection(rule="modelled-selection:2"))
+        SelectionArtifact(document)
+
+
+def test_third_form_without_selection_loads_and_keeps_its_literal():
+    artifact = SelectionArtifact(_base("modelled-selection:3"))
+    assert artifact.rule == "modelled-selection:3"
+    assert artifact.readiness == "none" and not artifact.holds_frequency
+
+
+def test_third_form_with_a_dependence_block_names_the_reselection():
+    with pytest.raises(UnsupportedSelectionVersionError, match="fit_setting"):
+        SelectionArtifact(_with_selection({"copula_input_values": "rank"}, rule="modelled-selection:3"))
+
+
+def test_third_form_with_a_selection_and_no_dependence_names_the_current_form():
+    document = _with_selection({"copula_input_values": "rank"}, rule="modelled-selection:3")
+    del document["dependence"]
+    with pytest.raises(UnsupportedSelectionVersionError, match="modelled-selection:4"):
+        SelectionArtifact(document)
 
 
 def test_older_form_with_selection_and_copula_input_is_refused_as_unnamed_key():
@@ -259,7 +283,7 @@ def test_first_form_stays_refused_by_name_whatever_it_holds():
         SelectionArtifact(_with_selection(rule="modelled-selection:1"))
 
 
-@pytest.mark.parametrize("rule", ["modelled-selection:4", "modelled-selection:0", "modelled-selection", "", None, 3])
+@pytest.mark.parametrize("rule", ["modelled-selection:5", "modelled-selection:0", "modelled-selection", "", None, 3])
 def test_other_literals_are_refused(rule):
     document = _base()
     document["rule"] = rule
@@ -299,7 +323,7 @@ package_versions = {}
 """
     good = tmp_path / "good.toml"
     good.write_text(
-        'rule = "modelled-selection:3"\n'
+        'rule = "modelled-selection:4"\n'
         "[frequency.rainfall_depth.24h]\n"
         'family = "genextreme"\n'
         'method = "peaks-over-threshold"\n' + stamp,
@@ -312,7 +336,7 @@ package_versions = {}
 
     flat = tmp_path / "flat.toml"
     flat.write_text(
-        'rule = "modelled-selection:3"\n[frequency."rainfall_depth.24h"]\nfamily = "genextreme"\n' + stamp,
+        'rule = "modelled-selection:4"\n[frequency."rainfall_depth.24h"]\nfamily = "genextreme"\n' + stamp,
         encoding="utf-8",
     )
     with pytest.raises(SelectionArtifactError, match="rainfall_depth.24h"):
@@ -320,7 +344,7 @@ package_versions = {}
 
     inline = tmp_path / "inline.toml"
     inline.write_text(
-        'rule = "modelled-selection:3"\nfrequency = {rainfall_depth = {24h = {family = "genextreme"}}}\n' + stamp,
+        'rule = "modelled-selection:4"\nfrequency = {rainfall_depth = {24h = {family = "genextreme"}}}\n' + stamp,
         encoding="utf-8",
     )
     assert load_selection(inline).frequency_selection("rainfall_depth", "24h").family == "genextreme"
@@ -329,7 +353,7 @@ package_versions = {}
 def test_load_selection_keeps_the_error_class_for_the_new_refusals(tmp_path: Path):
     path = tmp_path / "bad.toml"
     path.write_text(
-        'rule = "modelled-selection:3"\n[frequency.rainfall_depth.24h]\n'
+        'rule = "modelled-selection:4"\n[frequency.rainfall_depth.24h]\n'
         "[stamp.inputs]\n[stamp.seeds]\n[stamp.identities]\n",
         encoding="utf-8",
     )

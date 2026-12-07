@@ -54,12 +54,14 @@ deliberately NOT from `KeyError`: `KeyError.__str__` renders its message inside 
 refusal's message is the reader's whole recovery path, so quoting it would deliver the actionable part
 as a quoted literal.
 
-The three leaves each separate a defect by WHO can fix it, because that is what a reader acts on.
+The two leaves each separate a defect by WHO can fix it, because that is what a reader acts on.
 `UnsupportedSelectionVersionError` is a document regenerated against the matching code version, while
-`UnstampedSelectionError` and `UndescribedDependenceError` are the emission surface's omissions — kept
-apart from each other so that a reader is told which of that surface's obligations was missed rather
-than that something is missing. A leaf is a separate class only where the recovery differs; where it
-does not, the root is raised.
+`UnstampedSelectionError` is the emission surface's omission, so a reader is told which obligation was
+missed rather than that something is missing. A `modelled-selection:2` or `:3` document that carries a
+`dependence` block is refused as an unsupported version, because those forms' entries named `structure` and
+`copula_families`, and a `:3` document that carries a `selection` is refused with it; a document of either
+form carrying neither is read, at readiness `none`. A leaf is a separate
+class only where the recovery differs; where it does not, the root is raised.
 
 `FitIdentifier` is the marginal-fit name: a function of event class, statistic, distribution family and
 transformation chain, in that order, which is the ruling's own order and is stated once in
@@ -71,39 +73,44 @@ identity. `parse` is the one place a dotted spelling becomes an identifier, so n
 of its own, and `__str__` renders the spelling `parse` accepts, so every identifier round-trips through
 text.
 
-The DOCUMENT's contract is versioned by an exact literal. `modelled-selection:3` names seven
+The DOCUMENT's contract is versioned by an exact literal. `modelled-selection:4` names seven
 top-level keys: `rule`, `pooling`, `selection`, `dependence`, `stamp`, `copula_input` and `frequency`.
-An unnamed key is refused rather than silently ignored. The older `:2` form names only the first
-five keys and is admitted only without a marginal selection; its stamp retains four-key seed origins.
-A `:2` marginal selection is refused naming the missing `copula_input.copula_input_values`.
+An unnamed key is refused rather than silently ignored. The older `:3` form names the same seven keys and
+five-key seed origins, and is admitted only with neither a `selection` nor a `dependence` block, because its
+dependence entries named `structure` and `copula_families`, from which no `fit_setting` is inferred. The
+older `:2` form names only the first five keys and is admitted only without a marginal selection; its stamp
+retains four-key seed origins. A `:2` marginal selection is refused naming the missing
+`copula_input.copula_input_values`.
 The current form reads five-key origins and requires `copula_input` beside marginal fits, with an
 explicit `fitted-marginal` or `rank` route and a positive c/n bound whose c defaults to 0.5.
 Optional `frequency` choices are nested by statistic and duration, independently of marginal fits.
 Their frozen values hold a family and optional assessment method, and require stamp identities too.
 
-A DOCUMENT NEED NOT HOLD A SELECTION, and that is the freedom the fifth key buys. `selection` and
-`dependence` are ABSENT TOGETHER or present together, and a document carrying neither loads: it is a
-document of rulings alone, holding a `pooling` table and no model, which is the state a pooling decision
-is in before any model is chosen. A document carrying exactly one of the two is refused, because the
-joint half references the marginal half and half of a selection says nothing about the other half. The
-`selection` array, when present, is refused if it is empty or carries a non-text entry, and the entries
-are then parsed in the document's order into identifiers, with a repeated identifier refused rather than
-merged.
+A DOCUMENT NEED NOT HOLD A SELECTION, and that is the freedom the fifth key buys. The artifact's
+`readiness` says how much of one it holds. A document carrying neither `selection` nor `dependence` loads
+at `none`: it is a document of rulings alone, holding a `pooling` table and no model, which is the state a
+pooling decision is in before any model is chosen. A document carrying a `selection` and no `dependence`
+loads at `marginals`: the marginal fits are chosen and the joint fit setting is not. A document carrying
+both loads at `complete`. A `dependence` block with no `selection` is refused, because the joint half
+references the marginal half. The `selection` array, when present, is refused if it is empty or carries a
+non-text entry, and the entries are then parsed in the document's order into identifiers, with a repeated
+identifier refused rather than merged.
 
 The MULTIVARIATE half is HELD here rather than named by an identifier, and that is the closure clause's
-other bound. The identifier grammar has one `statistic` slot, so a joint fit — a vine's structure, the
-ordered marginals it is joint over, and one pair-copula family per edge position — is not a function of
-one statistic and is therefore not an identifier at all. It is a `dependence` entry instead: one per
-event class, whose marginals are REFERENCES to the identifiers the `selection` array already holds, so a
-joint model and the margins it joins are validated as one object and a reference to a fit the document
-does not hold cannot be written. Its family field carries exactly d(d-1)/2 names, the edge count of any
-vine on d variables, and a uniform selection is expressed by REPEATING a name — never by a short tuple,
-and never refused as a duplicate, because a short tuple would be ambiguous between one family for every
-edge and a prefix of the edges. What the block does NOT decide is which EDGE a position names: for three
-variables a C-vine and a D-vine enumerate the same positions over different pairs, so that reading is the
-consumer's, applied against the structure kind it reads. The block carries no fitted copula parameter and
-no selection metric, for the reason the marginal half carries none: a value that changes on a re-fit is
-not part of a selection.
+other bound. The identifier grammar has one `statistic` slot, so a joint fit — the ordered marginals it is
+joint over and the controls the vine library selects it under — is not a function of one statistic and is
+therefore not an identifier at all. It is a `dependence` entry instead: one per event class, whose
+marginals are REFERENCES to the identifiers the `selection` array already holds, so a joint model and the
+margins it joins are validated as one object and a reference to a fit the document does not hold cannot be
+written. The entry carries exactly `event_class`, `marginals` and `fit_setting`. `fit_setting` is a
+`FitSetting`: `selection_criterion` (`loglik`, `aic`, `bic`), `parametric_method` (`mle`, `itau`),
+`tree_criterion` (`tau`, `hoeffd`, `rho`, `mcor`), `select_trunc_lvl` (a boolean) and an optional ordered
+`conditioning_set` of statistic names, which is refused beside `select_trunc_lvl = true` because the vine
+library conditions only on an untruncated vine. The document names neither the vine's structure nor a
+pair-copula family: the library selects both under the fit setting, and an entry that still carries
+`structure` or `copula_families` is refused with the repair named. The block carries no fitted copula
+parameter and no selection metric, for the reason the marginal half carries none: a value that changes on a
+re-fit is not part of a selection.
 
 The STAMP is the document's third part — the run's provenance record carried INSIDE the selection rather
 than beside it, so the artifact is auditable and versioned rather than merely versioned. Its three
@@ -184,15 +191,6 @@ class UnstampedSelectionError(SelectionArtifactError):
 
     A leaf on the same ground: the defect is the emission surface's omission, and a reader told only
     that the document was refused would not know whom to send it back to.
-    """
-
-
-class UndescribedDependenceError(SelectionArtifactError):
-    """The document carries no usable dependence block: absent, of the wrong shape, empty, or dangling.
-
-    A leaf on the same ground as the stamp's, and deliberately kept SEPARATE from it: both are omissions
-    the emission surface can make, and a reader told only that something is missing cannot tell which of
-    that surface's obligations to fix.
     """
 
 
@@ -366,12 +364,16 @@ class FitIdentifier:
 # The document-contract half starts here, after the identifier type because it cannot start before it: a
 # document's `selection` entry is parsed INTO a `FitIdentifier`, so the type that refuses a malformed
 # spelling must exist before the helpers that read a document can delegate to it.
-SELECTION_RULE = "modelled-selection:3"
+SELECTION_RULE = "modelled-selection:4"
 
 # The literal of the form this code replaced. It is named so the refusal can describe the document it is
 # looking at and the repair that applies to it, rather than reporting only that the header is unrecognised:
 # a reader holding a `:1` document learns that re-writing it through the selection session is the recovery.
 _PREVIOUS_SELECTION_RULE = "modelled-selection:1"
+# The two earlier literals the loader still reads where their meaning is unchanged. `:3` shipped the
+# seven keys and five-key seed origins with a dependence entry of `structure` and `copula_families`; `:2`
+# names five keys and four-key seed origins.
+_FIVE_KEY_SELECTION_RULE = "modelled-selection:3"
 _FOUR_KEY_SELECTION_RULE = "modelled-selection:2"
 
 # The five top-level keys the form names, and the closed set the unnamed-key refusal is drawn over. The
@@ -401,10 +403,12 @@ _IDENTITY_FIELDS = ("system", "implementation", "code_version", "package_version
 # and is a table, so it is read by its own check rather than by the text one.
 _IDENTITY_TEXT_FIELDS = ("system", "implementation", "code_version")
 
-# The four fields a dependence entry carries. Closed for the same reason, and load-bearing beyond
+# The three fields a dependence entry carries. Closed for the same reason, and load-bearing beyond
 # tidiness: because `theta` is not one of them, a fitted copula PARAMETER is unrepresentable in this
-# document rather than merely discouraged.
-_DEPENDENCE_FIELDS = ("event_class", "marginals", "structure", "copula_families")
+# document rather than merely discouraged. The two fields `fit_setting` replaced are named so a document
+# that still carries them is refused with its repair.
+_DEPENDENCE_FIELDS = ("event_class", "marginals", "fit_setting")
+_RETIRED_DEPENDENCE_FIELDS = ("structure", "copula_families")
 
 # The two fields a pooling ruling must carry, and the one it may. Closed for the reason the dependence
 # entry's set is closed: a field this form does not name is a value its writer believes is live while
@@ -440,7 +444,7 @@ def _require_named_keys(document: Mapping[str, object]) -> None:
 
 
 def _require_rule(document: Mapping[str, object]) -> str:
-    """Return the document's own literal, admitting only the current form and the bounded :2 form.
+    """Return the document's own literal: the current rule, or an older one read only where its meaning is unchanged.
 
     Compared as a literal and not parsed, and refused rather than migrated, for one reason: the header's
     whole job is to make a later change to the document's FIELDS loud, so a header this code does not
@@ -449,8 +453,11 @@ def _require_rule(document: Mapping[str, object]) -> str:
     `modelled-selection:N` and warns on an unexpected one: a warning emitted from a library reaches no
     reader who acts on it, so it is a silent pass wearing a warning's clothes.
 
-    The artifact reports the document's own literal, because :2 and :3 choose different key sets
-    and seed-origin decoders. The :2 marginal-selection refusal belongs to `_parse_copula_input`.
+    Returns the document's own literal, because the accepted literals choose different key sets and
+    seed-origin decoders. The `:3` and `:2` forms are read only where their meaning is unchanged: a document
+    carrying a `dependence` block names `structure` and `copula_families`, which the current form replaced,
+    and a `:3` document carrying a `selection` has no `dependence` block to pair it with, so both are
+    refused here naming the `:4` repair. The `:2` marginal-selection refusal belongs to `_parse_copula_input`.
     """
     rule = document.get("rule")
     if rule == _PREVIOUS_SELECTION_RULE:
@@ -460,13 +467,27 @@ def _require_rule(document: Mapping[str, object]) -> str:
             "selection session, which stamps it in the current form; the version header exists so that a "
             "document written against another form is regenerated rather than read optimistically"
         )
-    if rule not in (SELECTION_RULE, _FOUR_KEY_SELECTION_RULE):
+    if rule not in (SELECTION_RULE, _FIVE_KEY_SELECTION_RULE, _FOUR_KEY_SELECTION_RULE):
         raise UnsupportedSelectionVersionError(
             f"selection document's rule is {rule!r}: a selection document must declare rule = "
             f"{SELECTION_RULE!r}, the version header that makes a later change to the document's fields "
             "loud rather than silently misread by an older reader; an ABSENT rule is the emission "
             "surface's omission, while a DIFFERENT one means the document was written against another "
             "form and is regenerated rather than edited"
+        )
+    if rule in (_FIVE_KEY_SELECTION_RULE, _FOUR_KEY_SELECTION_RULE) and "dependence" in document:
+        raise UnsupportedSelectionVersionError(
+            f"selection document's rule is {rule!r} and it carries a 'dependence' block: that form named "
+            "`structure` and `copula_families` in each entry, which the current form replaced with one "
+            "`fit_setting` table, and no `fit_setting` is inferred from them; reselect the joint fit "
+            f"through the selection session and write it under rule = {SELECTION_RULE!r}, as a 'dependence' "
+            "entry carrying one `fit_setting` table"
+        )
+    if rule == _FIVE_KEY_SELECTION_RULE and "selection" in document:
+        raise UnsupportedSelectionVersionError(
+            f"selection document's rule is {rule!r} and it carries a 'selection' with no 'dependence' block: "
+            f"only rule = {SELECTION_RULE!r} loads marginal fits without a joint fit setting, in its "
+            "`marginals` form; rewrite the document under that literal"
         )
     return str(rule)
 
@@ -516,34 +537,19 @@ def _require_selection(document: Mapping[str, object]) -> tuple[str, ...]:
 
 
 def _require_selection_pairing(document: Mapping[str, object]) -> None:
-    """Refuse a document carrying one of `selection` and `dependence` without the other.
+    """Refuse a `dependence` block that has no `selection` to reference.
 
-    The two halves are one selection: the marginal fits and the joint model over them, written in one act
-    by the session that chose them, and the artifact validates the joint half against the marginal half it
-    references. So a document carrying neither is a document of rulings alone — the shape that lets a
-    pooling decision precede any model — while a document carrying exactly one of them holds half of what
-    the run chose and says nothing about the other half.
-
-    The two directions are refused under different classes because the repairs differ. A selection with no
-    dependence block is the emission surface's omission, which is what `UndescribedDependenceError` names.
-    A dependence block with no selection is a document edited in place — either the block or a selection to
-    reference it must be written — which is none of the three leaves' acts, so the root is raised.
+    A `selection` with no `dependence` block is the `marginals` readiness state: the marginal fits are
+    chosen and the joint fit setting is not, which a run has to be able to load. A dependence block with no
+    selection is a document edited in place — its marginals are references to fits the `selection` array
+    holds, so a block alone references nothing — and the root is raised.
     """
-    has_selection = "selection" in document
-    has_dependence = "dependence" in document
-    if has_selection == has_dependence:
-        return
-    if has_selection:
-        raise UndescribedDependenceError(
-            "selection document carries a 'selection' and no 'dependence' block: the selection's two "
-            "halves are written together, so a document naming marginal fits owes the joint model over "
-            "them; name it, or omit both halves if the document holds rulings alone"
+    if "dependence" in document and "selection" not in document:
+        raise SelectionArtifactError(
+            "selection document carries a 'dependence' block and no 'selection': every marginal a joint model "
+            "names is a reference to a fit the 'selection' array holds, so a dependence block alone references "
+            "nothing; add the selection it belongs to, or remove the block"
         )
-    raise SelectionArtifactError(
-        "selection document carries a 'dependence' block and no 'selection': every marginal a joint model "
-        "names is a reference to a fit the 'selection' array holds, so a dependence block alone references "
-        "nothing; add the selection it belongs to, or remove the block"
-    )
 
 
 def _parse_selection(entries: Iterable[str]) -> tuple[FitIdentifier, ...]:
@@ -580,40 +586,127 @@ def _parse_selection(entries: Iterable[str]) -> tuple[FitIdentifier, ...]:
     return tuple(parsed)
 
 
+_SELECTION_CRITERIA = ("loglik", "aic", "bic")
+_PARAMETRIC_METHODS = ("mle", "itau")
+_TREE_CRITERIA = ("tau", "hoeffd", "rho", "mcor")
+_FIT_SETTING_REQUIRED_FIELDS = ("selection_criterion", "parametric_method", "tree_criterion", "select_trunc_lvl")
+_FIT_SETTING_FIELDS = (*_FIT_SETTING_REQUIRED_FIELDS, "conditioning_set")
+
+
+@dataclass(frozen=True)
+class FitSetting:
+    """The controls from which the vine library selects ONE joint model: four required and one optional.
+
+    `selection_criterion` is one of `loglik`, `aic`, `bic`; `parametric_method` one of `mle`, `itau`;
+    `tree_criterion` one of `tau`, `hoeffd`, `rho`, `mcor`; `select_trunc_lvl` a boolean; and
+    `conditioning_set` an ordered tuple of statistic names, empty by default, with no repeated name. Each
+    value outside its closed set is refused with the set named, and a non-empty `conditioning_set` with
+    `select_trunc_lvl` true is refused because the library conditions only on an untruncated vine.
+
+    The type holds no fitted quantity: a copula PARAMETER, a structure and a pair-copula family are what the
+    library selects, and a value that changes on a re-fit is not part of a selection.
+    """
+
+    selection_criterion: str
+    parametric_method: str
+    tree_criterion: str
+    select_trunc_lvl: bool
+    conditioning_set: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        """Refuse a fit setting whose own fields cannot denote one library selection."""
+        for role, value, allowed in (
+            ("selection_criterion", self.selection_criterion, _SELECTION_CRITERIA),
+            ("parametric_method", self.parametric_method, _PARAMETRIC_METHODS),
+            ("tree_criterion", self.tree_criterion, _TREE_CRITERIA),
+        ):
+            if not isinstance(value, str) or value not in allowed:
+                raise SelectionArtifactError(
+                    f"fit_setting's {role} is {value!r}: it must be one of {', '.join(repr(name) for name in allowed)}"
+                )
+        if not isinstance(self.select_trunc_lvl, bool):
+            raise SelectionArtifactError(
+                f"fit_setting's select_trunc_lvl is {self.select_trunc_lvl!r}: it must be the boolean true or false"
+            )
+        if not isinstance(self.conditioning_set, tuple):
+            raise SelectionArtifactError(
+                f"fit_setting's conditioning_set is {self.conditioning_set!r}: it must be an ordered array of "
+                "statistic names"
+            )
+        for position, name in enumerate(self.conditioning_set):
+            if not _is_segment(name):
+                raise SelectionArtifactError(
+                    f"fit_setting's conditioning_set position {position} is {name!r}, which is not a valid "
+                    "statistic name: a non-empty run of letters, digits, '_' and '-'"
+                )
+            if name in self.conditioning_set[:position]:
+                raise SelectionArtifactError(
+                    f"fit_setting's conditioning_set names {name!r} more than once: a statistic conditions "
+                    "the vine once, so the second entry is a paste error"
+                )
+        if self.conditioning_set and self.select_trunc_lvl:
+            raise SelectionArtifactError(
+                "fit_setting carries a non-empty conditioning_set with select_trunc_lvl = true: the vine "
+                "library conditions only on an untruncated vine, so set select_trunc_lvl = false or empty "
+                "the conditioning_set"
+            )
+
+
+def _parse_fit_setting(raw: object, where: str) -> FitSetting:
+    """Return the `fit_setting` table of a dependence entry as a `FitSetting`, refusing a malformed table."""
+    if not isinstance(raw, dict):
+        raise SelectionArtifactError(
+            f"selection document's {where} fit_setting is {raw!r}: it is one table naming "
+            f"{', '.join(repr(name) for name in _FIT_SETTING_REQUIRED_FIELDS)} and optionally 'conditioning_set'"
+        )
+    for key in raw:
+        if key not in _FIT_SETTING_FIELDS:
+            raise SelectionArtifactError(
+                f"selection document's {where} fit_setting carries the key {key!r}: a fit setting is exactly "
+                f"{', '.join(repr(name) for name in _FIT_SETTING_FIELDS)}, so any other key is a field its "
+                "writer believes is live while nothing reads it"
+            )
+    for key in _FIT_SETTING_REQUIRED_FIELDS:
+        if key not in raw:
+            raise SelectionArtifactError(
+                f"selection document's {where} fit_setting omits {key!r}: the four controls "
+                f"{', '.join(repr(name) for name in _FIT_SETTING_REQUIRED_FIELDS)} are required"
+            )
+    conditioning = raw.get("conditioning_set", [])
+    if not isinstance(conditioning, list):
+        raise SelectionArtifactError(
+            f"selection document's {where} fit_setting conditioning_set is {conditioning!r}: it must be an "
+            "ordered array of statistic names"
+        )
+    return FitSetting(
+        selection_criterion=raw["selection_criterion"],
+        parametric_method=raw["parametric_method"],
+        tree_criterion=raw["tree_criterion"],
+        select_trunc_lvl=raw["select_trunc_lvl"],
+        conditioning_set=tuple(conditioning),
+    )
+
+
 @dataclass(frozen=True)
 class DependenceSelection:
-    """The joint model for ONE event class: its ordered marginals, its structure, and one family per edge.
+    """The joint model for ONE event class: its ordered marginals and the fit setting the library selects it under.
 
-    Four fields and no fifth. `event_class` and `structure` are each one charset-checked segment;
-    `marginals` is an ORDERED tuple of at least two fit identifiers; `copula_families` is an ordered
-    tuple of exactly d(d-1)/2 family names, where d is the marginal count — the edge count of any regular
-    vine on d variables, which is the one arithmetic this type performs. A uniform selection is expressed
-    by REPETITION rather than by a short tuple, so nothing here refuses a repeated family: a short tuple
-    would be ambiguous between "one family for all edges" and "a prefix of the edges", and a duplicate
-    check would make the encoding it is meant to express unwritable.
+    Three fields and no fourth. `event_class` is one charset-checked segment; `marginals` is an ORDERED
+    tuple of at least two distinct fit identifiers, because a vine's first tree depends on which marginal
+    comes first and an implicit order would make the model's meaning depend on a list its emitter controls
+    for other reasons; `fit_setting` is the `FitSetting` the vine library selects the structure and the
+    pair-copula families under, so neither is named here.
 
     Deliberately NOT an identifier: no rendered spelling and no parser. A joint fit is not a fit of one
-    statistic, and giving this type a dotted spelling would invite the reserved-token encoding of a
-    joint model inside the marginal `selection` array — a route the selection's own form refuses,
-    because an entry there is a dotted spelling of exactly one marginal fit.
-
-    WHY THE MARGINALS ARE ORDERED AND WHY THEY ARE VALUES. A vine's structure is not a set: which
-    marginal comes first determines which pairs exist in the first tree, so an implicit order would make
-    the model's meaning depend on the order of a list its emitter controls for other reasons. And they
-    are `FitIdentifier` values rather than strings, so the parse that admitted them is the parse a
-    consumer receives, and a reference to a fit the document does not hold cannot be represented here at
-    all — the constructor that builds these checks membership against the document's own collection.
-
-    Not established: which EDGE a position names. For d of 3 a C-vine and a D-vine enumerate the same
-    three positions over DIFFERENT pairs, so the position-to-edge reading depends on the structure kind,
-    which this module holds no vocabulary for; it is the emission surface's convention, applied by the
-    consumer that reads both fields.
+    statistic, and giving this type a dotted spelling would invite the reserved-token encoding of a joint
+    model inside the marginal `selection` array — a route the selection's own form refuses. The marginals
+    are `FitIdentifier` values, so a reference to a fit the document does not hold cannot be represented
+    here: the constructor that builds these checks membership against the document's own collection.
     """
 
     event_class: str
     marginals: tuple[FitIdentifier, ...]
-    structure: str
-    copula_families: tuple[str, ...]
+    fit_setting: FitSetting
 
     def __post_init__(self) -> None:
         """Refuse a dependence selection whose own fields cannot denote one joint model."""
@@ -623,28 +716,16 @@ class DependenceSelection:
                 "same charset as a fit identifier's components, a non-empty run of letters, digits, '_' "
                 "and '-', so it can carry no separator, no dot, no '=' and no space"
             )
-
-        if not _is_segment(self.structure):
+        if not isinstance(self.fit_setting, FitSetting):
             raise SelectionArtifactError(
-                f"dependence entry's structure {self.structure!r} is not a valid name: a structure is one "
-                "charset-checked segment, a non-empty run of letters, digits, '_' and '-', so a dotted or "
-                "matrix-shaped spelling is refused here rather than misread as a name"
+                f"dependence entry's fit_setting {self.fit_setting!r} is not a FitSetting: build it from the "
+                "document's `fit_setting` table"
             )
-
-        for position, family in enumerate(self.copula_families):
-            if not _is_segment(family):
-                raise SelectionArtifactError(
-                    f"dependence entry's copula_families position {position} is {family!r}, which is not a "
-                    "valid name: every family is one charset-checked segment, so a value carrying '=', a "
-                    "dot or a space cannot ride there"
-                )
-
         if len(self.marginals) < 2:
             raise SelectionArtifactError(
                 f"dependence entry's marginals holds {len(self.marginals)} identifier(s): a joint model "
                 "needs at least two quantities, because a model over one quantity is not joint"
             )
-
         for position, marginal in enumerate(self.marginals):
             if not isinstance(marginal, FitIdentifier):
                 raise SelectionArtifactError(
@@ -659,15 +740,6 @@ class DependenceSelection:
                     "cannot occupy two positions of one joint model, so the second entry is either a "
                     "paste error or an ordering that cannot be read"
                 )
-
-        required = len(self.marginals) * (len(self.marginals) - 1) // 2
-        if len(self.copula_families) != required:
-            raise SelectionArtifactError(
-                f"dependence entry's copula_families holds {len(self.copula_families)} family name(s) for "
-                f"{len(self.marginals)} marginals: a vine on d variables has exactly d(d-1)/2 edges, so "
-                f"this entry must carry {required}. A single family does not stand for every edge — "
-                "express a uniform selection by REPEATING it once per position"
-            )
 
 
 @dataclass(frozen=True)
@@ -830,7 +902,7 @@ def _parse_copula_input(document: Mapping[str, object]) -> CopulaInput | None:
     if document.get("rule") == _FOUR_KEY_SELECTION_RULE:
         raise SelectionArtifactError(
             "modelled-selection:2 selection lacks copula_input.copula_input_values; "
-            "rewrite through the selection session as modelled-selection:3"
+            "rewrite through the selection session as modelled-selection:4"
         )
     value = document.get("copula_input")
     if not isinstance(value, dict):
@@ -908,11 +980,11 @@ class SelectionArtifact:
     `load_selection` while this type is re-exported on the public surface. Taking the document makes
     every refusal but the TOML-parse one a construction check.
 
-    A DOCUMENT NEED NOT HOLD A SELECTION, and `holds_selection` states which kind it is. A document of
-    rulings alone carries a `pooling` table and neither `selection` nor `dependence`, so a pooling
-    decision can be recorded before any model is chosen and a run that stopped for want of one can
-    continue once it is written. The two halves of a selection are written together or not at all; a
-    document carrying one of them without the other is refused.
+    A DOCUMENT NEED NOT HOLD A SELECTION, and `readiness` states how much of one it holds: `none` for a
+    document of rulings alone (a `pooling` table and neither `selection` nor `dependence`), so a pooling
+    decision can be recorded before any model is chosen; `marginals` for a `selection` array with no
+    `dependence` block, where the marginal fits are chosen and the joint fit setting is not; and
+    `complete` for both. A `dependence` block with no `selection` is refused.
 
     Deliberately NOT retaining the document as a field: a retained mapping keeps the caller's own object,
     so a caller that edits it afterwards would read a value its validated `rule` disagrees with. Not
@@ -938,7 +1010,7 @@ class SelectionArtifact:
     dependence: tuple[DependenceSelection, ...]
     stamp: ProvenanceRecord
     pooling: Mapping[str, PoolingRuling]
-    holds_selection: bool
+    readiness: str
     copula_input: CopulaInput | None
     frequency: Mapping[tuple[str, str], FrequencySelection]
     holds_frequency: bool
@@ -1050,7 +1122,7 @@ class SelectionArtifact:
         # shape refusals: an absent key is that document's shape, while a present one owes its content.
         declared = document.get("dependence")
         if "dependence" in document and (not isinstance(declared, list) or not declared):
-            raise UndescribedDependenceError(
+            raise SelectionArtifactError(
                 f"selection document's 'dependence' is {declared!r}: the artifact holds the multivariate "
                 "selection as a non-empty array of tables, one per event class, so a present but empty "
                 "or non-array block is the emission surface's omission. A document of rulings alone "
@@ -1059,21 +1131,30 @@ class SelectionArtifact:
         dependence: list[DependenceSelection] = []
         for index, entry in enumerate(declared or []):
             if not isinstance(entry, dict):
-                raise UndescribedDependenceError(
+                raise SelectionArtifactError(
                     f"selection document's 'dependence' entry {index} is {entry!r}: every entry is a table "
                     f"of exactly {', '.join(repr(name) for name in _DEPENDENCE_FIELDS)}"
                 )
+            retired = [key for key in _RETIRED_DEPENDENCE_FIELDS if key in entry]
+            if retired:
+                raise SelectionArtifactError(
+                    f"selection document's 'dependence' entry {index} carries "
+                    f"{' and '.join(repr(key) for key in retired)}, the fields `fit_setting` replaced: "
+                    "replace both with one `fit_setting` table naming selection_criterion, parametric_method, "
+                    "tree_criterion and select_trunc_lvl (and optionally conditioning_set); the vine library "
+                    "selects the structure and the pair-copula families, so the document no longer names them"
+                )
             for key in entry:
                 if key not in _DEPENDENCE_FIELDS:
-                    raise UndescribedDependenceError(
+                    raise SelectionArtifactError(
                         f"selection document's 'dependence' entry {index} carries the key {key!r}: an "
-                        f"entry is exactly {', '.join(repr(name) for name in _DEPENDENCE_FIELDS)}, and a "
-                        "fifth key is where a fitted copula parameter would live — which is exactly what "
+                        f"entry is exactly {', '.join(repr(name) for name in _DEPENDENCE_FIELDS)}, and an "
+                        "extra key is where a fitted copula parameter would live — which is exactly what "
                         "this form refuses to carry"
                     )
             for field_name in _DEPENDENCE_FIELDS:
                 if field_name not in entry:
-                    raise UndescribedDependenceError(
+                    raise SelectionArtifactError(
                         f"selection document's 'dependence' entry {index} omits {field_name!r}: an entry is "
                         f"exactly {', '.join(repr(name) for name in _DEPENDENCE_FIELDS)}, and the omitted "
                         "field is a bound the entry exists to carry"
@@ -1081,16 +1162,10 @@ class SelectionArtifact:
 
             event_class = entry["event_class"]
             raw_marginals = entry["marginals"]
-            raw_families = entry["copula_families"]
             if not isinstance(raw_marginals, list):
                 raise SelectionArtifactError(
                     f"selection document's 'dependence' entry {index} marginals is {raw_marginals!r}: "
                     "marginals is an ARRAY of identified fits, in the order the joint model reads them"
-                )
-            if not isinstance(raw_families, list):
-                raise SelectionArtifactError(
-                    f"selection document's 'dependence' entry {index} copula_families is {raw_families!r}: "
-                    "copula_families is an ARRAY with one family name per edge position"
                 )
 
             marginals: list[FitIdentifier] = []
@@ -1129,7 +1204,7 @@ class SelectionArtifact:
             if any(existing.event_class == event_class for existing in dependence):
                 raise SelectionArtifactError(
                     f"selection document's 'dependence' names event class {event_class!r} more than once: "
-                    "the artifact holds THE joint model for an event class, and alternative structures "
+                    "the artifact holds THE joint model for an event class, and alternative fit settings "
                     "compared in one run are not representable — so a second entry is either a paste "
                     "error or a comparison this form cannot record"
                 )
@@ -1138,8 +1213,7 @@ class SelectionArtifact:
                 DependenceSelection(
                     event_class=event_class,
                     marginals=tuple(marginals),
-                    structure=entry["structure"],
-                    copula_families=tuple(raw_families),
+                    fit_setting=_parse_fit_setting(entry["fit_setting"], f"'dependence' entry {index}"),
                 )
             )
 
@@ -1154,7 +1228,9 @@ class SelectionArtifact:
         object.__setattr__(self, "dependence", tuple(dependence))
         object.__setattr__(self, "stamp", stamp_record)
         object.__setattr__(self, "pooling", MappingProxyType(dict(pooling)))
-        object.__setattr__(self, "holds_selection", holds_selection)
+        object.__setattr__(
+            self, "readiness", "complete" if dependence else ("marginals" if holds_selection else "none")
+        )
         object.__setattr__(self, "copula_input", copula_input)
         object.__setattr__(self, "frequency", MappingProxyType(frequency))
         object.__setattr__(self, "holds_frequency", bool(frequency))

@@ -1176,12 +1176,10 @@ def declare_fit_control_sensitivity(fixtures):
 
 
 @declares_lift(
-    unit="_b6_simulate_from_vincop.py:489-596",
+    unit="_b6_simulate_from_vincop.py:522-548",
     form="adapted",
-    draws="unseeded",
+    draws="seeded",
     fixtures=[
-        "b6_surge_events",
-        "b6_rain_events",
         "b6_occurrences",
         "b6_cdf_long_surge",
         "b6_cdf_long_rain",
@@ -1195,8 +1193,14 @@ def declare_fit_control_sensitivity(fixtures):
         "seed",
     ],
 )
-def declare_simulation_cell(fixtures):
-    """Run the adapted simulation cell over the three event types; reduce to what it computes that no unseeded draw decides."""
+def declare_simulation_draw_cell(fixtures):
+    """Run the adapted copula-draw and inverse-transform lines over the three event types; reduce to the real-space columns of each type's over-simulation.
+
+    The range is the middle of the legacy per-type loop, so the adapted copy heads it with the loop's own header
+    (`for event_type_key in dic_copulas:`) and appends one line that keeps each type's real-space draw in
+    `dic_realspace_draws`. The loop's lists and skip list, the source tag, the fraction invalid, the labels and the
+    kept samples belong to other keys, so only the three real-space columns of each type are left here.
+    """
     import hashlib
     import pathlib
 
@@ -1266,11 +1270,15 @@ def declare_simulation_cell(fixtures):
         "rain_events": str(fixtures["b6_vinecop_rain"][0]),
         "compound_events": str(fixtures["b6_vinecop_compound"][0]),
     }
+    occurrences = fixtures["b6_occurrences"]
     bindings = {
-        "df_surge_events": fixtures["b6_surge_events"],
-        "df_rain_events": fixtures["b6_rain_events"],
-        "df_occurences_sim": fixtures["b6_occurrences"],
-        "n_years_to_simulate": len(fixtures["b6_occurrences"]),
+        "dic_n_to_simulate": {
+            "compound_events": int(occurrences["compound"].sum()),
+            "rain_events": int(occurrences["rain"].sum()),
+            "surge_events": int(occurrences["surge"].sum()),
+        },
+        "n_oversimulate_multiplier": 2,
+        "dic_realspace_draws": {},
         "dir_fitting_maringals": marginals_dir,
         "dic_copulas": {key: pyvinecopulib.Vinecop.from_json(copula_json[key]) for key in event_types},
         "dic_event_summaries": dict.fromkeys(event_types),
@@ -1284,151 +1292,14 @@ def declare_simulation_cell(fixtures):
     }
 
     def reduce(finished):
-        """The thresholds and counts, the fraction invalid and the whole over-simulation of each event type, the returned tables' shape, and the four checks."""
-        data = {
-            "surge_event_threshold": ((), float(finished["surge_event_threshold"])),
-            "rain_event_threshold": ((), float(finished["rain_event_threshold"])),
-        }
-        for name in ("n_surge_events", "n_rain_events", "n_combo_events", "n_total_events"):
-            data[name] = ((), int(finished[name]))
+        """The real-space columns of each event type's over-simulation."""
+        data = {}
         for key in event_types:
-            data[f"frac_invalid_{key}"] = ((), float(finished["dic_frac_invalid"][key]))
-            frame = finished["dic_full_over_sim"][key]
+            frame = finished["dic_realspace_draws"][key]
             dimension = f"over_sim_{key}"
             for column in frame.columns:
-                if column in ("rain_event", "surge_event", "compound_event"):
-                    data[f"{dimension}__{column}"] = (dimension, frame[column].to_numpy(dtype=bool))
-                elif column == "copula_source":
-                    data[f"{dimension}__{column}"] = (dimension, frame[column].to_numpy(dtype=str))
-                else:
-                    data[f"{dimension}__{column}"] = (dimension, frame[column].to_numpy(dtype=float))
-        for key, returned in zip(event_types, finished["lst_df_simulated_realspace"], strict=True):
-            data[f"n_returned_{key}"] = ((), int(len(returned)))
-            data[f"returned_source_{key}"] = ((), str(returned["copula_source"].iloc[0]))
-            data[f"returned_columns_{key}"] = (
-                f"returned_columns_{key}_axis",
-                numpy.asarray(list(returned.columns), dtype=str),
-            )
-        for name in ("chk1", "chk2", "chk3", "chk4"):
-            data[name] = ((), bool(finished[name]))
+                data[f"{dimension}__{column}"] = (dimension, frame[column].to_numpy(dtype=float))
         return xarray.Dataset(data)
-
-    return bindings, reduce
-
-
-@declares_lift(
-    unit="_b6_simulate_from_vincop.py:489-596",
-    form="adapted",
-    part="draw-law",
-    draws="unseeded",
-    fixtures=[
-        "b6_surge_events",
-        "b6_rain_events",
-        "b6_occurrences",
-        "b6_cdf_long_surge",
-        "b6_cdf_long_rain",
-        "b6_cdf_long_compound",
-        "b6_marginals_surge",
-        "b6_marginals_rain",
-        "b6_marginals_compound",
-        "b6_vinecop_surge",
-        "b6_vinecop_rain",
-        "b6_vinecop_compound",
-    ],
-)
-def declare_simulation_cell_sampling_law(fixtures):
-    """Run the adapted simulation cell over the compound event type alone; reduce to the parameters of the law its sampling follows."""
-    import hashlib
-    import pathlib
-
-    import numpy
-    import pandas
-    import pyvinecopulib
-    from scipy import stats
-
-    root = pathlib.Path(__file__).resolve().parents[2]
-    stored = "tests/correspondence/extractions/stormy/"
-    tables = {
-        "surge_events_distributions.csv": fixtures["b6_marginals_surge"],
-        "rain_events_distributions.csv": fixtures["b6_marginals_rain"],
-        "compound_events_distributions.csv": fixtures["b6_marginals_compound"],
-    }
-
-    class PdBinding:
-        """pandas as the legacy cell names it, except that `read_csv` returns the fixture table the named file stands for."""
-
-        def __getattr__(self, name):
-            """Everything but `read_csv` is pandas' own."""
-            return getattr(pandas, name)
-
-        def read_csv(self, path, **kwargs):
-            """The fixture table for the csv the legacy code reads; any other file is an error."""
-            name = str(path).rsplit("/", 1)[-1]
-            if name.endswith("_empirical_vs_fitted.csv"):
-                event_type = name[: -len("_empirical_vs_fitted.csv")].replace("_events", "")
-                return fixtures[f"b6_cdf_long_{event_type}"].copy()
-            if name in tables:
-                return tables[name].copy()
-            raise FileNotFoundError(f"the lift reads no csv named {path}")
-
-    pd_binding = PdBinding()
-    marginals_dir = "marginals/"
-    callee_labels = {
-        ("__ref_ams_functions", "31-38"): (
-            "stored-text:1:19651879b8df3efb84101dfc7c6d6730a4056e76539d1b71ef9550729b5cb4b8",
-            31,
-        ),
-        ("__ref_ams_functions", "44-47"): (
-            "stored-text:1:fa9a3c07ac825aa2193af7cf461333193307ac90ac10d50dc1538a43d5bdb37a",
-            44,
-        ),
-        ("__ref_ams_functions", "52-55"): (
-            "stored-text:1:56cb15bf030fde05bc8f9108ebfc02257f55b64ee9c511985f33896f9f9abc93",
-            52,
-        ),
-        ("__ref_ams_functions", "89-104"): (
-            "stored-text:1:d9b815e4ac92d98b897eac33306bc3dfdcf2b2a259e380021052acdbeaf983c9",
-            89,
-        ),
-        ("_utils", "410-420"): ("stored-text:1:c0f0f53e259dcbcf9ef15a91817aea99299930c746892cafe6700f9a1424baff", 410),
-        ("_utils", "421-434"): ("stored-text:1:4ef6e81b8733a313a33f666ed883055d16ca97779e8c7c13d1f63dfdb23def9d", 421),
-    }
-    namespace = {"np": numpy, "pd": pd_binding, "dir_fitting_maringals": marginals_dir}
-    for (stem, name), (label, first) in callee_labels.items():
-        data = (root / stored / stem / f"{name}.txt").read_bytes()
-        if "stored-text:1:" + hashlib.sha256(data).hexdigest() != label:
-            raise ValueError(f"the stored text {stem}/{name}.txt is not the text this declaration was written against")
-        # Blank lines first, so that the callee's line numbers are its legacy ones; compiled under its own stored path.
-        exec(compile("\n" * (first - 1) + data.decode("utf-8"), f"{stored}{stem}/{name}.txt", "exec"), namespace)
-    event_types = ("compound_events",)
-    copula_json = {
-        "surge_events": str(fixtures["b6_vinecop_surge"][0]),
-        "rain_events": str(fixtures["b6_vinecop_rain"][0]),
-        "compound_events": str(fixtures["b6_vinecop_compound"][0]),
-    }
-    bindings = {
-        "df_surge_events": fixtures["b6_surge_events"],
-        "df_rain_events": fixtures["b6_rain_events"],
-        "df_occurences_sim": fixtures["b6_occurrences"],
-        "n_years_to_simulate": len(fixtures["b6_occurrences"]),
-        "dir_fitting_maringals": marginals_dir,
-        "dic_copulas": {key: pyvinecopulib.Vinecop.from_json(copula_json[key]) for key in event_types},
-        "dic_event_summaries": dict.fromkeys(event_types),
-        # the legacy script's own constant (its line 22): the pool is twice the count for any seed, so this lift needs no test seed
-        "random_seed": 24,
-        "pd": pd_binding,
-        "np": numpy,
-        "stats": stats,
-        "simulate_from_copula": namespace["simulate_from_copula"],
-        "format_fitted_cdf_values_for_fitting_copula": namespace["format_fitted_cdf_values_for_fitting_copula"],
-        "backtransform_data": namespace["backtransform_data"],
-    }
-
-    def reduce(finished):
-        """The parameters of the law the compound sampling follows: the rows it draws from, after the filter, and the rows it draws."""
-        return pandas.Series(
-            {"pool": len(finished["df_realspace_valid"]), "k": int(finished["dic_n_to_simulate"]["compound_events"])}
-        )
 
     return bindings, reduce
 
@@ -1495,3 +1366,401 @@ def declare_simulate_from_copula_law(fixtures):
         return pandas.Series({"vine_json": copula_json, "columns": list(obs.columns)})
 
     return {"pd": pandas}, reduce
+
+
+@declares_lift(
+    unit="_b6_simulate_from_vincop.py:597-626",
+    fixtures=["gv_sim_realspace", "gv_obs_summaries"],
+    draws="unseeded",
+)
+def declare_simulated_vs_observed_distribution_tests(fixtures):
+    """Run the cell that compares each statistic's simulated and observed distribution for each copula source; reduce to the tables it builds and the figures it saves.
+
+    The text loops over the copula sources of the simulated table, keeps the statistics a source's simulated rows all
+    have, and calls `compare_2_distributions` (bound to its stored text, with `perform_two_sample_tests` and
+    `plot_pvalue_distributions`) for each: 1000 bootstrap resamples of both samples (the draw, through pandas
+    `sample` with no seed), the p-value figure of the bootstrap, and a histogram of the full samples with the
+    full-sample tests. The value holds the per-source simulated tables, the folders asked for, and for each saved
+    figure its path, the keyword arguments of the save and what does not depend on the draw (axis counts, labels,
+    test names, and for a histogram its bars, lines, texts and legend); the bars of the p-value figures and the
+    rates in their titles depend on the draw and are components of their own, named with `draw`. The text reads no
+    `sys` except through `plot_obs_vs_montecarlo_simulated_statstic`, which this cell does not call, and
+    no register stop marker lies in the texts it runs.
+    """
+    import hashlib
+    import pathlib
+    import textwrap
+    import tomllib
+
+    import matplotlib
+    import numpy
+    import pandas
+    import seaborn
+    import xarray
+    from matplotlib import patches as mpatches
+    from matplotlib.lines import Line2D
+    from scipy import stats
+
+    matplotlib.use("agg")
+    import matplotlib.pyplot as pyplot
+
+    root = pathlib.Path(__file__).resolve().parents[2]
+    stored = "tests/correspondence/extractions/stormy/"
+
+    saved = []  # one entry per figure the callees saved: the path they named, the save's keywords and what the figure holds
+    folders = []  # one entry per folder the cell asked for
+
+    def figure_record(figure):
+        """What a figure holds: size of the axes list, the super title, and for each axes its title, labels, limits, bars, lines, texts and legend."""
+        suptitle = figure._suptitle.get_text() if figure._suptitle is not None else ""
+        axes_records = []
+        for axes in figure.axes:
+            legend = axes.get_legend()
+            axes_records.append(
+                {
+                    "title": axes.get_title(),
+                    "xlabel": axes.get_xlabel(),
+                    "ylabel": axes.get_ylabel(),
+                    "xlim": [float(v) for v in axes.get_xlim()],
+                    "bars": [
+                        (float(b.get_x()), float(b.get_width()), float(b.get_height()))
+                        for b in axes.patches
+                        if isinstance(b, matplotlib.patches.Rectangle)
+                    ],
+                    "lines": [[float(v) for v in numpy.asarray(line.get_ydata(), dtype=float)] for line in axes.lines],
+                    "texts": [t.get_text() for t in axes.texts],
+                    "legend": [] if legend is None else [t.get_text() for t in legend.get_texts()],
+                }
+            )
+        return {"suptitle": suptitle, "axes": axes_records}
+
+    class Plt:
+        """The `plt` the callees draw with: real figures in memory, a record of each save, nothing written."""
+
+        def subplots(self, *args, **kwargs):
+            """A real figure and axes."""
+            return pyplot.subplots(*args, **kwargs)
+
+        def tight_layout(self, *args, **kwargs):
+            """Lay the current figure out."""
+            pyplot.tight_layout(*args, **kwargs)
+
+        def savefig(self, path, **kwargs):
+            """Keep what the current figure holds under the path named, with the save's keyword arguments, and write no file."""
+            saved.append((str(path), repr(sorted(kwargs.items())), figure_record(pyplot.gcf())))
+
+        def clf(self):
+            """Clear the current figure, as the legacy callees do after each save."""
+            pyplot.clf()
+
+        def __getattr__(self, name):
+            """Refuse any other attribute: a drawing call this stand-in does not model must not pass unseen."""
+            raise AttributeError(f"the lift's plt stand-in does not model plt.{name}")
+
+    class PathBinding:
+        """`Path` as the legacy cells name it: a call returns a handle whose `mkdir` is recorded and creates nothing."""
+
+        def __call__(self, path):
+            """A handle for `path`."""
+
+            class Handle:
+                """A path whose `mkdir` records the request."""
+
+                def mkdir(self, *args, **kwargs):
+                    """Record the folder asked for."""
+                    folders.append(f"{path}|{sorted(kwargs.items())}")
+
+            return Handle()
+
+    class Sys:
+        """The `sys` the legacy texts read: `exit` raises `SystemExit`, as the legacy call does; nothing else is modelled."""
+
+        def exit(self, *args):
+            """Exit as legacy does: no register stop marker lies in the texts this lift runs."""
+            raise SystemExit(*args)
+
+        def __getattr__(self, name):
+            """Refuse any other attribute: a legacy use of `sys` beyond `exit` must be seen, not stood in for."""
+            raise AttributeError(f"the lift's sys recorder does not model sys.{name}")
+
+    unit_texts = [("_utils.py", 857, 921), ("_utils.py", 922, 990), ("_utils.py", 991, 1055)]
+    expected = sorted(
+        (entry["key"].split(":")[0], entry["line"])
+        for entry in tomllib.loads((root / "tests/correspondence/known_defects.toml").read_text(encoding="utf-8"))[
+            "entry"
+        ]
+        if entry["kind"] == "stop marker"
+        and any(
+            entry["key"].startswith(file + ":") and first <= entry["line"] <= last for file, first, last in unit_texts
+        )
+    )
+    if expected:
+        raise ValueError(f"the register holds stop markers {expected} inside the texts this lift runs; it binds none")
+
+    callee_labels = {
+        ("_utils", "857-921"): ("stored-text:1:3e0cbd9c540ac11b9f87e7993da1f4146b429e3ae6d54c828e9bfd189dce1c8e", 857),
+        ("_utils", "922-990"): ("stored-text:1:cec2082f2179b8214be6828a5a2b22b73d52c27a5e247bf7492853a5841a587a", 922),
+        ("_utils", "991-1055"): ("stored-text:1:3ba1b0d48bc7d0330a6f5120079e390e678349ac5cc20ebec05fad50b6e5fc2e", 991),
+    }
+    namespace = {
+        "np": numpy,
+        "pd": pandas,
+        "sys": Sys(),
+        "plt": Plt(),
+        "sns": seaborn,
+        "mpatches": mpatches,
+        "Line2D": Line2D,
+        "textwrap": textwrap,
+        "stats": stats,
+        "Path": PathBinding(),
+    }
+    for (stem, name), (label, first) in callee_labels.items():
+        data = (root / stored / stem / f"{name}.txt").read_bytes()
+        if "stored-text:1:" + hashlib.sha256(data).hexdigest() != label:
+            raise ValueError(f"the stored text {stem}/{name}.txt is not the text this declaration was written against")
+        # Blank lines first, so that the callee's line numbers are its legacy ones; compiled under its own stored path.
+        exec(compile("\n" * (first - 1) + data.decode("utf-8"), f"{stored}{stem}/{name}.txt", "exec"), namespace)
+
+    observed = fixtures["gv_obs_summaries"]
+    summaries = {
+        event_type: group.drop(columns=["event_type", "event_id"]).reset_index(drop=True)
+        for event_type, group in observed.groupby("event_type", sort=False)
+    }
+    bindings = {
+        "df_simulated_realspace": fixtures["gv_sim_realspace"].copy(),
+        "dic_event_summaries": summaries,
+        "dir_plot": "plots/",
+        "compare_2_distributions": namespace["compare_2_distributions"],
+    }
+
+    def reduce(finished):
+        """The per-source simulated tables, the folders asked for, and the saved figures split into what does and does not depend on the draw."""
+        pyplot.close("all")
+        data = {}
+        for event_type, table in finished["dic_simulations"].items():
+            for column in table.columns:
+                if column == "copula_source":
+                    data[f"sim_{event_type}__{column}"] = (f"sim_{event_type}__row", table[column].to_numpy(dtype=str))
+                else:
+                    data[f"sim_{event_type}__{column}"] = (f"sim_{event_type}__row", table[column].to_numpy())
+        data["folders"] = ("folder", numpy.asarray(folders, dtype=str))
+        data["n_figures"] = ((), len(saved))
+        for number, (path, kwargs, figure) in enumerate(saved):
+            tag = f"fig{number:02d}"
+            data[f"{tag}__path"] = ((), path)
+            data[f"{tag}__kwargs"] = ((), kwargs)
+            data[f"{tag}__suptitle"] = ((), figure["suptitle"])
+            axes = figure["axes"]
+            data[f"{tag}__n_axes"] = ((), len(axes))
+            data[f"{tag}__xlabels"] = (f"{tag}__axis", numpy.asarray([a["xlabel"] for a in axes], dtype=str))
+            data[f"{tag}__ylabels"] = (f"{tag}__axis", numpy.asarray([a["ylabel"] for a in axes], dtype=str))
+            data[f"{tag}__xlims"] = ((f"{tag}__axis", "limit"), numpy.asarray([a["xlim"] for a in axes], dtype=float))
+            if len(axes) > 1:
+                # a p-value figure: one panel per test; the test names do not depend on the draw, the rates and bars do
+                data[f"{tag}__test_names"] = (
+                    f"{tag}__axis",
+                    numpy.asarray([a["title"].split("\n")[0] for a in axes], dtype=str),
+                )
+                data[f"{tag}__draw_titles"] = (f"{tag}__axis", numpy.asarray([a["title"] for a in axes], dtype=str))
+                data[f"{tag}__draw_bars"] = (
+                    (f"{tag}__draw_bar", "bar_field"),
+                    numpy.asarray([bar for a in axes for bar in a["bars"]], dtype=float).reshape(-1, 3),
+                )
+            else:
+                only = axes[0]
+                data[f"{tag}__title"] = ((), only["title"])
+                data[f"{tag}__bars"] = (
+                    (f"{tag}__bar", "bar_field"),
+                    numpy.asarray(only["bars"], dtype=float).reshape(-1, 3),
+                )
+                data[f"{tag}__lines"] = (
+                    (f"{tag}__line", f"{tag}__point"),
+                    numpy.asarray(only["lines"], dtype=float).reshape(len(only["lines"]), -1),
+                )
+                data[f"{tag}__texts"] = (f"{tag}__text", numpy.asarray(only["texts"], dtype=str))
+                data[f"{tag}__legend"] = (f"{tag}__entry", numpy.asarray(only["legend"], dtype=str))
+        return xarray.Dataset(data)
+
+    return bindings, reduce
+
+
+@declares_lift(unit="_b5_fit_vine_copulas.py:38-57", fixtures=["obs", "vinecop_json", "seed"], draws="seeded")
+def declare_margin_comparison(fixtures):
+    """Run the margin comparison on the invented observations and fitted copula; reduce to the figures it saves and what they drew."""
+    import hashlib
+    import inspect
+    import pathlib
+    import textwrap
+    import tomllib
+
+    import matplotlib
+    import numpy
+    import pandas
+    import pyvinecopulib
+    import seaborn
+    from matplotlib import patches as mpatches
+    from scipy import stats
+
+    matplotlib.use("agg")
+    import matplotlib.pyplot as pyplot
+    import xarray
+
+    root = pathlib.Path(__file__).resolve().parents[2]
+    stored = "tests/correspondence/extractions/stormy/"
+    seed = int(
+        fixtures["seed"]
+    )  # the one seed, a committed fixture; the new side receives the same value as inputs["seed"]
+    seed_stream = numpy.random.default_rng(
+        seed
+    )  # one seed per simulate call whose legacy call names none, in call order
+
+    class Vine:
+        """A fitted vine copula as the legacy calls use it, over the installed library's array interface."""
+
+        def __init__(self, fitted):
+            """Hold the library's own fitted copula."""
+            self.fitted = fitted
+
+        def simulate(self, n, seeds=None):
+            """`n` draws as an array; the seeds the legacy call names, else the next seed of the stream built from the fixture's seed."""
+            if seeds is None:
+                seeds = [int(seed_stream.integers(1, 2**31 - 1))]
+            return self.fitted.simulate(n=n, seeds=list(seeds))
+
+    saved = []  # one entry per figure the callees saved: the path they named and what the figure drew
+
+    def figure_contents(figure):
+        """What a figure drew that does not depend on a random draw: axis labels, dashed observed-statistic lines, titles of the first panel."""
+        axes = figure.axes
+        return {
+            "xlabels": [ax.get_xlabel() for ax in axes],
+            "ylabels": [ax.get_ylabel() for ax in axes],
+            "observed": sorted(
+                float(line.get_xdata()[0]) for ax in axes for line in ax.lines if line.get_linestyle() == "--"
+            ),
+            "titles": [ax.get_title() for ax in axes],
+        }
+
+    class Plt:
+        """The `plt` the callees draw with: real figures drawn in memory, a record of each save, nothing written."""
+
+        def subplots(self, *args, **kwargs):
+            """A real figure and axes."""
+            return pyplot.subplots(*args, **kwargs)
+
+        def savefig(self, path, **kwargs):
+            """Keep what the current figure drew under the path named, and write no file."""
+            saved.append((str(path), figure_contents(pyplot.gcf())))
+
+        def clf(self):
+            """Clear the current figure, as the legacy callee does after each save."""
+            pyplot.clf()
+
+        def tight_layout(self, *args, **kwargs):
+            """Lay the current figure out."""
+            pyplot.tight_layout(*args, **kwargs)
+
+        def __getattr__(self, name):
+            """Refuse any other attribute: a drawing call this stand-in does not model must not pass unseen."""
+            raise AttributeError(f"the lift's plt stand-in does not model plt.{name}")
+
+    unit_texts = [
+        ("_b5_fit_vine_copulas.py", 38, 57),
+        ("_utils.py", 421, 434),
+        ("_utils.py", 857, 921),
+        ("_utils.py", 922, 990),
+    ]  # (file, first line, last line) of every text this lift runs, the unit's own included
+    stop_lines = [
+        ("_b5_fit_vine_copulas.py", 48)
+    ]  # (file, line) of every register stop marker inside those texts, passed by the recorder
+    expected = sorted(
+        (entry["key"].split(":")[0], entry["line"])
+        for entry in tomllib.loads((root / "tests/correspondence/known_defects.toml").read_text(encoding="utf-8"))[
+            "entry"
+        ]
+        if entry["kind"] == "stop marker"
+        and any(
+            entry["key"].startswith(file + ":") and first <= entry["line"] <= last for file, first, last in unit_texts
+        )
+    )
+    if expected != sorted(stop_lines):
+        raise ValueError(
+            f"the register's stop markers inside the texts this lift runs are {expected}, not {sorted(stop_lines)}"
+        )
+
+    class Sys:
+        """The `sys` the legacy texts read: `exit` is passed at a register stop-marker line and raises anywhere else."""
+
+        def exit(self, *args):
+            """Return at a stop-marker line, as the run behind the kept outputs did; else exit as legacy does."""
+            frame = inspect.currentframe().f_back
+            name = pathlib.Path(frame.f_code.co_filename)
+            where = (name.name if name.suffix == ".py" else name.parent.name + ".py", frame.f_lineno)
+            if where in stop_lines:
+                return None
+            raise SystemExit(*args)
+
+        def __getattr__(self, name):
+            """Refuse any other attribute: a legacy use of `sys` beyond `exit` must be seen, not stood in for."""
+            raise AttributeError(f"the lift's sys recorder does not model sys.{name}")
+
+    callee_labels = {
+        ("_utils", "421-434"): ("stored-text:1:4ef6e81b8733a313a33f666ed883055d16ca97779e8c7c13d1f63dfdb23def9d", 421),
+        ("_utils", "857-921"): ("stored-text:1:3e0cbd9c540ac11b9f87e7993da1f4146b429e3ae6d54c828e9bfd189dce1c8e", 857),
+        ("_utils", "922-990"): ("stored-text:1:cec2082f2179b8214be6828a5a2b22b73d52c27a5e247bf7492853a5841a587a", 922),
+    }
+    namespace = {
+        "np": numpy,
+        "pd": pandas,
+        "sys": Sys(),
+        "plt": Plt(),
+        "sns": seaborn,
+        "mpatches": mpatches,
+        "textwrap": textwrap,
+        "stats": stats,
+    }
+    for (stem, name), (label, first) in callee_labels.items():
+        data = (root / stored / stem / f"{name}.txt").read_bytes()
+        if "stored-text:1:" + hashlib.sha256(data).hexdigest() != label:
+            raise ValueError(f"the stored text {stem}/{name}.txt is not the text this declaration was written against")
+        # Blank lines first, so that the callee's line numbers are its legacy ones; compiled under its own stored path.
+        exec(compile("\n" * (first - 1) + data.decode("utf-8"), f"{stored}{stem}/{name}.txt", "exec"), namespace)
+
+    def pack_figures(figure_records):
+        """One variable group per saved figure: path, axis labels, dashed observed-statistic lines and the panel titles in three groups."""
+        data = {}
+        for i, (path, contents) in enumerate(figure_records):
+            tag = f"fig{i:02d}"
+            data[f"{tag}_path"] = ((), path)
+            data[f"{tag}_xlabels"] = (f"{tag}_axis", numpy.asarray(contents["xlabels"], dtype=str))
+            data[f"{tag}_ylabels"] = (f"{tag}_axis", numpy.asarray(contents["ylabels"], dtype=str))
+            data[f"{tag}_observed"] = (f"{tag}_line", numpy.asarray(contents["observed"], dtype=float))
+            titles = contents["titles"]
+            groups = {
+                "titles_observed": [t for t in titles if t.startswith("Observed Data")],
+                "titles_simulated": [t for t in titles if t.startswith("Simulated Data")],
+                "titles_tests": [t for t in titles if not t.startswith(("Observed Data", "Simulated Data"))],
+            }
+            for group, members in groups.items():
+                data[f"{tag}_{group}"] = (f"{tag}_{group}_axis", numpy.asarray(members, dtype=str))
+        return data
+
+    vine = Vine(pyvinecopulib.Vinecop.from_json(str(fixtures["vinecop_json"][0])))
+    bindings = {
+        "np": numpy,
+        "pd": pandas,
+        "sys": namespace["sys"],
+        "simulate_from_copula": namespace["simulate_from_copula"],
+        "perform_two_sample_tests": namespace["perform_two_sample_tests"],
+        "plot_pvalue_distributions": namespace["plot_pvalue_distributions"],
+    }
+
+    def reduce(finished):
+        """The figures the comparison saves, in order, and what each drew."""
+        finished["evaluate_copula_fit_based_on_comparing_simulated_marginals_with_obervations"](
+            fixtures["obs"], vine, 3, "plots/", 0.05
+        )
+        pyplot.close("all")
+        return xarray.Dataset(pack_figures(saved))
+
+    return bindings, reduce

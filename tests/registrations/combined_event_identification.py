@@ -29,6 +29,8 @@ from multidriver_swg.combined_event_identification import (
     Threshold,
     VariableDefinition,
     annual_events_figure,
+    event_thresholds,
+    label_event_types,
     surge_histogram_figure,
     surge_selection_report,
 )
@@ -483,3 +485,35 @@ def _drawn(prefix, figure, where):
             numpy.asarray([text.get_text() for text in figure.texts], dtype=str),
         ),
     }
+
+
+# The event types of the legacy simulation cell, in the order its lift packs them.
+CELL_EVENT_TYPES = ("surge_events", "rain_events", "compound_events")
+
+
+@registers(unit="_b6_simulate_from_vincop.py:490-492,549-555")
+def event_thresholds_and_labels(part, inputs):
+    """The two thresholds the observed events state and the three label columns of each event type's real-space draws.
+
+    The thresholds are read from the observed surge and rain events, and each event type's draws, cut out of the one
+    table that holds them, are labelled against them. Every component is this system's: the draws hold no draw of their
+    own, so nothing here depends on a seed.
+    """
+    draws = inputs["b6_realspace_draws"]
+    thresholds = event_thresholds(inputs["b6_surge_events"], inputs["b6_rain_events"])
+    labelled = label_event_types(
+        {
+            key: draws[draws["event_type"] == key].drop(columns="event_type").reset_index(drop=True)
+            for key in CELL_EVENT_TYPES
+        },
+        thresholds,
+    )
+    data = {
+        "surge_event_threshold": ((), float(thresholds.surge_peak_ft)),
+        "rain_event_threshold": ((), float(thresholds.rain_depth_mm)),
+    }
+    for key, frame in labelled.items():
+        dimension = f"labelled_{key}"
+        for column in ("rain_event", "surge_event", "compound_event"):
+            data[f"{dimension}__{column}"] = (dimension, numpy.asarray(frame[column].to_numpy(), dtype=bool))
+    return xarray.Dataset(data)

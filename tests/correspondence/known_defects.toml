@@ -55,7 +55,7 @@ ruling = "LICENSED"
 reason = "A distance between fitted and empirical probabilities measures lack of fit only in its upper tail; the new code rejects only there, as the author's note specifies."
 
 [[entry]]
-key = "_b6_simulate_from_vincop.py:489-596"
+key = "_b6_simulate_from_vincop.py:489-489,493-521,556-596"
 line = 564
 defect = "The filter meant to keep the surge copula's draws that are surge events and not compound events applies the bitwise and before the comparison, so it keeps every draw that is not a compound event, including draws below the surge threshold, as surge-only events."
 kind = "found by reading"
@@ -63,7 +63,7 @@ ruling = "LICENSED"
 reason = "A draw below the surge threshold is not a surge event; the new code keeps as surge-only only the draws that meet the surge threshold and not the rain threshold."
 
 [[entry]]
-key = "_b6_simulate_from_vincop.py:489-596"
+key = "_b6_simulate_from_vincop.py:489-489,493-521,556-596"
 line = 565
 defect = "The surge-only events kept from the copula draws are a random choice among the valid draws made with no seed, so a run given the same seed keeps different events."
 kind = "unseeded draw"
@@ -71,7 +71,7 @@ ruling = "LICENSED"
 reason = "A simulation that cannot be repeated from its seed cannot be checked or reproduced; the new code makes this choice with the run's seeded random generator."
 
 [[entry]]
-key = "_b6_simulate_from_vincop.py:489-596"
+key = "_b6_simulate_from_vincop.py:489-489,493-521,556-596"
 line = 567
 defect = "The filter meant to keep the rain copula's draws that are rain events and not compound events applies the bitwise and before the comparison, so it keeps every draw that is not a compound event, including draws below the rain threshold, as rain-only events."
 kind = "found by reading"
@@ -79,7 +79,7 @@ ruling = "LICENSED"
 reason = "A draw below the rain threshold is not a rain event; the new code keeps as rain-only only the draws that meet the rain threshold and not the surge threshold."
 
 [[entry]]
-key = "_b6_simulate_from_vincop.py:489-596"
+key = "_b6_simulate_from_vincop.py:489-489,493-521,556-596"
 line = 568
 defect = "The rain-only events kept from the copula draws are a random choice among the valid draws made with no seed, so a run given the same seed keeps different events."
 kind = "unseeded draw"
@@ -87,7 +87,7 @@ ruling = "LICENSED"
 reason = "A simulation that cannot be repeated from its seed cannot be checked or reproduced; the new code makes this choice with the run's seeded random generator."
 
 [[entry]]
-key = "_b6_simulate_from_vincop.py:489-596"
+key = "_b6_simulate_from_vincop.py:489-489,493-521,556-596"
 line = 571
 defect = "The compound events kept from the copula draws are a random choice among the valid draws made with no seed, so a run given the same seed keeps different events."
 kind = "unseeded draw"

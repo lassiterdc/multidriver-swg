@@ -21,6 +21,8 @@ rain events a run keeps: `select_rain_events` looks the run's method up in `RAIN
 a whole number of the series' steps before any method runs, and returns the `Selection` the exclusions make of the
 method's result, while the rain pair's two sides — `single_duration`, whose one pair tests the depth of the threshold
 window, and `legacy_single_duration`, the legacy selection's own text — are what a run chooses between.
+`classification` reads the two thresholds the observed events state, the smallest surge peak and the smallest rain
+depth, and labels a table of events as rain, surge and compound events against them.
 `surge_selection` states which surge events a run keeps the same way: `select_surge_events` looks the run's method up in
 `SURGE_METHODS` and refuses a method whose parameters state the other method's stop rule, while the surge pair's two
 sides — `peak_kernel`, whose one pair tests each event's peak against the level the run's rule comes to a stop at, and
@@ -34,6 +36,12 @@ holds against these modules' own import statements.
 The package's public names are the ones `__all__` lists, and each module that adds a name adds it there in the same change.
 """
 
+from multidriver_swg.combined_event_identification.classification import (
+    EventThresholds,
+    event_thresholds,
+    label_event_types,
+    label_events,
+)
 from multidriver_swg.combined_event_identification.configuration import (
     ConfigurationError,
     EventDefinitionConfiguration,
@@ -128,6 +136,7 @@ __all__ = [
     "Event",
     "EventDefinitionConfiguration",
     "EventStatistics",
+    "EventThresholds",
     "ExclusionRecord",
     "LEGACY_RAIN",
     "LEGACY_SURGE",
@@ -165,9 +174,12 @@ __all__ = [
     "evaluate",
     "event_identifier",
     "event_statistics",
+    "event_thresholds",
     "fit_sample_separation",
     "independent_events",
     "keep",
+    "label_event_types",
+    "label_events",
     "legacy_event_statistics",
     "legacy_peak_selection",
     "legacy_single_duration",

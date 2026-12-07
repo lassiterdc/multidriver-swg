@@ -28,7 +28,7 @@ from tests.workflow.conftest import Estate, ToolkitCopy, write_record
 ALL_TARGETS = tuple(f"{rule.name}/{output}" for rule in GRAPH for output in rule.outputs)
 
 # The rules a run targeting only `generator_validation` must build, computed by hand from the table:
-# its own reads and everything they transitively read. The five rows NOT listed are downstream of it or
+# its own reads and everything they transitively read. The six rows NOT listed are downstream of it or
 # on a branch it does not need, and the check asserts they stayed unbuilt.
 GENERATOR_VALIDATION_ANCESTORS = {
     "observed_record_pre_selection",
@@ -39,6 +39,7 @@ GENERATOR_VALIDATION_ANCESTORS = {
     "combined_event_identification",
     "marginal_distribution_fitting",
     "event_occurrence_modelling",
+    "marginal_acceptance",
     "dependence_modelling",
     "timeseries_synthesis",
     "boundary_condition_output",
@@ -52,7 +53,7 @@ EXPECTED_IMPLEMENTATIONS = {"method_attribution": "use-resolution"}
 UNBUILT_BY_THAT_RUN = {
     "event_frequency_labelling",
     "interactive_decision_support",
-    "marginal_acceptance",
+    "dependence_diagnostics",
     "monte_carlo_design_storms",
     "method_attribution",
 }
@@ -109,7 +110,7 @@ def test_a_shortened_target_list_runs_those_rules_and_their_ancestors_only(
     What kills it: a rendered input naming an artifact by its bare name rather than its producing rule's
     path (the engine then finds no rule that produces it), or an `all` rule written by hand with a fixed
     list.
-    Second correct implementation: any rendering that resolves each read through the table; the same eight
+    Second correct implementation: any rendering that resolves each read through the table; the same thirteen
     directories result.
     """
     write_record(estate, ("generator_validation/validation_results.json",))

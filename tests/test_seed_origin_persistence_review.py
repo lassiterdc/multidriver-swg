@@ -318,15 +318,19 @@ def _stamped_selection(
 ) -> str:
     """Return a selection document with a dependence block whose stamp holds `seeds` and `identities` as section text."""
     return (
-        'rule = "modelled-selection:3"\n'
+        'rule = "modelled-selection:4"\n'
         'selection = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]\n'
         "\n"
         '[copula_input]\ncopula_input_values = "rank"\n\n'
         "[[dependence]]\n"
         'event_class = "compound"\n'
         'marginals = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]\n'
-        'structure = "d-vine"\n'
-        'copula_families = ["gaussian"]\n'
+        "\n"
+        "[dependence.fit_setting]\n"
+        'selection_criterion = "aic"\n'
+        'parametric_method = "mle"\n'
+        'tree_criterion = "tau"\n'
+        "select_trunc_lvl = true\n"
         "\n"
         "[stamp.inputs]\n"
         'source = "test"\n'

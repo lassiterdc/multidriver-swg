@@ -1,15 +1,15 @@
 """Equivalence tests of the legacy units of `_b5_fit_vine_copulas.py` owned by dependence-modelling.
 
 Each test runs the unit's lift (the stored legacy text with declared bindings, on committed synthetic fixtures),
-asks the owning system's registered callable for the same output, and compares the two. No callable is registered
-yet, so each test fails at its comparison against a placeholder lying outside its licence. The licence is a literal
+asks the owning system's registered callable for the same output, and compares the two. The callable of each unit is
+registered in `tests/registrations/dependence_modelling.py` and runs the pre-refactor side of the unit's code, which
+reproduces the legacy computation, so the tests hold that reproduction to the legacy text. The licence is a literal
 in each test.
 
-Seven units ran, so seven tests; the eighth unit of the file (lines 38-57) never ran and keeps its reminder. Four
-units compute a number or table directly (lines 58-71, 72-75, 120-127 and, with a test of its own, 76-96); three
-draw figures or write tables (97-119, 128-240, 297-328), compared as the data they carry: the paths they save to,
-their axis labels, the dashed lines marking an observed statistic, and for the sensitivity cell the table of tested
-settings.
+Eight units, so eight tests. Four units compute a number or table directly (lines 58-71, 72-75, 120-127 and, with a
+test of its own, 76-96); four draw figures or write tables (38-57, 97-119, 128-240, 297-328), compared as the data
+they carry: the paths they save to, their axis labels, the dashed lines marking an observed statistic, and for the
+sensitivity cell the table of tested settings.
 
 The vine library's `cdf` and `simulate` are seeded by the lift from one committed fixture, `seed`, which each
 declaration lists and reads, so the test's `inputs` carry the same value as `inputs["seed"]` (no literal in a test or a
@@ -54,6 +54,7 @@ RULINGS = {
 
 DEFAULT = compare.Tolerance(rtol=1e-9, atol=0.0)
 FIGURE_TEST_TITLES = [f"fig{index:02d}_titles_tests" for index in range(7)]
+MARGIN_FIGURE_TEST_TITLES = [f"fig{index:02d}_titles_tests" for index in range(3)]
 
 
 @pytest.mark.equivalence(unit="_b5_fit_vine_copulas.py:58-71", system="dependence-modelling")
@@ -99,4 +100,11 @@ def test_the_fit_sensitivity_table_and_figures_for_each_setting(new_side, reques
 def test_the_final_copula_is_saved_and_its_figures_drawn(new_side, request):
     """Equivalence of the saved copy of the chosen fit and the seven figures drawn for it; the test-result titles dropped."""
     licence = _support.Rescoped(DEFAULT, FIGURE_TEST_TITLES)
+    _support.check(request, new_side, licence)
+
+
+@pytest.mark.equivalence(unit="_b5_fit_vine_copulas.py:38-57", system="dependence-modelling")
+def test_the_margin_comparison_saves_the_same_figures_for_each_margin(new_side, request):
+    """Equivalence of the three saved figures of the margin comparison: their paths, axis labels and titles; the test-result titles dropped, for the licensed stop (line 48)."""
+    licence = _support.Rescoped(DEFAULT, MARGIN_FIGURE_TEST_TITLES)
     _support.check(request, new_side, licence)

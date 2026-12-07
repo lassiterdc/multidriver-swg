@@ -3,14 +3,6 @@ statement = "One row per proven equivalence test. A test with no row is counted 
 
 [[proof]]
 family = "equivalence"
-unit = "_b6_simulate_from_vincop.py:597-626"
-route = "authoring-red"
-site = "tests/correspondence/compare.py:180"
-exception = "AssertionError"
-commit = "38a4050eb5e01bc7df1cf3b40f0446612a12a7f8"
-
-[[proof]]
-family = "equivalence"
 unit = "_b6_simulate_from_vincop.py:746-770"
 route = "authoring-red"
 site = "tests/correspondence/compare.py:180"

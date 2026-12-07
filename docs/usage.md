@@ -21,9 +21,9 @@ Import the package and print the public surface it declares:
 ```python
 import multidriver_swg
 
-# the eleven modules and subpackages the package publishes
+# the thirteen modules and subpackages the package publishes
 print(multidriver_swg.__all__)
-# ['combined_event_identification', 'conformance', 'dispatch', 'divergence_ledger', 'divergence_report', 'method_attribution', 'observed_record_assembly', 'pairs', 'run_configuration', 'side_record', 'workflow']
+# ['combined_event_identification', 'conformance', 'dependence_modelling', 'dispatch', 'divergence_ledger', 'divergence_report', 'generator_validation', 'method_attribution', 'observed_record_assembly', 'pairs', 'run_configuration', 'side_record', 'workflow']
 ```
 
 ## Exit status
@@ -78,10 +78,45 @@ does not build it and a failed run produces none.
 
 ## The selection document
 
-`load_selection` reads `modelled-selection:3`. A document holding a marginal `selection` also
+`load_selection` reads `modelled-selection:4`. A document holding a marginal `selection` also
 requires `[copula_input]`, with `copula_input_values = "fitted-marginal"` or `"rank"` and no
 default route. Its optional positive `m_out_bound_per_n` defaults to `0.5`; `m_out_bound(n)`
 returns that value divided by a positive integer sample size.
+
+The joint model of each event class is one `[[dependence]]` entry. The entry names the controls the
+vine library selects the model under, not the model it selected:
+
+| Field | Holds |
+| --- | --- |
+| `event_class` | the class the entry fits, one segment of letters, digits, `_` or `-` |
+| `marginals` | an ordered array of at least two distinct fit identifiers the `selection` holds for that class |
+| `fit_setting` | one table of the controls below |
+
+`fit_setting` carries four required keys, each from a closed set, and one optional key:
+`selection_criterion` (`loglik`, `aic` or `bic`), `parametric_method` (`mle` or `itau`),
+`tree_criterion` (`tau`, `hoeffd`, `rho` or `mcor`), `select_trunc_lvl` (`true` or `false`) and the
+optional ordered `conditioning_set` of distinct statistic names, empty by default. A non-empty
+`conditioning_set` is refused beside `select_trunc_lvl = true`, because the library conditions only on
+an untruncated vine. A value outside its set is refused with the set named, and an entry carrying a
+retired field of the earlier entry form is refused naming the one `fit_setting` table that replaces it.
+
+`SelectionArtifact.readiness` says how much of a selection a document holds: `none` for rulings
+(and frequency choices) alone, `marginals` for a `selection` with its `[copula_input]` and no
+`dependence`, and `complete` for both. A `dependence` block with no `selection` is refused.
+
+The readiness decides which graph rows a run builds. Each row needs a stage of the selection, and is built
+when the document holds at least that stage and every row that writes a file it reads is built too. A
+document that names an automatic-selection procedure is refused. Each row of the table below lists the rows
+its readiness adds to the row before it, and a document at readiness `complete` builds all eighteen rows:
+
+| Readiness | Rows built |
+| --- | --- |
+| readiness `none` | `observed_record_pre_selection`, `per_source_event_selection`, `observed_record_licence`, `observed_record_assembly`, `event_frequency_fit` and `method_attribution` |
+| readiness `marginals` | adds `combined_event_identification`, `marginal_distribution_fitting`, `event_occurrence_modelling`, `interactive_decision_support`, `marginal_acceptance` and `dependence_diagnostics`, so the diagnostics of each candidate setting can be read before a joint fit setting is chosen |
+| readiness `complete` | adds `dependence_modelling`, `timeseries_synthesis`, `event_frequency_labelling`, `boundary_condition_output`, `generator_validation` and `monte_carlo_design_storms` |
+
+The run-start record names the state as its judgement: `kept-absent` at readiness `none`,
+`marginals-selected` at `marginals` and `present` at `complete`.
 
 Frequency choices are independent of marginal selection, keyed by statistic and duration:
 
@@ -94,14 +129,19 @@ method = "annual-maxima"  # optional; alternatively "peaks-over-threshold"
 Each statistic, duration and family is one segment of letters, digits, `_` or `-`, not a quoted
 flat dotted key. `frequency_selection(statistic, duration)` returns a frozen choice or `None`;
 `holds_frequency` reports whether any choice exists. The stamp must name an identity whenever
-the document holds marginal fits or frequency choices, and `:3` stamp origins require `extensions`.
-A frequency-only document still holds no marginal selection: preparation records its path and
+the document holds marginal fits or frequency choices, and the stamp origins require `extensions`.
+A frequency-only document holds no marginal selection: preparation records its path and
 `kept-absent`, with the shortened targets including event-frequency assessment.
 
-`modelled-selection:2` is read only without a marginal `selection`, with its original five top-level
-keys and four-key seed origins. A `:2` marginal selection is refused naming the missing
-`copula_input.copula_input_values`; rewrite it through the selection session in the current form.
-`:1` remains refused naming that session.
+The two earlier forms are still read where their meaning is unchanged. `modelled-selection:3` is read
+only with neither a `selection` nor a `dependence` block, a frequency-only document keeping its
+choices; a `:3` document with a `dependence` block is refused, naming the reselection of the joint fit
+as a `fit_setting` entry through the selection session (no setting is inferred from the old fields),
+and a `:3` document with a `selection` is refused naming the `:4` form. `modelled-selection:2` is read
+only without a marginal `selection`, with its original five top-level keys and four-key seed origins;
+a `:2` marginal selection is refused naming the missing `copula_input.copula_input_values`, and a `:2`
+document with a `dependence` block is refused like a `:3` one. `:1` remains refused naming the
+selection session.
 
 ## The end-of-run record
 

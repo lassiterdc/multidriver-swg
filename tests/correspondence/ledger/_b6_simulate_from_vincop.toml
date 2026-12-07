@@ -89,18 +89,32 @@ commented_out_runs = []
 scope = "event-occurrence-modelling/0d0e65a8"
 
 [[row]]
-key = "_b6_simulate_from_vincop.py:489-596"
+key = "_b6_simulate_from_vincop.py:522-548"
 disposition = "scope-in"
-reason = "Draws each event type's statistics from its fitted vine copula under a fixed seed at twice the number needed, turns them into real units through each statistic's fitted marginal distribution, labels each draw by the smallest observed surge peak and rain depth, drops draws with missing values, and keeps the number of events of each type the simulated years require."
+reason = "the copula draw (529) and the per-marginal inverse transform with the `1 - u` reflection (531-548)"
 commented_out_runs = []
 scope = "dependence-modelling/6eb7a1d6"
+
+[[row]]
+key = "_b6_simulate_from_vincop.py:490-492,549-555"
+disposition = "scope-in"
+reason = "the surge and rain threshold values (491-492) and the compound, rain and surge labels (550-555)"
+commented_out_runs = []
+scope = "combined-event-identification/f3c7fb9a"
+
+[[row]]
+key = "_b6_simulate_from_vincop.py:489-489,493-521,556-596"
+disposition = "scope-in"
+reason = "the cell header (489), the counts per type and the over-simulation sizes and skip list (493-514), the per-type loop's lists, header and skip (515-521), the source tag and the invalid share (556-562), the per-type filters and kept samples (563-571), the concatenation and the count checks (576-594)"
+commented_out_runs = []
+scope = "event-occurrence-modelling/0d0e65a8"
 
 [[row]]
 key = "_b6_simulate_from_vincop.py:597-626"
 disposition = "scope-in"
 reason = "Compares each statistic of each event type's simulated events with the observed events of that type by repeated two-sample tests on resamples the size of the observed sample, saving a histogram and density plot per statistic, and sets aside each type's simulated statistics for numbering."
 commented_out_runs = []
-scope = "generator-validation/87f45e34"
+scope = "dependence-modelling/6eb7a1d6"
 
 [[row]]
 key = "_b6_simulate_from_vincop.py:627-745"

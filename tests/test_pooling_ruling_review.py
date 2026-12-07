@@ -32,7 +32,7 @@ SEED_DOCUMENT = SEED.to_document()
 def _document(**overrides: object) -> dict[str, object]:
     """A rulings-only document, with keys replaced or (when set to the marker) removed by the test."""
     document: dict[str, object] = {
-        "rule": "modelled-selection:3",
+        "rule": "modelled-selection:4",
         "pooling": {"rainfall_depth": dict(RULING)},
         "stamp": {"inputs": {"a": "b"}, "seeds": {"swg": dict(SEED_DOCUMENT)}, "identities": {}},
     }
@@ -49,8 +49,12 @@ def _with_selection(**overrides: object) -> dict[str, object]:
             {
                 "event_class": "compound",
                 "marginals": [FIT, OTHER_FIT],
-                "structure": "d-vine",
-                "copula_families": ["gaussian"],
+                "fit_setting": {
+                    "selection_criterion": "aic",
+                    "parametric_method": "mle",
+                    "tree_criterion": "tau",
+                    "select_trunc_lvl": True,
+                },
             }
         ],
         stamp={"inputs": {"a": "b"}, "seeds": {"swg": dict(SEED_DOCUMENT)}, "identities": {"swg": dict(IDENTITY)}},
@@ -63,7 +67,7 @@ def test_a_rulings_only_document_loads_and_answers_by_statistic() -> None:
     """Property: a document with a pooling table and no selection loads, holds no selection, and answers a ruling by statistic."""
     artifact = SelectionArtifact(_document())
 
-    assert artifact.holds_selection is False
+    assert artifact.readiness == "none"
     ruling = artifact.pooling_ruling("rainfall_depth")
     assert isinstance(ruling, PoolingRuling)
     assert (ruling.decision, ruling.writer, ruling.justification) == (RULING["decision"], "user", None)
@@ -76,7 +80,7 @@ def test_a_document_with_a_selection_holds_it_and_may_hold_no_ruling() -> None:
     del document["pooling"]
     artifact = SelectionArtifact(document)
 
-    assert artifact.holds_selection is True
+    assert artifact.readiness == "complete"
     assert artifact.pooling_ruling("rainfall_depth") is None
 
 
@@ -98,13 +102,13 @@ def test_a_dependence_block_without_a_selection_is_refused() -> None:
     assert "selection" in str(raised.value)
 
 
-def test_a_selection_without_a_dependence_block_is_refused() -> None:
-    """Property: a selection with no dependence block is refused naming the block."""
+def test_a_selection_without_a_dependence_block_loads_at_the_marginals_readiness() -> None:
+    """Property: a selection with no dependence block loads at readiness `marginals`, and the same document with its block is `complete`."""
     document = _with_selection()
+    assert SelectionArtifact(document).readiness == "complete"
     del document["dependence"]
 
-    with pytest.raises(SelectionArtifactError, match="dependence"):
-        SelectionArtifact(document)
+    assert SelectionArtifact(document).readiness == "marginals"
 
 
 def test_an_empty_selection_array_is_refused_and_not_read_as_a_rulings_only_document() -> None:
@@ -256,7 +260,7 @@ def _estate(tmp_path: Path, toolkit: ToolkitCopy) -> Estate:
     )
 
 
-_RULINGS_ONLY_TOML = """rule = "modelled-selection:3"
+_RULINGS_ONLY_TOML = """rule = "modelled-selection:4"
 
 [stamp.inputs]
 a = "b"
@@ -297,9 +301,9 @@ def test_the_preparation_step_records_the_path_of_a_rulings_only_document(
 
     assert record.selection == str(selection_path)
     assert record.judgement == "kept-absent"
-    assert record.targets == compute_targets(selection_present=False, delegated=False)
+    assert record.targets == compute_targets("none", False)
     assert read_run_start(estate.run_output / RUN_START_FILE) == record
-    assert compute_targets(selection_present=True, delegated=False) != record.targets
+    assert compute_targets("complete", False) != record.targets
 
 
 def test_the_preparation_step_records_no_path_and_the_shortened_list_for_no_document(
@@ -310,7 +314,7 @@ def test_the_preparation_step_records_no_path_and_the_shortened_list_for_no_docu
 
     assert record.selection is None
     assert record.judgement == "kept-absent"
-    assert record.targets == compute_targets(selection_present=False, delegated=False)
+    assert record.targets == compute_targets("none", False)
 
 
 def test_the_preparation_step_refuses_a_rulings_only_document_with_a_malformed_ruling(
@@ -329,5 +333,5 @@ def test_the_file_reader_and_the_constructor_agree_on_a_rulings_only_document(tm
     path.write_text(_RULINGS_ONLY_TOML, encoding="utf-8")
     loaded = load_selection(path)
 
-    assert loaded.holds_selection is False
+    assert loaded.readiness == "none"
     assert loaded.pooling_ruling("rainfall_depth") == SelectionArtifact(_document()).pooling_ruling("rainfall_depth")

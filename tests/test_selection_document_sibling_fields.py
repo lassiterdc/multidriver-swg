@@ -25,7 +25,7 @@ from tests.workflow.conftest import bind_three_keys, committed_copy
 
 FITS = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]
 IDENTITY = {"system": "swg", "implementation": "vine", "code_version": "0", "package_versions": {}}
-FREQUENCY_TOML = """rule = "modelled-selection:3"
+FREQUENCY_TOML = """rule = "modelled-selection:4"
 [frequency.rainfall_depth.24h]
 family = "genextreme"
 [stamp.inputs]
@@ -41,7 +41,7 @@ package_versions = {}
 def _document(*, selection: bool = False) -> dict:
     """Build the current form with an identity, optionally holding both marginal-selection halves."""
     document = {
-        "rule": "modelled-selection:3",
+        "rule": "modelled-selection:4",
         "stamp": {"inputs": {}, "seeds": {}, "identities": {"swg": dict(IDENTITY)}},
     }
     if selection:
@@ -51,8 +51,12 @@ def _document(*, selection: bool = False) -> dict:
                 {
                     "event_class": "compound",
                     "marginals": list(FITS),
-                    "structure": "d-vine",
-                    "copula_families": ["gaussian"],
+                    "fit_setting": {
+                        "selection_criterion": "aic",
+                        "parametric_method": "mle",
+                        "tree_criterion": "tau",
+                        "select_trunc_lvl": True,
+                    },
                 }
             ],
             copula_input={"copula_input_values": "rank"},
@@ -119,7 +123,7 @@ def test_frequency_is_independent_read_only_and_frozen(selection):
         }
     }
     artifact = SelectionArtifact(document)
-    assert artifact.holds_selection is selection
+    assert artifact.readiness == ("complete" if selection else "none")
     assert artifact.holds_frequency
     choice = artifact.frequency_selection("rainfall_depth", "24h")
     assert choice == FrequencySelection("genextreme")
@@ -163,7 +167,7 @@ def test_frequency_only_requires_identities_and_loads_nested_toml(tmp_path: Path
     path.write_text(FREQUENCY_TOML, encoding="utf-8")
     artifact = load_selection(path)
     assert artifact.frequency_selection("rainfall_depth", "24h").family == "genextreme"
-    assert artifact.holds_frequency and not artifact.holds_selection
+    assert artifact.holds_frequency and artifact.readiness == "none"
     path.write_text(
         FREQUENCY_TOML.replace("frequency.rainfall_depth.24h", 'frequency."rainfall_depth.24h"'), encoding="utf-8"
     )
@@ -182,7 +186,7 @@ def test_older_form_is_bounded_and_reports_its_own_literal():
     artifact = SelectionArtifact(document)
     assert artifact.rule == "modelled-selection:2"
     assert artifact.stamp.seeds["r"] == origin
-    assert not artifact.holds_selection and not artifact.holds_frequency
+    assert artifact.readiness == "none" and not artifact.holds_frequency
     for key in ("copula_input", "frequency"):
         with pytest.raises(SelectionArtifactError, match=key):
             SelectionArtifact({**document, key: {}})
@@ -208,7 +212,7 @@ def test_frequency_only_preparation_keeps_the_path_and_shortened_targets(tmp_pat
     assert read_run_start(estate.run_output / RUN_START_FILE) == record
     assert record.selection == str(path)
     assert record.judgement == "kept-absent"
-    assert record.targets == compute_targets(selection_present=False, delegated=False)
+    assert record.targets == compute_targets("none", False)
     frequency_rule = rule_named("event_frequency_fit")
     assert all(f"{frequency_rule.name}/{output}" in record.targets for output in frequency_rule.outputs)
     assert "dependence_modelling/joint_model.json" not in record.targets

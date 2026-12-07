@@ -31,7 +31,7 @@ also adds its row to the estate's layout table. Creating the file and declaring 
 ## The fields
 
 The file is one TOML document. Its top level holds the six required fields below, plus two optional
-values that choose which side of each registered pair a run calls, plus up to five tables. A field or
+values that choose which side of each registered pair a run calls, plus up to six tables. A field or
 table the form does not name is refused rather than ignored.
 
 ::: multidriver_swg.run_configuration.main_configuration.MainConfiguration
@@ -50,6 +50,7 @@ table the form does not name is refused rather than ignored.
         - local
         - slurm
         - version_stacking
+        - dependence_modelling
 
 ::: multidriver_swg.run_configuration.main_configuration.MarginalDistributionFittingConfiguration
     options:
@@ -84,6 +85,11 @@ table the form does not name is refused rather than ignored.
       members:
         - rerun_rules
         - allow_mixed_versions
+
+::: multidriver_swg.run_configuration.main_configuration.DependenceModellingConfiguration
+    options:
+      members:
+        - candidate_grid
 
 Two properties of that table are worth stating rather than leaving to be inferred.
 
@@ -174,7 +180,7 @@ header exists to prevent: adding a field to a later form must make an older file
 quietly drop the field it does not carry.
 
 The form keeps the literal `main-configuration:1` while `seed`, `pre_refactor_method`,
-`[pre_refactor_pairs]`, `[version_stacking]` and `[marginal_distribution_fitting]` join it, because
+`[pre_refactor_pairs]`, `[version_stacking]`, `[dependence_modelling]` and `[marginal_distribution_fitting]` join it, because
 none of them changes what an existing key means: a file that predates them is refused for its missing
 `seed` or its missing `[marginal_distribution_fitting]` table, either of which names the field and the
 repair, rather than by a header telling the operator to regenerate a file whose other values are right.
@@ -269,6 +275,7 @@ so the only safe report is a halt.
 | A `[pre_refactor_pairs]` side is neither `pre_refactor` nor `current` | A pair has exactly two sides, so a third value selects no function. |
 | A `[pre_refactor_pairs]` key names no pair the toolkit registers | The override would switch nothing while the run reported it had switched it. |
 | `[version_stacking] rerun_rules` is not a list of non-empty rule names, or `allow_mixed_versions` is not `true` or `false` | A rule is named by non-empty text, and a flag that is not a boolean names neither choice. |
+| `[dependence_modelling] candidate_grid` is empty, repeats a setting, or holds an entry that is not a table of the four fit controls with an in-set value | An empty grid compares nothing, and a repeated setting would be fitted and tested twice for one model. |
 | `[judgement] automatic_selection` is present but is not non-empty text | It names a procedure, so an empty name names nothing. |
 
 The revision declaration refuses the same two shape defects — a file that is not TOML, and a key or
@@ -335,4 +342,14 @@ cpus_per_task = {a positive integer, for mode = "1_job_many_srun_tasks"}
 [version_stacking]
 rerun_rules = ["{a rule name to rebuild}"]
 allow_mixed_versions = {true or false}
+
+[[dependence_modelling.candidate_grid]]
+selection_criterion = "{loglik | aic | bic}"
+parametric_method = "{mle | itau}"
+tree_criterion = "{tau | hoeffd | rho | mcor}"
+select_trunc_lvl = {true or false}
+conditioning_set = ["{a statistic name, only with select_trunc_lvl = false}"]
 ```
+
+The `[[dependence_modelling.candidate_grid]]` entries are optional as a whole: omit the table to compare
+the legacy grid of 48 settings, or write one entry per setting to compare.
