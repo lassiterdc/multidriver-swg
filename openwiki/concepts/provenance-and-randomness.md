@@ -5,8 +5,20 @@ description: How per-rule identity and seed origins become cumulative run proven
 tags: [provenance, randomness, workflow, reporting]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-02T17:03:26.765Z
+    at: 2026-12-08T05:16:33.290Z
 sources:
+  - id: openwiki-source-d3d1000fc9a1ee02f232a7ee
+    resource: repo://src/multidriver_swg/dependence_modelling/cvm.py
+  - id: openwiki-source-776546cd08e327c5d67b2c65
+    resource: repo://src/multidriver_swg/dependence_modelling/fit.py
+  - id: openwiki-source-f6e5bc9329ef9eed9b651cf6
+    resource: repo://src/multidriver_swg/dependence_modelling/query.py
+  - id: openwiki-source-faee293e2efa16283be28693
+    resource: repo://src/multidriver_swg/dependence_modelling/sampling.py
+  - id: openwiki-source-72772fcb62b20fe01e7fd8ac
+    resource: repo://src/multidriver_swg/dependence_modelling/seed.py
+  - id: openwiki-source-311eb5e8577b5019287e5d89
+    resource: repo://src/multidriver_swg/dependence_modelling/selection_procedure.py
   - id: openwiki-source-f790ff775c8d4ccbf13b5c9a
     resource: repo://src/multidriver_swg/run_configuration/provenance.py
   - id: openwiki-source-2b12b818de1c72fbacd2ea8c
@@ -33,7 +45,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/Snakefile
   - id: openwiki-source-de9274ba9e42deec3d3631b9
     resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-02T17:03:26.765Z" }
+generated: { by: "omp", at: "2026-12-08T05:16:33.290Z" }
 ---
 
 # Producer identity, run provenance, reports, and seed contracts
@@ -50,7 +62,7 @@ generated: { by: "omp", at: "2026-12-02T17:03:26.765Z" }
 
 ## From target closure to cumulative producers
 
-Pre-run targets all declared outputs when the document holds a selection. A rulings-only document does not count as a selection: the initial list omits selection readers and their downstream consumers, retains attribution, and appends the final record. At engine time, checkpoint readers can prune more downstream targets. Attribution and the closing rule use the resulting post-checkpoint list.
+Pre-run targets all declared outputs for a complete selection or delegated choice. Otherwise, it walks the graph in order, admitting rows whose selection stage is reached and whose producer dependencies are admitted. A rulings-only document has readiness `none`; readiness `marginals` admits intermediate dependence diagnostics but not complete-selection consumers. Attribution is retained and the final record is appended. At engine time, checkpoint readers can prune more downstream targets. Attribution and the closing rule use the resulting post-checkpoint list.
 
 The closing rule waits on that list minus its own record. `exercised_set.producing_rules()` reads those exact inputs from the engine's `.snakemake/metadata` store; it does not independently expand the graph. A caller using a narrower input list receives provenance only for that list.
 
@@ -79,6 +91,12 @@ Stochastic functions take a caller-owned `numpy.random.Generator` named `rng`, w
 `seed_keyring()` builds a job generator from the run seed and a two-integer spawn key derived from the rule name and canonical sorted wildcard JSON. Object streams append the digest of an object identifier to that same job key. Their stream derivation does not depend on construction order; a second request for the same identifier in one keyring is refused, while distinct identifiers with digest collisions are admitted.
 
 `SeedOrigin` records `run_seed`, `spawn_key`, `wildcards`, `bit_generator`, and `extensions` (identifier/digest pairs in construction order). It records how to reconstruct a stream, not a generator's state after draws. `seeded_generator()` returns the job generator and an origin with no object extensions; a body using object streams snapshots its keyring after creating them and returns that origin to the runner.
+
+## Dependence-specific random streams
+
+`vine_seeds()` turns the caller's NumPy generator into a one-element integer seed list in the inclusive range 0 to 2³¹−1. Each seeded library call consumes one integer regardless of the requested sample size. `class_generator()` derives a stream keyed by the `event_class` wildcard from the run seed and rule name. Fitting, sampling, exceedance queries and calibrated CDF evaluations fix library thread counts at one.
+
+The automatic `lowest-bic-calibrated` selection procedure uses a separate generator derived from the run seed, rule name `dependence_modelling_selection`, and empty wildcards. It shares that generator across classes in the procedure's input order, rather than using `class_generator()`. The completed selection document carries the origin under `stamp.seeds.dependence-modelling` and the procedure identity, toolkit version and declared dependency versions under `stamp.identities.dependence-modelling`. This selection stamp is distinct from the workflow producer identities.
 
 ## Related pages
 

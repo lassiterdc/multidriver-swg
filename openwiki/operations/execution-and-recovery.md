@@ -5,7 +5,7 @@ description: How local and SLURM launches bind resources, classify completion, r
 tags: [execution, slurm, recovery]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-02T17:03:26.765Z
+    at: 2026-12-08T05:16:33.290Z
 sources:
   - id: openwiki-source-642add6b4a8bd8436dd0bc71
     resource: repo://docs/usage.md
@@ -19,7 +19,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/modes.py
   - id: openwiki-source-f0ef694cda92c207cdb31d2a
     resource: repo://src/multidriver_swg/workflow/pre_run.py
-generated: { by: "omp", at: "2026-12-02T17:03:26.765Z" }
+generated: { by: "omp", at: "2026-12-08T05:16:33.290Z" }
 ---
 
 # Local and SLURM execution, exits, and recovery
@@ -51,6 +51,10 @@ Allocation scripts additionally export all three guards as `1`. The script is `e
 | `3` | Started engine returned nonzero, an accepted allocation returned nonzero (including `2`), or launch processing was interrupted after starting. |
 
 Submission classification reads the last nonempty stdout candidate before an optional `;cluster` suffix. It does not query scheduler accounting or independently verify that the candidate is a valid numeric job ID. These are subprocess-output semantics, not a live scheduler status guarantee. OS process-launch failures are not caught by `_run_engine`; do not assume every exceptional failure is normalized into a band.
+
+### Selection-related preparation failures
+
+The default interactive route preserves the selection document. If `judgement.automatic_selection` names an unregistered route, preparation refuses before launch. The supported `lowest-bic-calibrated` procedure requires marginal choices first. A marginal-only document without the diagnostic file is not a failure: the run targets diagnostics and can be invoked again. Once diagnostics exist, an unreadable or empty diagnostic record or failed calibration prevents launch; repair the named input or choose a joint setting interactively. A successful delegation writes the completed selection during preparation, before the rerun-reach check and engine launch; a later refusal does not undo that document update.
 
 ## Interrupts and locks
 

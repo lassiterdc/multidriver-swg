@@ -5,8 +5,10 @@ description: How the rain and surge APIs bound independent events, apply duratio
 tags: [event-selection, rainfall, storm-surge, statistics]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-02T17:03:26.765Z
+    at: 2026-12-08T05:16:33.290Z
 sources:
+  - id: openwiki-source-15c072ac4c1007eadcf1cfad
+    resource: repo://src/multidriver_swg/combined_event_identification/classification.py
   - id: openwiki-source-9b81cc7255679ec1905ffd7e
     resource: repo://src/multidriver_swg/combined_event_identification/configuration.py
   - id: openwiki-source-fc5903de3bd215ffb8f65ca4
@@ -21,7 +23,11 @@ sources:
     resource: repo://src/multidriver_swg/combined_event_identification/statistics.py
   - id: openwiki-source-44992947d8bed6b047a4e249
     resource: repo://src/multidriver_swg/combined_event_identification/surge_selection.py
-generated: { by: "omp", at: "2026-12-02T17:03:26.765Z" }
+  - id: openwiki-source-c553034b6e73873176cb608d
+    resource: repo://src/multidriver_swg/dependence_modelling/census.py
+  - id: openwiki-source-f05ca03ae718fc87cb56259c
+    resource: repo://src/multidriver_swg/dependence_modelling/fit_input.py
+generated: { by: "omp", at: "2026-12-08T05:16:33.290Z" }
 ---
 
 # Event definitions, statistics, and selection
@@ -44,6 +50,12 @@ Both selection entry points check that the declared statistic durations are whol
 | Either `multi_duration_return_period` | Gates candidates by a floor, then selects an event if any configured duration's trailing mean reaches its fitted level. It has no pre-refactor side. |
 
 For the multi-duration route the floor is event depth in millimetres for rain and peak level in feet for surge. Rain trailing means remain rates, so the floor check converts a fitted rain rate to depth over its duration; surge thresholds and floor are already in feet. A level at or below the floor is refused. The caller supplies a covered-day calendar and one or more `LevelMap`s. The first refit supplies the selection criterion; the rate record reports that refit's realized rate, the across-refit rate band, the candidate rate, and per-statistic additions relative to the one-step statistic. Covered years are covered days divided by 365.25.
+
+## Classification and dependence input
+
+`classification.event_thresholds` derives two physical thresholds from observed event tables: the minimum nonmissing `surge_peak_ft` among surge events and the minimum nonmissing `precip_depth_mm` among rain events. Missing columns or a table with no stated value are refused. `label_events` returns a copy with `rain_event`, `surge_event` and `compound_event` labels. Equality reaches a threshold; compound requires both rain and surge to reach their thresholds. Missing numeric values do not reach a threshold. `label_event_types` applies the same thresholds across a mapping of event tables, preserving mapping order.
+
+The joint-model fit consumes complete-event copula input, not the original selection result. Its missingness census reads the event set with event identifiers and observed statistics, checks that the complete events match the copula table's identifiers in order, and reports what the fit excludes. See [Joint dependence modelling](dependence-modelling.md).
 
 ## Publication and extension
 

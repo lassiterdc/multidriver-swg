@@ -1,0 +1,62 @@
+---
+type: concept
+title: Dependence diagnostics and generator validation
+description: Candidate-grid diagnostics, bootstrap calibration, model selection, legacy comparison and shared validation tests.
+tags: [dependence, diagnostics, validation, statistics]
+verified:
+  - by: openwiki/0.9.0
+    at: 2026-12-08T05:16:33.290Z
+sources:
+  - id: openwiki-source-d3d1000fc9a1ee02f232a7ee
+    resource: repo://src/multidriver_swg/dependence_modelling/cvm.py
+  - id: openwiki-source-5a81d5ad29578083a9f10737
+    resource: repo://src/multidriver_swg/dependence_modelling/diagnostics.py
+  - id: openwiki-source-feb27ee9f523cd178ff6f60d
+    resource: repo://src/multidriver_swg/dependence_modelling/manuscript_cvm_rule.py
+  - id: openwiki-source-311eb5e8577b5019287e5d89
+    resource: repo://src/multidriver_swg/dependence_modelling/selection_procedure.py
+  - id: openwiki-source-3264fcba1961a35051258a98
+    resource: repo://src/multidriver_swg/dependence_modelling/source_comparison.py
+  - id: openwiki-source-837763a1bbeb4790003ee4ee
+    resource: repo://src/multidriver_swg/generator_validation/figures.py
+  - id: openwiki-source-38f344696798e1bcc39198d5
+    resource: repo://src/multidriver_swg/generator_validation/shared_tests.py
+generated: { by: "omp", at: "2026-12-08T05:16:33.290Z" }
+---
+
+# Dependence diagnostics and generator validation
+
+## Candidate diagnostics before selection
+
+`dependence_modelling.diagnostics.pre_selection` reads `accepted_marginals.json` and `copula_input.json` with the same fit-input reader as the final fit. It takes a class vocabulary, ordered grid of `FitSetting` values and a generator per class. It rejects an empty or duplicate-setting grid and refits each setting once per class using the common fit implementation. The output is a class-keyed collection in grid order, optionally written to `dependence_diagnostics.json` only after all classes finish.
+
+Each candidate records log likelihood, AIC, BIC, CvM calibration, marginal screen, pairwise tau results and the other settings producing identical model text. The CvM record includes the generator's seed sequence and state at the start of the test; prior candidates consume the same class stream. The graph declares a pre-selection diagnostics row, but its workflow body remains a stub.
+
+## Joint goodness of fit
+
+`cvm.empirical_joint_cdf` counts rows no greater than each evaluation row in every column, dividing by $n+1$. The CvM statistic sums squared gaps from the fitted joint CDF, evaluated with 10,000 integration points. The rank-route parametric bootstrap draws $n$ rows per replicate, ranks each column with average ties divided by $n+1$, refits with the same settings and scores against that refit. The upper-tail p-value is $(1+\#\{T_b\ge T_{obs}\})/(B+1)$, with Monte Carlo standard error $\sqrt{p(1-p)/B}$. A result rejects at $p<\alpha$.
+
+Any failed or nonfinite replicate suppresses the p-value, standard error and verdict (`failed-calibration`), rather than silently dropping replicates. The fitted-marginal route cannot presently calibrate: the required replicate marginal fitting function is unavailable, and the code refuses to substitute ranks. Even successful calibration is approximate for one setting, not for selection among settings; the diagnostic explicitly notes low power in the joint upper tail.
+
+The separate marginal screen is not applicable to rank pseudo-observations (uniform margins by construction). Otherwise it compares observed bootstrap rejection rates for each test and margin to null rejection rates generated under the fitted vine, using an upper-tail Monte Carlo probability. Rejection rate alone is not a verdict.
+
+## Choosing a model
+
+`selection_procedure.lowest_bic_calibrated` ranks finite-BIC candidates per class, breaking ties by grid order. It refits and recomputes CvM with the calibration replicate count, taking the first candidate reaching the calibration threshold. If none qualify, it refuses and names the tried settings. It preserves the marginal choices, adds dependence entries, and records procedure identity and seed origin in the selection stamp. The alternative `interactive` route uses the person's document without calling an automatic procedure.
+
+## Legacy and manuscript comparisons
+
+The legacy fit tests retain the legacy computation and seeding as paired pre-refactor sides; the two unconditional stops in the old fitting script are passed so its later calculations execute. Current pair sides delegate to the shared CvM implementation. The manuscript's E-14 comparison is separately reproduced in `manuscript_cvm_rule.lower_tail_cvm_rule`: null tables are scored against the original vine without refitting and the p-value is the empirical lower-tail probability, rejecting an unusually small distance. This is distinct from the current upper-tail refitting bootstrap. The seeded manuscript implementation reuses the supplied seeds for every null draw, so identical seeds reproduce the same table rather than a spread of draws.
+
+## Shared generator validation
+
+`generator_validation.shared_tests` owns the pairwise Kendall tau-b test and seven-test two-sample battery. The tau test drops missing rows for each observed pair, independently draws tables of the matching row count through the caller's draw function and generator, and reports the percentile rank of the nearest simulated tau with a two-tail verdict. The battery runs CvM, KS, Mann–Whitney U, Wilcoxon rank-sum, equal-variance Student t, Welch t and Anderson–Darling tests; each rejects if its p-value is below alpha.
+
+`source_comparison.compare_sources` uses the battery for each non-tag statistic of each copula source, bootstrapping both samples with replacement at the observed sample size, and also testing the full samples. It returns result tables and unsaved figures. `generator_validation.figures.pairwise_realspace_comparison` instead calls the shared tau test with a bootstrap of the simulated table, saves a figure for each pair into the source folder, and returns the test results. Both use the caller's generator.
+
+## Related pages
+
+- [Dependence modelling](dependence-modelling.md)
+- [Legacy correspondence](legacy-correspondence.md)
+- [Model selection](../configuration/model-selection.md)
+- [Publication conformance](../testing/publication-conformance.md)

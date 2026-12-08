@@ -5,12 +5,14 @@ description: External TOML ownership, logical estate-path resolution, launch-mod
 tags: [configuration, estate, paths, reproducibility]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-02T17:03:26.765Z
+    at: 2026-12-08T05:16:33.290Z
 sources:
   - id: openwiki-source-133836d39d09110782d86224
     resource: repo://docs/estate-bindings.md
   - id: openwiki-source-b98a31da6c93ba1cdb628ccb
     resource: repo://docs/main-configuration.md
+  - id: openwiki-source-311eb5e8577b5019287e5d89
+    resource: repo://src/multidriver_swg/dependence_modelling/selection_procedure.py
   - id: openwiki-source-7030645839129425893ea6ad
     resource: repo://src/multidriver_swg/run_configuration/main_configuration.py
   - id: openwiki-source-aad4c9e5762f6ebc3cfec001
@@ -29,7 +31,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/run_start.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
-generated: { by: "omp", at: "2026-12-02T17:03:26.765Z" }
+generated: { by: "omp", at: "2026-12-08T05:16:33.290Z" }
 ---
 
 # Estate paths, launch configuration, and revision gates
@@ -49,7 +51,7 @@ Here `{project}` in the three keys means the entire two-segment configuration va
 
 ## Strict main configuration
 
-The exact version literal is `main-configuration:1`. Top-level keys are limited to `rule`, `estate_root`, `bindings`, `project`, `mode`, `seed`, `marginal_distribution_fitting`, `pre_refactor_method`, `pre_refactor_pairs`, `judgement`, `local`, `slurm`, and `version_stacking`. The loader refuses unknown settings and does not parse or migrate version headers.
+The exact version literal is `main-configuration:1`. Top-level keys are limited to `rule`, `estate_root`, `bindings`, `project`, `mode`, `seed`, `marginal_distribution_fitting`, `pre_refactor_method`, `pre_refactor_pairs`, `judgement`, `local`, `slurm`, `version_stacking`, and `dependence_modelling`. The loader refuses unknown settings and does not parse or migrate version headers.
 
 Required scalars include the rule, an absolute estate root, a non-empty relative bindings path, a two-segment project, a mode, and an explicit non-negative integer `seed` (zero allowed; no default or booleans). Project segments use the logical-key grammar; `shared` is forbidden as the project segment. These checks establish syntax, not that the estate or project exists. Checking that `bindings` is relative does not establish canonical containment under the estate root.
 
@@ -61,11 +63,13 @@ Required scalars include the rule, an absolute estate root, a non-empty relative
 
 All limits are positive integers, not booleans. Any present `[slurm]` table must carry its three connection fields even for a local configuration; omit it if unused. The non-required HPC limit may be present but is still validated. The parser does not establish scheduler account/partition existence or admissible wall time.
 
-`[judgement]` accepts only `automatic_selection`, a procedure name when present. Parsing a valid name does not mean the procedure exists: `prepare_run()` currently refuses automatic-selection delegation because the toolkit supplies none. See [model selection](model-selection.md).
+`[judgement]` accepts only `automatic_selection`, a route name when present. Preparation checks the route registry: omission or `interactive` keeps the person-written selection; `lowest-bic-calibrated` can complete a marginal-only document once dependence diagnostics exist. With no marginal selection it refuses; with no diagnostic file yet it leaves the marginal-only run to produce diagnostics; with a complete document it leaves the selection unchanged. Unknown route names are refused. See [model selection](model-selection.md).
 
 ### Compute settings and pair selection
 
 The loader **requires** `[marginal_distribution_fitting]`, including on a run that stops before fitting. Set `fit_metric_set` (`legacy-scales` or `real-space-likelihood`), `gof_pvalue_calibration` (`legacy-screen` or `parametric-bootstrap`), and `pvalue_thresholds` (two numbers with $0 < p_1 < p_2 < 1$). `bootstrap_replicates` defaults to `1999`; omitted `calibration_finalists` means calibrate every candidate. Explicit counts must be positive integers. These are run-level settings, not choices in the selection artifact.
+
+`[dependence_modelling]` optionally defines an ordered `candidate_grid` for pre-selection diagnostics, defaulting to the 48-setting legacy grid. Each entry names `selection_criterion`, `parametric_method`, `tree_criterion`, `select_trunc_lvl`, and optionally an ordered `conditioning_set`. Empty grids, duplicate settings and malformed entries are refused. Class-specific admissibility is checked when the settings are used, not at configuration load. Final fitting reads the selected setting, not the grid.
 
 `pre_refactor_method = true` selects the legacy side by default; otherwise the default is `current`. `[pre_refactor_pairs]` overrides named pairs. Preparation checks the keys against the populated registry. The two fitting routes supply derived sides only when their pairs are registered; the loader refuses a separate per-pair override for either route-controlled pair.
 

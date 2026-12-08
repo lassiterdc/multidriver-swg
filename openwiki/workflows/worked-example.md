@@ -5,7 +5,7 @@ description: Prepare the local synthetic example, read its closing artifacts, an
 tags: [workflow, example, fixtures, reproducibility]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-02T17:03:26.765Z
+    at: 2026-12-08T05:16:33.290Z
 sources:
   - id: openwiki-source-41eef8d630cb1b1e04ca943a
     resource: repo://.github/workflows/worked-example-deposit.yml
@@ -19,13 +19,15 @@ sources:
     resource: repo://examples/worked_example/fixture/SHA256SUMS
   - id: openwiki-source-415975539ac8f3e3f99a56f2
     resource: repo://examples/worked_example/setup.py
+  - id: openwiki-source-b27a2f93c215033e37aa355a
+    resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-f0ef694cda92c207cdb31d2a
     resource: repo://src/multidriver_swg/workflow/pre_run.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
   - id: openwiki-source-de9274ba9e42deec3d3631b9
     resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-02T17:03:26.765Z" }
+generated: { by: "omp", at: "2026-12-08T05:16:33.290Z" }
 ---
 
 # Worked example and input deposit
@@ -50,6 +52,8 @@ The setup command checks the destination for shell/template placeholder characte
 | `run/` | Existing output directory required by preparation and used as Snakemake's working directory. |
 
 Setup binds `projects/example/selection.toml` but does not create it. With a fresh destination, the missing marginal selection shortens the target list; setup is not a reset of an existing run directory.
+
+The fresh example has readiness `none` (`judgement = "kept-absent"` in the run-start record). Its targets include the five upstream rows through `event_frequency_fit`, method attribution, and the final record. Adding marginal choices extends the prepared graph through dependence diagnostics; only a complete selection or successful automatic joint selection enables the full graph. These are scheduling distinctions, not evidence that the stub rules perform the computations.
 
 ## Read the result
 

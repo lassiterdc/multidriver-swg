@@ -5,7 +5,7 @@ description: The independent conformance vocabulary, authored nine-class diagnos
 tags: [conformance, mathematics, diagnosis, testing]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-02T17:03:26.765Z
+    at: 2026-12-08T05:16:33.290Z
 sources:
   - id: openwiki-source-05ccef8d4cf1698187f20464
     resource: repo://pyproject.toml
@@ -13,11 +13,15 @@ sources:
     resource: repo://src/multidriver_swg/conformance/status.py
   - id: openwiki-source-fc587e523cfacf97fdfbe1ab
     resource: repo://src/multidriver_swg/conformance/taxonomy.py
+  - id: openwiki-source-d3d1000fc9a1ee02f232a7ee
+    resource: repo://src/multidriver_swg/dependence_modelling/cvm.py
+  - id: openwiki-source-feb27ee9f523cd178ff6f60d
+    resource: repo://src/multidriver_swg/dependence_modelling/manuscript_cvm_rule.py
   - id: openwiki-source-3a10c8a620aceddcc9ceacf7
     resource: repo://src/multidriver_swg/method_attribution/resolution.py
   - id: openwiki-source-b68308bd6c2a1cf8f56e1fff
     resource: repo://src/multidriver_swg/method_attribution/status_table.py
-generated: { by: "omp", at: "2026-12-02T17:03:26.765Z" }
+generated: { by: "omp", at: "2026-12-08T05:16:33.290Z" }
 ---
 
 # Publication-math status and divergence diagnosis
@@ -73,6 +77,16 @@ For each named method, an absent table or missing equation row contributes `stat
 ## Coverage boundary
 
 The project registers a `conformance(unit, system, part)` pytest marker. The marker and the vocabulary types do not establish executed equation coverage. Reading a status table also does not establish its completeness, numerical correctness or freshness against the running code.
+
+The checkout contains the conformance vocabulary but no equation-check modules or register files under `tests/conformance/`. Do not infer a populated equation register or a successful publication-math suite from the marker alone.
+
+## Dependence: manuscript rule versus current calibration
+
+The dependence package provides an explicit pre-refactor/current pair for the manuscript's E-13/E-14 Cramér-von Mises rule. Both sides use squared empirical-versus-fitted joint CDF distances, but the manuscript side scores simulated tables against the same fit without refitting, computes the lower-tail empirical probability, and rejects below the critical value. Its optional fixed seeds are reused across draws, so a seeded null is not a set of independent draws.
+
+The current `cvm_test` instead refits the vine for each rank-route bootstrap replicate, computing the upper-tail probability `(1 + count(null >= observed)) / (B + 1)`. It returns failed calibration without a probability or verdict if any replicate fails; fitted-marginal replicates are currently refused because the necessary single-sample marginal fitting interface is unavailable. A numerical comparison between these rules is not a test of their equivalence.
+
+- Implementation: [manuscript rule](../../src/multidriver_swg/dependence_modelling/manuscript_cvm_rule.py), [current calibration](../../src/multidriver_swg/dependence_modelling/cvm.py).
 
 ## Related pages
 

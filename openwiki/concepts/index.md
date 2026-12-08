@@ -1,5 +1,7 @@
 # Files
 
+- [Dependence diagnostics and generator validation](dependence-diagnostics.md) - Candidate-grid diagnostics, bootstrap calibration, model selection, legacy comparison and shared validation tests.
+- [Joint dependence modelling](dependence-modelling.md) - Complete-event copula input, per-class vine fitting and persistence, sampling, marginal maps and joint exceedance estimates.
 - [Event definitions, statistics, and selection](event-selection.md) - How the rain and surge APIs bound independent events, apply duration or peak criteria, and report missing-data exclusions.
 - [Legacy corpus, paired implementations, and deliberate divergence](legacy-correspondence.md) - How frozen stormy source relates to import-time implementation pairs, strict side selection, and auditable deliberate departures without implying scientific equivalence.
 - [Method attribution and citation artifacts](method-attribution.md) - How runtime method tags, producer records, and equation status determine the citations published by a workflow run.

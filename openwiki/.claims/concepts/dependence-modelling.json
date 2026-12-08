@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:daa0b8eb7d4fdb58e7cd968c672ba1775ffce65307c3462361b3ad26e3f33144",
+  "claims": [
+    {
+      "id": "claim_94138535138a49b2ab1ceb59fa8b23ff",
+      "statement": "Fit input joins accepted marginals and copula input with the selected classes and vocabulary, validates counts, cells and statistic sets, preserves row order and orders read-only columns by vocabulary.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/dependence_modelling/fit_input.py#L1-L27",
+          "version": "repo-lines-v1:sha256:7bf3f14a8e616a01190c386740f29aca1c8ee3449bd9c435a60514fd27c4e25a:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4Njc5ZTkzZmFjZjc3ZDVjOTQ0MDM2NWNiMzYyMGJmNzBhOWQwZjRlOGM1NWVmZjNkNzE1YTBlOTFkZjg5NjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEzMDNlY2RkNGE0ZDEwZjE5YzczZmQ0MmZkMTI0MzdmZDMzNTRhODI2ODE2MDVkYTUyNTVhOTdhMzkwNjhkYmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU1YjZlODcwNmI0MzA0N2YyYTZkYjY3ZjEzMjYzODU5NTYwNGU2N2YzNjk2Njg3NmNlMDE1OGYwMDUzZTZiZDEifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/dependence_modelling/fit_input.py#L121-L156",
+          "version": "repo-lines-v1:sha256:dd97d977c976c2553def054136ef5f2ed67b952ea3fa002c1501006c85373468:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY4N2MwZjhjMDllMDgwNmJhZmVjNjgxZmJiMDQ0NjYzM2E3MjU1YzAzNTE3Y2RjZDY1ZjU3MWY0MmNkMjRkOGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI0ZTFmZjI2YWUyMmU3YmJjM2RhNjIyYzYwOGQ3OTE4M2NhZTA2YWYxZTEwNDU3NWE1YjNhZDBhMGY5MWUzNjEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImMwNTM5OWU2MDMzZDc0ODFlMjY2ZmI2ZWFkYjE2MjVjZTAxOTU3MzMyMGEzZGI5MTdkMzNhZjRiYjgzOGRlZGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVhY2M0NjhkNWE5OTA2MzhlOTNmMzg5NDg4YmY5ZTM0MGM5MDM0ZGQ5ODM1ZmZjZDE5MjQ2Zjk0MTJjNWYxZDIifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/dependence_modelling/fit_input.py#L193-L226",
+          "version": "repo-lines-v1:sha256:5656db7017c9ceabd5eb3fbe644e097d70c1c966073c7ad8cfad77e1f6196cb3:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxMDE5NTg5YjlhOGFkMTRlODJkZDM3ZDA4NmVmOTQwMWFkNzQwNmZkNTJhMjE2N2JmNzc0MThlMDM5YjRhMWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM3NWIyNWJhNjBlMTY0YWRlYmQ1MWZjNTk5OWNmMjczM2M0MDZhZmM3ZjI1NjZmMGE5ZWIwZTcxNjk1N2JiOGIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVmZDIxYTU1NTBmZWY3NWIxMTYyOTlkYzNjOWY4Zjc1M2QwNWEyZjI1ZDY0NDNjZTZmZWMwNDRlZTk3MzNjOTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_8f0ab250917a45d7851db78e59a95ca4",
+      "statement": "The missingness census checks complete event identifiers against the fit rows and reports counts and KS comparisons without imputing, reweighting or establishing ignorability.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/dependence_modelling/census.py#L1-L23",
+          "version": "repo-lines-v1:sha256:163ec68afc4fd74291d56dc95c91f8e90481ffbb4060373536aa6ccaba0d9a85:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIzNDExZTA4NTcyMGQxMDM2YWMyZDA1NDQ5M2I4M2E4MjAxY2QxMzRhZmU1YzkzMWNhNWIxYTg3YzkzM2VjOGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEzMDNlY2RkNGE0ZDEwZjE5YzczZmQ0MmZkMTI0MzdmZDMzNTRhODI2ODE2MDVkYTUyNTVhOTdhMzkwNjhkYmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU1YjZlODcwNmI0MzA0N2YyYTZkYjY3ZjEzMjYzODU5NTYwNGU2N2YzNjk2Njg3NmNlMDE1OGYwMDUzZTZiZDEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_c66ad74e06644aad8fc0a2e931ef2989",
+      "statement": "Final fitting uses the same deterministic single-thread refit as diagnostics, consumes no generator state, and checks all class fits and artifacts before writing the census and joint models.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/dependence_modelling/fit.py#L1-L28",
+          "version": "repo-lines-v1:sha256:98f20bb635f45a6dea822ffbbc27c568204774043b1c64fc9efd09b223c131cb:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZmZjRkZjZjNDViNjY4YmY3OWU4MGUzMjA4NjgyOWNjNDc4ZDQ1NWViNzJhZGIxNDJmNDI1YjZlNDY5YjIxZGUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEzMDNlY2RkNGE0ZDEwZjE5YzczZmQ0MmZkMTI0MzdmZDMzNTRhODI2ODE2MDVkYTUyNTVhOTdhMzkwNjhkYmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU1YjZlODcwNmI0MzA0N2YyYTZkYjY3ZjEzMjYzODU5NTYwNGU2N2YzNjk2Njg3NmNlMDE1OGYwMDUzZTZiZDEifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/dependence_modelling/fit.py#L120-L197",
+          "version": "repo-lines-v1:sha256:f05e7d21a73a643e95eb9ddf7b384dffef19b27a664c99bcd553a687db26ea05:eyJzZWxlY3RlZExpbmVDb3VudCI6NzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNiY2U3YmMxMjMyMGM3ODdlODM1N2RlNGExZjk2NWZiYzk1YzlmOTI2NjNiZjBjZjc0YzZmM2FmOGJiYWM4YzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUwMDM0ZmIxZmU2NThmYjBhMTFiOTAxOWFhN2MyMmU0Y2MxOWE5NDBkZGFmZmM3MzczNjU1MmY1MWYwNDFlYTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdkZmVhMDY1ZDVhZDUwZWQ2NzY1NzVmYTQ5NWE0MTQ2NmU2ZTE3OTdhM2NjNmQ5ZDc0YjZlZTVkOTc3YTIxYzIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFlYjA2ZGQ0YTZiOWU2MTkwMWMzZDlhOGJhYmNkYzU4NGNlZjIzMWVlMTRjOWViY2JjZDZhZmVlYWExMjE0ZGEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_4a54129a0f564bf8844140890e54f35a",
+      "statement": "The saved artifact embeds library model JSON and fit metadata, requires an exact model round trip on write and rejects incompatible schema, library version and thread count on read.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/dependence_modelling/artifact.py",
+          "version": "repo-file-v1:sha256:b00fc430d2e283133f1aeb21e1ff7f1b4cf1ecded9a98f0db3b9ad52588cf154"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/dependence_modelling/artifact.py#L1-L20",
+          "version": "repo-lines-v1:sha256:20851b199927e28fa0efa9f81d16b52c51b231a99915b77dc9b7b01afefb35c0:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU0OWEyOWU4YjU5YjEyOTk0NWUwYzNjOTg5ZTQzZTYwNTMwN2ZhZTVhYjhlNmNlZDk5NGYyZmM2NjNlY2I4MmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEzMDNlY2RkNGE0ZDEwZjE5YzczZmQ0MmZkMTI0MzdmZDMzNTRhODI2ODE2MDVkYTUyNTVhOTdhMzkwNjhkYmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU1YjZlODcwNmI0MzA0N2YyYTZkYjY3ZjEzMjYzODU5NTYwNGU2N2YzNjk2Njg3NmNlMDE1OGYwMDUzZTZiZDEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_947762cb212b4de4be038338f8c31d57",
+      "statement": "Sampling returns model-ordered copula coordinates, consumes one seed per successful draw and restores generator state on refusal; conditional draws enforce admissibility and a normal-score tolerance.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/dependence_modelling/sampling.py#L1-L30",
+          "version": "repo-lines-v1:sha256:4b75a4302c223d118473bda5517a27d68197952ae4817f4f6d4a03509ebf290a:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNlMDNhZThmM2ZlMGEwNjk4NThlZjhjOTU1YzRhMTE2YTFiODFlZmQxN2ZhOWFlMGNjZmJkNzY2MGE2NGEyM2QiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEzMDNlY2RkNGE0ZDEwZjE5YzczZmQ0MmZkMTI0MzdmZDMzNTRhODI2ODE2MDVkYTUyNTVhOTdhMzkwNjhkYmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU1YjZlODcwNmI0MzA0N2YyYTZkYjY3ZjEzMjYzODU5NTYwNGU2N2YzNjk2Njg3NmNlMDE1OGYwMDUzZTZiZDEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_bfac6cbbfad64a488a55b7ebb29e1007",
+      "statement": "MarginalMap carries explicit map direction and interval; inverse conversion preserves rows with validity masks and forward conversion reverses the exceedance inequality for decreasing maps.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/dependence_modelling/adapter.py#L1-L23",
+          "version": "repo-lines-v1:sha256:b76eddc3156da1eb3ea7ad63ca6c0b848b299448c1674cad5afdd85534fd136a:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE4ODY2ZmNjZTNhNWE5MWM5N2IxMDMxNzJmOWExYjQ4OWZmMTk3OGExZTE0NDZlNzAwZGViZDgyZDZiYThlZGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEzMDNlY2RkNGE0ZDEwZjE5YzczZmQ0MmZkMTI0MzdmZDMzNTRhODI2ODE2MDVkYTUyNTVhOTdhMzkwNjhkYmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU1YjZlODcwNmI0MzA0N2YyYTZkYjY3ZjEzMjYzODU5NTYwNGU2N2YzNjk2Njg3NmNlMDE1OGYwMDUzZTZiZDEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_3479559fd7ee458688f10596e784fa40",
+      "statement": "Exceedance counts AND, OR and single events on shared quasi-random draws per replicate, reports replicate uncertainty and refuses to report an interval for unresolved all-zero or all-full counts; real-space queries include supplied marginal out-of-interval mass.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/dependence_modelling/query.py#L1-L30",
+          "version": "repo-lines-v1:sha256:c3c615326b1c510bc8599c1ffd970471d12e359dbf1c32f2d87e9cc4dec3514c:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk1OGFhOTM0Y2UyZjgxNDJkNzViYTQ1Y2NkM2ZmN2NiN2MxY2Q5YzJmZjFkYTE0NmNjM2VjZWIwMzZlZTdhYmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEzMDNlY2RkNGE0ZDEwZjE5YzczZmQ0MmZkMTI0MzdmZDMzNTRhODI2ODE2MDVkYTUyNTVhOTdhMzkwNjhkYmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU1YjZlODcwNmI0MzA0N2YyYTZkYjY3ZjEzMjYzODU5NTYwNGU2N2YzNjk2Njg3NmNlMDE1OGYwMDUzZTZiZDEifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/dependence_modelling/query.py#L202-L255",
+          "version": "repo-lines-v1:sha256:641f525a4d33b75145ffd75825afdba35c279adb27e7b861efd2980518119b5a:eyJzZWxlY3RlZExpbmVDb3VudCI6NTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjczNGU3MGU0Mzk5MTVlZjZiMGYxZmQyOTMzMDllZjdhZDY2OTZkYjk3NmI1ODU0NDVhM2IwZDU1YWQxZmNjNzgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc0NzNhMWU1MDdkMWU3OWZhZDc5ZWI3NGIzYjkxMzEzODEwYzE0NDY2ZTQyZjhlODIyZjNjZTc3YjI1OWU4YmQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_57f78013238e45818fcdcb3370c9570d",
+      "statement": "Dependence diagnostics and fitting are callable scientific library functions but their declared workflow rows still dispatch to stubs.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/workflow/graph.py#L367-L381",
+          "version": "repo-lines-v1:sha256:01b5593f292d1244ee929bb4150694ae7cf369a9a10582f5f5b24db7cef69ba7:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlhMzllYmM1YWI1MmZlOWNkMzE2NThkMTI0ZmE2NjMxYWQzODBmYmU5NjgzYzlmNjhkMWJlYTAzZTA2ODgwYWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwMmM0MTRiNTRjZjg2ZGZiNGY5MGRmZTdkN2JkYmZhNjY2YjdkZGRkMzJmMTI4NmYyMzBhNWI1MzI0MTgxOGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjIzZjFhNmNmNmJlNzZkMmQ4M2MwOTNlN2QyZTJmZGY2MmQ1ZTliNjBkYzNkODBlNDc3NDNlYzFiYzc2ZGJlZWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQxN2RkNWVlZmYyN2Y3MThiYWIzYWM0NDc0ZTlkMjRlZGNhYTliMzVlNGJkY2EzNTE0ZjZlMjRkNmRjYjg3ODMifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L101-L128",
+          "version": "repo-lines-v1:sha256:40cfc3ac0171e68760620cac9cfc0cb73278eb87bfb09f73f2a151aebf833f18:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY4NDIxOThiMjI0MmEzZmMyYTM1YTQ5ZDFlY2Y5ZGI4MDNkN2I0OGU3ZTMwNmFhNTcxZjNkZjU0OThkM2NjYWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZiMGI0NTM5MzNhNmNlM2NkZDEwODAxMDlmODczMThjZWU2YjYwMTM4MWQ0Zjg5MzAyNGJhNmEzMWY5NjYzZGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU4ZjA0ZTkyOWY0ZmNiMjUzOTkzZTMxOTMwYWRlZmQ5MDk5YWNlMWEwZWIwNDI5MDFlYmNjYjNlMWM3YzY5YTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-08T05:16:33.290Z"
+  }
+}

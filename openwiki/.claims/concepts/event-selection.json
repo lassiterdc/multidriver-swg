@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:8bc3b60a969ec4bd8c6b2655f4edd79254a428432ed488feedc4786a78773c5d",
+  "pageVersion": "sha256:e7b94544f2ddf13f46448d69e0b2d81e98371c3343bc392586d24e684fa558af",
   "claims": [
     {
       "id": "claim_f1a27ee09c9e428b89da63c6e773bb2b",
@@ -133,10 +133,34 @@
           "version": "repo-lines-v1:sha256:610aba35d453f760028ec84ef7ed838c19943a562a315c37830072c27a4c9d4c:eyJzZWxlY3RlZExpbmVDb3VudCI6NjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk3YTQ2NGUxZjM3YTQ1NjM1ZGYxNWYwMWRmODkzZGNkM2NmZDkwMjJmMGNjYWQ5NzdmMWVhYWE4MmY2NjRhODciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYyZTgxNmVjNjM4MjNkZjY4NTNjNWQ1NTA2ZWZkMDIwNzIyZTI0MjQzNzU5NzhhZGZkNzMzOTM5N2ZlYWUyYzIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVhZDJjZWUxY2NjM2IzZDljNzc0MDc3YjhmYmMwNzE3NjFmODdkOWU2OGE1ZDE5OTlhNTVlNzRkZTU0Y2ZlMGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI0MTY1ZjMyMTk4NGEzY2Y4YTFiNGU4NmM5ZTBmZmNiOTZlMjg2OTdkYmYwOGYwYTYzOTQzMTNjNDE5MzExNTMifQ"
         }
       ]
+    },
+    {
+      "id": "claim_f76a8d6997ed406b898673e69dee8f52",
+      "statement": "Classification derives thresholds from minimum observed rain depth and surge peak and labels copied tables inclusively, requiring both thresholds for compound events.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/combined_event_identification/classification.py",
+          "version": "repo-file-v1:sha256:e63bbbde778b5cf30e56922aa351ca4ad7237cfff400f35b2dc84b9ae85d6cf7"
+        }
+      ]
+    },
+    {
+      "id": "claim_5a7f7159fc994ce6838b4cc6e9e44c64",
+      "statement": "Dependence consumes complete-event copula input, and its census checks ordered event identifiers against the complete events of the published event set.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/dependence_modelling/census.py#L1-L23",
+          "version": "repo-lines-v1:sha256:163ec68afc4fd74291d56dc95c91f8e90481ffbb4060373536aa6ccaba0d9a85:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIzNDExZTA4NTcyMGQxMDM2YWMyZDA1NDQ5M2I4M2E4MjAxY2QxMzRhZmU1YzkzMWNhNWIxYTg3YzkzM2VjOGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEzMDNlY2RkNGE0ZDEwZjE5YzczZmQ0MmZkMTI0MzdmZDMzNTRhODI2ODE2MDVkYTUyNTVhOTdhMzkwNjhkYmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU1YjZlODcwNmI0MzA0N2YyYTZkYjY3ZjEzMjYzODU5NTYwNGU2N2YzNjk2Njg3NmNlMDE1OGYwMDUzZTZiZDEifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/dependence_modelling/fit_input.py#L1-L27",
+          "version": "repo-lines-v1:sha256:7bf3f14a8e616a01190c386740f29aca1c8ee3449bd9c435a60514fd27c4e25a:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4Njc5ZTkzZmFjZjc3ZDVjOTQ0MDM2NWNiMzYyMGJmNzBhOWQwZjRlOGM1NWVmZjNkNzE1YTBlOTFkZjg5NjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEzMDNlY2RkNGE0ZDEwZjE5YzczZmQ0MmZkMTI0MzdmZDMzNTRhODI2ODE2MDVkYTUyNTVhOTdhMzkwNjhkYmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU1YjZlODcwNmI0MzA0N2YyYTZkYjY3ZjEzMjYzODU5NTYwNGU2N2YzNjk2Njg3NmNlMDE1OGYwMDUzZTZiZDEifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-02T17:03:26.765Z"
+    "at": "2026-12-08T05:16:33.290Z"
   }
 }

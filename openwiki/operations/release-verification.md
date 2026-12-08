@@ -5,7 +5,7 @@ description: Ordered tag and artifact gates, reproducible lock checks, release-s
 tags: [release, packaging, licensing, provenance]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-02T17:03:26.765Z
+    at: 2026-12-08T05:16:33.290Z
 sources:
   - id: openwiki-source-3c099d9af7cba6b30d6eaf07
     resource: repo://.gitattributes
@@ -29,12 +29,16 @@ sources:
     resource: repo://examples/worked_example/fetch_deposit.py
   - id: openwiki-source-140abf15242885583cc66fba
     resource: repo://MANIFEST.in
+  - id: openwiki-source-97955db31fe91fe905aca1ce
+    resource: repo://pylock.toml
   - id: openwiki-source-05ccef8d4cf1698187f20464
     resource: repo://pyproject.toml
   - id: openwiki-source-23775c3de52f3ab95a13cb8b
     resource: repo://README.md
   - id: openwiki-source-18bae7dbf60d58f4ae444d70
     resource: repo://release_state.toml
+  - id: openwiki-source-373640cd8a0886cee69db282
+    resource: repo://requirements.txt
   - id: openwiki-source-7e5fb20040f8993f9cc07e0c
     resource: repo://scripts/check_release_tag.py
   - id: openwiki-source-97fe59b532a6e13e48839292
@@ -43,7 +47,7 @@ sources:
     resource: repo://scripts/record_identifiers.py
   - id: openwiki-source-d52826cef5388d209134146c
     resource: repo://scripts/render_lock.py
-generated: { by: "omp", at: "2026-12-02T17:03:26.765Z" }
+generated: { by: "omp", at: "2026-12-08T05:16:33.290Z" }
 ---
 
 # Release gates, distribution bytes, licensing, and identifiers
@@ -98,7 +102,9 @@ The `Worked example deposit` workflow runs on pushes to `main` and manual dispat
 
 The declared resolution cutoff is `2026-11-16T00:00:00Z`. The renderer resolves universally for Python 3.11, constrains against test-group pins, generates hashes, and produces PEP 751 `pylock.toml` plus `requirements.txt` into fresh temporary targets. `--check` compares bytes rather than rewriting committed locks. Moving the cutoff requires intentional regeneration.
 
-Project metadata and citation declare `AGPL-3.0-or-later`. The repository also holds MIT legacy material and MIT-licensed test extractions, documented in README; do not flatten that into one repository-wide licence. The release licence gate compares artifact `License-Expression`, covering licences, README distribution statements, and citation terms against declared release classes. Source-tree licensing and admissible release contents are distinct questions.
+The runtime dependency set now includes `pyvinecopulib==1.0.1` and `scipy==1.17.1` for dependence modelling, alongside NumPy, pandas, Matplotlib and Snakemake. Both new pins appear in the committed locks and test dependency group. `xarray` remains a test dependency, not a runtime declaration. Python 3.11 is the minimum; a library installation can use the released distribution, but workflow execution requires an editable install from the declared clean checkout.
+
+Project metadata and citation declare `AGPL-3.0-or-later`. README scopes the MIT legacy corpora in `_old_code_to_refactor/` and `_old_code_to_refactor_flood_frequency/`, as well as MIT-licensed test extractions, separately; do not flatten that into one repository-wide licence. The release licence gate compares artifact `License-Expression`, covering licences, README distribution statements, and citation terms against declared release classes. Source-tree licensing and admissible release contents are distinct questions.
 
 ## Identifiers after deposit
 

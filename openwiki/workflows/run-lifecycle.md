@@ -5,7 +5,7 @@ description: From command admission and the run-start snapshot through Snakemake
 tags: [workflow, lifecycle, snakemake, provenance]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-02T17:03:26.765Z
+    at: 2026-12-08T05:16:33.290Z
 sources:
   - id: openwiki-source-642add6b4a8bd8436dd0bc71
     resource: repo://docs/usage.md
@@ -31,7 +31,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/Snakefile
   - id: openwiki-source-de9274ba9e42deec3d3631b9
     resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-02T17:03:26.765Z" }
+generated: { by: "omp", at: "2026-12-08T05:16:33.290Z" }
 ---
 
 # Run lifecycle and artifact handoffs
@@ -45,9 +45,9 @@ Rendered compute rows use stub bodies, not the scientific routines. Ordinary stu
 The CLI checks Snakemake availability, loads the main configuration, resolves run output and validates the launch plan before calling `prepare_run`. Mode errors therefore occur before preparation writes a new record. Preparation then:
 
 1. Resolves estate bindings for run output, project directory, and selection.
-2. Checks whether a selection document exists and refuses configured automatic selection: no automatic procedure is provided.
+2. Checks whether the selection document exists and resolves the configured automatic-selection route, refusing unknown names.
 3. Validates configured rerun names and pair overrides, then requires the revision gate against the project's `toolkit_revision.toml`.
-4. Validates the selection document if present and computes targets from whether it holds a marginal selection.
+4. Validates the selection document if present, invokes any applicable automatic procedure, and computes targets from the resulting readiness.
 5. Refuses a rerun list that would leave targeted downstream artifacts stale across checkpoint replanning.
 6. Writes `run_start.json` into the existing run-output directory.
 
@@ -55,13 +55,17 @@ Binding, revision, selection, or write failures become pre-run refusals. Prepara
 
 ## 2. Full versus shortened targets
 
-A document holding a marginal selection gives full graph targets. If it holds only rulings or frequency choices, or if the document is absent, preparation excludes selection-reading rules and their downstream closure. The cut still retains method attribution and puts `end_of_run/record` last. A rulings-only or frequency-only document is kept by path for readers despite the shortened list.
+The graph declares ordered selection stages `none`, `marginals`, and `complete`. A row is included only when its stage is at or below readiness and its producers have been included. Method attribution is retained and `end_of_run/record` is appended last.
 
-The pure `compute_targets` helper also treats delegated selection as a full graph, but the actual preparation path refuses delegation before reaching that branch. Selection absence is therefore a supported shorter run, not implicit automatic model choice.
+- `none`: no marginal selection, including absent, rulings-only or frequency-only documents. Selection readers and downstream rows are omitted; an existing document remains named by path.
+- `marginals`: accepted marginal choices without a joint fit setting. Targets extend through marginal acceptance (`accepted_marginals.json`, `copula_input.json`) and dependence diagnostics (`dependence_diagnostics.json`), but not joint modelling or downstream synthesis.
+- `complete`: marginal and joint choices give full graph targets.
+
+Automatic selection chooses only the joint fit setting. It refuses readiness `none`, leaves a complete document unchanged, and leaves a marginal-only document unchanged if diagnostics have not yet been produced. If the diagnostic file exists but is empty or invalid, preparation refuses. Otherwise it passes the diagnostics, accepted marginal and copula input paths, and run seed to the registered procedure, writes the completed selection, reloads it, and targets the full graph as delegated. The current workflow bodies still do not provide actual scientific diagnostics.
 
 ## 3. Persisted handoff
 
-The closed `run-start:4` JSON object carries nine fields: `format`, absolute `main_configuration`, nonempty relative `targets`, absolute-or-null `selection`, `judgement`, `compute_system_tables`, `seed`, `side_selection`, and `allow_mixed_versions`. The last four capture preparation-time settings for jobs and closure rather than rereading them from an edited configuration. The command reads `rerun_rules` itself; it is not part of the handoff. Judgement accepts `present`, `kept-absent`, and `delegated`; preparation emits only the first two.
+The closed `run-start:4` JSON object carries nine fields: `format`, absolute `main_configuration`, nonempty relative `targets`, absolute-or-null `selection`, `judgement`, `compute_system_tables`, `seed`, `side_selection`, and `allow_mixed_versions`. The last four capture preparation-time settings for jobs and closure rather than rereading them from an edited configuration. The command reads `rerun_rules` itself; it is not part of the handoff. Judgement accepts `present`, `marginals-selected`, `kept-absent`, and `delegated`.
 
 The reader rejects missing/unknown fields, wrong format, malformed JSON, invalid paths, empty targets, or unknown judgement state. Validation is structural: it does not prove target membership, named file existence, or consistency of every field with operator intent. Writes replace the file rather than append, and are ordinary text writes rather than an atomic state transaction.
 
@@ -77,7 +81,7 @@ The graph names readers on `observed_record_licence` (`licence.json`) and `event
 
 Both shipped checkpoint rows use a stub reader that checks `required_entries` (`event_class.statistic`) against pooling rulings keyed by statistic. A marginal fit is not a pooling ruling. The shipped stub requirements are empty, so the default graph does not exercise a runtime cut. Unmet requirements produce a shorter successful run if retained work closes normally; malformed input or a failed job is not such a stop.
 
-To continue after a runtime stop, add the missing rulings and rerun against the same output directory. To extend a preparation-shortened run, supply a marginal selection. Existing upstream artifacts can be reused if Snakemake still considers them up to date and no explicit rerun forces them.
+To continue after a runtime stop, add the missing rulings and rerun against the same output directory. To extend a preparation-shortened run, supply marginal choices, then a joint setting (or complete the latter through an applicable automatic route). Existing upstream artifacts can be reused if Snakemake still considers them up to date and no explicit rerun forces them.
 
 ## 6. Default target and dependency ownership
 

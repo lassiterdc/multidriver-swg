@@ -5,7 +5,7 @@ description: Configured CI checks, pinned test environments, generated documenta
 tags: [testing, ci, environments, evidence]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-02T17:03:26.765Z
+    at: 2026-12-08T05:16:33.290Z
 sources:
   - id: openwiki-source-4cd1f7cdaad0608a7dcfb6b8
     resource: repo://.github/workflows/anonymization-guard.yml
@@ -33,7 +33,7 @@ sources:
     resource: repo://pyproject.toml
   - id: openwiki-source-7e5fb20040f8993f9cc07e0c
     resource: repo://scripts/check_release_tag.py
-generated: { by: "omp", at: "2026-12-02T17:03:26.765Z" }
+generated: { by: "omp", at: "2026-12-08T05:16:33.290Z" }
 ---
 
 # Verification environments and available evidence
@@ -42,13 +42,17 @@ generated: { by: "omp", at: "2026-12-02T17:03:26.765Z" }
 
 This checkout's `tests/` hierarchy contains directories for correspondence, equivalence, reminders, registrations, lifts, conformance, fixtures, and workflow checks, but file discovery found no Python test implementations. Directory names are not coverage. No suite was run for this wiki, and no passing results or live-cluster verification are asserted.
 
+In particular, dependence modelling and generator validation have test directories but no executable checks visible there. The current calibration and legacy comparison implementations are available as source evidence, not as evidence of passing tests.
+
 The whole-suite workflow names `tests/correspondence/record.py` as the recorder for `--result-record`. That recorder is absent here; the root `conftest.py` bootstraps imports but does not register the option. The pre-commit divergence hook likewise names a test-tree module (`tests.correspondence.divergence`) absent from this checkout.
 
 ## Environment declaration
 
-Python support starts at 3.11. Runtime dependencies are Matplotlib, NumPy, pandas and Snakemake; the optional HPC extra pins the SLURM executor plugin. The test dependency group pins the scientific stack, runner, build and documentation tools. These pins describe a reproduction environment, not verification results.
+Python support starts at 3.11. Runtime dependencies are Matplotlib, NumPy, pandas, pyvinecopulib, SciPy and Snakemake; the optional HPC extra pins the SLURM executor plugin. The test dependency group pins the scientific stack, runner, build and documentation tools. These pins describe a reproduction environment, not verification results.
 
 The whole-suite job installs hashed `requirements.txt`, installs the project editable without dependency resolution, then installs the test group. State check installs editable source with the test group directly. They share declarations but not identical installation procedures. Lock generation and release-byte checks are described in [release verification](../operations/release-verification.md).
+
+State check and whole suite now select Python 3.12; the documentation corpus uses Python 3.11 despite sharing the whole-suite installation command.
 
 ## Source import bootstrap
 

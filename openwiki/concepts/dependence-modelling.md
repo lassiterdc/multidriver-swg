@@ -1,0 +1,68 @@
+---
+type: concept
+title: Joint dependence modelling
+description: Complete-event copula input, per-class vine fitting and persistence, sampling, marginal maps and joint exceedance estimates.
+tags: [dependence, copula, modelling, sampling]
+verified:
+  - by: openwiki/0.9.0
+    at: 2026-12-08T05:16:33.290Z
+sources:
+  - id: openwiki-source-425f6dbe266328f8352fd268
+    resource: repo://src/multidriver_swg/dependence_modelling/adapter.py
+  - id: openwiki-source-4a8470c526ee25c314b8d6f6
+    resource: repo://src/multidriver_swg/dependence_modelling/artifact.py
+  - id: openwiki-source-c553034b6e73873176cb608d
+    resource: repo://src/multidriver_swg/dependence_modelling/census.py
+  - id: openwiki-source-f05ca03ae718fc87cb56259c
+    resource: repo://src/multidriver_swg/dependence_modelling/fit_input.py
+  - id: openwiki-source-776546cd08e327c5d67b2c65
+    resource: repo://src/multidriver_swg/dependence_modelling/fit.py
+  - id: openwiki-source-f6e5bc9329ef9eed9b651cf6
+    resource: repo://src/multidriver_swg/dependence_modelling/query.py
+  - id: openwiki-source-faee293e2efa16283be28693
+    resource: repo://src/multidriver_swg/dependence_modelling/sampling.py
+  - id: openwiki-source-b27a2f93c215033e37aa355a
+    resource: repo://src/multidriver_swg/workflow/graph.py
+  - id: openwiki-source-7e6fcbe79be386d124a4a73d
+    resource: repo://src/multidriver_swg/workflow/rule_bodies.py
+generated: { by: "omp", at: "2026-12-08T05:16:33.290Z" }
+---
+
+# Joint dependence modelling
+
+The package implements a vine copula per event class. Its callable APIs are separate from the workflow bodies: the graph declares `dependence_diagnostics` before dependence selection and `dependence_modelling` after complete selection, but the scientific bodies are still stubs. The library interfaces below describe actual computation, not what a stub run produces.
+
+## Fit input and missingness census
+
+`fit_input.read_fit_input` joins `accepted_marginals.json`, `copula_input.json`, the ordered modelled-statistic vocabulary and the selection's dependence entries. It reads only selected classes. The copula input declares `route` (`rank` or `fitted-marginal`), `count`, `columns`, `events` and `rows`; accepted marginal entries identify the fitting method for each statistic. The reader retains producer row order, rearranges columns to vocabulary order and returns read-only numeric tables. It rejects inconsistent counts and statistic sets, duplicate event identifiers, invalid conditioning sets and missing or nonfinite cells before any library call. Extra unrelated producer keys do not break the reader.
+
+`census.build_census` checks the ordered row identifiers against the complete events in the event set. Per class it reports total and fitted event counts, their ratio (variance inflation factor), missingness counts per statistic and exact two-sample KS comparisons of observed values in the complete and incomplete groups where possible. These comparisons cannot establish ignorability of missing values. Neither the reader nor census imputes, reweights or deletes events from the published input.
+
+## Fitting and saved models
+
+`refit` is the common fitting path used for final fitting and diagnostic replicates. The `FitSetting` supplies selection criterion, parametric method, tree criterion, truncation-level selection and optional conditioning statistics. The latter are converted to one-based positions in the class order so the library places them last in sampling order. Other controls retain library defaults except the legacy threshold of 0.01 and one fit thread. The deterministic fit accepts the caller's generator but does not consume it. Invalid tables and insufficient complete events are refused rather than repaired.
+
+`final_fit` builds the census, verifies counts and refits every class, then validates the artifact representation before publishing `fit_input_census.json` and `joint_model.json` (class-keyed). A class fit refusal occurs before either output is written. `read_joint_models` delegates each saved entry to the single-artifact reader and verifies the class key against its contents.
+
+`JointModelArtifact` carries class, ordered statistics, fit settings and full controls, thread count, library version and embedded vine JSON. `artifact.write` refuses a model whose library round trip changes its embedded representation. The reader requires the known schema and version, exact field set, installed library version and one fit thread. Serialization uses compact sorted-key JSON with a trailing newline; consumers should load models through the reader instead of interpreting embedded library fields themselves.
+
+## Draws and real-space conversion
+
+`sample` and `sample_conditional` return `(n, d)` arrays in model statistic order and copula space. Each successful draw consumes one caller-generator seed for one single-thread library call; a refused draw restores the generator state. A draw of size n is not guaranteed to be a prefix of a larger draw using the same seed.
+
+Conditional draws require an admissible conditioning set (the vine must place those statistics last in sampling order). An inadmissible set is refused with admissible alternatives. Returned conditioned coordinates must agree with the requested values within the normal-score tolerance, otherwise the entire draw is refused; successful draws replace those columns with the exact requested values.
+
+`adapter.MarginalMap` explicitly supplies inverse map, forward map, real-space interval and monotonic direction. `to_real_space` is the sole inverse-map boundary: invalid coordinates, nonfinite inverses and values outside the interval become NaN and false mask entries, without removing rows. Threshold conversion uses the forward map and reverses the inequality for a decreasing (reflected) marginal.
+
+## Joint exceedance
+
+`query.exceedance` estimates AND, OR and each single-statistic exceedance from the same scrambled quasi-random sample per replicate. It uses at least eight independently seeded replicates, one seed per replicate and one library thread. Counting on shared vectors ensures AND is no greater than any single estimate and each is no greater than OR. No separate CDF evaluations are combined.
+
+The result carries counts, mean probability, standard error across replicates and an approximate t interval. All-zero or all-full counts without support-based certainty yield `unresolved-precision`, withholding relative standard error and interval instead of reporting false precision. With real-space maps, the query returns the caller-supplied out-of-interval marginal mass `m_out` alongside the results. Argument validation precedes the first draw.
+
+## Related pages
+
+- [Dependence diagnostics](dependence-diagnostics.md)
+- [Provenance and randomness](provenance-and-randomness.md)
+- [Model selection](../configuration/model-selection.md)
+- [System boundaries](../architecture/system-boundaries.md)

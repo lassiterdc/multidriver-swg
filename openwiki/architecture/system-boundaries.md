@@ -5,7 +5,7 @@ description: The scientific library APIs, the installed workflow's artifact and 
 tags: [architecture, workflow, scientific-computing]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-02T17:03:26.765Z
+    at: 2026-12-08T05:16:33.290Z
 sources:
   - id: openwiki-source-58d270f56db6b6279ab1d325
     resource: repo://_old_code_to_refactor/README.md
@@ -13,6 +13,8 @@ sources:
     resource: repo://src/multidriver_swg/__init__.py
   - id: openwiki-source-95c00b41692d44a4105ae5b9
     resource: repo://src/multidriver_swg/combined_event_identification/__init__.py
+  - id: openwiki-source-eaa7c87e315eeef87b542a2e
+    resource: repo://src/multidriver_swg/dependence_modelling/__init__.py
   - id: openwiki-source-3a10c8a620aceddcc9ceacf7
     resource: repo://src/multidriver_swg/method_attribution/resolution.py
   - id: openwiki-source-1f8e9f3cb81fce4b82aa20ba
@@ -29,14 +31,14 @@ sources:
     resource: repo://src/multidriver_swg/workflow/Snakefile
   - id: openwiki-source-de9274ba9e42deec3d3631b9
     resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-02T17:03:26.765Z" }
+generated: { by: "omp", at: "2026-12-08T05:16:33.290Z" }
 ---
 
 # System boundaries and scientific workflow graph
 
 ## What is implemented
 
-The package exposes callable scientific APIs even where the installed workflow does not call them. `observed_record_assembly` adapts delivered rainfall and water-level products, builds coverage calendars, and aligns time steps. `combined_event_identification` exposes event independence, statistics, and configurable rain and surge selection. The package root also lists `method_attribution`, `conformance`, `dispatch`, `divergence_ledger`, `divergence_report`, `pairs`, `run_configuration`, `side_record`, and `workflow`. The rendered scientific rules still use stubs; their presence is not evidence of a fitted model or generated forcing.
+The package exposes callable scientific APIs even where the installed workflow does not call them. `observed_record_assembly` adapts delivered rainfall and water-level products, builds coverage calendars, and aligns time steps. `combined_event_identification` exposes event independence, statistics, classification, and configurable rain and surge selection. `dependence_modelling` exposes joint-model artifact reading, fitting and refitting, sampling (including conditional sampling), and exceedance queries. The package root also lists `generator_validation`, `method_attribution`, `conformance`, `dispatch`, `divergence_ledger`, `divergence_report`, `pairs`, `run_configuration`, `side_record`, and `workflow`. The rendered scientific rules still use stubs; their presence is not evidence of a fitted model or generated forcing.
 
 The workflow separates three owners:
 
@@ -60,7 +62,8 @@ The workflow separates three owners:
 | `event_occurrence_modelling` | `observed_record.json`, `event_set.json` | `occurrence_model.json` |
 | `interactive_decision_support` | `event_set.json`, `candidate_marginals.json` | `decision_views.html` |
 | `marginal_acceptance` | `candidate_marginals.json`, `event_set.json` | `accepted_marginals.json`, `copula_input.json` |
-| `dependence_modelling` | `candidate_marginals.json` | `joint_model.json` |
+| `dependence_diagnostics` | `accepted_marginals.json`, `copula_input.json` | `dependence_diagnostics.json` |
+| `dependence_modelling` | `accepted_marginals.json`, `copula_input.json`, `event_set.json` | `joint_model.json`, `fit_input_census.json` |
 | `timeseries_synthesis` | `joint_model.json`, `occurrence_model.json`, `observed_record.json` | `synthetic_forcing.json` |
 | `event_frequency_labelling` | `exceedance_fits.json`, `event_set.json`, `synthetic_forcing.json`, `joint_model.json`, `occurrence_model.json` | `univariate_labels.json`, `multivariate_labels.json` |
 | `boundary_condition_output` | `synthetic_forcing.json` | `boundary_conditions.json` |
@@ -68,9 +71,9 @@ The workflow separates three owners:
 | `monte_carlo_design_storms` | `exceedance_fits.json`, `joint_model.json` | `design_storm_realizations.json` |
 | `method_attribution` | dynamic; see below | `method_citations.json`, `citation_section.html` |
 
-Every fixed read has an earlier producer. The row name identifies a job; one system can own several rows. Marginal fitting and acceptance share an owner, but dependence still reads candidates, not either acceptance output. Fit and labelling share an owner, but labelling consumes synthesis rather than gating it.
+Every fixed read has an earlier producer. The row name identifies a job; one system can own several rows. Marginal fitting and acceptance share an owner, and both dependence rows now read acceptance outputs. Fit and labelling share an owner, but labelling consumes synthesis rather than gating it.
 
-`judgement_rules()` derives the selection consumers from `reads_selection`: combined event identification, marginal acceptance, dependence modelling, timeseries synthesis, event-frequency labelling, and generator validation. These flags declare dependencies, not scientific computations performed by the stubs.
+`judgement_rules()` derives the selection consumers from `selection_stage`: combined event identification and marginal acceptance require `marginals`; dependence modelling, timeseries synthesis, event-frequency labelling, and generator validation require `complete`. Dependence diagnostics requires no selection of its own, though its input comes from marginal acceptance. These stages declare dependencies, not scientific computations performed by the stubs.
 
 ## Rendering and dynamic edges
 
@@ -84,7 +87,7 @@ The renderer derives producer paths and report flags from `GRAPH`. Both renderin
 
 Ordinary scientific stubs write zero-byte declared outputs. The licence and fit checkpoint stubs replace their first outputs with JSON listing `required_entries`; the shipped list is empty for both. The runner records the bound system, the body implementation (`stub` for these rows), and running revision. It writes method entries and `implementation_identity.json` only after the body returns a valid result. Neither side file is a declared scientific output. A hand-called runner is responsible for supplying the correct rule/owner and artifact paths.
 
-To wire in a scientific implementation, register its body in `RULE_BODIES` and update the row if its interfaces or reader change; do not add dependency logic to the shared renderer. `RuleSpec` rejects empty outputs, repeated reads or outputs, self-reads, and invalid or duplicate report items. `downstream_of()` follows fixed transitive consumers only, not attribution's run-specific edges.
+To wire in a scientific implementation, register its body in `RULE_BODIES` and update the row if its interfaces or reader change; do not add dependency logic to the shared renderer. `RuleSpec` rejects empty outputs, repeated reads or outputs, self-reads, invalid selection stages, and invalid or duplicate report items. `downstream_of()` follows fixed transitive consumers only, not attribution's run-specific edges.
 
 ## Legacy and acquisition boundary
 
