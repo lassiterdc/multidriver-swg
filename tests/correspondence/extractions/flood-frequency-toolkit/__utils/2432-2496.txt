@@ -1,0 +1,65 @@
+
+
+def analyze_bootstrapped_samples(
+    lst_files_processed, colname_event_idx, lst_idx, df_event_all_stats
+):
+    df_bs_return_pds = pd.concat(
+        [pd.read_csv(f, index_col=lst_idx) for f in lst_files_processed]
+    )
+    mask_non_dups = ~df_bs_return_pds.reset_index().duplicated()
+    df_bs_return_pds = df_bs_return_pds[mask_non_dups.values]
+
+    ds_bs_return_pds = df_bs_return_pds.to_xarray()
+    formulations = ds_bs_return_pds["formulation"].values
+    lst_df_cis = []
+    lst_df_unique_events = []
+    cols_vals = df_event_all_stats.columns[
+        [
+            ("emp_cdf" not in col) and ("return_pd" not in col)
+            for col in df_event_all_stats.columns
+        ]
+    ]
+    df_event_all_stats = df_event_all_stats.loc[:, cols_vals]
+
+    for form in formulations:
+        df_confidence_intervals = (
+            ds_bs_return_pds.sel(formulation=form)[f"{form}_og"]
+            .quantile(
+                [FLD_RTRN_PD_ALPHA / 2, 0.5, (1 - FLD_RTRN_PD_ALPHA / 2)],
+                dim="bs_id",
+                method="linear",
+            )
+            .to_dataframe()
+        )
+        lst_df_cis.append(df_confidence_intervals)
+        # create dataframe of all unique storms yielding each return period
+
+        df_unique_events = (
+            ds_bs_return_pds.sel(formulation=form)[colname_event_idx]
+            .to_dataframe()
+            .reset_index()
+            .drop(columns=["bs_id"])
+            .drop_duplicates()
+            .reset_index(drop=True)
+        )
+        event_ids = df_unique_events[colname_event_idx].apply(
+            lambda x: pd.Series(x.split("."), index=colname_event_idx.split("."))
+        )
+        df_unique_events = pd.concat(
+            [df_unique_events.drop(columns=colname_event_idx), event_ids], axis=1
+        )
+        # add column with the value of the stats
+        df_event_stats = df_unique_events.apply(
+            return_vars_associated_with_event_stat,
+            **dict(df_event_all_stats_og=df_event_all_stats),
+            axis=1,
+        )
+        df_unique_events = pd.concat([df_unique_events, df_event_stats], axis=1)
+        lst_df_unique_events.append(df_unique_events)
+    df_return_pd_cis = pd.concat(lst_df_cis, axis=1).sort_index()
+    df_unique_events = pd.concat(lst_df_unique_events, axis=0)
+    df_unique_events = df_unique_events.set_index(
+        ["formulation", "return_period_yrs", "event_stat"]
+    ).sort_index()
+    df_unique_events = df_unique_events.dropna(axis=1, how="all")
+    return df_return_pd_cis, df_unique_events

@@ -23,7 +23,17 @@ import pytest
 from tests.correspondence import compare
 from tests.equivalence import _support
 
-RULINGS = {"__ref_ams_functions.py:111-214": {158: "LICENSED", 164: "LICENSED", 199: "LICENSED"}}
+RULINGS = {
+    "__ref_ams_functions.py:111-214": {
+        158: "LICENSED",
+        164: "LICENSED",
+        185: "LICENSED",
+        199: "LICENSED",
+        201: "LICENSED",
+    },
+    "_utils.py:1065-1197": {1137: "LICENSED"},
+    "_utils.py:1198-1238": {1225: "LICENSED", 1233: "LICENSED"},
+}
 
 DEFAULT = compare.Tolerance(rtol=1e-9, atol=0.0)
 FIT_SCORES = [f"fits_{key}__{score}" for key in ("surge_events", "rain_events") for score in ("aic", "ks_pval")]

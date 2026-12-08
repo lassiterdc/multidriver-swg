@@ -1,0 +1,59 @@
+
+
+def compute_univariate_event_return_periods(
+    ds_sim_tseries,
+):
+    idx_valid_events = (
+        ds_sim_tseries.isel(timestep=0)["mm_per_hr"].to_dataframe().dropna().index
+    )
+    lst_df_rain_return_pds = []
+    for rain_window_min in RAIN_WINDOWS_MIN:
+        rain_window_h = rain_window_min / 60
+        # define variable name
+        if rain_window_h >= 1:
+            sfx = f"{int(rain_window_h)}hr_0min"
+        else:
+            sfx = f"0hr_{int(rain_window_min)}min"
+        varname = f"max_{sfx}_mm"
+        # compute max x hour rain depth in each event
+        sim_tstep_hr = pd.Series(ds_sim_tseries.timestep.values).diff().mode().loc[
+            0
+        ] / np.timedelta64(1, "h")
+        tsteps_per_target_window = int(rain_window_h / sim_tstep_hr)
+        # create data array of moving precipitation sums over the target time window for the entire ensemble
+        da_precip_max_depth_in_window = (
+            (ds_sim_tseries["mm_per_hr"] * sim_tstep_hr)
+            .fillna(0)
+            .rolling(timestep=tsteps_per_target_window, min_periods=1)
+            .sum()
+            .max(dim="timestep")
+        )
+
+        s_max_rain_in_target_window = (
+            da_precip_max_depth_in_window.to_dataframe()["mm_per_hr"]
+            .reset_index()
+            .drop_duplicates()
+            .set_index(idx_valid_events.names)
+            .loc[idx_valid_events]["mm_per_hr"]
+        )
+        # convert to a pandas series
+        # s_max_rain_in_target_window = s_mm_per_hr.loc[idx_valid_events]
+        s_max_rain_in_target_window.name = varname
+        df_emp_rain_rtrn_pds = compute_return_periods_for_series(
+            s_max_rain_in_target_window, N_YEARS_SYNTHESIZED
+        )
+        # assign events with zero rain to all have the same return period
+        lst_df_rain_return_pds.append(df_emp_rain_rtrn_pds)
+    df_rain_return_pds = pd.concat(lst_df_rain_return_pds, axis=1)
+    # extract max sea water level per event
+    s_max_sea_wlevel_per_event = (
+        ds_sim_tseries["waterlevel_m"]
+        .max("timestep")
+        .to_dataframe()["waterlevel_m"]
+        .dropna()
+    )
+    s_max_sea_wlevel_per_event.name = "max_waterlevel_m"
+    df_wlevel_return_pds = compute_return_periods_for_series(
+        s_max_sea_wlevel_per_event, N_YEARS_SYNTHESIZED
+    )
+    return df_wlevel_return_pds, df_rain_return_pds

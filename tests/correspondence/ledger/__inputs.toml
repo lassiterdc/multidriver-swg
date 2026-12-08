@@ -1,0 +1,7 @@
+legacy_file = "__inputs.py"
+
+[[row]]
+key = "__inputs.py:1-369"
+disposition = "discard"
+reason = "Mixed path bindings, mkdir side effects and numeric settings. Do not port the notebook configuration as a unit; retain assessment parameters with their consuming units and resolve paths through run configuration."
+commented_out_runs = []

@@ -14,9 +14,10 @@ D_FILE = "_d_build_water_level_generator.py"
 
 
 def test_every_retained_line_is_in_exactly_one_unit():
-    """Property: the seven-part rule puts each of the 8,020 retained lines in exactly one of the 190 units.
+    """Property: the seven-part rule puts each of the 11,924 retained lines, over every section, in exactly one of the 265 units.
 
-    Class: every line of every retained file, on the real tree. Why: a unit key is a citation
+    Class: every line of every retained file of every section, on the real tree (the first section's
+    8,020 lines and 190 units, the late section's 75 units and the rest). Why: a unit key is a citation
     only if lines and units partition each file. Killed by: removing part 3 (59 lines, among
     them the empty cell's marker, then fall in no unit). Second correct
     implementation: one assigning part 3's lines in a separate pass after building all keys
@@ -24,7 +25,7 @@ def test_every_retained_line_is_in_exactly_one_unit():
     """
     findings, totals = extent.check()
     assert not findings, "\n".join(findings)
-    assert (totals["lines"], totals["units"], totals["none"], totals["multi"]) == (8020, 190, 0, 0)
+    assert (totals["lines"], totals["units"], totals["none"], totals["multi"]) == (11924, 265, 0, 0)
 
 
 def test_a_key_resolves_only_to_a_units_exact_ranges():

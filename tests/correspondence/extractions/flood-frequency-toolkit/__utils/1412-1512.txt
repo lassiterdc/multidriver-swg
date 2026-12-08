@@ -1,0 +1,101 @@
+
+
+######### WORK - debugging
+# ds = stacked_data.to_dataset()
+# print(return_dic_zarr_encodingds(ds, clevel=5))
+# ds.to_zarr(f_zar_out, mode='w', encoding = return_dic_zarr_encodingds(ds, clevel=5), consolidated=True)
+# #%%
+
+
+# ds = xr.Dataset(
+#     {"foo": (("x", "y"), np.random.rand(4, 5))},
+#     coords={
+#         "x": [10, 20, 30, 40],
+#         "y": pd.date_range("2000-01-01", periods=5),
+#         "z": ("x", list("abcd")),
+#     },
+# )
+# print(return_dic_zarr_encodingds(ds, clevel=5))
+
+# ds.to_zarr(f_zar_out, mode='w', encoding = return_dic_zarr_encodingds(ds, clevel=5), consolidated=True)
+# #%%
+# # ds = stacked_data.to_dataset()
+
+
+# # stacked_data_zarr = stacked_data.to_zarr()
+# import xarray as xr
+# import numcodecs
+# import zarr
+# from numcodecs.zarr3 import Blosc as Zarr3Blosc
+# # from numcodecs import Blosc
+
+# print("Xarray version:", xr.__version__)
+# print("Numcodecs version:", numcodecs.__version__)
+# print("Zarr version:", zarr.__version__)
+
+
+# ds = xr.Dataset(
+#     {"foo": (("x", "y"), np.random.rand(4, 5))},
+#     coords={
+#         "x": [10, 20, 30, 40],
+#         "y": pd.date_range("2000-01-01", periods=5),
+#         "z": ("x", list("abcd")),
+#     },
+# )
+# # ds.to_zarr(f_zar_out, mode='w')
+
+# clevel = 5
+# # compressor = Zarr3Blosc(cname="zstd", clevel=clevel, shuffle="shuffle")
+# compressor = (Blosc(cname="zstd", clevel=clevel, shuffle=Blosc.SHUFFLE),)
+# dic_encoding = {}
+# dic_encoding["foo"] = {"compressors": compressor}
+
+# print("Encoding dictionary:", dic_encoding)
+# print("Compressor type:", type(compressor))
+# print(ds)
+
+# ds.to_zarr(f_zar_out, mode='w', encoding = dic_encoding, consolidated=True)
+
+######### ENDWORK - debugging
+
+# def calculate_positions(data, alpha, beta):
+#     valid_data = data[~np.isnan(data)]
+#     return plotting_positions(valid_data, alpha=alpha, beta=beta)
+
+
+def calculate_positions(data_og, alpha, beta, fillna_val=None):
+    """
+    When n/a values are present, assign the maximum empirical cdf value computed for them
+    """
+    data = data_og.copy()
+    if fillna_val is not None:
+        idx_null = np.isnan(data)
+        # idx_valid = ~idx_null
+        data[idx_null] = fillna_val
+        na_vals_present = idx_null.sum() > 0
+
+    if np.isnan(data).sum() > 0:
+        sys.exit(
+            f"attempting to calculate plotting positions when there are {np.isnan(data).sum()} out of {len(data)} observations missing"
+        )
+
+    # valid_data = data[idx_valid]
+
+    # If there's no valid data, return all NaNs
+    # if len(valid_data) == 0:
+    #     return np.full_like(data, np.nan)  # Return an array of NaNs with the same shape as input
+
+    # Calculate the plotting positions for valid data
+    result = plotting_positions(data, alpha=alpha, beta=beta)
+
+    # Create an output array filled with NaN values, matching the original shape
+    # result = np.full_like(data, np.nan, dtype=float)
+
+    # Insert the calculated positions back into their original locations
+    # result[idx_valid] = pos
+    if (
+        fillna_val is not None
+    ) and na_vals_present:  # assign the maximum computed quantile for missing values
+        result[idx_null] = result[idx_null].max()
+
+    return result

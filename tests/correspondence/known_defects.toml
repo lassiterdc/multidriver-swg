@@ -24,11 +24,27 @@ reason = "The AIC is a score of the fit, and a value made infinite by underflow 
 
 [[entry]]
 key = "__ref_ams_functions.py:111-214"
+line = 185
+defect = "The log-likelihood behind the AIC is that of the transformed sample with no term for the transformation, so the AIC of a Box-Cox candidate is on a different scale from an untransformed candidate's, and the penalty counts only the family's parameters, leaving a Box-Cox candidate's fitted exponent and shift uncounted."
+kind = "found by reading"
+ruling = "LICENSED"
+reason = "The AIC ranks candidate fits of one statistic, and values on different scales with uncounted parameters do not compare; the new code computes the likelihood of the data in real space and counts every fitted constant."
+
+[[entry]]
+key = "__ref_ams_functions.py:111-214"
 line = 199
 defect = "The Kolmogorov-Smirnov p-value is a two-sample test of the data against the fitted distribution's quantiles at the data's own plotting positions, which gives far higher p-values than a test of the data against the fitted distribution."
 kind = "found by reading"
 ruling = "LICENSED"
 reason = "The p-value is used to screen candidate fits, and a test that compares the data with values derived from the data understates how poorly a fit matches; the new code tests the data against the fitted distribution."
+
+[[entry]]
+key = "__ref_ams_functions.py:111-214"
+line = 201
+defect = "The Cramer-von Mises p-value is computed for a fully specified distribution but is given the parameters fitted to the same sample, so it is too large for a distribution whose parameters were fitted to the data."
+kind = "found by reading"
+ruling = "LICENSED"
+reason = "The p-value screens candidate fits, and a p-value that ignores the fitting of its parameters passes fits it should reject; the new code calibrates the p-value for fitted parameters."
 
 [[entry]]
 key = "_b4_selecting_marginals.py:66-181"
@@ -239,6 +255,38 @@ ruling = "LICENSED"
 reason = "A comparison that cannot be repeated from its seed cannot be checked; the new code resamples with the run's seeded random generator."
 
 [[entry]]
+key = "_utils.py:1065-1197"
+line = 1137
+defect = "The plotting of the fits that pass the screen leaves its loop over statistics at the first statistic with no fit passing both p-value cutoffs, so the later statistics of the class are not drawn."
+kind = "found by reading"
+ruling = "LICENSED"
+reason = "A statistic with no passing fit is a gap to report, and abandoning the later statistics hides fits that do pass; the new code reports the statistic and continues with the next."
+
+[[entry]]
+key = "_utils.py:1198-1238"
+line = 1225
+defect = "A statistic is matched to a selected fit's name by testing whether the statistic's name is a substring of it, so a statistic whose name is part of another's is counted as modelled by a fit of the other."
+kind = "found by reading"
+ruling = "LICENSED"
+reason = "A substring test attributes a fit to the wrong statistic; the new code matches the statistic to the components of the fit's identifier."
+
+[[entry]]
+key = "_utils.py:1198-1238"
+line = 1233
+defect = "A statistic with no selected fit draws a printed warning and the distributions and fitted-values tables are still written, so a run continues with a modelled statistic missing."
+kind = "found by reading"
+ruling = "LICENSED"
+reason = "A joint model needs a fit for every statistic it uses, and a warning that does not stop the run lets a table with a missing statistic reach later steps; the new code refuses the run and names the statistic."
+
+[[entry]]
+key = "_utils.py:1239-1256"
+line = 1250
+defect = "A statistic is matched to a selected fit's name by the same substring test, so a statistic whose name is part of another's is counted as accounted for by a fit of the other."
+kind = "found by reading"
+ruling = "LICENSED"
+reason = "A substring test attributes a fit to the wrong statistic; the new code matches the statistic to the components of the fit's identifier."
+
+[[entry]]
 key = "_utils.py:1269-1422"
 line = 1274
 defect = "The rain-event selection stops unconditionally at its first statement, whose message says that the rolling rain sum that triggers and bounds an event is taken over the minimum inter-event time where it should be taken over a separate threshold duration, as the methods supplement does; the event bounding below it is therefore unreachable."
@@ -301,3 +349,27 @@ defect = "The correlation between event statistics is the Pearson correlation of
 kind = "differs from the manuscript"
 ruling = "OBLIGED"
 reason = "The new code computes the correlations as the legacy code does, so that the table the statistics were chosen from is reproduced; computing Spearman correlations is a change of method for a later decision."
+
+[[entry]]
+key = "__utils.py:2023-2126"
+line = 2034
+defect = "The univariate return-period bootstrap resamples the generated years with a random choice made with no seed, so no bootstrap interval the function produces can be repeated from a seed."
+kind = "unseeded draw"
+ruling = "LICENSED"
+reason = "A confidence interval that cannot be repeated from its seed cannot be checked or reproduced; the new code draws the resample from the run's seeded random generator."
+
+[[entry]]
+key = "__utils.py:2127-2211"
+line = 2166
+defect = "The combinations of rain statistics and water level pass `n_years` to the empirical multivariate return period at its two calls (lines 2166 and 2199), where `n_years` is bound neither by the function's signature nor in its body, so the function raises NameError at its first combination."
+kind = "found by reading"
+ruling = "LICENSED"
+reason = "A function that cannot complete reports no return period; the new code binds the year count the empirical return period needs."
+
+[[entry]]
+key = "__utils.py:2212-2339"
+line = 2226
+defect = "The multivariate return-period bootstrap resamples the generated years with a random choice made with no seed, so no bootstrap interval the function produces can be repeated from a seed."
+kind = "unseeded draw"
+ruling = "LICENSED"
+reason = "A confidence interval that cannot be repeated from its seed cannot be checked or reproduced; the new code draws the resample from the run's seeded random generator."

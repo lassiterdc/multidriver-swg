@@ -81,6 +81,9 @@ test = [
     # The Python handler package `mkdocstrings[python]` installs, pinned here so the suite's site build
     # resolves the same handler on every install.
     "mkdocstrings-python==2.0.11",
+    # The library that provides the `griffe` import the handler and the docs corpus load; the handler
+    # requires `griffelib>=2.4`, and a fresh environment lacked it.
+    "griffelib==2.4.1",
 ]
 
 # The divergence ledger, the method register and the workflow file are data the package reads at run time,

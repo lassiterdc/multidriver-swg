@@ -1,0 +1,48 @@
+
+
+# def assign_duplicates_emp_cdf_values_the_max_value(s_emp_cdf):
+#     s_val_counts = s_emp_cdf.value_counts()
+#     s_val_dups = s_val_counts[s_val_counts>1]
+#     for dup_cdf in s_val_dups.index:
+#         s_emp_cdf[s_emp_cdf==dup_cdf]
+#         break
+#     return
+def return_vars_associated_with_event_stat(s_row_og, df_event_all_stats_og):
+    # make sure that only hydrologic values are included in event stats dataframe
+    cols_vals = df_event_all_stats_og.columns[
+        [
+            ("emp_cdf" not in col) and ("return_pd" not in col)
+            for col in df_event_all_stats_og.columns
+        ]
+    ]
+    df_event_all_stats = df_event_all_stats_og.loc[:, cols_vals].copy()
+    s_row = s_row_og.copy()
+    lst_of_stats = s_row.filter(like="event_stat").iloc[0].split(",")
+    event_type, year, event_id = (
+        s_row["event_type"],
+        int(s_row["year"]),
+        int(s_row["event_id"]),
+    )
+    s_event_stats = pd.Series(index=["q1", "q2", "q3"]).astype(float)
+    for q_idx, substat in enumerate(lst_of_stats):
+        if substat in df_event_all_stats.columns:
+            val = df_event_all_stats.loc[
+                pd.IndexSlice[event_type, year, event_id], substat
+            ]
+        else:
+            if substat == "w":
+                val = df_event_all_stats.loc[
+                    pd.IndexSlice[event_type, year, event_id], "max_waterlevel_m"
+                ]
+            else:
+                rain_stat = df_event_all_stats.columns[
+                    [f"_{substat}" in col for col in df_event_all_stats.columns]
+                ]
+                if len(rain_stat) != 1:
+                    print(rain_stat)
+                    sys.exit("houston we have a problem")
+                val = df_event_all_stats.loc[
+                    pd.IndexSlice[event_type, year, event_id], rain_stat[0]
+                ]
+        s_event_stats.iloc[q_idx] = val
+    return s_event_stats

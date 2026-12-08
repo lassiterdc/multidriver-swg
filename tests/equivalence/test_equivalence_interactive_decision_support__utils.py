@@ -31,7 +31,15 @@ from tests.correspondence import compare
 from tests.equivalence import _support
 
 RULINGS = {
-    "__ref_ams_functions.py:111-214": {158: "LICENSED", 164: "LICENSED", 199: "LICENSED"},
+    "__ref_ams_functions.py:111-214": {
+        158: "LICENSED",
+        164: "LICENSED",
+        185: "LICENSED",
+        199: "LICENSED",
+        201: "LICENSED",
+    },
+    "_utils.py:1065-1197": {1137: "LICENSED"},
+    "_utils.py:1239-1256": {1250: "LICENSED"},
     "_utils.py:2198-2283": {2200: "OBLIGED"},
 }
 

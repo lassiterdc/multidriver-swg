@@ -202,8 +202,8 @@ slug = "event-frequency-assessment"
 
 [[system.statement]]
 mark = "covers"
-text = "Fitting annual-maximum and threshold-exceedance distributions so that event statistics get exceedance probabilities and return periods."
-id = "event-frequency-assessment/48fc4239"
+text = "Fitting annual-maximum and threshold-exceedance distributions so that event statistics get exceedance probabilities and return periods, assigning event statistics empirical return periods from ranks or plotting positions, and estimating those return periods' intervals by resampling whole years."
+id = "event-frequency-assessment/3ee5d80f"
 
 [[system.statement]]
 mark = "excludes"

@@ -1,0 +1,54 @@
+
+
+def empirical_multivariate_return_periods(df_samples, n_years):
+    n_samples = len(df_samples)
+    s_emp_cdf_AND = df_samples.apply(
+        compute_AND_multivar_return_period_for_sample,
+        axis=1,
+        **dict(df_all_samples=df_samples, n_samples=n_samples, alpha=ALPHA, beta=BETA),
+    )
+    s_emp_cdf_OR = df_samples.apply(
+        compute_OR_multivar_return_period_for_sample,
+        axis=1,
+        **dict(df_all_samples=df_samples, n_samples=n_samples, alpha=ALPHA, beta=BETA),
+    )
+    s_emp_cdf_AND.name = "empirical_multivar_cdf_AND"
+    s_emp_cdf_OR.name = "empirical_multivar_cdf_OR"
+
+    if ASSIGN_DUP_VALS_MAX_RETURN:
+        val_cols = list(df_samples.columns)
+        df_result = pd.concat([df_samples, s_emp_cdf_AND, s_emp_cdf_OR], axis=1)
+        idx_max_rtrn_by_val = df_result.groupby(val_cols).idxmax()
+        df_result_maxcdf_OR = (
+            df_result.loc[
+                idx_max_rtrn_by_val[s_emp_cdf_OR.name], val_cols + [s_emp_cdf_OR.name]
+            ]
+            .reset_index(drop=True)
+            .set_index(val_cols)
+        )
+        df_result_maxcdf_AND = (
+            df_result.loc[
+                idx_max_rtrn_by_val[s_emp_cdf_AND.name], val_cols + [s_emp_cdf_AND.name]
+            ]
+            .reset_index(drop=True)
+            .set_index(val_cols)
+        )
+        s_emp_cdf_OR = df_samples.join(df_result_maxcdf_OR, how="left", on=val_cols)[
+            s_emp_cdf_OR.name
+        ]
+        s_emp_cdf_AND = df_samples.join(df_result_maxcdf_AND, how="left", on=val_cols)[
+            s_emp_cdf_AND.name
+        ]
+
+    rtrn_pds_AND = calculate_return_period(
+        s_emp_cdf_AND.values, n_years, n_events=n_samples
+    )
+    rtrn_pds_OR = calculate_return_period(
+        s_emp_cdf_OR.values, n_years, n_events=n_samples
+    )
+
+    df_multivar_return_periods = pd.concat([s_emp_cdf_AND, s_emp_cdf_OR], axis=1)
+    df_multivar_return_periods["empirical_multivar_rtrn_yrs_AND"] = rtrn_pds_AND
+    df_multivar_return_periods["empirical_multivar_rtrn_yrs_OR"] = rtrn_pds_OR
+
+    return df_multivar_return_periods

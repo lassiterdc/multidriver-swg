@@ -1,0 +1,11 @@
+
+
+def compute_OR_multivar_return_period_for_sample(
+    sample_values, df_all_samples, n_samples, alpha, beta
+):
+    df_exceedance = df_all_samples <= sample_values
+    n_all_lessthan_or_equal_to = df_exceedance.all(axis=1).sum()
+    emp_cdf_val_OR = (n_all_lessthan_or_equal_to - alpha) / (
+        n_samples + 1 - alpha - beta
+    )
+    return emp_cdf_val_OR

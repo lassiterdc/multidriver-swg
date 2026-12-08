@@ -1,0 +1,24 @@
+
+
+def compute_return_periods_for_series(og_series, n_years, varname=None):
+    # og_series, n_years, alpha, beta, assign_dup_vals_max_return, varname = s_flooded_area_by_event_sm, n_years_synthesized, alpha, beta, assign_dup_vals_max_return, s_flooded_area_by_event_sm.name
+    series_to_analyze = og_series.copy()
+    og_name = og_series.name
+    if varname is None:
+        varname = og_name
+    series_to_analyze.name = varname
+    df_result = compute_return_periods(series_to_analyze, n_years, ALPHA, BETA, varname)
+    og_index = df_result.index
+    df_result = df_result.reset_index(drop=True)
+    if ASSIGN_DUP_VALS_MAX_RETURN:
+        s_vals = df_result[varname]
+        idx_max_rtrn_by_val = df_result.groupby(varname).idxmax().iloc[:, 0]
+        df_result_maxrtrn = (
+            df_result.loc[idx_max_rtrn_by_val, :]
+            .reset_index(drop=True)
+            .set_index(varname)
+        )
+        df_result = s_vals.to_frame().join(df_result_maxrtrn, how="left", on=varname)
+    df_result.index = og_index
+    df_result = df_result.rename(columns={varname: og_name})
+    return df_result.sort_index()

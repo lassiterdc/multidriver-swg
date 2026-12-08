@@ -1,0 +1,427 @@
+legacy_file = "__utils.py"
+
+[[row]]
+key = "__utils.py:1-51"
+disposition = "discard"
+reason = "The import cell supplies the utility namespace; new modules declare their own imports and no standalone computation is ported."
+commented_out_runs = []
+
+[[row]]
+key = "__utils.py:52-401"
+disposition = "discard"
+reason = "the flood project's own legacy, already ported there (the approved class rationale, not a per-function port attestation)"
+commented_out_runs = [
+  { lines = "86-88", treatment = "discarded with the unit" },
+  { lines = "90-93", treatment = "discarded with the unit" },
+]
+
+[[row]]
+key = "__utils.py:402-406"
+disposition = "discard"
+reason = "the flood project's own legacy, already ported there (the approved class rationale, not a per-function port attestation)"
+commented_out_runs = []
+
+[[row]]
+key = "__utils.py:407-414"
+disposition = "discard"
+reason = "the flood project's own legacy, already ported there (the approved class rationale, not a per-function port attestation)"
+commented_out_runs = []
+
+[[row]]
+key = "__utils.py:415-437"
+disposition = "discard"
+reason = "the flood project's own legacy, already ported there (the approved class rationale, not a per-function port attestation)"
+commented_out_runs = []
+
+[[row]]
+key = "__utils.py:438-465"
+disposition = "discard"
+reason = "the flood project's own legacy, already ported there (the approved class rationale, not a per-function port attestation)"
+commented_out_runs = []
+
+[[row]]
+key = "__utils.py:466-516"
+disposition = "discard"
+reason = "the flood project's own legacy, already ported there (the approved class rationale, not a per-function port attestation)"
+commented_out_runs = []
+
+[[row]]
+key = "__utils.py:517-532"
+disposition = "discard"
+reason = "the flood project's own legacy, already ported there (the approved class rationale, not a per-function port attestation)"
+commented_out_runs = []
+
+[[row]]
+key = "__utils.py:533-567"
+disposition = "discard"
+reason = "the flood project's own legacy, already ported there (the approved class rationale, not a per-function port attestation)"
+commented_out_runs = []
+
+[[row]]
+key = "__utils.py:568-601"
+disposition = "discard"
+reason = "the flood project's own legacy, already ported there (the approved class rationale, not a per-function port attestation)"
+commented_out_runs = []
+
+[[row]]
+key = "__utils.py:602-710"
+disposition = "discard"
+reason = "the flood project's own legacy, already ported there (the approved class rationale, not a per-function port attestation)"
+commented_out_runs = []
+
+[[row]]
+key = "__utils.py:711-759"
+disposition = "discard"
+reason = "the flood project's own legacy, already ported there (the approved class rationale, not a per-function port attestation)"
+commented_out_runs = []
+
+[[row]]
+key = "__utils.py:760-766"
+disposition = "discard"
+reason = "the flood project's own legacy, already ported there (the approved class rationale, not a per-function port attestation)"
+commented_out_runs = []
+
+[[row]]
+key = "__utils.py:767-777"
+disposition = "discard"
+reason = "the flood project's own legacy, already ported there (the approved class rationale, not a per-function port attestation)"
+commented_out_runs = []
+
+[[row]]
+key = "__utils.py:778-817"
+disposition = "discard"
+reason = "the flood project's own legacy, already ported there (the approved class rationale, not a per-function port attestation)"
+commented_out_runs = []
+
+[[row]]
+key = "__utils.py:818-844"
+disposition = "discard"
+reason = "the flood project's own legacy, already ported there (the approved class rationale, not a per-function port attestation)"
+commented_out_runs = []
+
+[[row]]
+key = "__utils.py:845-859"
+disposition = "discard"
+reason = "the flood project's own legacy, already ported there (the approved class rationale, not a per-function port attestation)"
+commented_out_runs = []
+
+[[row]]
+key = "__utils.py:860-906"
+disposition = "discard"
+reason = "the flood project's own legacy, already ported there (the approved class rationale, not a per-function port attestation)"
+commented_out_runs = []
+
+[[row]]
+key = "__utils.py:907-938"
+disposition = "discard"
+reason = "the flood project's own legacy, already ported there (the approved class rationale, not a per-function port attestation)"
+commented_out_runs = []
+
+[[row]]
+key = "__utils.py:939-964"
+disposition = "discard"
+reason = "the flood project's own legacy, already ported there (the approved class rationale, not a per-function port attestation)"
+commented_out_runs = []
+
+[[row]]
+key = "__utils.py:965-981"
+disposition = "discard"
+reason = "the flood project's own legacy, already ported there (the approved class rationale, not a per-function port attestation)"
+commented_out_runs = []
+
+[[row]]
+key = "__utils.py:982-985"
+disposition = "discard"
+reason = "the flood project's own legacy, already ported there (the approved class rationale, not a per-function port attestation)"
+commented_out_runs = []
+
+[[row]]
+key = "__utils.py:986-998"
+disposition = "discard"
+reason = "the flood project's own legacy, already ported there (the approved class rationale, not a per-function port attestation)"
+commented_out_runs = []
+
+[[row]]
+key = "__utils.py:999-1062"
+disposition = "discard"
+reason = "the flood project's own legacy, already ported there (the approved class rationale, not a per-function port attestation)"
+commented_out_runs = []
+
+[[row]]
+key = "__utils.py:1063-1105"
+disposition = "discard"
+reason = "Execution is fresh-only under keyed draws (event-frequency-assessment ADR-10); the restart index and deletion prompts have no replacement." # planning-ref-ok: the approved reason text, ruled verbatim, names the ADR that governs the unit
+commented_out_runs = []
+
+[[row]]
+key = "__utils.py:1106-1275"
+disposition = "discard"
+reason = "the flood project's own legacy, already ported there (the approved class rationale, not a per-function port attestation)"
+commented_out_runs = []
+
+[[row]]
+key = "__utils.py:1276-1287"
+disposition = "discard"
+reason = "the flood project's own legacy, already ported there (the approved class rationale, not a per-function port attestation)"
+commented_out_runs = []
+
+[[row]]
+key = "__utils.py:1288-1304"
+disposition = "discard"
+reason = "the flood project's own legacy, already ported there (the approved class rationale, not a per-function port attestation)"
+commented_out_runs = []
+
+[[row]]
+key = "__utils.py:1305-1358"
+disposition = "discard"
+reason = "the flood project's own legacy, already ported there (the approved class rationale, not a per-function port attestation)"
+commented_out_runs = []
+
+[[row]]
+key = "__utils.py:1359-1411"
+disposition = "discard"
+reason = "Builds compressor and coordinate encodings for the legacy Zarr writer; no frequency result."
+commented_out_runs = [
+  { lines = "1369-1371", treatment = "discarded with the unit" },
+]
+
+[[row]]
+key = "__utils.py:1412-1512"
+disposition = "scope-in"
+reason = "Computes plotting positions and handles missing values before annualisation; keep the empirical reference behavior, not commented debugging runs. Replacement: exact plotting positions on a fixed array with explicit alpha and beta; a separate missing-value fixture if that arm is claimed."
+commented_out_runs = [
+  { lines = "1414-1418", treatment = "not ported" },
+  { lines = "1431-1433", treatment = "not ported" },
+  { lines = "1436-1441", treatment = "not ported" },
+  { lines = "1443-1445", treatment = "not ported" },
+  { lines = "1458-1462", treatment = "not ported" },
+  { lines = "1464-1466", treatment = "not ported" },
+]
+scope = "event-frequency-assessment/3ee5d80f"
+
+[[row]]
+key = "__utils.py:1513-1525"
+disposition = "scope-in"
+reason = "Converts empirical positions to years using year and event counts; shared by the univariate and multivariate reference calculations. Replacement: exact conversion with fixed positions, event and year counts and clipping inputs."
+commented_out_runs = []
+scope = "event-frequency-assessment/3ee5d80f"
+
+[[row]]
+key = "__utils.py:1526-1541"
+disposition = "discard"
+reason = "the flood project's own legacy, already ported there (the approved class rationale, not a per-function port attestation)"
+commented_out_runs = []
+
+[[row]]
+key = "__utils.py:1542-1584"
+disposition = "discard"
+reason = "the flood project's own legacy, already ported there (the approved class rationale, not a per-function port attestation)"
+commented_out_runs = []
+
+[[row]]
+key = "__utils.py:1585-1605"
+disposition = "discard"
+reason = "Retries deleting a legacy store; the destination writer owns its storage lifecycle."
+commented_out_runs = []
+
+[[row]]
+key = "__utils.py:1606-1610"
+disposition = "discard"
+reason = "the flood project's own legacy, already ported there (the approved class rationale, not a per-function port attestation)"
+commented_out_runs = []
+
+[[row]]
+key = "__utils.py:1611-1618"
+disposition = "discard"
+reason = "the flood project's own legacy, already ported there (the approved class rationale, not a per-function port attestation)"
+commented_out_runs = []
+
+[[row]]
+key = "__utils.py:1619-1658"
+disposition = "discard"
+reason = "the flood project's own legacy, already ported there (the approved class rationale, not a per-function port attestation)"
+commented_out_runs = []
+
+[[row]]
+key = "__utils.py:1659-1891"
+disposition = "discard"
+reason = "the flood project's own legacy, already ported there (the approved class rationale, not a per-function port attestation)"
+commented_out_runs = []
+
+[[row]]
+key = "__utils.py:1892-1903"
+disposition = "discard"
+reason = "the flood project's own legacy, already ported there (the approved class rationale, not a per-function port attestation)"
+commented_out_runs = []
+
+[[row]]
+key = "__utils.py:1904-1915"
+disposition = "scope-in"
+reason = "Shortens rainfall statistic names to combination keys consumed by the multivariate calculation; retain identifier correspondence, not a standalone plotting feature. Replacement: exact normalisation of a named rainfall key."
+commented_out_runs = []
+scope = "event-frequency-assessment/3ee5d80f"
+
+[[row]]
+key = "__utils.py:1916-1939"
+disposition = "scope-in"
+reason = "Preserves event indices and wraps rank assignment and optional tie handling; the placement of the shared arithmetic remains with the owning design. Replacement: exact series result on a fixed series with explicit n_years, alpha, beta and tie switch, observing remapped indices and ties."
+commented_out_runs = []
+scope = "event-frequency-assessment/3ee5d80f"
+
+[[row]]
+key = "__utils.py:1940-1998"
+disposition = "scope-in"
+reason = "Produces empirical weather return periods for rolling rainfall depths and peak water level, not flood impacts. Replacement: exact assignment on a synthetic event time series with a pinned synthetic-year count and configured durations, or a declared precomputed-statistics seam that does not claim the rolling derivation."
+commented_out_runs = []
+scope = "event-frequency-assessment/3ee5d80f"
+
+[[row]]
+key = "__utils.py:1999-2008"
+disposition = "discard"
+reason = "the flood project's own legacy, already ported there (the approved class rationale, not a per-function port attestation)"
+commented_out_runs = []
+
+[[row]]
+key = "__utils.py:2009-2022"
+disposition = "discard"
+reason = "the flood project's own legacy, already ported there (the approved class rationale, not a per-function port attestation)"
+commented_out_runs = []
+
+[[row]]
+key = "__utils.py:2023-2126"
+disposition = "scope-in"
+reason = "Resamples synthetic years and compares selected event statistics to the original univariate return periods; the random draw has no explicit seed. Replacement: same-seed exact recompute with numpy's global state restored and a generator-switch negative control; target input and original tables frozen."
+commented_out_runs = []
+scope = "event-frequency-assessment/3ee5d80f"
+
+[[row]]
+key = "__utils.py:2127-2211"
+disposition = "scope-in"
+reason = "Builds rain/water-level combinations; cannot complete with populated inputs because n_years is unbound (DR-7 register, M-3). Replacement: NameError for the name n_years at the first combination call, on aligned NA-free inputs with a valid rainfall statistic and max_waterlevel_m (the NA guard at 2138-2141 exits first otherwise)."
+commented_out_runs = [
+  { lines = "2135-2137", treatment = "not ported" },
+]
+scope = "event-frequency-assessment/3ee5d80f"
+
+[[row]]
+key = "__utils.py:2212-2339"
+disposition = "scope-in"
+reason = "Draws synthetic years without an explicit seed and calls the broken combination helper before producing results; the draw can occur but the normal recomputation cannot complete. Replacement: legacy draw seam only: three calls, each preceded immediately by its own np.random.seed, with seeds s1, s2, s1 in that order; the frames captured at the call on line 2243 equal the expected post-selection subsets E1, E2 and E1 on a stated fixture (E1 different from E2), so the repeated s1 observation equals the first exactly and a call-history-dependent seam fails; numpy's global state is restored after the test, and a generator-switch negative control fails; not a sampler-output or modern draw-law test."
+commented_out_runs = []
+scope = "event-frequency-assessment/3ee5d80f"
+
+[[row]]
+key = "__utils.py:2340-2387"
+disposition = "scope-in"
+reason = "Maps formulation/statistic keys to the underlying weather statistic values for the interval summary; the shared mapping is retained. Replacement: exact value lookup for the interval's associated-value output, with a distinguishable rain and water-level lookup."
+commented_out_runs = []
+scope = "event-frequency-assessment/3ee5d80f"
+
+[[row]]
+key = "__utils.py:2388-2431"
+disposition = "discard"
+reason = "Present in the flood project as the translated callable for the same interval filter; no flood caller; covered by the flood class entry."
+commented_out_runs = []
+
+[[row]]
+key = "__utils.py:2432-2496"
+disposition = "scope-in"
+reason = "Computes uncertainty quantiles from replicate return periods and associates weather statistics; legacy file reads are not the calculation. Replacement: exact legacy interval aggregation on fixed inputs exercising de-duplication and linear quantiles over bs_id."
+commented_out_runs = []
+scope = "event-frequency-assessment/3ee5d80f"
+
+[[row]]
+key = "__utils.py:2497-2508"
+disposition = "scope-in"
+reason = "Computes the rank term for the AND formulation; the helper is implemented but the pinned d0 combination path is blocked before its invocation. Replacement: exact AND rank term on fixed samples and alpha, beta, with rows that distinguish any from all; an isolated legacy oracle only, bound apart from the modern-port integration pair and not equated to the current fitted AND probability."
+commented_out_runs = []
+scope = "event-frequency-assessment/3ee5d80f"
+
+[[row]]
+key = "__utils.py:2509-2519"
+disposition = "scope-in"
+reason = "Computes the rank term for the OR formulation; the helper is implemented but the pinned d0 combination path is blocked before its invocation. Replacement: exact OR rank term on a mixed exceedance fixture with fixed alpha, beta; an isolated legacy oracle only, bound apart from the modern-port integration pair and the current joint query."
+commented_out_runs = []
+scope = "event-frequency-assessment/3ee5d80f"
+
+[[row]]
+key = "__utils.py:2520-2573"
+disposition = "scope-in"
+reason = "Uses the AND/OR rank terms for per-event assessment and annualises them; its direct d0 import is unused and the combination path is blocked before calling it. Replacement: exact isolated AND/OR arithmetic on fixed samples with explicit n_years and settings; this isolated legacy oracle is bound apart from the modern-port integration that ADR-9 registers as the pre-refactor side, and its result is neither modern sampler output nor its draw law." # planning-ref-ok: the approved reason text, ruled verbatim, names the ADR that governs the unit
+commented_out_runs = []
+scope = "event-frequency-assessment/3ee5d80f"
+
+[[row]]
+key = "__utils.py:2574-2592"
+disposition = "scope-in"
+reason = "Ranks the weather statistic, computes empirical probabilities and annualises by the exposure and event counts. Replacement: exact frame including the original index, with explicit settings."
+commented_out_runs = []
+scope = "event-frequency-assessment/3ee5d80f"
+
+[[row]]
+key = "__utils.py:2593-2611"
+disposition = "discard"
+reason = "the flood project's own legacy, already ported there (the approved class rationale, not a per-function port attestation)"
+commented_out_runs = []
+
+[[row]]
+key = "__utils.py:2612-2750"
+disposition = "discard"
+reason = "the flood project's own legacy, already ported there (the approved class rationale, not a per-function port attestation)"
+commented_out_runs = [
+  { lines = "2688-2690", treatment = "discarded with the unit" },
+]
+
+[[row]]
+key = "__utils.py:2751-2758"
+disposition = "discard"
+reason = "the flood project's own legacy, already ported there (the approved class rationale, not a per-function port attestation)"
+commented_out_runs = []
+
+[[row]]
+key = "__utils.py:2759-2784"
+disposition = "discard"
+reason = "the flood project's own legacy, already ported there (the approved class rationale, not a per-function port attestation)"
+commented_out_runs = []
+
+[[row]]
+key = "__utils.py:2785-2788"
+disposition = "discard"
+reason = "the flood project's own legacy, already ported there (the approved class rationale, not a per-function port attestation)"
+commented_out_runs = []
+
+[[row]]
+key = "__utils.py:2789-2806"
+disposition = "discard"
+reason = "the flood project's own legacy, already ported there (the approved class rationale, not a per-function port attestation)"
+commented_out_runs = []
+
+[[row]]
+key = "__utils.py:2807-2819"
+disposition = "discard"
+reason = "the flood project's own legacy, already ported there (the approved class rationale, not a per-function port attestation)"
+commented_out_runs = []
+
+[[row]]
+key = "__utils.py:2820-2915"
+disposition = "discard"
+reason = "the flood project's own legacy, already ported there (the approved class rationale, not a per-function port attestation)"
+commented_out_runs = []
+
+[[row]]
+key = "__utils.py:2916-3054"
+disposition = "discard"
+reason = "the flood project's own legacy, already ported there (the approved class rationale, not a per-function port attestation)"
+commented_out_runs = []
+
+[[row]]
+key = "__utils.py:3055-3062"
+disposition = "discard"
+reason = "the flood project's own legacy, already ported there (the approved class rationale, not a per-function port attestation)"
+commented_out_runs = []
+
+[[row]]
+key = "__utils.py:3063-3072"
+disposition = "discard"
+reason = "the flood project's own legacy, already ported there (the approved class rationale, not a per-function port attestation)"
+commented_out_runs = []

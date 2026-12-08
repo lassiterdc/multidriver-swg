@@ -1,0 +1,13 @@
+
+
+# compute return periods
+def calculate_return_period(positions, n_years, n_events):
+    # does not require ordering
+    # Ensure that CDF values are within the valid range (0 < F < 1)
+    positions = positions.clip(min=1e-10, max=1 - 1e-10)
+    events_per_year = n_events / n_years
+    exceedance_prob = 1 - positions
+    return_period_yrs = 1 / (
+        exceedance_prob * events_per_year
+    )  # 1/exceedance_prb_for_event * years/event = years
+    return return_period_yrs

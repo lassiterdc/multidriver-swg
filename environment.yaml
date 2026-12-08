@@ -42,6 +42,8 @@ dependencies:
   - snakemake-storage-plugin-fs
   - pip:
       - -e .
+      # documentation build: the library that provides the `griffe` import
+      - griffelib
       # pip-only old codebase dependencies
       - noaa-coops
       - copulas

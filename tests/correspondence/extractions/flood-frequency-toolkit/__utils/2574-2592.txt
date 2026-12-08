@@ -1,0 +1,19 @@
+
+
+def compute_return_periods(s_event_stat, n_years, alpha, beta, varname=None):
+    # s_event_stat, n_years, alpha, beta, varname  = series_to_analyze, n_years, alpha, beta, varname
+    if varname is None:
+        varname = s_event_stat.name
+    s_event_stat = s_event_stat.sort_values()
+    og_idx = s_event_stat.index
+    s_event_stat = s_event_stat.reset_index(drop=True)
+    n_events = len(s_event_stat)
+    plt_pos = calculate_positions(s_event_stat, alpha, beta)
+    rtrn_pds = calculate_return_period(plt_pos, n_years, n_events)
+    s_plt_pos = pd.Series(plt_pos)
+    s_plt_pos.name = f"{varname}_emp_cdf"
+    s_retrn_pd = pd.Series(rtrn_pds)
+    s_retrn_pd.name = f"{varname}_return_pd_yrs"
+    df_result = pd.concat([s_event_stat, s_plt_pos, s_retrn_pd], axis=1)
+    df_result.index = og_idx
+    return df_result

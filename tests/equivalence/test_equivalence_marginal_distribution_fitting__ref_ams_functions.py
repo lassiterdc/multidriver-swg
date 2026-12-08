@@ -28,7 +28,15 @@ import pytest
 from tests.correspondence import compare
 from tests.equivalence import _support
 
-RULINGS = {"__ref_ams_functions.py:111-214": {158: "LICENSED", 164: "LICENSED", 199: "LICENSED"}}
+RULINGS = {
+    "__ref_ams_functions.py:111-214": {
+        158: "LICENSED",
+        164: "LICENSED",
+        185: "LICENSED",
+        199: "LICENSED",
+        201: "LICENSED",
+    }
+}
 
 DEFAULT = compare.Tolerance(rtol=1e-9, atol=0.0)
 ACCEPTED_FITS = ["norm", "gamma", "weibull_fixed_loc", "lognorm_all", "gamma_bounded"]

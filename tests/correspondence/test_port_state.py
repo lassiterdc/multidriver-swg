@@ -30,7 +30,7 @@ RULE_TEXT = (
     "passed in the given run against new code its system registered"
 )
 ZERO_LINE = (
-    "port state: files 18 in the corpus manifest, 0 the parser cannot read; units 190 enumerated, "
+    "port state: files 23 in the corpus manifest, 0 the parser cannot read; units 265 enumerated, "
     "0 dispositioned, 0 ported (50 more units in 4 ceded-file scope-out records); tests 0 unproven of "
     f"0 equivalence tests; {RULE_TEXT}"
 )
@@ -42,8 +42,9 @@ def _tree(tmp_path: Path, parts: list[str], proof_parts: list[str] = ()) -> tupl
     `proof_parts` names, in order, the part of each proof row to write; a part may repeat.
     """
     root = corpus_record.REPO_ROOT
+    legacy_dirs = [section["directory"] for section in extent.sections(root)]
     listed = subprocess.run(
-        ["git", "ls-files", "-z", "--", "_old_code_to_refactor"], cwd=root, capture_output=True, check=True
+        ["git", "ls-files", "-z", "--", *legacy_dirs], cwd=root, capture_output=True, check=True
     ).stdout.decode("utf-8")
     paths = [p for p in listed.split("\0") if p] + [corpus_record.RECORD_NAME]
     paths += [str(p.relative_to(root)) for p in (root / ledger.LEDGER_DIR).glob("*.toml")]
@@ -283,7 +284,7 @@ def test_the_declaration_line_on_the_real_tree(capsys):
     """
     counts = _independent_counts(corpus_record.REPO_ROOT)
     expected = (
-        "port state: files 18 in the corpus manifest, 0 the parser cannot read; units 190 enumerated, "
+        "port state: files 23 in the corpus manifest, 0 the parser cannot read; units 265 enumerated, "
         f"{counts['dispositioned']} dispositioned, {counts['ported']} ported "
         "(50 more units in 4 ceded-file scope-out records); "
         f"tests {counts['unproven']} unproven of {counts['equivalence_tests']} equivalence tests; {RULE_TEXT}"

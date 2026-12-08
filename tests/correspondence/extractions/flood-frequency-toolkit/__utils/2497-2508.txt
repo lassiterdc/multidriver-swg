@@ -1,0 +1,12 @@
+
+
+def compute_AND_multivar_return_period_for_sample(
+    sample_values, df_all_samples, n_samples, alpha, beta
+):
+    # (i-alpha)/(n+1-alpha-beta)
+    df_exceedance = df_all_samples <= sample_values
+    n_1_lessthan_or_equal_to = df_exceedance.any(axis=1).sum()
+    emp_cdf_val_AND = (n_1_lessthan_or_equal_to - alpha) / (
+        n_samples + 1 - alpha - beta
+    )  # small non exceedance probability = larger exceedance probability
+    return emp_cdf_val_AND

@@ -1,0 +1,85 @@
+
+
+def compute_all_multivariate_return_period_combinations(
+    df_rain_return_pds, df_wlevel_return_pds
+):
+    """
+    Considers formulations with a single rain statistic and water level or two rain statistics and water level
+    """
+    # idx_events = ds_sim_tseries.isel(timestep=0)["mm_per_hr"].to_dataframe().dropna().index
+    # df_rain_return_pds = df_rain_return_pds.loc[idx_events, :]
+    # df_wlevel_return_pds = df_wlevel_return_pds.loc[idx_events, :]
+    if df_rain_return_pds.isna().any().any():
+        sys.exit("error: na values present")
+    if df_wlevel_return_pds.isna().any().any():
+        sys.exit("error: na values present")
+    # cols_rain_cdf = df_rain_return_pds.columns[["emp_cdf" in col for col in df_rain_return_pds.columns]]
+    # df_rain_cdf = df_rain_return_pds[cols_rain_cdf]
+    cols_rain_vals = df_rain_return_pds.columns[
+        [
+            ("emp_cdf" not in col) and ("return_pd_yrs" not in col)
+            for col in df_rain_return_pds.columns
+        ]
+    ]
+    df_rain_vals = df_rain_return_pds[cols_rain_vals]
+    s_wlevel_vals = df_wlevel_return_pds["max_waterlevel_m"]
+    # dic_rain_stats = dict()
+    dic_multivar_return_periods = dict()
+    lst_processed_pairs = []
+    # find every unique pair of rainfall statistics
+    for first_stat in cols_rain_vals:
+        # compute bivariate formulation
+        first_stat_shortened = create_bar_label_one_line(first_stat)
+        wlevel_statname_shortened = "w"
+        combined_statnames = f"{first_stat_shortened},{wlevel_statname_shortened}"
+        lst_processed_pairs.append(combined_statnames)
+        df_multivar = pd.concat(
+            [s_wlevel_vals, df_rain_vals.loc[:, first_stat]], axis=1
+        )
+        dic_multivar_return_periods[combined_statnames] = (
+            empirical_multivariate_return_periods(df_multivar, n_years)
+        )
+        for second_stat in cols_rain_vals:
+            if first_stat == second_stat:
+                continue
+            second_stat_shortened = create_bar_label_one_line(second_stat)
+            lst_stats = [first_stat_shortened, second_stat_shortened]
+            # order list of stats based on the duration represented
+            lst_min = [
+                (
+                    int(stat.split("hr")[0]) * 60
+                    if "hr" in stat
+                    else int(stat.split("min")[0])
+                )
+                for stat in lst_stats
+            ]
+            df_stats = pd.DataFrame(dict(stat=lst_stats, minutes=lst_min))
+            lst_stats = df_stats.sort_values("minutes")["stat"].to_list()
+            combined_statnames = (
+                f"{lst_stats[0]},{lst_stats[1]},{wlevel_statname_shortened}"
+            )
+            if combined_statnames in lst_processed_pairs:
+                continue
+            lst_processed_pairs.append(combined_statnames)
+            df_multivar = pd.concat(
+                [
+                    s_wlevel_vals,
+                    df_rain_vals.loc[:, first_stat],
+                    df_rain_vals.loc[:, second_stat],
+                ],
+                axis=1,
+            )
+            dic_multivar_return_periods[combined_statnames] = (
+                empirical_multivariate_return_periods(df_multivar, n_years)
+            )
+            # sys.exit("work")
+    lst_df = []
+    for event_combination in dic_multivar_return_periods.keys():
+        df_return_periods = dic_multivar_return_periods[event_combination]
+        df_return_periods["event_stats"] = event_combination
+        df_return_periods = df_return_periods.reset_index().set_index(
+            ["event_stats", "event_type", "year", "event_id"]
+        )
+        lst_df.append(df_return_periods)
+    df_multivar_return_periods = pd.concat(lst_df)
+    return df_multivar_return_periods

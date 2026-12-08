@@ -187,12 +187,30 @@ judged_correct_when = "The log-likelihood equals the sum of the log-densities of
 
 [[departure]]
 unit = "__ref_ams_functions.py:111-214"
+site = 185
+kind = "licensed"
+grounds = { register = { key = "__ref_ams_functions.py:111-214", line = 185 } }
+new_code = "not yet written"
+why = "The legacy AIC takes the log-likelihood of the transformed sample with no term for the transformation and penalises only the family's parameters."
+judged_correct_when = "Every candidate's AIC is computed from the log-likelihood of the data in real space with every fitted constant counted in the penalty, so candidates of one statistic compare."
+
+[[departure]]
+unit = "__ref_ams_functions.py:111-214"
 site = 199
 kind = "licensed"
 grounds = { register = { key = "__ref_ams_functions.py:111-214", line = 199 } }
 new_code = "not yet written"
 why = "The legacy test compares the data with the fit's own quantiles rather than with the fitted distribution."
 judged_correct_when = "The p-value equals that of the one-sample Kolmogorov-Smirnov test of the data against the fitted distribution with its fitted parameters."
+
+[[departure]]
+unit = "__ref_ams_functions.py:111-214"
+site = 201
+kind = "licensed"
+grounds = { register = { key = "__ref_ams_functions.py:111-214", line = 201 } }
+new_code = "not yet written"
+why = "The legacy Cramer-von Mises p-value is computed as for a fully specified distribution while its parameters were fitted to the same sample."
+judged_correct_when = "The p-value is calibrated for a distribution whose parameters were fitted to the sample, and is not larger than the uncalibrated value on samples drawn from a distribution of the fitted family."
 
 [[departure]]
 unit = "_b5_fit_vine_copulas.py:38-57"
@@ -343,6 +361,42 @@ why = "The legacy comparison resamples its second sample with no seed."
 judged_correct_when = "Two runs given the same seed draw the same resamples of the second sample."
 
 [[departure]]
+unit = "_utils.py:1065-1197"
+site = 1137
+kind = "licensed"
+grounds = { register = { key = "_utils.py:1065-1197", line = 1137 } }
+new_code = "not yet written"
+why = "The legacy plotting loop stops at the first statistic with no fit passing both p-value cutoffs, so the later statistics of the class are not drawn."
+judged_correct_when = "A statistic with no passing fit is reported and every later statistic of the class is still drawn."
+
+[[departure]]
+unit = "_utils.py:1198-1238"
+site = 1225
+kind = "licensed"
+grounds = { register = { key = "_utils.py:1198-1238", line = 1225 } }
+new_code = "not yet written"
+why = "The legacy code matches a statistic to a selected fit's name by a substring test."
+judged_correct_when = "A statistic is matched to a fit only when the fit's identifier components name that statistic, and a statistic whose name is part of another's is not matched to the other's fit."
+
+[[departure]]
+unit = "_utils.py:1198-1238"
+site = 1233
+kind = "licensed"
+grounds = { register = { key = "_utils.py:1198-1238", line = 1233 } }
+new_code = "not yet written"
+why = "The legacy code prints a warning for a statistic with no selected fit and still writes the distributions and fitted-values tables."
+judged_correct_when = "A run with a modelled statistic that has no selected fit is refused with the statistic named, and no table is written for it."
+
+[[departure]]
+unit = "_utils.py:1239-1256"
+site = 1250
+kind = "licensed"
+grounds = { register = { key = "_utils.py:1239-1256", line = 1250 } }
+new_code = "not yet written"
+why = "The legacy code accounts for a statistic by a substring test against a selected fit's name."
+judged_correct_when = "A statistic is accounted for only when a selected fit's identifier components name that statistic."
+
+[[departure]]
 unit = "_utils.py:2075-2153"
 site = 2123
 kind = "licensed"
@@ -350,6 +404,42 @@ grounds = { register = { key = "_utils.py:2075-2153", line = 2123 } }
 new_code = "not yet written"
 why = "The legacy merge deletes only the preferred time steps an added event spans, so a partly covered preferred event is truncated against its summary or stops the merge."
 judged_correct_when = "Every preferred event that an added event overlaps is removed whole, every kept event's summary row describes the span of its time series, and inputs with no partial overlap give the legacy result."
+
+[[departure]]
+unit = "__utils.py:2023-2126"
+site = 2034
+kind = "licensed"
+grounds = { register = { key = "__utils.py:2023-2126", line = 2034 } }
+new_code = "not yet written"
+why = "The legacy univariate return-period bootstrap resamples the generated years with no seed."
+judged_correct_when = "Two runs given the same seed draw the same resampled years, and the choice is made with the run's seeded random generator."
+
+[[departure]]
+unit = "__utils.py:2127-2211"
+site = 2166
+kind = "licensed"
+grounds = { register = { key = "__utils.py:2127-2211", line = 2166 } }
+new_code = "not yet written"
+why = "The legacy combination function reads `n_years`, which nothing in it binds, and raises NameError at its first combination."
+judged_correct_when = "The combination function completes on aligned inputs with no missing values, reading a year count it is given instead of an unbound name."
+
+[[departure]]
+unit = "__utils.py:2127-2211"
+site = 2199
+kind = "licensed"
+grounds = { register = { key = "__utils.py:2127-2211", line = 2166 } }
+new_code = "not yet written"
+why = "The multivariate pre-refactor side binds `n_years` where the legacy combination function reads an unbound name at its second call, so the pre-refactor side departs from the legacy text."
+judged_correct_when = "The multivariate pre-refactor side reads the same year count at both calls of the empirical multivariate return period and the legacy text's unbound name is not read."
+
+[[departure]]
+unit = "__utils.py:2212-2339"
+site = 2226
+kind = "licensed"
+grounds = { register = { key = "__utils.py:2212-2339", line = 2226 } }
+new_code = "not yet written"
+why = "The legacy multivariate return-period bootstrap resamples the generated years with no seed."
+judged_correct_when = "Two runs given the same seed draw the same resampled years, and the choice is made with the run's seeded random generator."
 
 [[pair]]
 id = "dependence-modelling.manuscript-lower-tail-cvm"

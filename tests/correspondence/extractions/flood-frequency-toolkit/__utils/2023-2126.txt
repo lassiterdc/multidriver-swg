@@ -1,0 +1,104 @@
+
+
+def bs_samp_of_univar_event_return_period(
+    bs_id,
+    ds_sim_tseries,
+    df_wlevel_return_pds_og,
+    df_rain_return_pds_og,
+):
+    ar_sim_years = np.arange(N_YEARS_SYNTHESIZED)
+    # draw a sample
+    resampled_years = pd.Series(
+        np.random.choice(ar_sim_years, size=N_YEARS_SYNTHESIZED, replace=True)
+    )
+    resampled_years = resampled_years[
+        resampled_years.isin(ds_sim_tseries.year.to_series())
+    ]
+    ds_sim_tseries_bs = ds_sim_tseries.sel(year=resampled_years.values).load()
+    # compute univariate return periods
+    df_wlevel_return_pds_bs, df_rain_return_pds_bs = (
+        compute_univariate_event_return_periods(
+            ds_sim_tseries_bs,
+        )
+    )
+    # create event stats column for bootstrap sample and original dataset
+    df_event_all_stats = pd.concat(
+        [df_wlevel_return_pds_bs, df_rain_return_pds_bs], axis=1
+    )
+    cols_vals = df_event_all_stats.columns[
+        [
+            ("emp_cdf" not in col) and ("return_pd" not in col)
+            for col in df_event_all_stats.columns
+        ]
+    ]
+    df_event_all_stats_og = pd.concat(
+        [df_wlevel_return_pds_og, df_rain_return_pds_og], axis=1
+    )
+    ds_triton_dsgn = xr.open_dataset(F_TRITON_OUTPUTS_DSGN, engine="zarr").chunk("auto")
+    target_design_storms_years = ds_triton_dsgn.year.values
+    # for each stat and each target return period, pull all event statistics associated with the original computation
+    lst_df_rtrn_pds = []
+    for event_stat in cols_vals:
+        relevant_cols = df_event_all_stats.columns[
+            [(event_stat in col) for col in df_event_all_stats.columns]
+        ]
+        df_vals_rtrn_and_cdf = df_event_all_stats.loc[:, relevant_cols]
+        for trgt_rtrn in target_design_storms_years:
+            idx_rtrn_pd = (
+                (df_vals_rtrn_and_cdf.filter(like="return_pd").iloc[:, 0] - trgt_rtrn)
+                .reset_index(drop=True)
+                .abs()
+                .idxmin()
+            )
+            s_vals_rtrn_and_cdf_trgt = df_vals_rtrn_and_cdf.iloc[idx_rtrn_pd, :]
+            event_idx = s_vals_rtrn_and_cdf_trgt.name
+            event_idx_colname = ""
+            event_idx_str = ""
+            first = True
+            for idx, name in enumerate(df_vals_rtrn_and_cdf.index.names):
+                if first != True:
+                    event_idx_colname += "."
+                    event_idx_str += "."
+                event_idx_colname += f"{name}"
+                event_idx_str += f"{str(event_idx[idx])}"
+                first = False
+            # add relevant fields
+            formulation = "empirical_univar_"
+            s_vals_rtrn_and_cdf_trgt.loc[event_idx_colname] = event_idx_str
+            s_vals_rtrn_and_cdf_trgt.loc["return_period_yrs"] = trgt_rtrn
+            s_vals_rtrn_and_cdf_trgt.loc["formulation"] = f"{formulation}return_pd_yrs"
+            s_vals_rtrn_and_cdf_trgt.loc["event_stat"] = event_stat
+            # lookup original formulation return periods
+            s_og_event = df_event_all_stats_og.loc[event_idx, relevant_cols]
+            s_og_event = s_og_event.drop(event_stat)
+            new_rows = [f"{idx}_og" for idx in s_og_event.index]
+            s_og_event.index = new_rows
+
+            df_output = (
+                pd.concat([s_vals_rtrn_and_cdf_trgt, s_og_event], axis=0).to_frame().T
+            )
+            df_output = df_output.reset_index(drop=True).set_index(
+                ["formulation", "event_stat", "return_period_yrs"]
+            )
+            # rename return pd and quantile columns
+            colnames = [
+                (
+                    f"{formulation}{col.split(f"{event_stat}_")[-1]}"
+                    if ("return" in col) or ("emp_cdf" in col)
+                    else col
+                )
+                for col in df_output.columns
+            ]
+            df_output.columns = colnames
+            colnames.sort()
+            lst_df_rtrn_pds.append(df_output.loc[:, colnames])
+    # combine bootstrapped samples into single dataframe
+    df_bootstrapped_results = pd.concat(lst_df_rtrn_pds).sort_index()
+    df_bootstrapped_results.loc[:, "bs_id"] = bs_id
+    idx_cols = ["bs_id"] + df_bootstrapped_results.index.names
+    lst_cols = list(df_bootstrapped_results.columns)
+    lst_cols.sort()
+    df_bootstrapped_results = (
+        df_bootstrapped_results.loc[:, lst_cols].reset_index().set_index(idx_cols)
+    )
+    return df_bootstrapped_results

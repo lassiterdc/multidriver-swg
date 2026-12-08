@@ -1,0 +1,128 @@
+
+
+def bs_samp_of_multivar_event_return_period(
+    bs_id,
+    df_multivar_return_periods_og,
+    ds_sim_tseries,
+    df_rain_return_pds,
+    df_wlevel_return_pds,
+    target_design_storms_years,
+):
+    # draw a bootstrap sample
+    ar_sim_years = np.arange(N_YEARS_SYNTHESIZED)
+    # draw a sample
+    resampled_years = pd.Series(
+        np.random.choice(ar_sim_years, size=N_YEARS_SYNTHESIZED, replace=True)
+    )
+    resampled_years = resampled_years[
+        resampled_years.isin(ds_sim_tseries.year.to_series())
+    ]
+    # extract event indices of bootstrapped sample and subset the water level and rain data
+    ds_sim_tseries_bs = ds_sim_tseries.sel(year=resampled_years.values)
+    idx_events = (
+        ds_sim_tseries_bs.isel(timestep=0)["mm_per_hr"]
+        .to_dataframe()
+        .dropna()
+        .sort_index()
+        .index
+    )  # work
+    df_rain_return_pds_bs = df_rain_return_pds.loc[idx_events, :]
+    df_wlevel_return_pds_bs = df_wlevel_return_pds.loc[idx_events, :]
+    # compute multivariate
+    df_multivar_return_periods = compute_all_multivariate_return_period_combinations(
+        df_rain_return_pds_bs,
+        df_wlevel_return_pds_bs,
+    )
+    # create dataframe with all event statistics
+    cols_rain_vals = df_rain_return_pds.columns[
+        ["emp_cdf" not in col for col in df_rain_return_pds.columns]
+    ]
+    df_rain_vals = df_rain_return_pds[cols_rain_vals]
+    s_wlevel_vals = df_wlevel_return_pds["max_waterlevel_m"]
+    df_event_statistics = pd.concat([s_wlevel_vals, df_rain_vals], axis=1)
+    # compute target return period for every combination of event statistics
+    lst_df_rtrn_pds = []
+    for event_stat, df_eventstat_rtrns in df_multivar_return_periods.groupby(
+        level="event_stats"
+    ):
+        # extract return period for event stats
+        df_rtrn_pds = df_eventstat_rtrns.loc[pd.IndexSlice[event_stat]]
+        # extract associated event data
+        lst_s_vals = []
+        for stat in event_stat.split(","):
+            if stat == "w":
+                lst_s_vals.append(df_event_statistics["max_waterlevel_m"])
+            else:
+                lst_col = df_event_statistics.columns[
+                    [
+                        (f"_{stat}" in col) and ("return" not in col)
+                        for col in df_event_statistics.columns
+                    ]
+                ]
+                if len(lst_col) != 1:
+                    sys.exit("houston we have a problem")
+                else:
+                    lst_s_vals.append(df_event_statistics[lst_col[0]])
+        df_vals = pd.concat(lst_s_vals, axis=1).loc[df_rtrn_pds.index]
+        # combine return periods and event stats into single dataframe
+        df_vals_and_rtrn_pds = pd.concat([df_rtrn_pds, df_vals], axis=1)
+        # extract each formulation
+        rtrn_pd_cols = df_vals_and_rtrn_pds.columns[
+            ["rtrn_yrs" in col for col in df_vals_and_rtrn_pds.columns]
+        ]
+        # compute return period for every multivariate formulation
+        for trgt_rtrn in target_design_storms_years:
+            for rtrn_pd_form in rtrn_pd_cols:
+                idx_rtrn_pd = (
+                    (df_vals_and_rtrn_pds[rtrn_pd_form] - trgt_rtrn).abs().idxmin()
+                )
+                df_event_vals_for_target_return_pd = (
+                    df_vals_and_rtrn_pds.loc[pd.IndexSlice[idx_rtrn_pd]]
+                    .copy()
+                    .drop_duplicates()
+                )
+                # df_event_vals_for_target_return_pd = row_rtrn.loc[val_names].to_frame().T
+                # df_event_vals_for_target_return_pd.index.names = df_vals_and_rtrn_pds.index.names
+                event_idx = df_event_vals_for_target_return_pd.index
+                event_idx_colname = ""
+                event_idx_str = ""
+                first = True
+                for idx, name in enumerate(event_idx.names):
+                    if first != True:
+                        event_idx_colname += "."
+                        event_idx_str += "."
+                    event_idx_colname += f"{name}"
+                    event_idx_str += f"{str(event_idx.values[0][idx])}"
+                    first = False
+                df_event_vals_for_target_return_pd.loc[:, event_idx_colname] = (
+                    event_idx_str
+                )
+                df_event_vals_for_target_return_pd.loc[:, "return_period_yrs"] = (
+                    trgt_rtrn
+                )
+                df_event_vals_for_target_return_pd.loc[:, "formulation"] = rtrn_pd_form
+                df_event_vals_for_target_return_pd.loc[:, "event_stat"] = event_stat
+                # lookup original formulation return periods
+                df_og = df_multivar_return_periods_og.loc[
+                    pd.IndexSlice[event_stat, :, :, :]
+                ].loc[event_idx, :]
+                new_cols = [f"{col}_og" for col in df_og.columns]
+                df_og.columns = new_cols
+                # combine and properly index outputs
+                df_output = pd.concat(
+                    [df_event_vals_for_target_return_pd, df_og], axis=1
+                )
+                df_output = df_output.reset_index(drop=True).set_index(
+                    ["formulation", "event_stat", "return_period_yrs"]
+                )
+                lst_df_rtrn_pds.append(df_output)
+    # combine bootstrapped samples into single dataframe
+    df_bootstrapped_results = pd.concat(lst_df_rtrn_pds).sort_index()
+    df_bootstrapped_results.loc[:, "bs_id"] = bs_id
+    idx_cols = ["bs_id"] + df_bootstrapped_results.index.names
+    lst_cols = list(df_bootstrapped_results.columns)
+    lst_cols.sort()
+    df_bootstrapped_results = (
+        df_bootstrapped_results.loc[:, lst_cols].reset_index().set_index(idx_cols)
+    )
+    return df_bootstrapped_results

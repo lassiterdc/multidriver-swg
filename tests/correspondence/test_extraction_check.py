@@ -24,7 +24,8 @@ pytestmark = pytest.mark.state_check
 
 GIT_LOCATION_VARS = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_PREFIX")
 REAL = extraction_check.REPO_ROOT
-COPIED = ("_old_code_to_refactor", "tests/correspondence/ledger", extraction.STORED_DIR)
+LEGACY_DIRS = tuple(section["directory"] for section in extent.sections(REAL))
+COPIED = (*LEGACY_DIRS, "tests/correspondence/ledger", extraction.STORED_DIR)
 
 
 def _copy(tmp_path: Path, monkeypatch) -> Path:

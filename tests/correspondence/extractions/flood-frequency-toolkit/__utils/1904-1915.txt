@@ -1,0 +1,12 @@
+
+
+def create_bar_label_one_line(event_formulation):
+    label = (
+        event_formulation.replace(".", ", ")
+        .replace("max_0hr_", "")
+        .replace("max_", "")
+        .replace("_mm", "")
+        .replace("_m", "")
+        .replace("_0min", "")
+    )
+    return label

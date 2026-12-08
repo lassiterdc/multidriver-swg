@@ -1,0 +1,49 @@
+legacy_file = "d0_computing_event_statistic_probabilities.py"
+
+[[row]]
+key = "d0_computing_event_statistic_probabilities.py:1-86"
+disposition = "discard"
+reason = "Notebook setup: opens source datasets and mappings and sets script-local state; required inputs become explicit arguments of the consuming units; not ported."
+commented_out_runs = []
+
+[[row]]
+key = "d0_computing_event_statistic_probabilities.py:87-115"
+disposition = "discard"
+reason = "Notebook driver cell around a call of compute_univariate_event_return_periods (__utils.py:1940-1998), whose computation is ruled on its own row; the cell's prompts, caches and exports are not ported."
+commented_out_runs = []
+
+[[row]]
+key = "d0_computing_event_statistic_probabilities.py:116-150"
+disposition = "discard"
+reason = "Notebook driver cell around a call of compute_all_multivariate_return_period_combinations (__utils.py:2127-2211), whose computation is ruled on its own row; the cell's prompts, caches and exports are not ported."
+commented_out_runs = []
+
+[[row]]
+key = "d0_computing_event_statistic_probabilities.py:151-195"
+disposition = "discard"
+reason = "Notebook driver cell around a call of bs_samp_of_univar_event_return_period (__utils.py:2023-2126), whose computation is ruled on its own row; the cell's prompts, caches and exports are not ported."
+commented_out_runs = []
+
+[[row]]
+key = "d0_computing_event_statistic_probabilities.py:196-236"
+disposition = "discard"
+reason = "Notebook driver cell around a call of bs_samp_of_multivar_event_return_period (__utils.py:2212-2339), whose computation is ruled on its own row; the cell's prompts, caches and exports are not ported."
+commented_out_runs = []
+
+[[row]]
+key = "d0_computing_event_statistic_probabilities.py:237-262"
+disposition = "discard"
+reason = "Notebook driver cell around a call of analyze_bootstrapped_samples (__utils.py:2432-2496), whose computation is ruled on its own row; the cell's prompts, caches and exports are not ported."
+commented_out_runs = []
+
+[[row]]
+key = "d0_computing_event_statistic_probabilities.py:263-372"
+disposition = "discard"
+reason = "Replaced in the accepted flood design by external realizations generated and simulated per target; subsetting a compound ensemble by event number is prohibited there; not ported."
+commented_out_runs = []
+
+[[row]]
+key = "d0_computing_event_statistic_probabilities.py:373-463"
+disposition = "discard"
+reason = "Exploratory plots of the dropped candidate table; no flood or other consumer; not ported."
+commented_out_runs = []
