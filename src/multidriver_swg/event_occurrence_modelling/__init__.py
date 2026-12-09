@@ -3,7 +3,6 @@
 Today the package holds the record years of an observed calendar (`record_years`), the occurrence record, its writer,
 its reader and its rate (`occurrence_record`), the observed record built from a calendar and an event set, with the
 data of the figures that describe the observed events (`observed_occurrence`), the count routes that turn an observed
-record into a simulated one (`count_routes`), the slot table of a simulated record with the check that a table of
 events fills it (`event_slots`), and the candidate supply that draws each slot's vector from its type's joint model and
 assigns the accepted ones to the slots (`candidate_supply`). Its public names are the ones `__all__` lists. The distributions its modules import
 from outside the toolkit and the standard library are declared in `THIRD_PARTY_PACKAGES`, which a test holds against

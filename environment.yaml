@@ -24,7 +24,6 @@ dependencies:
   - matplotlib
   - seaborn
   - geopandas
-  - scikit-learn
   - dask
   - tqdm
   - zarr
@@ -36,6 +35,7 @@ dependencies:
   # refactored architecture dependencies
   - pydantic>=2
   - pyyaml
+  - scikit-learn
   - pre-commit
   - snakemake=9.15.0
   - snakemake-executor-plugin-slurm

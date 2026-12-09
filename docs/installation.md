@@ -24,7 +24,7 @@ source .venv/bin/activate
 python -m pip install "multidriver-swg=={toolkit_version}"
 ```
 
-The package's runtime dependencies — `numpy`, `pandas`, `matplotlib`, `scipy`, `pyvinecopulib` and `snakemake` — install beside it.
+The package's runtime dependencies — `numpy`, `pandas`, `matplotlib`, `scipy`, `scikit-learn`, `pyvinecopulib` and `snakemake` — install beside it.
 The environment then holds the package and the `multidriver-swg` command, which starts a run from one main
 configuration file. The activation line is the POSIX shell's; in PowerShell it is
 `.venv\Scripts\Activate.ps1`.

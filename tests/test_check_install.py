@@ -457,7 +457,7 @@ def test_an_unrecognized_resolution_is_a_usage_error(tmp_path):
 
 
 def test_the_runtime_declaration_names_the_imports_and_the_test_group_pins_the_versions_they_run_under():
-    """The declaration names `matplotlib`, `numpy`, `pandas`, `pyvinecopulib`, `scipy` and `snakemake`, and the test group pins each floor's version.
+    """The declaration names `matplotlib`, `numpy`, `pandas`, `pyvinecopulib`, `scikit-learn`, `scipy` and `snakemake`, and the test group pins each floor's version.
 
     Class: REGRESSION -- red on the tree the observed-record assembly's first module starts from, whose
     declaration is `["numpy>=2,<3", "snakemake==9.15.0"]` and whose pandas and matplotlib imports it forbids.
@@ -474,6 +474,7 @@ def test_the_runtime_declaration_names_the_imports_and_the_test_group_pins_the_v
         "numpy>=2,<3",
         "pandas>=2.3.3,<3",
         "pyvinecopulib==1.0.1",
+        "scikit-learn==1.9.1",
         "scipy==1.17.1",
         "snakemake==9.15.0",
     ], project["project"]["dependencies"]

@@ -1000,7 +1000,7 @@ def declare_randomized_tide_component_law(fixtures):
         "np": numpy,
         "pd": pandas,
         "sys": Sys(),
-        "n_years_to_look_back_for_tidal_tseries": 1,
+        "n_years_to_look_back_for_tidal_tseries": 2,
     }
 
     def reduce(finished):
@@ -1008,7 +1008,7 @@ def declare_randomized_tide_component_law(fixtures):
         finished["generate_randomized_tide_component"](
             surge, observed_full, 6, pandas.Timestamp("2020-06-01 00:00"), pandas.Timestamp("2020-06-01 07:00")
         )
-        years = pandas.Series(observed_full.date_time.to_series().dt.year.unique()[-(1 + 1) : -1])
+        years = pandas.Series(observed_full.date_time.to_series().dt.year.unique()[-(2 + 1) : -1])
         return pandas.Series({"window_hours": 6, "tstep_hours": 1, "valid_years": list(years.astype(int))})
 
     return bindings, reduce

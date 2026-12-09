@@ -26,4 +26,6 @@
 
 ::: multidriver_swg.side_record
 
+::: multidriver_swg.timeseries_synthesis
+
 ::: multidriver_swg.workflow

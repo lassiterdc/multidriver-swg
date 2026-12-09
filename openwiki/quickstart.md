@@ -56,7 +56,7 @@ multidriver-swg --help
 multidriver-swg --version
 ```
 
-For docs tools use `pip install -e ".[docs]"`; for the pinned Slurm executor plugin use `pip install -e ".[hpc]"`. Runtime dependencies include Matplotlib, NumPy, pandas, pyvinecopulib, SciPy and pinned Snakemake. See [release verification](operations/release-verification.md) for distribution and environment checks.
+For docs tools use `pip install -e ".[docs]"`; for the pinned Slurm executor plugin use `pip install -e ".[hpc]"`. Runtime dependencies include Matplotlib, NumPy, pandas, pyvinecopulib, scikit-learn, SciPy and pinned Snakemake. See [release verification](operations/release-verification.md) for distribution and environment checks.
 
 **Installation alone is not run admission.** The imported package must be the source directory of a Git checkout, that checkout must be at the full commit declared by the project, and its working tree must be clean. A copied wheel inside an unrelated clone does not satisfy the source-ownership check. Ignored files do not dirty the gate; tracked edits and non-ignored untracked files do. Reconcile changes without discarding user work. See [estate and revision](configuration/estate-and-revision.md).
 

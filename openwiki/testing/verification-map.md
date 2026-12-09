@@ -48,7 +48,7 @@ The whole-suite workflow names `tests/correspondence/record.py` as the recorder 
 
 ## Environment declaration
 
-Python support starts at 3.11. Runtime dependencies are Matplotlib, NumPy, pandas, pyvinecopulib, SciPy and Snakemake; the optional HPC extra pins the SLURM executor plugin. The test dependency group pins the scientific stack, runner, build and documentation tools. These pins describe a reproduction environment, not verification results.
+Python support starts at 3.11. Runtime dependencies are Matplotlib, NumPy, pandas, pyvinecopulib, scikit-learn, SciPy and Snakemake; the optional HPC extra pins the SLURM executor plugin. The test dependency group pins the scientific stack, runner, build and documentation tools. These pins describe a reproduction environment, not verification results.
 
 The whole-suite job installs hashed `requirements.txt`, installs the project editable without dependency resolution, then installs the test group. State check installs editable source with the test group directly. They share declarations but not identical installation procedures. Lock generation and release-byte checks are described in [release verification](../operations/release-verification.md).
 

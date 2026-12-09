@@ -26,11 +26,13 @@ from typing import Any
 import pytest
 
 import multidriver_swg.run_configuration.main_configuration as main_configuration
+from multidriver_swg import pairs
 from multidriver_swg.run_configuration.main_configuration import (
     LEGACY_CANDIDATE_GRID,
     MAIN_CONFIGURATION_RULE,
     MODES,
     PATH_KEY_KINDS,
+    ComputeSystemTables,
     DependenceModellingConfiguration,
     EventOccurrenceModellingConfiguration,
     JudgementConfiguration,
@@ -39,6 +41,8 @@ from multidriver_swg.run_configuration.main_configuration import (
     MainConfigurationError,
     MarginalDistributionFittingConfiguration,
     SlurmConfiguration,
+    TimeseriesSynthesisConfiguration,
+    TimeseriesSynthesisDecisionConfiguration,
     VersionStackingConfiguration,
 )
 from multidriver_swg.run_configuration.path_resolver import PathKey, PathResolutionError
@@ -920,3 +924,298 @@ def test_a_hand_built_candidate_grid_is_validated_at_construction() -> None:
     with pytest.raises(MainConfigurationError, match="FitSetting"):
         DependenceModellingConfiguration(candidate_grid=(dict(_ONE_SETTING),))  # type: ignore[arg-type]
     assert DependenceModellingConfiguration(candidate_grid=[setting]).candidate_grid == (setting,)  # type: ignore[arg-type]
+
+
+# A `[timeseries_synthesis]` table as an operator writes it: two decisions with a parameter each, and the ordered
+# lag methods. TOML text, because the helper above renders one level of nesting only.
+_TIMESERIES_SYNTHESIS_TOML = """
+[timeseries_synthesis.donor]
+route = "legacy_two_search"
+
+[timeseries_synthesis.donor.parameters]
+neighbours = 5
+scaled = true
+
+[timeseries_synthesis.tide]
+route = "month_matched_any_year"
+
+[timeseries_synthesis.tide.parameters]
+recent_years = [2010, 2011]
+window_hours = 6.5
+
+[timeseries_synthesis.lag_supply]
+methods = ["fitted_lag_draw", "configured_lag"]
+"""
+
+_TIMESERIES_SYNTHESIS_VALUE = TimeseriesSynthesisConfiguration(
+    decisions=(
+        TimeseriesSynthesisDecisionConfiguration("donor", "legacy_two_search", {"neighbours": 5, "scaled": True}),
+        TimeseriesSynthesisDecisionConfiguration(
+            "tide", "month_matched_any_year", {"recent_years": (2010, 2011), "window_hours": 6.5}
+        ),
+    ),
+    lag_supply_methods=("fitted_lag_draw", "configured_lag"),
+)
+
+
+def _load_with(tmp_path: Path, extra_toml: str, **overrides: object) -> MainConfiguration:
+    """Load a conforming document followed by `extra_toml`, which carries the tables the helper cannot render."""
+    path = tmp_path / "run_configuration.toml"
+    path.write_text(_toml(_document(**overrides)) + extra_toml, encoding="utf-8")
+    return MainConfiguration.load(path)
+
+
+def _refused_with(tmp_path: Path, extra_toml: str, **overrides: object) -> str:
+    """Load a conforming document followed by `extra_toml`, assert a refusal, and return its message."""
+    with pytest.raises(MainConfigurationError) as caught:
+        _load_with(tmp_path, extra_toml, **overrides)
+    return str(caught.value)
+
+
+def _registry_holding_pairs(monkeypatch: pytest.MonkeyPatch, *identifiers: str) -> None:
+    """Make the pair registry hold exactly `identifiers`, without walking the package."""
+    monkeypatch.setattr(main_configuration, "populate_pair_registry", lambda: None)
+    monkeypatch.setattr(pairs, "registered_pairs", lambda: {identifier: {} for identifier in identifiers})
+
+
+def test_a_timeseries_synthesis_table_round_trips_through_the_compute_system_tables(tmp_path: Path) -> None:
+    """Property: the file's `[timeseries_synthesis]` table loads to the value stated, and its document reads back to an equal value.
+
+    Class: a table naming two decisions with scalar, list and boolean parameters and an ordered method list.
+    Why it is required: the record and the provenance file carry the selection through `compute_system_tables()`,
+    so a table the document form cannot read back would leave a record that names a different run.
+    What kills it: dropping a parameter or the method order on the way to the document, writing a list as a
+    tuple that a JSON record turns into something else, or reading the document back without the table.
+    Second correct implementation: a document carrying the sub-tables in another order; the value is equal.
+    """
+    configuration = _load_with(tmp_path, _TIMESERIES_SYNTHESIS_TOML)
+
+    assert configuration.timeseries_synthesis == _TIMESERIES_SYNTHESIS_VALUE
+    tables = configuration.compute_system_tables()
+    document = json.loads(json.dumps(tables.to_document()))
+    assert document["timeseries_synthesis"] == {
+        "donor": {"route": "legacy_two_search", "parameters": {"neighbours": 5, "scaled": True}},
+        "tide": {
+            "route": "month_matched_any_year",
+            "parameters": {"recent_years": [2010, 2011], "window_hours": 6.5},
+        },
+        "lag_supply": {"methods": ["fitted_lag_draw", "configured_lag"]},
+    }
+    assert ComputeSystemTables.from_document(document, "the run-start record") == tables
+
+
+def test_a_configuration_without_the_timeseries_synthesis_table_loads_and_records_none(tmp_path: Path) -> None:
+    """Property: the table is optional: a file without it loads, carries no selection and writes no key into the record.
+
+    Class: the conforming document of every run that does not exercise the system.
+    Why it is required: a required table would refuse every existing configuration, and a record that wrote an
+    empty table would state a selection nobody made.
+    What kills it: requiring the table, defaulting it to an empty table, or writing the key as null.
+    Second correct implementation: an absent key read as `None` in the document reader; the same outcomes.
+    """
+    configuration = MainConfiguration.load(_written(tmp_path, _document()))
+
+    assert configuration.timeseries_synthesis is None
+    document = configuration.compute_system_tables().to_document()
+    assert "timeseries_synthesis" not in document
+    assert ComputeSystemTables.from_document(document, "the run-start record").timeseries_synthesis is None
+
+
+@pytest.mark.parametrize(
+    ("decision", "legacy_route", "other_route", "pair"),
+    [
+        ("donor", "legacy_two_search", "one_event_both_drivers", "timeseries-synthesis.legacy_two_search"),
+        ("rainfall", "multiplier_time_stretch", "single_multiplier", "timeseries-synthesis.multiplier_time_stretch"),
+        ("ntr", "additive_offset", "peak_ratio", "timeseries-synthesis.additive_offset"),
+        ("tide", "legacy_recent_years", "decomposed_window", "timeseries-synthesis.legacy_recent_years"),
+    ],
+)
+def test_selecting_a_legacy_route_derives_the_pre_refactor_side_of_its_pair_and_any_other_route_the_current_side(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    decision: str,
+    legacy_route: str,
+    other_route: str,
+    pair: str,
+) -> None:
+    """Property: the selected route decides its pair's side: the legacy route runs `pre_refactor`, every other route `current`.
+
+    Class: each decision that has a legacy route, with the legacy route and with another route, over a run that
+    asks for no legacy code anywhere else.
+    Why it is required: the route is the operator's only statement of the side, so a legacy route that left the
+    pair on `current` would run the replacement while the record said the legacy route was selected.
+    What kills it: deriving nothing from the table, deriving `pre_refactor` for every route, or ignoring the
+    run-wide toggle's default when the decision is not named.
+    Second correct implementation: the side computed from a per-decision lookup; the same two sides result.
+    """
+    _registry_holding_pairs(monkeypatch, pair)
+
+    legacy = _load_with(tmp_path, f'\n[timeseries_synthesis.{decision}]\nroute = "{legacy_route}"\n')
+    other = _load_with(tmp_path, f'\n[timeseries_synthesis.{decision}]\nroute = "{other_route}"\n')
+    unnamed = _load_with(tmp_path, "")
+
+    assert legacy.side_selection().per_pair == {pair: pairs.PRE_REFACTOR}
+    assert other.side_selection().per_pair == {pair: pairs.CURRENT}
+    assert unnamed.side_selection().per_pair == {}
+
+
+def test_a_decision_without_a_legacy_route_derives_no_side_and_an_unregistered_pair_is_not_derived(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Property: a decision with no legacy route contributes no side, and a legacy route's pair is derived only while the registry holds it.
+
+    Class: a `lag_measurement` selection beside a legacy donor selection, with the donor's pair registered and then not.
+    Why it is required: the side record refuses an override for a pair nobody registered, so deriving one for an
+    unregistered pair would refuse every run at its end-of-run step.
+    What kills it: deriving a pair for every named decision, or deriving without asking the registry.
+    Second correct implementation: filtering the derived map by the registry after building it; the same result.
+    """
+    extra = (
+        '\n[timeseries_synthesis.donor]\nroute = "legacy_two_search"\n'
+        '\n[timeseries_synthesis.lag_measurement]\nroute = "instantaneous_peak"\n'
+    )
+    configuration = _load_with(tmp_path, extra)
+
+    _registry_holding_pairs(monkeypatch, "timeseries-synthesis.legacy_two_search")
+    assert configuration.side_selection().per_pair == {"timeseries-synthesis.legacy_two_search": pairs.PRE_REFACTOR}
+
+    _registry_holding_pairs(monkeypatch)
+    assert configuration.side_selection().per_pair == {}
+
+
+@pytest.mark.parametrize("route", ["legacy_two_search", "one_event_both_drivers"])
+def test_a_pre_refactor_pairs_entry_for_a_timeseries_synthesis_decision_pair_is_refused_naming_both_fields(
+    tmp_path: Path, route: str
+) -> None:
+    """Property: `[pre_refactor_pairs]` naming a pair the donor decision's route decides is refused, whichever route is selected, naming both fields.
+
+    Class: the legacy route and another route of the decision, each beside an entry for the pair.
+    Why it is required: the pair's side would be stated twice, and which statement a run used would depend on the
+    order they were read.
+    What kills it: refusing only when the entry disagrees with the derived side, refusing only for the legacy route,
+    or naming one of the two fields.
+    Second correct implementation: the refusal raised by the loader rather than at construction; the same message.
+    """
+    pair = "timeseries-synthesis.legacy_two_search"
+    extra = f'\n[timeseries_synthesis.donor]\nroute = "{route}"\n\n[pre_refactor_pairs]\n"{pair}" = "current"\n'
+
+    message = _refused_with(tmp_path, extra)
+
+    assert f"pre_refactor_pairs.{pair}" in message
+    assert "timeseries_synthesis.donor.route" in message
+
+
+def test_a_pre_refactor_pairs_entry_is_admitted_when_the_decision_is_not_named_in_the_table(tmp_path: Path) -> None:
+    """Property: the duplicate is refused only when the table states the pair's decision; an absent decision leaves the entry the pair's one statement.
+
+    Class: a table naming an unrelated decision beside an entry for the donor pair.
+    Why it is required: refusing every entry for these pairs would make the operator's override unusable in a run
+    that selects no donor route.
+    What kills it: refusing on the pair's identity alone.
+    Second correct implementation: the check made against the derived map; the same outcome.
+    """
+    pair = "timeseries-synthesis.legacy_two_search"
+    extra = (
+        f'\n[timeseries_synthesis.lag_truncation]\nroute = "none"\n\n[pre_refactor_pairs]\n"{pair}" = "pre_refactor"\n'
+    )
+
+    configuration = _load_with(tmp_path, extra)
+
+    assert dict(configuration.pre_refactor_pairs) == {pair: "pre_refactor"}
+
+
+@pytest.mark.parametrize(
+    ("extra", "needle"),
+    [
+        pytest.param('\n[timeseries_synthesis.weather]\nroute = "x"\n', "weather", id="unnamed-decision"),
+        pytest.param("\n[timeseries_synthesis.donor]\n", "timeseries_synthesis.donor.route", id="missing-route"),
+        pytest.param(
+            '\n[timeseries_synthesis.donor]\nroute = "x"\nweight = 1\n', "weight", id="unnamed-key-in-decision"
+        ),
+        pytest.param(
+            '\n[timeseries_synthesis.donor]\nroute = ""\n', "timeseries_synthesis.donor.route", id="blank-route"
+        ),
+        pytest.param(
+            '\n[timeseries_synthesis.donor]\nroute = "x"\n\n[timeseries_synthesis.donor.parameters.nested]\na = 1\n',
+            "timeseries_synthesis.donor.parameters.nested",
+            id="nested-parameter-table",
+        ),
+        pytest.param(
+            '\n[timeseries_synthesis.donor]\nroute = "x"\n\n[timeseries_synthesis.donor.parameters]\nlimit = nan\n',
+            "timeseries_synthesis.donor.parameters.limit",
+            id="non-finite-parameter",
+        ),
+        pytest.param(
+            "\n[timeseries_synthesis.lag_supply]\n", "timeseries_synthesis.lag_supply.methods", id="missing-methods"
+        ),
+        pytest.param(
+            "\n[timeseries_synthesis.lag_supply]\nmethods = []\n",
+            "timeseries_synthesis.lag_supply.methods",
+            id="empty-methods",
+        ),
+        pytest.param(
+            '\n[timeseries_synthesis.lag_supply]\nmethods = ["configured_lag", "configured_lag"]\n',
+            "each method appears once",
+            id="repeated-method",
+        ),
+        pytest.param(
+            '\n[timeseries_synthesis.lag_supply]\nmethods = ["configured_lag", 3]\n',
+            "entry 1",
+            id="non-text-method",
+        ),
+    ],
+)
+def test_a_malformed_timeseries_synthesis_table_is_refused_naming_the_field_and_the_file(
+    tmp_path: Path, extra: str, needle: str
+) -> None:
+    """Property: each defect of the table is refused at load, and the refusal names the field and the file read.
+
+    Class: a decision outside the closed set, a missing route, a key the decision does not name, a blank route, a
+    nested or non-finite parameter, and a method list that is absent, empty, repeating or holds a non-name.
+    Why it is required: the operator repairs a file they cannot see from inside the toolkit, so a refusal that
+    names no field or no file leaves them guessing, and an admitted defect reaches the run as a selection nobody meant.
+    What kills it: reading the table with `get` and no closed key set, defaulting the route, or storing a method
+    list as given.
+    Second correct implementation: validation in the loader rather than the value types; the same refusals.
+    """
+    message = _refused_with(tmp_path, extra)
+
+    assert needle in message
+    assert str(tmp_path / "run_configuration.toml") in message
+
+
+def test_a_hand_built_timeseries_synthesis_table_is_validated_and_held_read_only() -> None:
+    """Property: constructing the table or an entry directly refuses what the loader refuses, and the parameters cannot be mutated.
+
+    Class: a decision named twice, an entry of another kind, a decision outside the closed set and a list parameter.
+    Why it is required: a hand-built configuration must not hold a selection the loader would refuse, and a mutable
+    parameter table would let a validated value change after the run was prepared.
+    What kills it: validating only inside the loader, or keeping the caller's dict.
+    Second correct implementation: validation in a factory every caller uses; the same refusals.
+    """
+    entry = TimeseriesSynthesisDecisionConfiguration("donor", "legacy_two_search", {"years": [2010, 2011]})
+
+    assert entry.parameters["years"] == (2010, 2011)
+    with pytest.raises(TypeError):
+        entry.parameters["years"] = ()  # type: ignore[index]
+    with pytest.raises(MainConfigurationError, match="stated twice"):
+        TimeseriesSynthesisConfiguration(decisions=(entry, entry))
+    with pytest.raises(MainConfigurationError, match="TimeseriesSynthesisDecisionConfiguration"):
+        TimeseriesSynthesisConfiguration(decisions=({"route": "x"},))  # type: ignore[arg-type]
+    with pytest.raises(MainConfigurationError, match="timeseries_synthesis decision"):
+        TimeseriesSynthesisDecisionConfiguration("weather", "x")
+    with pytest.raises(MainConfigurationError, match="timeseries_synthesis"):
+        dataclasses.replace(
+            MainConfiguration.load.__func__.__globals__["MainConfiguration"](  # type: ignore[attr-defined]
+                rule=MAIN_CONFIGURATION_RULE,
+                estate_root="/estate",
+                bindings="b.toml",
+                project="somewhere.river",
+                mode="local",
+                seed=1,
+                marginal_distribution_fitting=_MARGINAL_DISTRIBUTION_FITTING_VALUE,
+                event_occurrence_modelling=_EVENT_OCCURRENCE_MODELLING_VALUE,
+                local=LocalConfiguration(cores=1),
+            ),
+            timeseries_synthesis={"donor": "x"},
+        )

@@ -16,5 +16,6 @@ __all__ = [
     "pairs",
     "run_configuration",
     "side_record",
+    "timeseries_synthesis",
     "workflow",
 ]

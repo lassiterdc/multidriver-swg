@@ -32,6 +32,12 @@ fields are also the side overrides of two pairs, so a pair's side is stated once
 second compute-system table, `[event_occurrence_modelling]`, is required in the same way and carries the
 record-year, synthetic-year, count-route, reserve and draw-limit values that system's rules read.
 
+The optional compute-system table `[timeseries_synthesis]` carries the timeseries-synthesis system's route
+selections: one sub-table per decision, each with the `route` it selects and a `parameters` table, and a
+`lag_supply` sub-table whose `methods` is the ordered list of lag methods. It is absent in a run that does
+not exercise the system. A decision that has a legacy route is also the side override of that route's pair, so
+its pair's side is stated once — by the selected route, or by `[pre_refactor_pairs]`, never both.
+
 The optional table `[dependence_modelling]` carries `candidate_grid`, an array of fit-setting tables that
 the joint-model diagnostics compare before any selection exists. Absent, it is the legacy grid of 48
 settings; an empty grid and a repeated setting are refused. The final fit never reads it.
@@ -119,6 +125,7 @@ _TOP_LEVEL_KEYS = (
     "slurm",
     "version_stacking",
     "dependence_modelling",
+    "timeseries_synthesis",
 )
 
 _JUDGEMENT_KEYS = ("automatic_selection",)
@@ -213,6 +220,40 @@ _EVENT_OCCURRENCE_MODELLING_KEYS = (
 _MONTH_DAY = re.compile(r"[0-9]{2}-[0-9]{2}")
 
 _COMPUTE_SYSTEM_TABLE_KEYS = ("marginal_distribution_fitting", "event_occurrence_modelling")
+
+# The optional compute-system tables: a record or a file that omits one is complete, and the value then holds none.
+_OPTIONAL_COMPUTE_SYSTEM_TABLE_KEYS = ("timeseries_synthesis",)
+
+# The decisions of `[timeseries_synthesis]` that select one route, and the one decision that selects an ordered
+# list of methods. A sub-table outside these names is refused, because it configures a decision no rule reads.
+TIMESERIES_SYNTHESIS_ROUTE_DECISIONS = (
+    "donor",
+    "rainfall",
+    "ntr",
+    "lag_measurement",
+    "lag_truncation",
+    "tide",
+    "sea_level_scenario",
+)
+
+_TIMESERIES_SYNTHESIS_LAG_SUPPLY = "lag_supply"
+
+_TIMESERIES_SYNTHESIS_KEYS = (*TIMESERIES_SYNTHESIS_ROUTE_DECISIONS, _TIMESERIES_SYNTHESIS_LAG_SUPPLY)
+
+_TIMESERIES_SYNTHESIS_DECISION_KEYS = ("route", "parameters")
+
+# A decision whose routes include a legacy route: the legacy route's name and the pair whose pre-refactor side that
+# route is. Selecting the legacy route derives `pre_refactor` for the pair and any other route derives `current`, so
+# this map is the single statement that a route of these decisions names a side, and `[pre_refactor_pairs]` may not
+# name the same pairs.
+TIMESERIES_SYNTHESIS_LEGACY_ROUTES = MappingProxyType(
+    {
+        "donor": ("legacy_two_search", "timeseries-synthesis.legacy_two_search"),
+        "rainfall": ("multiplier_time_stretch", "timeseries-synthesis.multiplier_time_stretch"),
+        "ntr": ("additive_offset", "timeseries-synthesis.additive_offset"),
+        "tide": ("legacy_recent_years", "timeseries-synthesis.legacy_recent_years"),
+    }
+)
 
 # A project is `domain.project`: exactly two segments. The segment RULES are the path-key grammar's
 # own, and they are asked of `PathKey` below rather than restated here, so a key this configuration
@@ -543,6 +584,118 @@ class EventOccurrenceModellingConfiguration:
 
 
 @dataclass(frozen=True)
+class TimeseriesSynthesisDecisionConfiguration:
+    """One decision's entry of `[timeseries_synthesis]`: the route it selects and that route's parameters.
+
+    The route has no default and the parameters have none either: a decision the table names states its route, and
+    each parameter the route declares is stated by the operator. This module imports no compute system, so it
+    checks the form of the entry — a closed decision name, text for the route, a table of scalar or list values —
+    and the system's route mechanism checks the name and the parameters against what the route declares.
+
+    Not established: that the route is registered for the decision or that the parameters are the ones it declares.
+    """
+
+    decision: str
+    """The decision's name: one of `TIMESERIES_SYNTHESIS_ROUTE_DECISIONS`."""
+
+    route: str
+    """The name of the selected route, as non-empty text."""
+
+    parameters: Mapping[str, object] = field(default_factory=dict)
+    """The route's parameter table: names to a boolean, number, text or list of those; empty when the route declares none."""
+
+    def __post_init__(self) -> None:
+        """Refuse a decision outside the closed set, a route that is not text and a parameter that is not a plain value."""
+        _closed_value(self.decision, TIMESERIES_SYNTHESIS_ROUTE_DECISIONS, "timeseries_synthesis decision")
+        _text_value(self.route, f"timeseries_synthesis.{self.decision}.route")
+        object.__setattr__(
+            self,
+            "parameters",
+            _parameter_table_value(self.parameters, f"timeseries_synthesis.{self.decision}.parameters"),
+        )
+
+    def to_document(self) -> dict[str, object]:
+        """Return this entry as the document a record carries: the route and its parameters, lists written as lists."""
+        return {
+            "route": self.route,
+            "parameters": {
+                name: list(value) if isinstance(value, tuple) else value for name, value in self.parameters.items()
+            },
+        }
+
+
+@dataclass(frozen=True)
+class TimeseriesSynthesisConfiguration:
+    """The `[timeseries_synthesis]` table: the timeseries-synthesis system's route selections.
+
+    A compute-system table that is OPTIONAL in the file, because a run that does not exercise the system names none
+    of its decisions; the system's own preflight requires it for a run that does. It holds one entry per decision the
+    table names and the ordered `lag_supply` methods. `pair_sides` is the derivation of each legacy pair's side from
+    the selected route, which `MainConfiguration.side_selection` reads.
+
+    Not established: that the decisions named here are all the decisions the run reaches, or that a method is
+    registered; the system's preflight asks both.
+    """
+
+    decisions: tuple[TimeseriesSynthesisDecisionConfiguration, ...] = ()
+    """The decisions the table names, each once, in the order written."""
+
+    lag_supply_methods: tuple[str, ...] | None = None
+    """The ordered lag methods of `lag_supply`, non-empty and without a repeat; `None` when the table does not name it."""
+
+    def __post_init__(self) -> None:
+        """Refuse an entry of another kind, a decision named twice and a method list that is empty, repeats or holds a non-name."""
+        if isinstance(self.decisions, str | Mapping) or not isinstance(self.decisions, list | tuple):
+            raise MainConfigurationError(
+                f"field 'timeseries_synthesis' holds decisions {self.decisions!r}: they are a sequence of one "
+                "entry per decision the table names"
+            )
+        decisions = tuple(self.decisions)
+        seen: set[str] = set()
+        for entry in decisions:
+            if not isinstance(entry, TimeseriesSynthesisDecisionConfiguration):
+                raise MainConfigurationError(
+                    f"field 'timeseries_synthesis' holds {entry!r}: each decision is a "
+                    "TimeseriesSynthesisDecisionConfiguration, so a value of another kind carries settings nothing reads"
+                )
+            if entry.decision in seen:
+                raise MainConfigurationError(
+                    f"field 'timeseries_synthesis.{entry.decision}' is stated twice: a decision selects one route, "
+                    "so the table names it once"
+                )
+            seen.add(entry.decision)
+        object.__setattr__(self, "decisions", decisions)
+        if self.lag_supply_methods is not None:
+            object.__setattr__(
+                self,
+                "lag_supply_methods",
+                _lag_methods_value(self.lag_supply_methods, "timeseries_synthesis.lag_supply.methods"),
+            )
+
+    def pair_sides(self) -> dict[str, str]:
+        """Return the side each legacy pair runs under the selected routes, for the decisions this table names.
+
+        The legacy route of a decision names the pre-refactor side of its pair and every other route of that decision
+        names the current side. A decision this table does not name contributes nothing, so a run that omits the table
+        derives no side.
+        """
+        derived: dict[str, str] = {}
+        for entry in self.decisions:
+            legacy = TIMESERIES_SYNTHESIS_LEGACY_ROUTES.get(entry.decision)
+            if legacy is not None:
+                legacy_route, pair = legacy
+                derived[pair] = pairs.PRE_REFACTOR if entry.route == legacy_route else pairs.CURRENT
+        return derived
+
+    def to_document(self) -> dict[str, object]:
+        """Return the table as the document a record carries: one sub-table per decision, then `lag_supply` when named."""
+        document: dict[str, object] = {entry.decision: entry.to_document() for entry in self.decisions}
+        if self.lag_supply_methods is not None:
+            document[_TIMESERIES_SYNTHESIS_LAG_SUPPLY] = {"methods": list(self.lag_supply_methods)}
+        return document
+
+
+@dataclass(frozen=True)
 class ComputeSystemTables:
     """Every compute-system table of one run, as the single value each reader of the run passes on.
 
@@ -563,13 +716,21 @@ class ComputeSystemTables:
 
     marginal_distribution_fitting: MarginalDistributionFittingConfiguration
     event_occurrence_modelling: EventOccurrenceModellingConfiguration
+    timeseries_synthesis: TimeseriesSynthesisConfiguration | None = None
 
     def to_document(self) -> dict[str, object]:
-        """Return the tables as a one-level document mapping each table's name to its own fields."""
-        return {
+        """Return the tables as a one-level document mapping each table's name to its own fields.
+
+        An optional table the run did not carry is not written, so the record of a run without it is the record
+        the form had before the table existed.
+        """
+        document: dict[str, object] = {
             "marginal_distribution_fitting": self.marginal_distribution_fitting.to_document(),
             "event_occurrence_modelling": self.event_occurrence_modelling.to_document(),
         }
+        if self.timeseries_synthesis is not None:
+            document["timeseries_synthesis"] = self.timeseries_synthesis.to_document()
+        return document
 
     @classmethod
     def from_document(cls, document: Mapping[str, object], where: str) -> ComputeSystemTables:
@@ -579,11 +740,12 @@ class ComputeSystemTables:
         refusal here carries it, because the reader that holds a table of the wrong shape has to know
         which record to repair.
         """
+        known = (*_COMPUTE_SYSTEM_TABLE_KEYS, *_OPTIONAL_COMPUTE_SYSTEM_TABLE_KEYS)
         for key in document:
-            if key not in _COMPUTE_SYSTEM_TABLE_KEYS:
+            if key not in known:
                 raise MainConfigurationError(
                     f"{where} carries the compute-system key {key!r}: the tables are exactly "
-                    f"{', '.join(repr(name) for name in _COMPUTE_SYSTEM_TABLE_KEYS)}, so a key this form does "
+                    f"{', '.join(repr(name) for name in known)}, so a key this form does "
                     "not name is a setting its writer believes is live while nothing reads it"
                 )
 
@@ -602,6 +764,14 @@ class ComputeSystemTables:
                 )
             declared_tables[name] = declared
 
+        optional_declared = document.get("timeseries_synthesis")
+        optional_present = "timeseries_synthesis" in document
+        if optional_present and not isinstance(optional_declared, Mapping):
+            raise MainConfigurationError(
+                f"{where} carries 'timeseries_synthesis' as {optional_declared!r}: it is a table of the "
+                "decisions the form names for it, and a value of another kind carries no decision this reader can read"
+            )
+
         try:
             return cls(
                 marginal_distribution_fitting=_marginal_distribution_fitting_value(
@@ -610,6 +780,7 @@ class ComputeSystemTables:
                 event_occurrence_modelling=_event_occurrence_modelling_value(
                     declared_tables["event_occurrence_modelling"]
                 ),
+                timeseries_synthesis=(_timeseries_synthesis_value(optional_declared) if optional_present else None),
             )
         except MainConfigurationError as error:
             raise MainConfigurationError(f"{where}: {error}") from error
@@ -766,6 +937,9 @@ class MainConfiguration:
     dependence_modelling: DependenceModellingConfiguration = field(default_factory=DependenceModellingConfiguration)
     """The `[dependence_modelling]` table, or the default table (the legacy grid of 48 settings) when the file omits it."""
 
+    timeseries_synthesis: TimeseriesSynthesisConfiguration | None = None
+    """The `[timeseries_synthesis]` table, or `None` when the file omits it; the system's own preflight requires it for a run that exercises the system."""
+
     def __post_init__(self) -> None:
         """Refuse a value outside the form, then the fields the chosen mode requires but this one omits."""
         if self.rule != MAIN_CONFIGURATION_RULE:
@@ -826,7 +1000,7 @@ class MainConfiguration:
                 "identifier to the side the run calls for it, and a value of another kind names no pair"
             )
         overrides = _pair_overrides(self.pre_refactor_pairs)
-        _refuse_route_pair_override(overrides)
+        _refuse_route_pair_override(overrides, self.timeseries_synthesis)
         object.__setattr__(self, "pre_refactor_pairs", MappingProxyType(overrides))
 
     def side_selection(self) -> SideSelection:
@@ -851,6 +1025,10 @@ class MainConfiguration:
             for field_name, pair in ROUTE_PAIRS.items()
             if pair in registered
         }
+        if self.timeseries_synthesis is not None:
+            derived.update(
+                (pair, side) for pair, side in self.timeseries_synthesis.pair_sides().items() if pair in registered
+            )
         return SideSelection(default_side=default_side, per_pair={**derived, **self.pre_refactor_pairs})
 
     def compute_system_tables(self) -> ComputeSystemTables:
@@ -863,6 +1041,7 @@ class MainConfiguration:
         return ComputeSystemTables(
             marginal_distribution_fitting=self.marginal_distribution_fitting,
             event_occurrence_modelling=self.event_occurrence_modelling,
+            timeseries_synthesis=self.timeseries_synthesis,
         )
 
     def _validated_project(self) -> None:
@@ -898,6 +1077,13 @@ class MainConfiguration:
                 f"field 'marginal_distribution_fitting' is {self.marginal_distribution_fitting!r}: the form's "
                 "[marginal_distribution_fitting] table is a MarginalDistributionFittingConfiguration, so a value "
                 "of another kind carries settings nothing reads"
+            )
+        if self.timeseries_synthesis is not None and not isinstance(
+            self.timeseries_synthesis, TimeseriesSynthesisConfiguration
+        ):
+            raise MainConfigurationError(
+                f"field 'timeseries_synthesis' is {self.timeseries_synthesis!r}: the form's [timeseries_synthesis] "
+                "table is a TimeseriesSynthesisConfiguration, so a value of another kind carries settings nothing reads"
             )
         if not isinstance(self.judgement, JudgementConfiguration):
             raise MainConfigurationError(
@@ -1033,6 +1219,7 @@ class MainConfiguration:
             slurm=_slurm_configuration(document),
             version_stacking=_version_stacking_configuration(document),
             dependence_modelling=_dependence_modelling_configuration(document),
+            timeseries_synthesis=_timeseries_synthesis_configuration(document),
             pre_refactor_method=_optional_boolean(document, "pre_refactor_method", "pre_refactor_method"),
             pre_refactor_pairs=_pre_refactor_pairs(document),
         )
@@ -1505,14 +1692,17 @@ def _reserve_value(value: object, field_name: str) -> int | float:
     return value
 
 
-def _refuse_route_pair_override(overrides: Mapping[str, str]) -> None:
+def _refuse_route_pair_override(
+    overrides: Mapping[str, str], timeseries_synthesis: TimeseriesSynthesisConfiguration | None = None
+) -> None:
     """Refuse an override naming a pair one of the route fields already decides.
 
     A route field IS its pair's side override, so an entry naming the same pair would state one choice
     twice: the derivation would compute a side from the field and the table would name another, and
     which of the two a run used would depend on the order they were read. Construction refuses the
     entry here, where the field the operator wrote is known, and names both statements so the repair is
-    to delete one of them.
+    to delete one of them. A `[timeseries_synthesis]` decision with a legacy route decides its pair the
+    same way, whichever route it selects.
     """
     for field_name, pair in ROUTE_PAIRS.items():
         if pair in overrides:
@@ -1521,6 +1711,114 @@ def _refuse_route_pair_override(overrides: Mapping[str, str]) -> None:
                 f"'marginal_distribution_fitting.{field_name}' already decides: that field states this pair's "
                 "side, so a run sets it there alone; remove this entry"
             )
+    if timeseries_synthesis is None:
+        return
+    for entry in timeseries_synthesis.decisions:
+        legacy = TIMESERIES_SYNTHESIS_LEGACY_ROUTES.get(entry.decision)
+        if legacy is not None and legacy[1] in overrides:
+            raise MainConfigurationError(
+                f"field 'pre_refactor_pairs.{legacy[1]}' names the pair the route field "
+                f"'timeseries_synthesis.{entry.decision}.route' already decides: that field states this pair's "
+                "side, so a run sets it there alone; remove this entry"
+            )
+
+
+def _timeseries_synthesis_configuration(document: Mapping[str, object]) -> TimeseriesSynthesisConfiguration | None:
+    """Return the `[timeseries_synthesis]` table as a configuration, or `None` when the file omits it."""
+    declared = _table(document, "timeseries_synthesis", "timeseries_synthesis")
+    if declared is None:
+        return None
+    return _timeseries_synthesis_value(declared)
+
+
+def _timeseries_synthesis_value(table: Mapping[str, object]) -> TimeseriesSynthesisConfiguration:
+    """Return one `[timeseries_synthesis]` table as a configuration, refusing an unnamed decision or a sub-table of the wrong shape.
+
+    Each decision's sub-table requires its `route`, because the form gives no default, and takes its
+    `parameters` table as empty when absent. `lag_supply` takes `methods` and no route.
+    """
+    _require_named_keys(table, _TIMESERIES_SYNTHESIS_KEYS, label="'timeseries_synthesis' table")
+    decisions: list[TimeseriesSynthesisDecisionConfiguration] = []
+    lag_supply_methods: tuple[str, ...] | None = None
+    for name, sub_table in table.items():
+        if not isinstance(sub_table, Mapping):
+            raise MainConfigurationError(
+                f"field 'timeseries_synthesis.{name}' is {sub_table!r}: it is a table of the fields the form names "
+                "for a decision, and a value of another kind selects nothing"
+            )
+        if name == _TIMESERIES_SYNTHESIS_LAG_SUPPLY:
+            _require_named_keys(sub_table, ("methods",), label="'timeseries_synthesis.lag_supply' table")
+            if "methods" not in sub_table:
+                raise MainConfigurationError(
+                    "field 'timeseries_synthesis.lag_supply.methods' is absent: the lag-supply decision is the "
+                    "ordered list of lag methods, so a table that names it states the list"
+                )
+            lag_supply_methods = _lag_methods_value(sub_table["methods"], "timeseries_synthesis.lag_supply.methods")
+            continue
+        _require_named_keys(
+            sub_table, _TIMESERIES_SYNTHESIS_DECISION_KEYS, label=f"'timeseries_synthesis.{name}' table"
+        )
+        if "route" not in sub_table:
+            raise MainConfigurationError(
+                f"field 'timeseries_synthesis.{name}.route' is absent: a decision has no default route, so a "
+                "table that names the decision states the route it selects"
+            )
+        decisions.append(
+            TimeseriesSynthesisDecisionConfiguration(
+                decision=name,
+                route=cast("str", sub_table["route"]),
+                parameters=cast("Mapping[str, object]", sub_table.get("parameters", {})),
+            )
+        )
+    return TimeseriesSynthesisConfiguration(decisions=tuple(decisions), lag_supply_methods=lag_supply_methods)
+
+
+def _lag_methods_value(value: object, field_name: str) -> tuple[str, ...]:
+    """Return `value` as a non-empty ordered list of distinct non-empty method names, refusing anything else under `field_name`."""
+    if isinstance(value, str) or not isinstance(value, list | tuple) or not value:
+        raise MainConfigurationError(
+            f"field {field_name!r} is {value!r}: it is a non-empty list of lag method names in the order they are tried"
+        )
+    for index, name in enumerate(value):
+        if not isinstance(name, str) or not name.strip():
+            raise MainConfigurationError(
+                f"field {field_name!r} entry {index} is {name!r}: a lag method is named by non-empty text"
+            )
+    if len(set(value)) != len(value):
+        raise MainConfigurationError(
+            f"field {field_name!r} is {list(value)!r}: a method named twice is tried twice in one order, so each "
+            "method appears once"
+        )
+    return tuple(value)
+
+
+def _parameter_table_value(value: object, field_name: str) -> Mapping[str, object]:
+    """Return `value` as a read-only table of parameter names to plain values, refusing anything else under `field_name`."""
+    if not isinstance(value, Mapping):
+        raise MainConfigurationError(
+            f"field {field_name!r} is {value!r}: it is a table of the parameters the selected route declares"
+        )
+    held: dict[str, object] = {}
+    for name, item in value.items():
+        if not isinstance(name, str) or not name.strip():
+            raise MainConfigurationError(
+                f"field {field_name!r} carries the key {name!r}: a parameter is named by non-empty text"
+            )
+        label = f"{field_name}.{name}"
+        if isinstance(item, list | tuple):
+            held[name] = tuple(_parameter_scalar(entry, f"{label}[{index}]") for index, entry in enumerate(item))
+        else:
+            held[name] = _parameter_scalar(item, label)
+    return MappingProxyType(held)
+
+
+def _parameter_scalar(value: object, field_name: str) -> bool | int | float | str:
+    """Return `value` as a boolean, finite number or text, refusing anything else under `field_name`."""
+    if isinstance(value, bool | int | str) or (isinstance(value, float) and math.isfinite(value)):
+        return value
+    raise MainConfigurationError(
+        f"field {field_name!r} is {value!r}: a parameter is a boolean, a finite number, text or a list of those"
+    )
 
 
 def populate_pair_registry() -> None:

@@ -52,6 +52,7 @@ table the form does not name is refused rather than ignored.
         - slurm
         - version_stacking
         - dependence_modelling
+        - timeseries_synthesis
 
 ::: multidriver_swg.run_configuration.main_configuration.MarginalDistributionFittingConfiguration
     options:
