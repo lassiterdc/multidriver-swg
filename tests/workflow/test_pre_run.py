@@ -16,6 +16,7 @@ from __future__ import annotations
 import inspect
 import json
 import tomllib
+import warnings
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -26,7 +27,8 @@ import multidriver_swg.workflow.pre_run as pre_run
 from multidriver_swg.dependence_modelling import diagnostics
 from multidriver_swg.dependence_modelling.fit import refit
 from multidriver_swg.dependence_modelling.fit_input import read_fit_input
-from multidriver_swg.run_configuration import FitSetting, load_selection, seeded_generator
+from multidriver_swg.event_occurrence_modelling import count_routes
+from multidriver_swg.run_configuration import FitSetting, RouteKnownIssueWarning, load_selection, seeded_generator
 from multidriver_swg.run_configuration.main_configuration import MainConfiguration
 from multidriver_swg.workflow.end_of_run import END_OF_RUN_RECORD
 from multidriver_swg.workflow.graph import GRAPH, RuleSpec
@@ -134,7 +136,7 @@ def _estate(tmp_path: Path, toolkit: ToolkitCopy, *, bind_selection: bool = True
         f'project = "{PROJECT}"\n'
         'mode = "local"\n'
         "seed = 12345\n\n[local]\ncores = 1\n"
-        "\n[marginal_distribution_fitting]\n"
+        '\n[event_occurrence_modelling]\nyear_start = "01-01"\nmissing_day_limit = 10\nsynthetic_years = 1000\nreserve = 0.5\ndraw_limit = 1000000\n\n[marginal_distribution_fitting]\n'
         'fit_metric_set = "legacy-scales"\n'
         'gof_pvalue_calibration = "legacy-screen"\n'
         "pvalue_thresholds = [0.05, 0.1]\n",
@@ -176,7 +178,7 @@ def test_the_pure_target_function_takes_exactly_the_two_facts() -> None:
 def test_an_absent_selection_keeps_the_pre_choice_rows_and_the_attribution_row() -> None:
     """Property: `compute_targets("none", False)` is exactly the kept rows' outputs plus the attribution row's.
 
-    Class: the kept-absent branch, over the stub graph's eighteen rows.
+    Class: the kept-absent branch, over the stub graph's nineteen rows.
     Why it is required: this is the cut the run makes when no selection exists — every rule that neither
     reads the selection nor is downstream of a reader, plus the row whose inputs are that list — and a
     wrong cut either strands a rule or builds the judgement branch with nothing to read.
@@ -191,7 +193,8 @@ def test_an_absent_selection_keeps_the_pre_choice_rows_and_the_attribution_row()
     for excluded in (
         "combined_event_identification/event_set.json",
         "marginal_distribution_fitting/candidate_marginals.json",
-        "event_occurrence_modelling/occurrence_model.json",
+        "event_occurrence_counts/observed_occurrence.json",
+        "event_occurrence_candidates/candidate_pools.json",
         "interactive_decision_support/decision_views.html",
         "marginal_acceptance/accepted_marginals.json",
         "dependence_diagnostics/dependence_diagnostics.json",
@@ -218,7 +221,7 @@ def test_a_complete_selection_or_a_delegation_targets_the_whole_graph(readiness:
     delegation is not shortened by the shape's own wording.
     What kills it: shortening whenever the selection file is missing, regardless of the delegation fact.
     Second correct implementation: returning the full list before any branch is read; the same
-    twenty-one paths result.
+    same paths result.
     """
     assert compute_targets(readiness, delegated) == ALL_TARGETS
 
@@ -317,7 +320,7 @@ NONE_ROWS = (
 MARGINALS_ADDED = (
     "combined_event_identification",
     "marginal_distribution_fitting",
-    "event_occurrence_modelling",
+    "event_occurrence_counts",
     "interactive_decision_support",
     "marginal_acceptance",
     "dependence_diagnostics",
@@ -330,7 +333,7 @@ def _rows_of(targets: tuple[str, ...]) -> set[str]:
 
 
 def test_each_readiness_targets_the_rows_its_stage_and_producers_allow() -> None:
-    """Property: readiness `none` builds the six pre-selection rows, `marginals` adds the six rows that need only the marginal fits, and `complete` builds all eighteen.
+    """Property: readiness `none` builds the six pre-selection rows, `marginals` adds the six rows that need only the marginal fits, and `complete` builds all nineteen.
 
     Class: the three readiness states the selection document can hold.
     Why it is required: the marginals state exists so the diagnostics can run before a joint fit setting is
@@ -348,7 +351,7 @@ def test_each_readiness_targets_the_rows_its_stage_and_producers_allow() -> None
     assert marginals - none == set(MARGINALS_ADDED)
     assert none < marginals < complete
     assert complete == {rule.name for rule in GRAPH}
-    assert len(complete) == 18
+    assert len(complete) == 19
     for readiness in ("none", "marginals", "complete"):
         assert compute_targets(readiness, False)[-1] == END_OF_RUN_RECORD
 
@@ -518,6 +521,93 @@ def test_the_interactive_route_and_no_route_prepare_the_same_undelegated_run(
         assert estate.selection.read_text(encoding="utf-8") == _FIXTURE_MARGINALS
         runs.append((record.judgement, record.targets))
     assert runs[0] == runs[1] == ("marginals-selected", compute_targets("marginals", False))
+
+
+def _name_count_route(estate: _Estate, name: str) -> None:
+    """Name `name` as the configuration's `[event_occurrence_modelling].count_route`."""
+    estate.configuration.write_text(
+        estate.configuration.read_text(encoding="utf-8").replace(
+            "draw_limit = 1000000\n", f'draw_limit = 1000000\ncount_route = "{name}"\n'
+        ),
+        encoding="utf-8",
+    )
+
+
+def test_a_count_route_the_registry_does_not_hold_is_refused_naming_the_value_and_the_registered_names(
+    tmp_path: Path, toolkit_copy: ToolkitCopy, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Property: a `count_route` outside the occurrence system's registry stops the step naming the field, the value and every registered name, and no record is written.
+
+    Class: a configuration whose `[event_occurrence_modelling]` names a route no registry entry carries.
+    Why it is required: a run prepared for a count route nothing can draw would fail inside a rule, after the
+    allocation queued; the operator must learn which field and which value are the blocker, and which names
+    would have been admitted.
+    What kills it: reading the name as free text, resolving it only when a rule draws, or listing the other
+    systems' routes in the refusal.
+    Second correct implementation: refusing before or after the other checks; the same class, field, value and
+    names arrive, and no record exists.
+    """
+    estate = _estate(tmp_path, toolkit_copy)
+    _name_count_route(estate, "poisson")
+
+    with pytest.raises(PreRunError) as caught:
+        _prepare(monkeypatch, toolkit_copy, estate)
+
+    message = str(caught.value)
+    assert "[event_occurrence_modelling].count_route" in message
+    assert "'poisson'" in message
+    assert all(f"'{name}'" in message for name in count_routes.ROUTES)
+    assert not (estate.run_output / RUN_START_FILE).exists()
+
+
+def test_the_route_with_a_known_issue_warns_once_and_the_record_reports_it_and_reads_back(
+    tmp_path: Path, toolkit_copy: ToolkitCopy, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Property: preparing a run that selects `independent_poisson` emits exactly one `RouteKnownIssueWarning`, and the record written names the route with the same known issue and reads back equal.
+
+    Class: the one registered route that carries a known issue, selected by the configuration.
+    Why it is required: the warning the operator sees and the report the record carries must come from one set
+    of entries; a record that omitted the report, or a warning emitted twice or not at all, would leave a run
+    that used the flawed route looking clean.
+    What kills it: building the report from a different set than the warning, emitting nothing, or writing the
+    record without the field.
+    Second correct implementation: any pass over the selected entries that warns once per issue and reports the
+    same entries.
+    """
+    estate = _estate(tmp_path, toolkit_copy)
+    _name_count_route(estate, "independent_poisson")
+
+    with pytest.warns(RouteKnownIssueWarning) as warned:
+        record = _prepare(monkeypatch, toolkit_copy, estate)
+
+    issues = count_routes.ROUTES["independent_poisson"].known_issues
+    assert len(issues) == 1
+    assert [str(w.message) for w in warned if w.category is RouteKnownIssueWarning] == [
+        f"route 'independent_poisson' ({count_routes.DECISION}) has a known issue: {issues[0]}"
+    ]
+    assert [(r.name, r.known_issues) for r in record.known_issues.routes] == [("independent_poisson", issues)]
+    assert read_run_start(estate.run_output / RUN_START_FILE) == record
+
+
+def test_a_configuration_naming_no_count_route_records_the_default_route_and_warns_of_nothing(
+    tmp_path: Path, toolkit_copy: ToolkitCopy, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Property: with no `count_route` the record names the default route, with no known issue, and no known-issue warning is emitted.
+
+    Class: the absent field, over the registry's two routes.
+    Why it is required: absent means the default route, and the report must say which route the run used even
+    when it has no known issue; an empty report would not distinguish that run from one that selected nothing.
+    What kills it: treating an absent field as no route, or defaulting to the route with the known issue.
+    Second correct implementation: resolving the default before or after the registry lookup; the same report.
+    """
+    estate = _estate(tmp_path, toolkit_copy)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", RouteKnownIssueWarning)
+        record = _prepare(monkeypatch, toolkit_copy, estate)
+
+    assert count_routes.DEFAULT_ROUTE == "resample_record_years"
+    assert [(r.name, r.known_issues) for r in record.known_issues.routes] == [(count_routes.DEFAULT_ROUTE, ())]
 
 
 @pytest.mark.parametrize("held", [False, True], ids=["no-document", "rulings-only"])

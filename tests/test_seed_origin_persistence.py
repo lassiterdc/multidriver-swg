@@ -28,6 +28,7 @@ import pytest
 
 from multidriver_swg.run_configuration import (
     ComputeSystemTables,
+    EventOccurrenceModellingConfiguration,
     ImplementationIdentity,
     MarginalDistributionFittingConfiguration,
     PersistedIdentity,
@@ -70,7 +71,14 @@ _COMPUTE_SYSTEM_TABLES = ComputeSystemTables(
         fit_metric_set="legacy-scales",
         gof_pvalue_calibration="legacy-screen",
         pvalue_thresholds=(0.05, 0.1),
-    )
+    ),
+    event_occurrence_modelling=EventOccurrenceModellingConfiguration(
+        year_start="01-01",
+        missing_day_limit=10,
+        synthetic_years=1000,
+        reserve=0.5,
+        draw_limit=1000000,
+    ),
 )
 
 # One drawing rule's origin, built by the module that builds a drawing rule's generator rather than by a

@@ -9,6 +9,7 @@ __all__ = [
     "dispatch",
     "divergence_ledger",
     "divergence_report",
+    "event_occurrence_modelling",
     "generator_validation",
     "method_attribution",
     "observed_record_assembly",

@@ -21,6 +21,7 @@ from multidriver_swg.run_configuration.main_configuration import (
     MAIN_CONFIGURATION_RULE,
     MODES,
     DependenceModellingConfiguration,
+    EventOccurrenceModellingConfiguration,
     JudgementConfiguration,
     LocalConfiguration,
     MainConfiguration,
@@ -45,6 +46,10 @@ CLASSES = {
     "MarginalDistributionFittingConfiguration": (
         MarginalDistributionFittingConfiguration,
         main_configuration._MARGINAL_DISTRIBUTION_FITTING_KEYS,
+    ),
+    "EventOccurrenceModellingConfiguration": (
+        EventOccurrenceModellingConfiguration,
+        main_configuration._EVENT_OCCURRENCE_MODELLING_KEYS,
     ),
     "VersionStackingConfiguration": (VersionStackingConfiguration, main_configuration._VERSION_STACKING_KEYS),
     "DependenceModellingConfiguration": (
@@ -159,6 +164,12 @@ def test_the_fields_keep_their_declared_defaults() -> None:
         ("MainConfiguration", "mode"),
         ("MainConfiguration", "seed"),
         ("MainConfiguration", "marginal_distribution_fitting"),
+        ("MainConfiguration", "event_occurrence_modelling"),
+        ("EventOccurrenceModellingConfiguration", "year_start"),
+        ("EventOccurrenceModellingConfiguration", "missing_day_limit"),
+        ("EventOccurrenceModellingConfiguration", "synthetic_years"),
+        ("EventOccurrenceModellingConfiguration", "reserve"),
+        ("EventOccurrenceModellingConfiguration", "draw_limit"),
         ("MarginalDistributionFittingConfiguration", "fit_metric_set"),
         ("MarginalDistributionFittingConfiguration", "gof_pvalue_calibration"),
         ("MarginalDistributionFittingConfiguration", "pvalue_thresholds"),

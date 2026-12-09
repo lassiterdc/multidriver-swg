@@ -28,7 +28,9 @@ toolkit commit and whether a system whose rules were built at different commits 
 table, `[marginal_distribution_fitting]`, is a COMPUTE-SYSTEM table: it carries the run-level values one
 compute system's rule reads before any selection exists, and it is required in the file. Its two route
 fields are also the side overrides of two pairs, so a pair's side is stated once — by the field, or by
-`[pre_refactor_pairs]`, never both — and `side_selection` derives each pair's side from the field.
+`[pre_refactor_pairs]`, never both — and `side_selection` derives each pair's side from the field. The
+second compute-system table, `[event_occurrence_modelling]`, is required in the same way and carries the
+record-year, synthetic-year, count-route, reserve and draw-limit values that system's rules read.
 
 The optional table `[dependence_modelling]` carries `candidate_grid`, an array of fit-setting tables that
 the joint-model diagnostics compare before any selection exists. Absent, it is the legacy grid of 48
@@ -69,8 +71,11 @@ the toolkit cannot read.
 
 from __future__ import annotations
 
+import datetime
 import importlib
+import math
 import pkgutil
+import re
 import tomllib
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -106,6 +111,7 @@ _TOP_LEVEL_KEYS = (
     "mode",
     "seed",
     "marginal_distribution_fitting",
+    "event_occurrence_modelling",
     "pre_refactor_method",
     "pre_refactor_pairs",
     "judgement",
@@ -193,7 +199,20 @@ _MARGINAL_DISTRIBUTION_FITTING_KEYS = (
     "calibration_finalists",
 )
 
-_COMPUTE_SYSTEM_TABLE_KEYS = ("marginal_distribution_fitting",)
+_EVENT_OCCURRENCE_MODELLING_KEYS = (
+    "year_start",
+    "missing_day_limit",
+    "synthetic_years",
+    "count_route",
+    "reserve",
+    "draw_limit",
+)
+
+# `MM-DD`: two ASCII digits, a dash, two ASCII digits. `str.isdigit` and `int` admit signs, spaces and
+# other scripts' digits, so the shape is matched here before any number is read.
+_MONTH_DAY = re.compile(r"[0-9]{2}-[0-9]{2}")
+
+_COMPUTE_SYSTEM_TABLE_KEYS = ("marginal_distribution_fitting", "event_occurrence_modelling")
 
 # A project is `domain.project`: exactly two segments. The segment RULES are the path-key grammar's
 # own, and they are asked of `PathKey` below rather than restated here, so a key this configuration
@@ -470,6 +489,60 @@ class MarginalDistributionFittingConfiguration:
 
 
 @dataclass(frozen=True)
+class EventOccurrenceModellingConfiguration:
+    """The `[event_occurrence_modelling]` table: the run-level values the occurrence system's rules read.
+
+    The second COMPUTE-SYSTEM table, REQUIRED for the reason the first is: the occurrence rules run in
+    every run that reaches the marginals stage and read these values before any selection exists, so a
+    default would be a setting no operator chose. Five fields are required. `count_route` is optional and
+    absent means the system's default route, which this module cannot name because it imports no compute
+    system; the run-preparation step resolves the name and refuses one the system's registry does not hold.
+
+    Not established: that a count route named here is registered, or that the year start and the missing-day
+    limit suit the observed calendar. The system's registry and the record it builds are those questions.
+    """
+
+    year_start: str
+    """The month and day a record year starts, as text `MM-DD`; REQUIRED. `02-29` and a month-day that does not exist are refused."""
+
+    missing_day_limit: int
+    """The most uncovered days a record year may hold and still count; a positive integer, REQUIRED."""
+
+    synthetic_years: int
+    """The number of synthetic years a run simulates; a positive integer, REQUIRED."""
+
+    count_route: str | None = field(default=None, kw_only=True)
+    """The name of the count route, or `None` when absent, which means the system's default route."""
+
+    reserve: int | float
+    """The fraction of candidates drawn beyond the slots a type needs; a number at least 0, REQUIRED."""
+
+    draw_limit: int
+    """The most draws a candidate pool may make before it reports a shortfall; a positive integer, REQUIRED."""
+
+    def __post_init__(self) -> None:
+        """Refuse a year start that is not a real month-day other than 02-29, a limit that is not a positive integer, a negative or non-finite reserve and a route that is not text."""
+        _year_start_value(self.year_start, "event_occurrence_modelling.year_start")
+        _positive_integer_value(self.missing_day_limit, "event_occurrence_modelling.missing_day_limit")
+        _positive_integer_value(self.synthetic_years, "event_occurrence_modelling.synthetic_years")
+        _reserve_value(self.reserve, "event_occurrence_modelling.reserve")
+        _positive_integer_value(self.draw_limit, "event_occurrence_modelling.draw_limit")
+        if self.count_route is not None:
+            _text_value(self.count_route, "event_occurrence_modelling.count_route")
+
+    def to_document(self) -> dict[str, object]:
+        """Return this table as the document the run-start record and the provenance file carry; every field is written."""
+        return {
+            "year_start": self.year_start,
+            "missing_day_limit": self.missing_day_limit,
+            "synthetic_years": self.synthetic_years,
+            "count_route": self.count_route,
+            "reserve": self.reserve,
+            "draw_limit": self.draw_limit,
+        }
+
+
+@dataclass(frozen=True)
 class ComputeSystemTables:
     """Every compute-system table of one run, as the single value each reader of the run passes on.
 
@@ -489,10 +562,14 @@ class ComputeSystemTables:
     """
 
     marginal_distribution_fitting: MarginalDistributionFittingConfiguration
+    event_occurrence_modelling: EventOccurrenceModellingConfiguration
 
     def to_document(self) -> dict[str, object]:
         """Return the tables as a one-level document mapping each table's name to its own fields."""
-        return {"marginal_distribution_fitting": self.marginal_distribution_fitting.to_document()}
+        return {
+            "marginal_distribution_fitting": self.marginal_distribution_fitting.to_document(),
+            "event_occurrence_modelling": self.event_occurrence_modelling.to_document(),
+        }
 
     @classmethod
     def from_document(cls, document: Mapping[str, object], where: str) -> ComputeSystemTables:
@@ -510,20 +587,30 @@ class ComputeSystemTables:
                     "not name is a setting its writer believes is live while nothing reads it"
                 )
 
-        declared = document.get("marginal_distribution_fitting")
-        if declared is None:
-            raise MainConfigurationError(
-                f"{where} carries no 'marginal_distribution_fitting' table: a run prepared under this form names "
-                "that system's values, so a record without them cannot say what the run was prepared with"
-            )
-        if not isinstance(declared, Mapping):
-            raise MainConfigurationError(
-                f"{where} carries 'marginal_distribution_fitting' as {declared!r}: it is a table of the fields "
-                "the form names for it, and a value of another kind carries no field this reader can read"
-            )
+        declared_tables: dict[str, Mapping[str, object]] = {}
+        for name in _COMPUTE_SYSTEM_TABLE_KEYS:
+            declared = document.get(name)
+            if declared is None:
+                raise MainConfigurationError(
+                    f"{where} carries no {name!r} table: a run prepared under this form names "
+                    "that system's values, so a record without them cannot say what the run was prepared with"
+                )
+            if not isinstance(declared, Mapping):
+                raise MainConfigurationError(
+                    f"{where} carries {name!r} as {declared!r}: it is a table of the fields "
+                    "the form names for it, and a value of another kind carries no field this reader can read"
+                )
+            declared_tables[name] = declared
 
         try:
-            return cls(marginal_distribution_fitting=_marginal_distribution_fitting_value(declared))
+            return cls(
+                marginal_distribution_fitting=_marginal_distribution_fitting_value(
+                    declared_tables["marginal_distribution_fitting"]
+                ),
+                event_occurrence_modelling=_event_occurrence_modelling_value(
+                    declared_tables["event_occurrence_modelling"]
+                ),
+            )
         except MainConfigurationError as error:
             raise MainConfigurationError(f"{where}: {error}") from error
 
@@ -629,6 +716,16 @@ class MainConfiguration:
     operator chose.
 
     Not established: that the fitting rule reads them. That rule belongs to the fitting system's plan.
+    """
+
+    event_occurrence_modelling: EventOccurrenceModellingConfiguration
+    """The `[event_occurrence_modelling]` table: the occurrence system's run-level values, REQUIRED in the file.
+
+    The second compute-system table. A run without it is refused at load, naming the field, because the
+    occurrence rules read these values before any selection exists and a default would be a setting no
+    operator chose.
+
+    Not established: that the occurrence rules read them. Those rules belong to that system's plan.
     """
 
     pre_refactor_method: bool = False
@@ -763,7 +860,10 @@ class MainConfiguration:
         than parsing the configuration file a second time: a second parse is a second read of a file the
         operator may have edited since preparation, which is the defect this accessor exists to remove.
         """
-        return ComputeSystemTables(marginal_distribution_fitting=self.marginal_distribution_fitting)
+        return ComputeSystemTables(
+            marginal_distribution_fitting=self.marginal_distribution_fitting,
+            event_occurrence_modelling=self.event_occurrence_modelling,
+        )
 
     def _validated_project(self) -> None:
         """Refuse a project spelling that is not two path-key segments, or that names the reserved one.
@@ -787,6 +887,12 @@ class MainConfiguration:
 
     def _validated_tables(self) -> None:
         """Refuse a nested table that is not the table type this form names."""
+        if not isinstance(self.event_occurrence_modelling, EventOccurrenceModellingConfiguration):
+            raise MainConfigurationError(
+                f"field 'event_occurrence_modelling' is {self.event_occurrence_modelling!r}: the form's "
+                "[event_occurrence_modelling] table is an EventOccurrenceModellingConfiguration, so a value "
+                "of another kind carries settings nothing reads"
+            )
         if not isinstance(self.marginal_distribution_fitting, MarginalDistributionFittingConfiguration):
             raise MainConfigurationError(
                 f"field 'marginal_distribution_fitting' is {self.marginal_distribution_fitting!r}: the form's "
@@ -921,6 +1027,7 @@ class MainConfiguration:
             mode=_required_text(document, "mode", "mode"),
             seed=_required_seed(document),
             marginal_distribution_fitting=_marginal_distribution_fitting_configuration(document),
+            event_occurrence_modelling=_event_occurrence_modelling_configuration(document),
             judgement=_judgement_configuration(document),
             local=_local_configuration(document),
             slurm=_slurm_configuration(document),
@@ -1317,6 +1424,85 @@ def _marginal_distribution_fitting_value(
         bootstrap_replicates=cast("int", table.get("bootstrap_replicates", _DEFAULT_BOOTSTRAP_REPLICATES)),
         calibration_finalists=cast("int | None", table.get("calibration_finalists")),
     )
+
+
+def _event_occurrence_modelling_configuration(document: Mapping[str, object]) -> EventOccurrenceModellingConfiguration:
+    """Return the `[event_occurrence_modelling]` table as a configuration, refusing its absence.
+
+    The absence has its own refusal because the table is not an optional setting: the occurrence rules
+    read these values in every run that reaches the marginals stage, so the operator's repair is to add
+    the table rather than to delete a key.
+    """
+    declared = _table(document, "event_occurrence_modelling", "event_occurrence_modelling")
+    if declared is None:
+        raise MainConfigurationError(
+            "field 'event_occurrence_modelling' is absent: the occurrence system's rules read the record "
+            "year, the synthetic-year count, the reserve and the draw limit, so a configuration without the "
+            "table names none of them; add an [event_occurrence_modelling] table with year_start, "
+            "missing_day_limit, synthetic_years, reserve and draw_limit"
+        )
+    return _event_occurrence_modelling_value(declared)
+
+
+def _event_occurrence_modelling_value(table: Mapping[str, object]) -> EventOccurrenceModellingConfiguration:
+    """Return one `[event_occurrence_modelling]` table as a configuration, refusing an unnamed or absent field.
+
+    `count_route` is checked as text only, because this package imports no compute system; the
+    run-preparation step checks the name against the system's registry.
+    """
+    _require_named_keys(table, _EVENT_OCCURRENCE_MODELLING_KEYS, label="'event_occurrence_modelling' table")
+    for key in ("year_start", "missing_day_limit", "synthetic_years", "reserve", "draw_limit"):
+        if key not in table:
+            raise MainConfigurationError(
+                f"field 'event_occurrence_modelling.{key}' is absent: this file is the only place the run's "
+                "configuration is stated, so a field it omits is one the run cannot read"
+            )
+    return EventOccurrenceModellingConfiguration(
+        year_start=cast("str", table["year_start"]),
+        missing_day_limit=cast("int", table["missing_day_limit"]),
+        synthetic_years=cast("int", table["synthetic_years"]),
+        reserve=cast("int | float", table["reserve"]),
+        draw_limit=cast("int", table["draw_limit"]),
+        count_route=cast("str | None", table.get("count_route")),
+    )
+
+
+def _year_start_value(value: object, field_name: str) -> str:
+    """Return `value` as an `MM-DD` month-day that exists in every year, refusing anything else under `field_name`.
+
+    `02-29` is refused by name: a record year starting on it would not exist in a common year.
+    """
+    if not isinstance(value, str) or _MONTH_DAY.fullmatch(value) is None:
+        raise MainConfigurationError(
+            f"field {field_name!r} is {value!r}: it is a month and day written MM-DD, such as '01-01'"
+        )
+    if value == "02-29":
+        raise MainConfigurationError(
+            f"field {field_name!r} is {value!r}: a record year cannot start on 29 February, which a common year "
+            "does not hold; choose another month-day"
+        )
+    try:
+        datetime.date(2001, int(value[:2]), int(value[3:]))
+    except ValueError as error:
+        raise MainConfigurationError(
+            f"field {field_name!r} is {value!r}: it is a month and day written MM-DD, and this one does not exist"
+        ) from error
+    return value
+
+
+def _reserve_value(value: object, field_name: str) -> int | float:
+    """Return `value` as a finite number at least 0, refusing a boolean, a negative or non-finite number and any other kind."""
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, int | float)
+        or (isinstance(value, float) and not math.isfinite(value))
+        or value < 0
+    ):
+        raise MainConfigurationError(
+            f"field {field_name!r} is {value!r}: it is a finite number of at least 0, the fraction of candidates "
+            "drawn beyond the slots a type needs"
+        )
+    return value
 
 
 def _refuse_route_pair_override(overrides: Mapping[str, str]) -> None:

@@ -51,7 +51,7 @@ Here `{project}` in the three keys means the entire two-segment configuration va
 
 ## Strict main configuration
 
-The exact version literal is `main-configuration:1`. Top-level keys are limited to `rule`, `estate_root`, `bindings`, `project`, `mode`, `seed`, `marginal_distribution_fitting`, `pre_refactor_method`, `pre_refactor_pairs`, `judgement`, `local`, `slurm`, `version_stacking`, and `dependence_modelling`. The loader refuses unknown settings and does not parse or migrate version headers.
+The exact version literal is `main-configuration:1`. Top-level keys are limited to `rule`, `estate_root`, `bindings`, `project`, `mode`, `seed`, `marginal_distribution_fitting`, `event_occurrence_modelling`, `pre_refactor_method`, `pre_refactor_pairs`, `judgement`, `local`, `slurm`, `version_stacking`, and `dependence_modelling`. The loader refuses unknown settings and does not parse or migrate version headers.
 
 Required scalars include the rule, an absolute estate root, a non-empty relative bindings path, a two-segment project, a mode, and an explicit non-negative integer `seed` (zero allowed; no default or booleans). Project segments use the logical-key grammar; `shared` is forbidden as the project segment. These checks establish syntax, not that the estate or project exists. Checking that `bindings` is relative does not establish canonical containment under the estate root.
 
@@ -68,6 +68,8 @@ All limits are positive integers, not booleans. Any present `[slurm]` table must
 ### Compute settings and pair selection
 
 The loader **requires** `[marginal_distribution_fitting]`, including on a run that stops before fitting. Set `fit_metric_set` (`legacy-scales` or `real-space-likelihood`), `gof_pvalue_calibration` (`legacy-screen` or `parametric-bootstrap`), and `pvalue_thresholds` (two numbers with $0 < p_1 < p_2 < 1$). `bootstrap_replicates` defaults to `1999`; omitted `calibration_finalists` means calibrate every candidate. Explicit counts must be positive integers. These are run-level settings, not choices in the selection artifact.
+
+The loader also **requires** `[event_occurrence_modelling]`. Set `year_start` (`MM-DD`, never `02-29`), `missing_day_limit`, `synthetic_years` and `draw_limit` (positive integers), and `reserve` (a number of at least `0`); `count_route` is optional text, and its absence means the system's default route. A count route the system does not register is refused at run preparation, not by the loader.
 
 `[dependence_modelling]` optionally defines an ordered `candidate_grid` for pre-selection diagnostics, defaulting to the 48-setting legacy grid. Each entry names `selection_criterion`, `parametric_method`, `tree_criterion`, `select_trunc_lvl`, and optionally an ordered `conditioning_set`. Empty grids, duplicate settings and malformed entries are refused. Class-specific admissibility is checked when the settings are used, not at configuration load. Final fitting reads the selected setting, not the grid.
 

@@ -135,7 +135,7 @@ def _configuration_text(destination: Path) -> str:
         f'project = "{PROJECT}"\n'
         'mode = "local"\n'
         f"seed = {SEED}\n\n"
-        "[marginal_distribution_fitting]\n"
+        '[event_occurrence_modelling]\nyear_start = "01-01"\nmissing_day_limit = 10\nsynthetic_years = 1000\nreserve = 0.5\ndraw_limit = 1000000\n\n[marginal_distribution_fitting]\n'
         'fit_metric_set = "real-space-likelihood"\n'
         'gof_pvalue_calibration = "parametric-bootstrap"\n'
         "pvalue_thresholds = [0.05, 0.1]\n\n"

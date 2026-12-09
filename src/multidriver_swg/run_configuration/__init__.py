@@ -40,10 +40,13 @@ the estate, states this machine's estate root, binding document, project and lau
 values that mode reads. `MainConfiguration.load` is its only reader, and every refusal names both the
 field and the file, because an operator repairs a file they cannot see from inside the toolkit. The
 three path keys the toolkit fixes for a project are constructed from the configuration's project, so no
-caller respells `domain.project.kind`. The required `[marginal_distribution_fitting]` table is the form's
-first COMPUTE-SYSTEM table, and `MainConfiguration.compute_system_tables()` returns every such table as
+caller respells `domain.project.kind`. The required `[marginal_distribution_fitting]` and
+`[event_occurrence_modelling]` tables are the form's COMPUTE-SYSTEM tables, and
+`MainConfiguration.compute_system_tables()` returns every such table as
 one `ComputeSystemTables` value, so the run-start record and the provenance file carry the same set
-without either parsing the file again.
+without either parsing the file again. The shared route record, re-exported from `routes`, is the entry
+every compute system's own route registry holds, with the one function that warns of and reports the
+known issues of the routes a run selected.
 
 Its sixth component is the revision gate, re-exported from `revision_gate`: a run executes the package
 of a git checkout, at the forty-character commit its project declares, with a clean working tree.
@@ -69,6 +72,7 @@ from __future__ import annotations
 
 from multidriver_swg.run_configuration.main_configuration import (
     ComputeSystemTables,
+    EventOccurrenceModellingConfiguration,
     JudgementConfiguration,
     LocalConfiguration,
     MainConfiguration,
@@ -109,6 +113,12 @@ from multidriver_swg.run_configuration.revision_gate import (
     running_package_directory,
     running_revision,
 )
+from multidriver_swg.run_configuration.routes import (
+    KnownIssueReport,
+    RouteEntry,
+    RouteKnownIssueWarning,
+    known_issue_report,
+)
 from multidriver_swg.run_configuration.seed_contract import SeededCallable, SeedGenerator, require_seed
 from multidriver_swg.run_configuration.seed_propagation import (
     SeedKeyring,
@@ -137,11 +147,13 @@ __all__ = [
     "DeclaredRevision",
     "DependenceSelection",
     "EstateNotConfiguredError",
+    "EventOccurrenceModellingConfiguration",
     "FitIdentifier",
     "FitSetting",
     "FrequencySelection",
     "IdentityDeclaration",
     "ImplementationIdentity",
+    "KnownIssueReport",
     "JudgementConfiguration",
     "LocalConfiguration",
     "MainConfiguration",
@@ -155,6 +167,8 @@ __all__ = [
     "ProvenanceError",
     "ProvenanceRecord",
     "RevisionGateError",
+    "RouteEntry",
+    "RouteKnownIssueWarning",
     "SeededCallable",
     "SeedGenerator",
     "SeedKeyring",
@@ -171,6 +185,7 @@ __all__ = [
     "load_bindings",
     "load_declared_revision",
     "load_selection",
+    "known_issue_report",
     "persist_identity",
     "read_identity",
     "require_clean_checkout",

@@ -1,0 +1,19 @@
+unit = "_b6_simulate_from_vincop.py:393-398"
+
+[key]
+cuts = ["cut-lines:1:e9e80b03320a2b1989a3f497bc371e57f0a433b44f98ea03373c12dd0b02b34c"]
+fixtures = ["seed=npz-bytes:1:96ff71f4b7c99727b6ae237b906f091d29b9944b5b908410a643ef9bae337dd9"]
+lift = "lift:1:a83bde4ed9ff4d75cf402a44c8fab4ccb7694e1d2797616e4c5bed29374e485d"
+environment = "UNCHARACTERIZED"
+
+[diagnostics]
+python = "3.12.16"
+numpy = "2.5.5"
+pandas = "2.3.3"
+xarray = "2026.12.0"
+scipy = "1.18.1"
+pyvinecopulib = "1.0.1"
+
+[payload]
+file = "_b6_simulate_from_vincop.py_393-398.npz"
+digest = "npz-bytes:1:6a22859670fd9be1030f9e51cec884c590a6a98f113904e7a1ea02a8e9a0d082"

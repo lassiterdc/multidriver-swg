@@ -24,6 +24,7 @@ import pytest
 import multidriver_swg.workflow.pre_run as pre_run
 from multidriver_swg.run_configuration.main_configuration import (
     ComputeSystemTables,
+    EventOccurrenceModellingConfiguration,
     MainConfiguration,
     MarginalDistributionFittingConfiguration,
 )
@@ -49,7 +50,14 @@ _COMPUTE_SYSTEM_TABLES = ComputeSystemTables(
         fit_metric_set="legacy-scales",
         gof_pvalue_calibration="legacy-screen",
         pvalue_thresholds=(0.05, 0.1),
-    )
+    ),
+    event_occurrence_modelling=EventOccurrenceModellingConfiguration(
+        year_start="01-01",
+        missing_day_limit=10,
+        synthetic_years=1000,
+        reserve=0.5,
+        draw_limit=1000000,
+    ),
 )
 
 # A selection document the artifact's own reader admits, holding the fit `compound.rainfall_depth` and the
@@ -159,7 +167,7 @@ def _estate(tmp_path: Path, toolkit: ToolkitCopy, *, mode: str = "local") -> _Es
         f'project = "{PROJECT}"\n'
         f'mode = "{mode}"\n'
         f"seed = 12345\n\n{section}"
-        '\n[marginal_distribution_fitting]\nfit_metric_set = "legacy-scales"\n'
+        '\n[event_occurrence_modelling]\nyear_start = "01-01"\nmissing_day_limit = 10\nsynthetic_years = 1000\nreserve = 0.5\ndraw_limit = 1000000\n\n[marginal_distribution_fitting]\nfit_metric_set = "legacy-scales"\n'
         'gof_pvalue_calibration = "legacy-screen"\npvalue_thresholds = [0.05, 0.1]\n',
         encoding="utf-8",
     )
@@ -339,7 +347,7 @@ def test_the_launchers_argument_list_is_the_commands_apart_from_the_workflow_fil
         configuration_path.write_text(
             f'rule = "main-configuration:1"\nestate_root = "{tmp_path}"\nbindings = "paths.toml"\n'
             f'project = "{PROJECT}"\nmode = "{mode}"\nseed = 12345\n\n{section}'
-            '\n[marginal_distribution_fitting]\nfit_metric_set = "legacy-scales"\n'
+            '\n[event_occurrence_modelling]\nyear_start = "01-01"\nmissing_day_limit = 10\nsynthetic_years = 1000\nreserve = 0.5\ndraw_limit = 1000000\n\n[marginal_distribution_fitting]\nfit_metric_set = "legacy-scales"\n'
             'gof_pvalue_calibration = "legacy-screen"\npvalue_thresholds = [0.05, 0.1]\n',
             encoding="utf-8",
         )

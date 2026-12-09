@@ -35,8 +35,21 @@ def _file(tmp_path: Path, tables: str = "", extra_top: str = "") -> Path:
     return path
 
 
+_EOM = mc.EventOccurrenceModellingConfiguration(
+    year_start="01-01", missing_day_limit=10, synthetic_years=1000, reserve=0.5, draw_limit=1000000
+)
+_EOM_TEXT = (
+    '\n[event_occurrence_modelling]\nyear_start = "01-01"\nmissing_day_limit = 10\nsynthetic_years = 1000\n'
+    "reserve = 0.5\ndraw_limit = 1000000\n"
+)
+
+
+def _tables() -> ComputeSystemTables:
+    return ComputeSystemTables(marginal_distribution_fitting=_direct(), event_occurrence_modelling=_EOM)
+
+
 def _mdf(body: str) -> str:
-    return "\n[marginal_distribution_fitting]\n" + body + "\n"
+    return _EOM_TEXT + "\n[marginal_distribution_fitting]\n" + body + "\n"
 
 
 REQUIRED = (
@@ -71,6 +84,7 @@ def _config(table: MarginalDistributionFittingConfiguration, **kw: object) -> Ma
         mode="local",
         seed=1,
         marginal_distribution_fitting=table,
+        event_occurrence_modelling=_EOM,
         local=mc.LocalConfiguration(cores=2),
         **kw,  # type: ignore[arg-type]
     )
@@ -163,6 +177,9 @@ def test_main_configuration_without_the_table_is_a_type_error() -> None:
     assert order.index("marginal_distribution_fitting") == order.index("seed") + 1
     f = fields["marginal_distribution_fitting"]
     assert f.default is dataclasses.MISSING and f.default_factory is dataclasses.MISSING
+    g = fields["event_occurrence_modelling"]
+    assert order.index("event_occurrence_modelling") == order.index("marginal_distribution_fitting") + 1
+    assert g.default is dataclasses.MISSING and g.default_factory is dataclasses.MISSING
 
 
 def test_direct_construction_normalises_list_thresholds_and_refuses_nan() -> None:
@@ -265,7 +282,7 @@ def test_round_trip_through_json_and_equality() -> None:
         {"marginal_distribution_fitting": {"fit_metric_set": "legacy-scales"}},
         {
             "marginal_distribution_fitting": {
-                **ComputeSystemTables(_direct()).to_document()["marginal_distribution_fitting"],
+                **_tables().to_document()["marginal_distribution_fitting"],
                 "zzz": 1,
             }
         },  # type: ignore[dict-item]
@@ -279,7 +296,7 @@ def test_from_document_refuses_naming_where(document: dict[str, object]) -> None
 
 def test_from_document_names_the_unknown_key_and_missing_table() -> None:
     with pytest.raises(MainConfigurationError, match="extra"):
-        ComputeSystemTables.from_document({"extra": 1, **ComputeSystemTables(_direct()).to_document()}, "w")
+        ComputeSystemTables.from_document({"extra": 1, **_tables().to_document()}, "w")
     with pytest.raises(MainConfigurationError, match="marginal_distribution_fitting"):
         ComputeSystemTables.from_document({}, "w")
 

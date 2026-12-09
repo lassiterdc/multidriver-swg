@@ -37,6 +37,7 @@ the key's own lines (sites 564, 565, 567, 568 and 571), each licensed.
 import pytest
 
 from tests.correspondence import compare
+from tests.correspondence.binding import RegistrationError
 from tests.equivalence import _support
 
 RULINGS = {
@@ -69,6 +70,12 @@ def test_the_poisson_rate_function_returns_the_same_rates(new_side, request):
     _support.check(request, new_side, compare.Tolerance(rtol=1e-9, atol=0.0))
 
 
+@pytest.mark.equivalence(unit="_b6_simulate_from_vincop.py:393-398", system="event-occurrence-modelling")
+def test_the_poisson_draw_function_gives_the_same_counts(new_side, request):
+    """Equivalence of the yearly counts the function draws for each of three known rates under the seed."""
+    _support.check(request, new_side, compare.Tolerance(rtol=1e-9, atol=0.0))
+
+
 @pytest.mark.equivalence(unit="_b6_simulate_from_vincop.py:399-455", system="event-occurrence-modelling")
 def test_the_poisson_rates_cell_leaves_the_same_rates(new_side, request):
     """Equivalence of the three Poisson rates the cell leaves."""
@@ -88,6 +95,7 @@ def test_the_bootstrap_cell_gives_the_same_sampled_counts_and_chart(new_side, re
 
 
 @pytest.mark.equivalence(unit="_b6_simulate_from_vincop.py:627-745", system="event-occurrence-modelling")
+@pytest.mark.xfail(raises=RegistrationError, strict=False, reason="registered by the candidate-supply chunk")
 def test_the_event_distribution_cell_leaves_the_same_tables_and_charts(new_side, request):
     """Equivalence of the simulated tables, the event counter and the comparison charts the cell leaves."""
     _support.check(request, new_side, compare.Tolerance(rtol=1e-9, atol=0.0))
@@ -104,6 +112,7 @@ def test_the_bootstrap_draws_follow_uniform_picks_over_the_rows(new_side, reques
 @pytest.mark.equivalence(
     unit="_b6_simulate_from_vincop.py:489-489,493-521,556-596", system="event-occurrence-modelling"
 )
+@pytest.mark.xfail(raises=RegistrationError, strict=False, reason="registered by the candidate-supply chunk")
 def test_the_simulation_cell_leaves_the_same_counts_fraction_invalid_and_kept_samples(new_side, request):
     """Equivalence of the event counts, the fraction invalid of each type, the number, source and columns of the events returned for each type and the four count checks; the sampled-event checks dropped by name."""
     licence = _support.Rescoped(compare.Tolerance(rtol=1e-9, atol=0.0), ["chk2", "chk3"])
@@ -113,6 +122,7 @@ def test_the_simulation_cell_leaves_the_same_counts_fraction_invalid_and_kept_sa
 @pytest.mark.equivalence(
     unit="_b6_simulate_from_vincop.py:489-489,493-521,556-596", system="event-occurrence-modelling", part="draw-law"
 )
+@pytest.mark.xfail(raises=RegistrationError, strict=False, reason="registered by the candidate-supply chunk")
 def test_the_event_sampling_follows_a_uniform_subset_of_the_valid_events(new_side, request):
     """Draw-law test: 100,000 draws of the new sampling routine are uniform samples without replacement, in random order, of the valid compound events."""
     _support.check(request, new_side, _support.subset_law(), seed=3653746351)

@@ -3,7 +3,7 @@
 A report is only as good as the set of artifacts its rules mark for it, and a marking made at each call
 site would be a list of what the run publishes in as many places as the run has rules. This module states
 the conventions once: a `ReportItem` names a DECLARED OUTPUT of a rule and the heading the report shows it
-under, the two headings this run publishes are constants here, and the one requirement an item must satisfy
+under, the headings this run publishes are constants here, and the one requirement an item must satisfy
 to appear in the page — that its file is one a browser can display — is refused when the item is built
 rather than discovered when the report is written.
 
@@ -26,6 +26,10 @@ CITATION = "Citation"
 # The heading a divergence report appears under: the record a pre-refactor side leaves when a pair is
 # carried only to show the two sides agree.
 DIVERGENCE = "Divergence report"
+
+# The heading the event-occurrence figures appear under: the observed and simulated counts and the candidate
+# supply the event-occurrence-modelling system draws.
+OCCURRENCE = "Event occurrence"
 
 # The suffixes a file can carry and still be shown IN the page: images and HTML. The suffix is compared
 # literally, with its case, because the file name a rule declares is the file name the engine records.

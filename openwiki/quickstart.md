@@ -68,7 +68,7 @@ Use the editable checkout to prepare the synthetic fixture in an unused director
 
 The toolkit does not supply machine-specific paths or create a default run configuration. Prepare these outside the toolkit checkout:
 
-1. A main TOML configuration with `rule = "main-configuration:1"`, absolute `estate_root`, relative `bindings`, a two-segment `project`, launch `mode`, a required nonnegative integer `seed` (zero is valid), and the required `[marginal_distribution_fitting]` table. For a local run, supply positive `[local] cores`.
+1. A main TOML configuration with `rule = "main-configuration:1"`, absolute `estate_root`, relative `bindings`, a two-segment `project`, launch `mode`, a required nonnegative integer `seed` (zero is valid), and the required `[marginal_distribution_fitting]` and `[event_occurrence_modelling]` tables. For a local run, supply positive `[local] cores`.
 2. The named binding TOML with `rule = "path-bindings:1"` and a flat `[paths]` table. Quote each entire dotted key and use actual absolute paths, not shell variables or brace placeholders.
 3. Bind all three project keys: `<domain>.<project>.run_output`, `<domain>.<project>.project_directory`, and `<domain>.<project>.selection`. The angle-bracket spellings here are explanatory, not literal configuration values.
 4. In the project directory, provide `toolkit_revision.toml` with `rule = "toolkit-revision:1"` and `commit` equal to the intended forty-character lowercase Git commit. An optional `tag` is descriptive, not revision authority.

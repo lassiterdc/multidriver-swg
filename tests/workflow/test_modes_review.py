@@ -50,6 +50,7 @@ def _tree() -> ast.Module:
 def _configuration(mode: str, **slurm):
     """A validated configuration in `mode`, built directly so the checks need no file."""
     from multidriver_swg.run_configuration.main_configuration import (
+        EventOccurrenceModellingConfiguration,
         LocalConfiguration,
         MainConfiguration,
         MarginalDistributionFittingConfiguration,
@@ -61,6 +62,13 @@ def _configuration(mode: str, **slurm):
         gof_pvalue_calibration="legacy-screen",
         pvalue_thresholds=(0.05, 0.1),
     )
+    eom_table = EventOccurrenceModellingConfiguration(
+        year_start="01-01",
+        missing_day_limit=10,
+        synthetic_years=1000,
+        reserve=0.5,
+        draw_limit=1000000,
+    )
 
     if mode == "local":
         return MainConfiguration(
@@ -71,6 +79,7 @@ def _configuration(mode: str, **slurm):
             mode="local",
             seed=12345,
             marginal_distribution_fitting=table,
+            event_occurrence_modelling=eom_table,
             local=LocalConfiguration(cores=1),
         )
     values = {"partition": "standard", "account": "allocation", "time_minutes": 30}
@@ -87,6 +96,7 @@ def _configuration(mode: str, **slurm):
         mode=mode,
         seed=12345,
         marginal_distribution_fitting=table,
+        event_occurrence_modelling=eom_table,
         slurm=SlurmConfiguration(**values),  # type: ignore[arg-type]
     )
 
@@ -315,7 +325,7 @@ def _allocation_cli_environment(tmp_path, toolkit_copy, estate):
         'bindings = "config/paths_test.toml"\nproject = "smoke.run"\nseed = 12345\n'
         'mode = "1_job_many_srun_tasks"\n\n[slurm]\n'
         'partition = "standard"\naccount = "allocation"\ntime_minutes = 10\ncpus_per_task = 1\n'
-        '\n[marginal_distribution_fitting]\nfit_metric_set = "legacy-scales"\n'
+        '\n[event_occurrence_modelling]\nyear_start = "01-01"\nmissing_day_limit = 10\nsynthetic_years = 1000\nreserve = 0.5\ndraw_limit = 1000000\n\n[marginal_distribution_fitting]\nfit_metric_set = "legacy-scales"\n'
         'gof_pvalue_calibration = "legacy-screen"\npvalue_thresholds = [0.05, 0.1]\n',
         encoding="utf-8",
     )

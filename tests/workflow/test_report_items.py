@@ -23,6 +23,7 @@ from multidriver_swg.workflow.report_items import (
     CITATION,
     DIVERGENCE,
     IN_PAGE_SUFFIXES,
+    OCCURRENCE,
     ReportItem,
     ReportItemError,
 )
@@ -31,8 +32,13 @@ from tests.workflow.conftest import Estate, ToolkitCopy, write_record
 # Every artifact the graph declares, in table order: the full target list a conforming run builds.
 ALL_TARGETS = tuple(f"{rule.name}/{output}" for rule in GRAPH for output in rule.outputs)
 
-# The one item the graph declares, as the table states it: the rule, the declared output and the heading.
-EXPECTED_ITEMS = (("method_attribution", "citation_section.html", "Citation"),)
+# The items the graph declares, as the table states them, in table order: the rule, the declared output and
+# the heading. The two occurrence figures sit under their own heading beside the citation section.
+EXPECTED_ITEMS = (
+    ("event_occurrence_counts", "occurrence_figures.html", "Event occurrence"),
+    ("event_occurrence_candidates", "candidate_figures.html", "Event occurrence"),
+    ("method_attribution", "citation_section.html", "Citation"),
+)
 
 
 def _report_categories(report: Path) -> dict[str, dict[str, list[str]]]:
@@ -211,10 +217,10 @@ def test_a_row_stores_a_bare_item_and_a_list_as_tuples() -> None:
 
 
 def test_the_graphs_one_report_item_is_the_citation_section() -> None:
-    """Property: the table declares exactly one report item — the attribution row's citation section, under the citation heading.
+    """Property: the table declares exactly three report items — the two occurrence figures under the occurrence heading and the attribution row's citation section under the citation heading.
 
     Class: every row of the table and every item it declares.
-    Why it is required: the citation section is what the run publishes in the page today, and a second item
+    Why it is required: the citation section is what the run publishes in the page today, and an item beyond these
     would be a claim that some system publishes a figure it does not write; the two headings are constants
     because a caller groups items by them.
     What kills it: an item added to another row, the citation item removed, or either heading reworded.
@@ -231,7 +237,7 @@ def test_the_graphs_one_report_item_is_the_citation_section() -> None:
 def test_the_engine_report_shows_the_citation_section_under_its_category(
     toolkit_copy: ToolkitCopy, estate: Estate, engine
 ) -> None:
-    """Property: a full run whose engine is asked for its report produces one whose category table holds the citation section under `Citation` and nothing else.
+    """Property: a full run whose engine is asked for its report produces one whose category table holds the citation section under `Citation` and the two occurrence figures under `Event occurrence`, and nothing else.
 
     Class: one committed toolkit copy, its full target list, and the report the engine builds after the run.
     Why it is required: the flag travels from the row through the rendered output directive into the
@@ -256,7 +262,15 @@ def test_the_engine_report_shows_the_citation_section_under_its_category(
     assert report.is_file(), completed.stdout
     categories = _report_categories(report)
 
-    assert set(categories) == {CITATION}
-    shown = [path for subcategories in categories.values() for paths in subcategories.values() for path in paths]
-    assert shown == ["method_attribution/citation_section.html"]
+    assert set(categories) == {CITATION, OCCURRENCE}
+    assert OCCURRENCE == "Event occurrence"
+    shown_by_category = {
+        category: [path for paths in subcategories.values() for path in paths]
+        for category, subcategories in categories.items()
+    }
+    assert shown_by_category[CITATION] == ["method_attribution/citation_section.html"]
+    assert sorted(shown_by_category[OCCURRENCE]) == [
+        "event_occurrence_candidates/candidate_figures.html",
+        "event_occurrence_counts/occurrence_figures.html",
+    ]
     assert (estate.run_output / "method_attribution" / "citation_section.html").is_file()

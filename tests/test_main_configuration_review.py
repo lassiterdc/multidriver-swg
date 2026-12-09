@@ -168,7 +168,7 @@ def test_every_refusal_names_the_field_it_refuses_and_the_file_it_read(tmp_path:
     # The compute-system table is required, so every file below carries it after its own tables: a
     # document missing it is refused for the absence before the field under test is read.
     table = (
-        "\n[marginal_distribution_fitting]\n"
+        '\n[event_occurrence_modelling]\nyear_start = "01-01"\nmissing_day_limit = 10\nsynthetic_years = 1000\nreserve = 0.5\ndraw_limit = 1000000\n\n[marginal_distribution_fitting]\n'
         'fit_metric_set = "legacy-scales"\n'
         'gof_pvalue_calibration = "legacy-screen"\n'
         "pvalue_thresholds = [0.05, 0.1]\n"

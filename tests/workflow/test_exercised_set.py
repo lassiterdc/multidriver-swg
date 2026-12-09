@@ -24,6 +24,7 @@ import pytest
 import multidriver_swg.workflow.pre_run as pre_run
 from multidriver_swg.run_configuration.main_configuration import (
     ComputeSystemTables,
+    EventOccurrenceModellingConfiguration,
     MainConfiguration,
     MarginalDistributionFittingConfiguration,
 )
@@ -83,7 +84,14 @@ _COMPUTE_SYSTEM_TABLES = ComputeSystemTables(
         fit_metric_set="legacy-scales",
         gof_pvalue_calibration="legacy-screen",
         pvalue_thresholds=(0.05, 0.1),
-    )
+    ),
+    event_occurrence_modelling=EventOccurrenceModellingConfiguration(
+        year_start="01-01",
+        missing_day_limit=10,
+        synthetic_years=1000,
+        reserve=0.5,
+        draw_limit=1000000,
+    ),
 )
 
 FIRST_TARGET = f"{GRAPH[0].name}/{GRAPH[0].outputs[0]}"
@@ -319,14 +327,14 @@ def test_invocation_rules_names_only_rules_started_at_or_after_the_run_start_rec
     boundary = boundary_file.stat().st_mtime
     _write_record(tmp_path, "late/b.json", rule="dependence_modelling", endtime=boundary + 5)
     _write_record(tmp_path, "early/a.json", rule="event_frequency_labelling", endtime=boundary - 5)
-    _write_record(tmp_path, "exact/c.json", rule="event_occurrence_modelling", endtime=boundary)
+    _write_record(tmp_path, "exact/c.json", rule="event_occurrence_counts", endtime=boundary)
     producers = {
         "late/b.json": "dependence_modelling",
         "early/a.json": "event_frequency_labelling",
-        "exact/c.json": "event_occurrence_modelling",
+        "exact/c.json": "event_occurrence_counts",
     }
 
-    assert invocation_rules(tmp_path, producers) == ("event_occurrence_modelling", "dependence_modelling")
+    assert invocation_rules(tmp_path, producers) == ("event_occurrence_counts", "dependence_modelling")
 
 
 def test_a_record_with_no_numeric_start_time_is_refused_by_invocation_rules(tmp_path: Path) -> None:

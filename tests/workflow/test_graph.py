@@ -1,4 +1,4 @@
-"""Check the run's rule table: the eighteen rows, their order, their edges and the functions over them.
+"""Check the run's rule table: the nineteen rows, their order, their edges and the functions over them.
 
 Each check here is written against a form the defect takes when the table stops being the single
 statement of the graph: a row whose system is derived from its name instead of carried as a field, an
@@ -33,8 +33,10 @@ from multidriver_swg.workflow.graph import (
     output_classes,
     rule_named,
 )
+from multidriver_swg.workflow.report_items import OCCURRENCE, ReportItem
+from multidriver_swg.workflow.rule_bodies import RULE_BODIES
 
-# The owning system of each of the eighteen rows, in execution order, as the approved rows state them. Kept as a tuple so the
+# The owning system of each of the nineteen rows, in execution order, as the approved rows state them. Kept as a tuple so the
 # order is asserted too: a table reordered without its edges moving would invert an edge and still hold
 # every name.
 EXPECTED_SYSTEMS = (
@@ -50,6 +52,7 @@ EXPECTED_SYSTEMS = (
     "marginal-distribution-fitting",
     "dependence-modelling",
     "dependence-modelling",
+    "event-occurrence-modelling",
     "timeseries-synthesis",
     "event-frequency-assessment",
     "boundary-condition-output",
@@ -112,11 +115,16 @@ EXPECTED_ROWS = (
         ("candidate_marginals.json",),
     ),
     (
-        "event_occurrence_modelling",
+        "event_occurrence_counts",
         "event-occurrence-modelling",
         ("observed_record.json", "event_set.json"),
         "none",
-        ("occurrence_model.json",),
+        (
+            "observed_occurrence.json",
+            "simulated_occurrence.json",
+            "event_slots.json",
+            "occurrence_figures.html",
+        ),
     ),
     (
         "interactive_decision_support",
@@ -147,9 +155,16 @@ EXPECTED_ROWS = (
         ("joint_model.json", "fit_input_census.json"),
     ),
     (
+        "event_occurrence_candidates",
+        "event-occurrence-modelling",
+        ("event_slots.json", "joint_model.json", "accepted_marginals.json", "event_set.json"),
+        "complete",
+        ("candidate_pools.json", "rejected_draws.json", "candidate_figures.html"),
+    ),
+    (
         "timeseries_synthesis",
         "timeseries-synthesis",
-        ("joint_model.json", "occurrence_model.json", "observed_record.json"),
+        ("joint_model.json", "event_slots.json", "candidate_pools.json", "observed_record.json"),
         "complete",
         ("synthetic_forcing.json",),
     ),
@@ -161,7 +176,8 @@ EXPECTED_ROWS = (
             "event_set.json",
             "synthetic_forcing.json",
             "joint_model.json",
-            "occurrence_model.json",
+            "observed_occurrence.json",
+            "simulated_occurrence.json",
         ),
         "complete",
         ("univariate_labels.json", "multivariate_labels.json"),
@@ -204,11 +220,12 @@ EXPECTED_DOWNSTREAM = {
         "event_frequency_fit",
         "combined_event_identification",
         "marginal_distribution_fitting",
-        "event_occurrence_modelling",
+        "event_occurrence_counts",
         "interactive_decision_support",
         "marginal_acceptance",
         "dependence_diagnostics",
         "dependence_modelling",
+        "event_occurrence_candidates",
         "timeseries_synthesis",
         "event_frequency_labelling",
         "boundary_condition_output",
@@ -220,6 +237,7 @@ EXPECTED_DOWNSTREAM = {
         "marginal_acceptance",
         "dependence_diagnostics",
         "dependence_modelling",
+        "event_occurrence_candidates",
         "timeseries_synthesis",
         "event_frequency_labelling",
         "boundary_condition_output",
@@ -227,6 +245,7 @@ EXPECTED_DOWNSTREAM = {
         "monte_carlo_design_storms",
     ),
     "dependence_modelling": (
+        "event_occurrence_candidates",
         "timeseries_synthesis",
         "event_frequency_labelling",
         "boundary_condition_output",
@@ -245,20 +264,20 @@ OUTPUT_CLASS = "Run reports, figures and outputs small enough to track"
 IDENTITY_CLASS = "Run provenance records"
 
 
-def test_the_table_carries_eighteen_rows_over_the_twelve_systems() -> None:
-    """Property: the graph's rows are the eighteen named rows' systems in execution order, and they cover exactly the twelve systems.
+def test_the_table_carries_nineteen_rows_over_the_twelve_systems() -> None:
+    """Property: the graph's rows are the nineteen named rows' systems in execution order, and they cover exactly the twelve systems.
 
-    Class: the eighteen-row population the approved table closes over.
+    Class: the nineteen-row population the approved table closes over.
     Why it is required: the rule-to-system mapping is a field, so the systems are the graph's coverage
     of the run's compute systems; five systems own several rows, and a missing system would be one the
     run never builds.
-    What kills it: dropping a row, adding an eighteenth, or reordering the tuple — all three change the
+    What kills it: dropping a row, adding a twentieth, or reordering the tuple — all three change the
     sequence this test compares.
     Second correct implementation: a set comparison plus a length check per system; the same three
     defects are refused.
     """
     assert tuple(rule.system for rule in GRAPH) == EXPECTED_SYSTEMS
-    assert len(GRAPH) == 18
+    assert len(GRAPH) == 19
     assert len(set(EXPECTED_SYSTEMS)) == 12
 
 
@@ -295,6 +314,29 @@ def test_every_read_is_a_declared_output_of_an_earlier_row() -> None:
         for read in rule.reads:
             assert read in produced, f"{rule.name} reads {read}, which no earlier row declares"
         produced.update(rule.outputs)
+
+
+def test_the_occurrence_rows_declare_their_figures_under_the_occurrence_heading_and_no_stub_artifact_remains() -> None:
+    """Property: the two occurrence rows each mark their one HTML figure under `Event occurrence`, nothing reads or writes the retired single occurrence artifact, and no rule body is registered for either row.
+
+    Class: the two rows of the event-occurrence-modelling system, and every row's reads and outputs.
+    Why it is required: a figure a row declares but does not mark never reaches the report, a surviving
+    reader of the old artifact would wait on a file no row writes, and a registered body would make the
+    placeholder run a rule nobody specified.
+    What kills it: marking the figure under another heading, leaving the old output in a reader's list, or
+    registering a body for either row.
+    Second correct implementation: scanning the rows once for every item and artifact name; the same
+    items and the same absence result.
+    """
+    counts = rule_named("event_occurrence_counts")
+    candidates = rule_named("event_occurrence_candidates")
+
+    assert counts.report_items == (ReportItem("occurrence_figures.html", "Event occurrence"),)
+    assert candidates.report_items == (ReportItem("candidate_figures.html", "Event occurrence"),)
+    assert OCCURRENCE == "Event occurrence"
+    retired = "occurrence_model" + ".json"
+    assert all(retired not in (*rule.reads, *rule.outputs) for rule in GRAPH)
+    assert {counts.name, candidates.name}.isdisjoint(RULE_BODIES)
 
 
 def test_every_declared_output_is_unique_across_the_graph() -> None:
@@ -465,7 +507,7 @@ def test_a_rule_and_the_table_are_frozen() -> None:
 def test_rule_named_returns_the_named_row_for_every_row() -> None:
     """Property: `rule_named` returns the row whose name equals the argument, for every row of the table.
 
-    Class: the eighteen rows the table holds, three sharing one system, two sharing another, and two
+    Class: the nineteen rows the table holds, three sharing one system, two sharing another, and two
     each sharing two more.
     Why it is required: a system may own several rows, so the lookup must read the NAME; a lookup by
     system would return the first row of a multi-row system for every one of its rows.
@@ -529,8 +571,8 @@ def test_downstream_of_refuses_a_name_the_table_does_not_hold() -> None:
     assert "observed_record_assembly" in str(caught.value)
 
 
-def test_judgement_rules_are_the_six_rows_that_read_the_selection() -> None:
-    """Property: `judgement_rules` returns exactly the six rows whose `selection_stage` is not `none`, in table order.
+def test_judgement_rules_are_the_seven_rows_that_read_the_selection() -> None:
+    """Property: `judgement_rules` returns exactly the seven rows whose `selection_stage` is not `none`, in table order.
 
     Class: the selection-consuming rows the approved table marks.
     Why it is required: the set is computed from the field so a later row that gains the property joins
@@ -538,12 +580,13 @@ def test_judgement_rules_are_the_six_rows_that_read_the_selection() -> None:
     judgement-stage rule with no selection to read.
     What kills it: returning every row, returning none, or reading a name convention instead of the
     field.
-    Second correct implementation: a comprehension over the field, as here; the same six rows result.
+    Second correct implementation: a comprehension over the field, as here; the same seven rows result.
     """
     assert tuple(rule.name for rule in judgement_rules()) == (
         "combined_event_identification",
         "marginal_acceptance",
         "dependence_modelling",
+        "event_occurrence_candidates",
         "timeseries_synthesis",
         "event_frequency_labelling",
         "generator_validation",

@@ -64,7 +64,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from multidriver_swg.workflow.report_items import CITATION, ReportItem
+from multidriver_swg.workflow.report_items import CITATION, OCCURRENCE, ReportItem
 
 # The two artifact classes, copied verbatim from the estate register's `Name` column. A declared output
 # and an identity file are different KINDS of artifact, so the class is a property of the kind and is
@@ -345,11 +345,19 @@ GRAPH: tuple[RuleSpec, ...] = (
         reads=("event_set.json",),
         outputs=("candidate_marginals.json",),
     ),
+    # The two placeholder rows of the event-occurrence-modelling system: declared so the graph names the
+    # artifacts the system publishes, with no rule body registered for either.
     RuleSpec(
-        name="event_occurrence_modelling",
+        name="event_occurrence_counts",
         system="event-occurrence-modelling",
         reads=("observed_record.json", "event_set.json"),
-        outputs=("occurrence_model.json",),
+        outputs=(
+            "observed_occurrence.json",
+            "simulated_occurrence.json",
+            "event_slots.json",
+            "occurrence_figures.html",
+        ),
+        report_items=(ReportItem("occurrence_figures.html", OCCURRENCE),),
     ),
     RuleSpec(
         name="interactive_decision_support",
@@ -380,9 +388,17 @@ GRAPH: tuple[RuleSpec, ...] = (
         selection_stage="complete",
     ),
     RuleSpec(
+        name="event_occurrence_candidates",
+        system="event-occurrence-modelling",
+        reads=("event_slots.json", "joint_model.json", "accepted_marginals.json", "event_set.json"),
+        outputs=("candidate_pools.json", "rejected_draws.json", "candidate_figures.html"),
+        report_items=(ReportItem("candidate_figures.html", OCCURRENCE),),
+        selection_stage="complete",
+    ),
+    RuleSpec(
         name="timeseries_synthesis",
         system="timeseries-synthesis",
-        reads=("joint_model.json", "occurrence_model.json", "observed_record.json"),
+        reads=("joint_model.json", "event_slots.json", "candidate_pools.json", "observed_record.json"),
         outputs=("synthetic_forcing.json",),
         selection_stage="complete",
     ),
@@ -394,7 +410,8 @@ GRAPH: tuple[RuleSpec, ...] = (
             "event_set.json",
             "synthetic_forcing.json",
             "joint_model.json",
-            "occurrence_model.json",
+            "observed_occurrence.json",
+            "simulated_occurrence.json",
         ),
         outputs=("univariate_labels.json", "multivariate_labels.json"),
         selection_stage="complete",

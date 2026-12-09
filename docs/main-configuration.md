@@ -44,6 +44,7 @@ table the form does not name is refused rather than ignored.
         - mode
         - seed
         - marginal_distribution_fitting
+        - event_occurrence_modelling
         - pre_refactor_method
         - pre_refactor_pairs
         - judgement
@@ -151,7 +152,8 @@ name when it is absent: every run that continues past its checkpoint runs that s
 resumed run reads the same file.
 
 The table's name is the system's identifier with each hyphen written as an underscore, so a second
-compute system adds a table of its own and edits this one not at all.
+compute system adds a table of its own and edits this one not at all. `[event_occurrence_modelling]` is
+the second, and it is required in the same way.
 
 `fit_metric_set`, `gof_pvalue_calibration` and `pvalue_thresholds` are required. A route value outside
 its set is refused naming the field and both values the form admits; a threshold pair is refused unless
@@ -172,6 +174,14 @@ decides it. While the toolkit registers no function under either identifier, the
 reaches the run's record by value and selects no side, because an override for an unregistered pair
 would refuse the run at its end-of-run step.
 
+`[event_occurrence_modelling]` holds the values the occurrence system's rules read: `year_start`, the
+month and day a record year starts, written `MM-DD`, with `02-29` and a month-day that does not exist
+refused; `missing_day_limit`, `synthetic_years` and `draw_limit`, each a positive integer; and `reserve`,
+a finite number of at least `0`. `count_route` is optional text naming the count route, and its absence
+means the system's default route; the loader checks only that it is text, and the run preparation
+refuses a name the system does not register. The run-start record and the provenance file carry the
+whole table by value.
+
 ## The version literal
 
 `rule` is compared as an exact literal and is never parsed or migrated. A file declaring another
@@ -180,7 +190,7 @@ header exists to prevent: adding a field to a later form must make an older file
 quietly drop the field it does not carry.
 
 The form keeps the literal `main-configuration:1` while `seed`, `pre_refactor_method`,
-`[pre_refactor_pairs]`, `[version_stacking]`, `[dependence_modelling]` and `[marginal_distribution_fitting]` join it, because
+`[pre_refactor_pairs]`, `[version_stacking]`, `[dependence_modelling]`, `[marginal_distribution_fitting]` and `[event_occurrence_modelling]` join it, because
 none of them changes what an existing key means: a file that predates them is refused for its missing
 `seed` or its missing `[marginal_distribution_fitting]` table, either of which names the field and the
 repair, rather than by a header telling the operator to regenerate a file whose other values are right.
@@ -266,6 +276,10 @@ so the only safe report is a halt.
 | A limit is not a positive integer, or a text field is empty | A scheduler cannot honour a boolean, a text value or a number below one as a limit. |
 | `seed` is absent, is negative, or is not an integer | Every draw a run makes derives from this one value, so a run without it draws from a stream nobody chose. |
 | The `[marginal_distribution_fitting]` table is absent | Every run that continues past its checkpoint runs that system's rule, and a resumed run reads the same file. |
+| The `[event_occurrence_modelling]` table is absent, or one of its five required fields is | The occurrence rules read these values in every run that reaches the marginals stage, so a default would be a setting no operator chose. |
+| `year_start` is not a real `MM-DD` month-day, or is `02-29` | A record year that starts on a day a common year does not hold would not exist in most years. |
+| `missing_day_limit`, `synthetic_years` or `draw_limit` is not a positive integer, or `reserve` is not a finite number of at least `0`, or `count_route` is not text | A limit no rule can honour names no run, and a route that is not text names no registry entry. |
+| `[event_occurrence_modelling]` carries a key the form does not name | A setting its writer believes is live while nothing reads it. |
 | A route value is outside the two its field names | The value selects which of the two forms the run calls, so a third value selects neither. |
 | `pvalue_thresholds` is not exactly two numbers, each strictly between `0` and `1`, the first less than the second | The pair are the levels below which a fit is accepted and above which it is rejected, so no other pair accepts a fit. |
 | `bootstrap_replicates` is not a positive integer, or `calibration_finalists` is present and is not one | A replicate count no rule can draw with names no bootstrap, and a finalist count below one calibrates nothing. |
@@ -322,6 +336,14 @@ gof_pvalue_calibration = "{legacy-screen | parametric-bootstrap}"
 pvalue_thresholds = [{a number strictly between 0 and 1}, {a strictly larger one}]
 bootstrap_replicates = {a positive integer, or omit the key}
 calibration_finalists = {a positive integer, or omit the key}
+
+[event_occurrence_modelling]
+year_start = "{MM-DD, not 02-29}"
+missing_day_limit = {a positive integer}
+synthetic_years = {a positive integer}
+reserve = {a number of at least 0}
+draw_limit = {a positive integer}
+count_route = "{a count route name, or omit the key}"
 
 [judgement]
 automatic_selection = "{the procedure name, or omit this table}"

@@ -27,7 +27,7 @@ from typing import TypeVar
 PRE_REFACTOR = "pre_refactor"
 CURRENT = "current"
 SIDES = (PRE_REFACTOR, CURRENT)
-EXPECTED_PAIR_COUNT = 19  # raised by the owning system in the change that registers a pair
+EXPECTED_PAIR_COUNT = 23  # raised by the owning system in the change that registers a pair
 
 _F = TypeVar("_F", bound=Callable[..., object])
 

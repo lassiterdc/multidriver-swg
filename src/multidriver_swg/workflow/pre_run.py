@@ -39,6 +39,12 @@ path whenever the document exists, so a run that stopped for want of a ruling is
 write it into, while its judgement state and target
 list follow the selection the document holds.
 
+The count route is resolved here too. `[event_occurrence_modelling].count_route` names a route of the
+event-occurrence-modelling system's own registry, an absent field means that system's default route, and a name the
+registry does not hold is refused before any rule runs and before the selection procedure is called. The entry the
+run selected is then passed to `known_issue_report`, which emits one warning per known issue of the route and returns
+the consolidated report; the run-start record carries that report, so the warning and the report come from one set.
+
 Nothing here prompts, sleeps or waits: the step either finishes with a record or raises, and the command
 turns the raise into its refusal band. Every refusal is a `PreRunError` naming the file or field its
 repair acts on, because the command's report is the operator's only channel.
@@ -62,6 +68,7 @@ from multidriver_swg.dependence_modelling.selection_procedure import (
     RouteFunction,
     write_selection,
 )
+from multidriver_swg.event_occurrence_modelling import count_routes
 from multidriver_swg.run_configuration.main_configuration import (
     PATH_KEY_KINDS,
     MainConfiguration,
@@ -80,6 +87,7 @@ from multidriver_swg.run_configuration.revision_gate import (
     require_revision_gate,
     running_package_directory,
 )
+from multidriver_swg.run_configuration.routes import known_issue_report
 from multidriver_swg.run_configuration.selection_artifact import (
     SelectionArtifact,
     SelectionArtifactError,
@@ -285,6 +293,8 @@ def prepare_run(configuration: MainConfiguration, configuration_path: str | Path
     revision gate refusal; a selection artifact the artifact's own reader refuses; a configuration whose
     `judgement.automatic_selection` names a route the registry does not hold, or a procedure whose preconditions are
     unmet (a document with no marginal selection, an empty diagnostic record, a selection the procedure cannot make);
+    a configuration whose `[event_occurrence_modelling].count_route` names a count route the occurrence system's
+    registry does not hold;
     a `pre_refactor_pairs` override naming a pair the registry does
     not hold, which the configuration module refuses and this step re-raises under its own class so the
     command reports one band; a `version_stacking.rerun_rules` name the rule table does not hold; a
@@ -304,6 +314,8 @@ def prepare_run(configuration: MainConfiguration, configuration_path: str | Path
     the end-of-run step reads. All four are copied rather than re-read later: a configuration edited between
     this step and a resumed parse must not change the values a job under the earlier parse reads. The rule
     list is not recorded: its one reader is the command, which reads the configuration at every invocation.
+    It also carries the known-issue report of the count route the run selected, whose known issues are warned of
+    once, here, as `RouteKnownIssueWarning`.
     """
     keys = _resolved_keys(configuration)
     run_output = keys["run_output"]
@@ -319,6 +331,15 @@ def prepare_run(configuration: MainConfiguration, configuration_path: str | Path
             "remove the field to keep the person-written selection"
         )
     procedure = ROUTES[route_name]
+
+    count_route = configuration.compute_system_tables().event_occurrence_modelling.count_route
+    if count_route is not None and count_route not in count_routes.ROUTES:
+        raise PreRunError(
+            f"the configuration's [event_occurrence_modelling].count_route is {count_route!r}, which names no "
+            f"registered count route: it is one of {', '.join(repr(name) for name in count_routes.ROUTES)}; "
+            f"remove the field to run the default route, {count_routes.DEFAULT_ROUTE!r}"
+        )
+    selected_routes = (count_routes.resolve_route(count_route),)
 
     for name in configuration.version_stacking.rerun_rules:
         try:
@@ -367,6 +388,7 @@ def prepare_run(configuration: MainConfiguration, configuration_path: str | Path
         seed=configuration.seed,
         side_selection=side_selection,
         allow_mixed_versions=configuration.version_stacking.allow_mixed_versions,
+        known_issues=known_issue_report(selected_routes),
     )
     try:
         record.write(run_output / RUN_START_FILE)

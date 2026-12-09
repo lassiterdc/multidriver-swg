@@ -26,6 +26,7 @@ import multidriver_swg.workflow.cli as cli
 import multidriver_swg.workflow.pre_run as pre_run
 from multidriver_swg import __version__
 from multidriver_swg.run_configuration.main_configuration import (
+    EventOccurrenceModellingConfiguration,
     LocalConfiguration,
     MainConfiguration,
     MarginalDistributionFittingConfiguration,
@@ -103,7 +104,9 @@ def _estate(
         'bindings = "config/paths_test.toml"\n'
         f'project = "{PROJECT}"\n'
         f'mode = "{mode}"\n'
-        "seed = 12345\n\n" + mode_text + "\n[marginal_distribution_fitting]\n"
+        "seed = 12345\n\n"
+        + mode_text
+        + '\n[event_occurrence_modelling]\nyear_start = "01-01"\nmissing_day_limit = 10\nsynthetic_years = 1000\nreserve = 0.5\ndraw_limit = 1000000\n\n[marginal_distribution_fitting]\n'
         'fit_metric_set = "legacy-scales"\n'
         'gof_pvalue_calibration = "legacy-screen"\n'
         "pvalue_thresholds = [0.05, 0.1]\n",
@@ -558,6 +561,13 @@ def _configuration_for_command():
             fit_metric_set="legacy-scales",
             gof_pvalue_calibration="legacy-screen",
             pvalue_thresholds=(0.05, 0.1),
+        ),
+        event_occurrence_modelling=EventOccurrenceModellingConfiguration(
+            year_start="01-01",
+            missing_day_limit=10,
+            synthetic_years=1000,
+            reserve=0.5,
+            draw_limit=1000000,
         ),
         local=LocalConfiguration(cores=2),
     )

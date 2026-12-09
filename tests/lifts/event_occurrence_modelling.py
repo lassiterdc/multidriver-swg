@@ -271,6 +271,37 @@ def declare_poisson_lambda_function(fixtures):
     return bindings, reduce
 
 
+@declares_lift(unit="_b6_simulate_from_vincop.py:393-398", draws="seeded", fixtures=["seed"])
+def declare_poisson_draw_function(fixtures):
+    """Run the legacy function that draws yearly Poisson counts, on known rates and the seed; reduce to the counts drawn for each type.
+
+    The legacy code never ran this function (its calls are commented out, and the script names no rates of its
+    own), so no real input exists and none is recovered from a run: the lift fixes three rates and a number of years,
+    stated here, and draws under the one seed the script names (the `seed` fixture), 30 years being 1.5 times the 20
+    the bootstrap fixture is configured for. The text reads `pd` and `poisson`, which are real pandas and scipy's
+    Poisson distribution; it has no callee and reaches no register stop marker, so no `sys` is bound.
+    """
+    import numpy
+    import pandas
+    import xarray
+    from scipy.stats import poisson
+
+    bindings = {"pd": pandas, "poisson": poisson}
+    rates = (("compound", 0.5), ("rain", 2.5), ("surge", 1.5))
+    years = 30
+
+    def reduce(finished):
+        """The counts the function draws for each of the three types at its known rate, one dimension of years per type."""
+        draw = finished["simulate_from_poisson"]
+        data = {}
+        for kind, lbda in rates:
+            series = draw(lbda, years, int(fixtures["seed"]), kind)
+            data[kind] = (f"{kind}__year", numpy.asarray(series.to_numpy()))
+        return xarray.Dataset(data)
+
+    return bindings, reduce
+
+
 @declares_lift(unit="_b6_simulate_from_vincop.py:399-455", fixtures=["sim_counts", "sim_valid_dates"])
 def declare_poisson_rates_cell(fixtures):
     """Run the cell that estimates the three Poisson rates; reduce to the three rates."""

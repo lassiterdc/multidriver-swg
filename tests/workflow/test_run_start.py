@@ -21,8 +21,10 @@ import multidriver_swg.workflow.run_start as run_start
 from multidriver_swg.dispatch import SideSelection
 from multidriver_swg.run_configuration.main_configuration import (
     ComputeSystemTables,
+    EventOccurrenceModellingConfiguration,
     MarginalDistributionFittingConfiguration,
 )
+from multidriver_swg.run_configuration.routes import KnownIssueReport
 from multidriver_swg.workflow.run_start import (
     JUDGEMENT_STATES,
     RUN_START_FILE,
@@ -35,9 +37,9 @@ from multidriver_swg.workflow.run_start import (
 # The four judgement states, as the record's own tuple declares them.
 EXPECTED_STATES = ("present", "marginals-selected", "kept-absent", "delegated")
 
-# The record's nine keys, in the order its document carries them. The version literal is first so a reader
-# learns the form before any value, and the mixed-version flag is last because it is the one field with a
-# default.
+# The record's ten keys, in the order its document carries them. The version literal is first so a reader
+# learns the form before any value, the mixed-version flag is the last field with a default among the nine a
+# record must carry, and the known-issue report is last because it is the one field a record may omit.
 EXPECTED_KEYS = [
     "format",
     "main_configuration",
@@ -48,7 +50,18 @@ EXPECTED_KEYS = [
     "seed",
     "side_selection",
     "allow_mixed_versions",
+    "known_issues",
 ]
+
+# The report a conforming record carries: the route a run selected with a known issue, and one without, as
+# `known_issue_report` would build them (built here from the document form, which emits no warning).
+_KNOWN_ISSUES_DOCUMENT = {
+    "routes": [
+        {"decision": "DR-5", "name": "independent_poisson", "known_issues": ["It loses the dependence."]},
+        {"decision": "DR-9", "name": "resample_record_years", "known_issues": []},
+    ]
+}
+_KNOWN_ISSUES = KnownIssueReport.from_document(_KNOWN_ISSUES_DOCUMENT, "the test")
 
 # The compute-system tables a conforming record carries: the three required fields with values inside their
 # closed sets, and the two the loader defaults, written into the value here as `to_document` writes them.
@@ -57,7 +70,14 @@ _COMPUTE_SYSTEM_TABLES = ComputeSystemTables(
         fit_metric_set="legacy-scales",
         gof_pvalue_calibration="legacy-screen",
         pvalue_thresholds=(0.05, 0.1),
-    )
+    ),
+    event_occurrence_modelling=EventOccurrenceModellingConfiguration(
+        year_start="01-01",
+        missing_day_limit=10,
+        synthetic_years=1000,
+        reserve=0.5,
+        draw_limit=1000000,
+    ),
 )
 
 
@@ -71,6 +91,7 @@ def _record(**overrides: object) -> RunStart:
         "compute_system_tables": _COMPUTE_SYSTEM_TABLES,
         "seed": 12345,
         "side_selection": SideSelection(per_pair={"observed-record-assembly.joint-calendar": "pre_refactor"}),
+        "known_issues": _KNOWN_ISSUES,
     }
     values.update(overrides)
     return RunStart(**values)  # type: ignore[arg-type]
@@ -98,7 +119,7 @@ def _written(tmp_path: Path, document: object) -> Path:
 
 
 def test_a_conforming_record_round_trips_through_the_file(tmp_path: Path) -> None:
-    """Property: `write` then `read_run_start` returns an equal record, the file holds exactly the nine keys, and the version literal is first.
+    """Property: `write` then `read_run_start` returns an equal record, the file holds exactly the ten keys, and the version literal is first.
 
     Class: a conforming record with a selection, the compute-system tables, a seed, an overridden pair and
     the `present` state.
@@ -126,12 +147,21 @@ def test_a_conforming_record_round_trips_through_the_file(tmp_path: Path) -> Non
             "pvalue_thresholds": [0.05, 0.1],
             "bootstrap_replicates": 1999,
             "calibration_finalists": None,
-        }
+        },
+        "event_occurrence_modelling": {
+            "year_start": "01-01",
+            "missing_day_limit": 10,
+            "synthetic_years": 1000,
+            "count_route": None,
+            "reserve": 0.5,
+            "draw_limit": 1000000,
+        },
     }
     assert document["side_selection"] == {
         "default_side": "current",
         "per_pair": {"observed-record-assembly.joint-calendar": "pre_refactor"},
     }
+    assert document["known_issues"] == _KNOWN_ISSUES_DOCUMENT
     assert path.read_text(encoding="utf-8").endswith("\n")
 
 
@@ -213,6 +243,40 @@ def test_the_seed_and_the_side_selection_round_trip_and_default_to_the_absent_st
     )
     assert defaulted.seed == 0
     assert defaulted.side_selection == SideSelection()
+
+
+def test_a_record_that_omits_the_known_issue_report_reads_as_the_empty_report_and_a_null_one_is_refused(
+    tmp_path: Path,
+) -> None:
+    """Property: a record with no `known_issues` key reads with the empty report and every other field intact, a record built without it carries the empty report, and a `null` is refused naming the field.
+
+    Class: the one field a record may omit, absent from the file, defaulted in the constructor, and present as null.
+    Why it is required: a record written before the field existed was prepared when no route carried a known
+    issue, so its absence states the empty report; a `null` is a value the form does not name, and treating it
+    as an omission would let a writer's mistake pass as the empty report.
+    What kills it: requiring the key (every earlier record refused), reading an absent key as a refusal-free
+    anything, or reading null as absent.
+    Second correct implementation: an optional key with a sentinel default; the same three outcomes.
+    """
+    empty = KnownIssueReport(routes=())
+    path = _written(tmp_path, _document(known_issues=_ABSENT))
+
+    read = read_run_start(path)
+
+    assert read.known_issues == empty
+    assert read == _record(known_issues=empty)
+    bare = RunStart(
+        main_configuration="/estate/config/run.toml",
+        targets=("observed_record_assembly/observed_record.json",),
+        selection=None,
+        judgement="kept-absent",
+        compute_system_tables=_COMPUTE_SYSTEM_TABLES,
+    )
+    assert bare.known_issues == empty
+    null_path = _written(tmp_path, _document(known_issues=None))
+    with pytest.raises(RunStartError) as refused:
+        read_run_start(null_path)
+    assert "'known_issues'" in str(refused.value)
 
 
 def test_an_absent_file_is_left_to_the_operating_system(tmp_path: Path) -> None:
@@ -322,7 +386,15 @@ def test_a_wrong_version_an_unnamed_key_or_an_absent_field_is_refused(
                         "fit_metric_set": "bogus",
                         "gof_pvalue_calibration": "legacy-screen",
                         "pvalue_thresholds": [0.05, 0.1],
-                    }
+                    },
+                    "event_occurrence_modelling": {
+                        "year_start": "01-01",
+                        "missing_day_limit": 10,
+                        "synthetic_years": 1000,
+                        "count_route": None,
+                        "reserve": 0.5,
+                        "draw_limit": 1000000,
+                    },
                 }
             },
             "marginal_distribution_fitting.fit_metric_set",
@@ -350,6 +422,10 @@ def test_a_wrong_version_an_unnamed_key_or_an_absent_field_is_refused(
         ),
         pytest.param({"allow_mixed_versions": "yes"}, "allow_mixed_versions", id="text-mixed-versions"),
         pytest.param({"allow_mixed_versions": 1}, "allow_mixed_versions", id="integer-mixed-versions"),
+        pytest.param({"known_issues": "report"}, "known_issues", id="text-known-issues"),
+        pytest.param({"known_issues": None}, "known_issues", id="null-known-issues"),
+        pytest.param({"known_issues": {"routes": "x"}}, "known_issues", id="routes-not-a-list"),
+        pytest.param({"known_issues": {"routes": [], "extra": 1}}, "known_issues", id="unnamed-known-issues-key"),
     ],
 )
 def test_a_field_outside_the_form_is_refused_by_construction_and_by_read(
@@ -400,7 +476,7 @@ def test_the_module_docstring_states_the_three_commitments() -> None:
     """
     docstring = run_start.__doc__ or ""
 
-    assert "One file, one versioned object, nine fields" in docstring
+    assert "One file, one versioned object, ten fields" in docstring
     assert "The record is written by the run's preparation and READ by every engine parse" in docstring
     assert "A record that does not parse as the form is refused naming the field" in docstring
     assert "write" in docstring

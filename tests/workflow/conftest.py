@@ -141,7 +141,15 @@ def write_record(
                 "pvalue_thresholds": [0.05, 0.1],
                 "bootstrap_replicates": 1999,
                 "calibration_finalists": None,
-            }
+            },
+            "event_occurrence_modelling": {
+                "year_start": "01-01",
+                "missing_day_limit": 10,
+                "synthetic_years": 1000,
+                "count_route": None,
+                "reserve": 0.5,
+                "draw_limit": 1000000,
+            },
         },
         "seed": seed,
         "side_selection": side_selection or {"default_side": "current", "per_pair": {}},
@@ -277,7 +285,7 @@ def estate(tmp_path: Path, toolkit_copy: ToolkitCopy) -> Estate:
         f'project = "{PROJECT}"\n'
         'mode = "local"\n'
         "seed = 12345\n\n[local]\ncores = 1\n"
-        "\n[marginal_distribution_fitting]\n"
+        '\n[event_occurrence_modelling]\nyear_start = "01-01"\nmissing_day_limit = 10\nsynthetic_years = 1000\nreserve = 0.5\ndraw_limit = 1000000\n\n[marginal_distribution_fitting]\n'
         'fit_metric_set = "legacy-scales"\n'
         'gof_pvalue_calibration = "legacy-screen"\n'
         "pvalue_thresholds = [0.05, 0.1]\n",

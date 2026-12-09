@@ -26,6 +26,7 @@ from multidriver_swg import pairs
 from multidriver_swg.run_configuration.main_configuration import (
     MAIN_CONFIGURATION_RULE,
     ComputeSystemTables,
+    EventOccurrenceModellingConfiguration,
     LocalConfiguration,
     MainConfiguration,
     MainConfigurationError,
@@ -43,6 +44,23 @@ _TABLE: dict[str, object] = {
     "gof_pvalue_calibration": "legacy-screen",
     "pvalue_thresholds": [0.05, 0.1],
 }
+
+# The `[event_occurrence_modelling]` table every conforming document carries, and the value it loads to.
+_EOM_TABLE: dict[str, object] = {
+    "year_start": "01-01",
+    "missing_day_limit": 10,
+    "synthetic_years": 1000,
+    "reserve": 0.5,
+    "draw_limit": 1000000,
+}
+
+_EOM_VALUE = EventOccurrenceModellingConfiguration(
+    year_start="01-01",
+    missing_day_limit=10,
+    synthetic_years=1000,
+    reserve=0.5,
+    draw_limit=1000000,
+)
 
 # The two route pairs' identifiers, spelled as the fitting system's design fixes them.
 _FIT_METRIC_SET_PAIR = "marginal-distribution-fitting.fit-metric-set"
@@ -63,6 +81,7 @@ def _document(**overrides: object) -> dict[str, object]:
         "seed": 12345,
         "local": {"cores": 4},
         "marginal_distribution_fitting": dict(_TABLE),
+        "event_occurrence_modelling": dict(_EOM_TABLE),
     }
     for key, value in overrides.items():
         if value is _ABSENT:
@@ -146,6 +165,7 @@ def _configuration(**table_overrides: object) -> MainConfiguration:
         mode="local",
         seed=12345,
         marginal_distribution_fitting=dataclasses.replace(table, **table_overrides),  # type: ignore[arg-type]
+        event_occurrence_modelling=_EOM_VALUE,
         local=LocalConfiguration(cores=4),
     )
 
@@ -205,7 +225,15 @@ def test_the_defaults_are_written_into_the_value_the_record_carries(tmp_path: Pa
             "pvalue_thresholds": [0.05, 0.1],
             "bootstrap_replicates": 1999,
             "calibration_finalists": None,
-        }
+        },
+        "event_occurrence_modelling": {
+            "year_start": "01-01",
+            "missing_day_limit": 10,
+            "synthetic_years": 1000,
+            "count_route": None,
+            "reserve": 0.5,
+            "draw_limit": 1000000,
+        },
     }
 
 
@@ -386,7 +414,8 @@ def test_the_tables_round_trip_through_their_document_shape() -> None:
             pvalue_thresholds=(0.01, 0.2),
             bootstrap_replicates=500,
             calibration_finalists=3,
-        )
+        ),
+        event_occurrence_modelling=_EOM_VALUE,
     )
 
     document = tables.to_document()
@@ -414,14 +443,23 @@ def test_from_document_refuses_a_missing_table_an_unnamed_key_and_a_bad_field_na
 
     with pytest.raises(MainConfigurationError) as unnamed:
         ComputeSystemTables.from_document(
-            {"marginal_distribution_fitting": dict(_TABLE), "seed_keyring": {}}, "the run-start record"
+            {
+                "marginal_distribution_fitting": dict(_TABLE),
+                "event_occurrence_modelling": dict(_EOM_TABLE),
+                "seed_keyring": {},
+            },
+            "the run-start record",
         )
     assert "seed_keyring" in str(unnamed.value)
     assert "the run-start record" in str(unnamed.value)
 
     with pytest.raises(MainConfigurationError) as bad_field:
         ComputeSystemTables.from_document(
-            {"marginal_distribution_fitting": {**_TABLE, "fit_metric_set": "legacy"}}, "the run-start record"
+            {
+                "marginal_distribution_fitting": {**_TABLE, "fit_metric_set": "legacy"},
+                "event_occurrence_modelling": dict(_EOM_TABLE),
+            },
+            "the run-start record",
         )
     assert "marginal_distribution_fitting.fit_metric_set" in str(bad_field.value)
     assert "the run-start record" in str(bad_field.value)

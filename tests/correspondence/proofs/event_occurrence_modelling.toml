@@ -106,3 +106,13 @@ route = "authoring-red"
 site = "tests/correspondence/compare.py:180"
 exception = "AssertionError"
 commit = "48bfe2ac7c169847e56ff1d1d2a169f17abf8749"
+
+[[proof]]
+family = "equivalence"
+unit = "_b6_simulate_from_vincop.py:393-398"
+route = "mutation"
+site = "tests/correspondence/compare.py:180"
+exception = "AssertionError"
+commit = "9338b037a9b897b7d090c55a58d0e4987c9054cd"
+mutation = "LEGACY_SEED of count_routes.py changed from 24 to 25, so the pre-refactor Poisson draw no longer matches the lift's seeded draw"
+restored = true

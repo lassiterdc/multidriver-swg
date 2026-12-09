@@ -12,6 +12,8 @@
 
 ::: multidriver_swg.divergence_report
 
+::: multidriver_swg.event_occurrence_modelling
+
 ::: multidriver_swg.generator_validation
 
 ::: multidriver_swg.method_attribution

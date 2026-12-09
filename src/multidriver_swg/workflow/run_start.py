@@ -8,7 +8,7 @@ reads it back validated, and refuses anything that is not the form, naming the f
 
 The three commitments this module implements, in its own words:
 
-    One file, one versioned object, nine fields: the version literal, the configuration path, the target list, the selection path or null, the judgement state, the compute-system tables the run was prepared with, the run's seed, the side selected for each pair, and whether a system built at mixed toolkit commits is admitted.
+    One file, one versioned object, ten fields: the version literal, the configuration path, the target list, the selection path or null, the judgement state, the compute-system tables the run was prepared with, the run's seed, the side selected for each pair, whether a system built at mixed toolkit commits is admitted, and the known-issue report of the routes the run selected.
 
     The record is written by the run's preparation and READ by every engine parse, so a field the record omits is a fact the parse cannot recover.
 
@@ -55,6 +55,7 @@ from pathlib import Path, PurePath
 
 from multidriver_swg.dispatch import SideSelection
 from multidriver_swg.run_configuration.main_configuration import ComputeSystemTables, MainConfigurationError
+from multidriver_swg.run_configuration.routes import KnownIssueReport
 
 RUN_START_RULE = "run-start:4"
 
@@ -83,7 +84,13 @@ _FIELDS = (
     "seed",
     "side_selection",
     "allow_mixed_versions",
+    "known_issues",
 )
+
+# The one field a record may omit. A record written before the field existed was prepared when no route carried a
+# known issue, so its absence states the empty report and no fact the parse cannot recover; every other absent field is
+# refused.
+_OPTIONAL_FIELDS = ("known_issues",)
 
 
 class RunStartError(Exception):
@@ -124,9 +131,13 @@ class RunStart:
       reader.
     - `allow_mixed_versions` — whether the end-of-run step admits a system whose rules persisted unequal
       implementation identities, copied from the main configuration's `[version_stacking]` table by the
-      pre-run step. Last and defaulted, so a record built without it is one that refuses mixed versions.
+      pre-run step. Defaulted, so a record built without it is one that refuses mixed versions.
       The table's `rerun_rules` is deliberately not recorded: its one reader is the command, which reads
       the configuration at every invocation, so a copy here would be a second statement of one fact.
+    - `known_issues` — the consolidated `KnownIssueReport` of the routes the run selected, each named with its
+      decision and known issues, built by the preparing step from the same entries it warned on. Last and
+      defaulted to the empty report, which is what a record written before the field existed states, because no
+      route then carried a known issue; the reader accepts the field's absence for that reason and for no other.
 
     Frozen, so a record a parse holds cannot be edited into one the preparer never wrote. The record is
     written WHOLE and never appended to, so a repeated write replaces the answer rather than accumulating
@@ -144,6 +155,7 @@ class RunStart:
     seed: int = 0
     side_selection: SideSelection = field(default_factory=SideSelection)
     allow_mixed_versions: bool = False
+    known_issues: KnownIssueReport = field(default_factory=lambda: KnownIssueReport(routes=()))
 
     def __post_init__(self) -> None:
         """Refuse a path that is not absolute as the field requires, a target that is not relative, a judgement state outside the four, a compute-system tables value that is not the tables type, a seed that is not a non-negative integer, and a side selection that is not the selector type."""
@@ -203,6 +215,12 @@ class RunStart:
                 "the end-of-run step either admits a system built at mixed toolkit commits or refuses it"
             )
 
+        if not isinstance(self.known_issues, KnownIssueReport):
+            raise RunStartError(
+                f"field 'known_issues' is {self.known_issues!r}: it is the KnownIssueReport of the routes the run "
+                "selected, because the record states which routes the run used and which of them were flawed"
+            )
+
     def to_document(self) -> dict[str, object]:
         """Return the record as the one JSON object the file carries, the version literal first."""
         return {
@@ -218,6 +236,7 @@ class RunStart:
                 "per_pair": dict(self.side_selection.per_pair),
             },
             "allow_mixed_versions": self.allow_mixed_versions,
+            "known_issues": self.known_issues.to_document(),
         }
 
     def write(self, path: str | Path) -> None:
@@ -241,21 +260,22 @@ def read_run_start(path: str | Path) -> RunStart:
     channel to the operator is an exception's text:
 
     - the file cannot be decoded as UTF-8, or is not valid JSON, or is not one JSON object;
-    - a key the form does not name is present, or one of the nine is absent — the closed key set is what
-      makes a misspelled field loud instead of silently absent;
+    - a key the form does not name is present, or one of the nine required fields is absent — the closed key set is
+      what makes a misspelled field loud instead of silently absent;
     - `format` is not the literal `RUN_START_RULE`;
     - `main_configuration` or `selection` is present but not absolute text, `targets` is not a non-empty
       array of relative paths, `judgement` is outside its four states, `compute_system_tables` is not a
       table of the compute-system tables the configuration returned, `seed` is not a non-negative integer,
-      `side_selection` is not a table of its two parts or names a side the toolkit does not hold, or
-      `allow_mixed_versions` is not a boolean.
+      `side_selection` is not a table of its two parts or names a side the toolkit does not hold,
+      `allow_mixed_versions` is not a boolean, or `known_issues` is not a known-issue report table.
 
     A file that does not exist raises the operating system's error rather than this refusal, so a gate can
     distinguish "the preparer never wrote one" from "it wrote one this form refuses" without parsing a
     message.
 
-    Deliberately NOT a `load` that defaults a missing field: every field is a fact the parse needs, and a
-    default would be a second, silent statement of the preparer's intent.
+    Deliberately NOT a `load` that defaults a missing field: every required field is a fact the parse needs, and a
+    default would be a second, silent statement of the preparer's intent. The one field that may be absent,
+    `known_issues`, is read as the empty report, which is what a record written before the field existed states.
     """
     target = Path(path)
 
@@ -287,7 +307,7 @@ def read_run_start(path: str | Path) -> RunStart:
                 "believes the parse reads while nothing does"
             )
     for key in _FIELDS:
-        if key not in document:
+        if key not in document and key not in _OPTIONAL_FIELDS:
             raise RunStartError(
                 f"run-start record {target} omits the field {key!r}: the form names exactly "
                 f"{', '.join(repr(name) for name in _FIELDS)}, and a parse cannot recover a fact the "
@@ -318,11 +338,33 @@ def read_run_start(path: str | Path) -> RunStart:
             seed=document["seed"],
             side_selection=_read_side_selection(document["side_selection"], target),
             allow_mixed_versions=document["allow_mixed_versions"],
+            known_issues=_read_known_issues(document, target),
         )
     except RunStartError as error:
         raise RunStartError(f"run-start record {target}: {error}") from error
 
     return record
+
+
+def _read_known_issues(document: Mapping[str, object], target: Path) -> KnownIssueReport:
+    """Return the known-issue report `document` names, the empty report when the record omits the field.
+
+    `KnownIssueReport.from_document` is the one reader of the report's shape; it receives the record's own
+    `where` text, so a refusal names the record file and the field inside it. A field present as null is not an
+    omission and is refused with the other values that are not a table.
+    """
+    if "known_issues" not in document:
+        return KnownIssueReport(routes=())
+    value = document["known_issues"]
+    if not isinstance(value, Mapping):
+        raise RunStartError(
+            f"run-start record {target} field 'known_issues' is {value!r}: it is a table holding the routes the "
+            "run selected, and a value of another kind carries none of them"
+        )
+    try:
+        return KnownIssueReport.from_document(value, f"run-start record {target} field 'known_issues'")
+    except ValueError as error:
+        raise RunStartError(str(error)) from error
 
 
 def _read_compute_system_tables(value: object, target: Path) -> ComputeSystemTables:

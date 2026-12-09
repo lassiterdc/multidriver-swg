@@ -32,6 +32,7 @@ from multidriver_swg.run_configuration.main_configuration import (
     MODES,
     PATH_KEY_KINDS,
     DependenceModellingConfiguration,
+    EventOccurrenceModellingConfiguration,
     JudgementConfiguration,
     LocalConfiguration,
     MainConfiguration,
@@ -68,6 +69,22 @@ _MARGINAL_DISTRIBUTION_FITTING = {
     "pvalue_thresholds": [0.05, 0.1],
 }
 
+_EVENT_OCCURRENCE_MODELLING = {
+    "year_start": "01-01",
+    "missing_day_limit": 10,
+    "synthetic_years": 1000,
+    "reserve": 0.5,
+    "draw_limit": 1000000,
+}
+
+_EVENT_OCCURRENCE_MODELLING_VALUE = EventOccurrenceModellingConfiguration(
+    year_start="01-01",
+    missing_day_limit=10,
+    synthetic_years=1000,
+    reserve=0.5,
+    draw_limit=1000000,
+)
+
 _MARGINAL_DISTRIBUTION_FITTING_VALUE = MarginalDistributionFittingConfiguration(
     fit_metric_set="legacy-scales",
     gof_pvalue_calibration="legacy-screen",
@@ -86,6 +103,7 @@ def _document(*, mode: str = "local", **overrides: object) -> dict[str, object]:
         "seed": 12345,
         "local": {"cores": 4},
         "marginal_distribution_fitting": dict(_MARGINAL_DISTRIBUTION_FITTING),
+        "event_occurrence_modelling": dict(_EVENT_OCCURRENCE_MODELLING),
     }
     for key, value in overrides.items():
         if value is _ABSENT:
@@ -189,6 +207,7 @@ def test_a_conforming_local_configuration_loads_and_carries_every_field(tmp_path
         mode="local",
         seed=12345,
         marginal_distribution_fitting=_MARGINAL_DISTRIBUTION_FITTING_VALUE,
+        event_occurrence_modelling=_EVENT_OCCURRENCE_MODELLING_VALUE,
         judgement=JudgementConfiguration(),
         local=LocalConfiguration(cores=4),
         slurm=None,
@@ -559,6 +578,7 @@ def test_direct_construction_is_validated_and_the_value_is_frozen() -> None:
             mode="local",
             seed=12345,
             marginal_distribution_fitting=_MARGINAL_DISTRIBUTION_FITTING_VALUE,
+            event_occurrence_modelling=_EVENT_OCCURRENCE_MODELLING_VALUE,
             local=LocalConfiguration(cores=4),
         )
 
@@ -571,6 +591,7 @@ def test_direct_construction_is_validated_and_the_value_is_frozen() -> None:
             mode="local",
             seed=12345,
             marginal_distribution_fitting=_MARGINAL_DISTRIBUTION_FITTING_VALUE,
+            event_occurrence_modelling=_EVENT_OCCURRENCE_MODELLING_VALUE,
             local=LocalConfiguration(cores=4),
         )
 
@@ -582,6 +603,7 @@ def test_direct_construction_is_validated_and_the_value_is_frozen() -> None:
         mode="local",
         seed=12345,
         marginal_distribution_fitting=_MARGINAL_DISTRIBUTION_FITTING_VALUE,
+        event_occurrence_modelling=_EVENT_OCCURRENCE_MODELLING_VALUE,
         local=LocalConfiguration(cores=4),
     )
     with pytest.raises(dataclasses.FrozenInstanceError):
@@ -607,6 +629,7 @@ def test_the_three_fixed_path_keys_are_built_from_the_project() -> None:
         mode="local",
         seed=12345,
         marginal_distribution_fitting=_MARGINAL_DISTRIBUTION_FITTING_VALUE,
+        event_occurrence_modelling=_EVENT_OCCURRENCE_MODELLING_VALUE,
         local=LocalConfiguration(cores=4),
     )
 

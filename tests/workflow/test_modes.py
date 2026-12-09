@@ -23,6 +23,7 @@ import pytest
 import multidriver_swg.workflow.cli as cli
 import multidriver_swg.workflow.modes as modes
 from multidriver_swg.run_configuration.main_configuration import (
+    EventOccurrenceModellingConfiguration,
     LocalConfiguration,
     MainConfiguration,
     MarginalDistributionFittingConfiguration,
@@ -47,6 +48,14 @@ SHIM = Path(__file__).resolve().parent / "slurm_shim"
 
 # The compute-system table every configuration carries. The field is required, so a configuration
 # built for a launch check states it even when the check never reads it.
+_EOM_TABLE = EventOccurrenceModellingConfiguration(
+    year_start="01-01",
+    missing_day_limit=10,
+    synthetic_years=1000,
+    reserve=0.5,
+    draw_limit=1000000,
+)
+
 _TABLE = MarginalDistributionFittingConfiguration(
     fit_metric_set="legacy-scales",
     gof_pvalue_calibration="legacy-screen",
@@ -65,6 +74,7 @@ def _configuration(mode: str = "batch_job", **slurm: object) -> MainConfiguratio
             mode="local",
             seed=12345,
             marginal_distribution_fitting=_TABLE,
+            event_occurrence_modelling=_EOM_TABLE,
             local=LocalConfiguration(cores=3),
         )
     values: dict[str, object] = {
@@ -85,6 +95,7 @@ def _configuration(mode: str = "batch_job", **slurm: object) -> MainConfiguratio
         mode=mode,
         seed=12345,
         marginal_distribution_fitting=_TABLE,
+        event_occurrence_modelling=_EOM_TABLE,
         slurm=SlurmConfiguration(**values),  # type: ignore[arg-type]
     )
 

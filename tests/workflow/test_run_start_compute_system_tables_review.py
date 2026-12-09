@@ -17,6 +17,7 @@ import multidriver_swg.workflow.pre_run as pre_run
 from multidriver_swg.dispatch import SideSelection
 from multidriver_swg.run_configuration.main_configuration import (
     ComputeSystemTables,
+    EventOccurrenceModellingConfiguration,
     MainConfiguration,
     MarginalDistributionFittingConfiguration,
 )
@@ -33,7 +34,14 @@ _TABLES = ComputeSystemTables(
         pvalue_thresholds=(0.02, 0.3),
         bootstrap_replicates=333,
         calibration_finalists=4,
-    )
+    ),
+    event_occurrence_modelling=EventOccurrenceModellingConfiguration(
+        year_start="01-01",
+        missing_day_limit=10,
+        synthetic_years=1000,
+        reserve=0.5,
+        draw_limit=1000000,
+    ),
 )
 
 

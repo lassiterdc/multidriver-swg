@@ -22,6 +22,7 @@ import multidriver_swg.workflow.pre_run as pre_run
 from multidriver_swg.dispatch import SideSelection
 from multidriver_swg.run_configuration.main_configuration import (
     ComputeSystemTables,
+    EventOccurrenceModellingConfiguration,
     MainConfiguration,
     MarginalDistributionFittingConfiguration,
 )
@@ -46,7 +47,14 @@ _TABLES = ComputeSystemTables(
         pvalue_thresholds=(0.01, 0.25),
         bootstrap_replicates=250,
         calibration_finalists=7,
-    )
+    ),
+    event_occurrence_modelling=EventOccurrenceModellingConfiguration(
+        year_start="01-01",
+        missing_day_limit=10,
+        synthetic_years=1000,
+        reserve=0.5,
+        draw_limit=1000000,
+    ),
 )
 
 # The value the estate's own configuration carries, which the preparing step must copy into the record.

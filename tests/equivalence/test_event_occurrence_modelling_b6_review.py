@@ -7,6 +7,7 @@ TABLE = {
     ("_b6_simulate_from_vincop.py:100-216", None): "none",
     ("_b6_simulate_from_vincop.py:217-233", None): "none",
     ("_b6_simulate_from_vincop.py:384-392", None): "none",
+    ("_b6_simulate_from_vincop.py:393-398", None): "seeded",
     ("_b6_simulate_from_vincop.py:399-455", None): "none",
     ("_b6_simulate_from_vincop.py:456-478", None): "none",
     ("_b6_simulate_from_vincop.py:479-488", None): "seeded",
