@@ -229,7 +229,6 @@ __marimo__/
 /.claude/settings.local.json
 /.clinerules
 /.codex/
-/.hermes.md
 /AGENTS.md
 /CLAUDE.md
 # <<< local agent entrypoints <<<
@@ -242,3 +241,4 @@ __marimo__/
 # workflow writes from an encrypted repository secret. Never commit either.
 /scripts/anonymization_blocklist.local.txt
 /scripts/anonymization_ledger.local.txt
+/WATCHDOG.yml
