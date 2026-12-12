@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:e7b94544f2ddf13f46448d69e0b2d81e98371c3343bc392586d24e684fa558af",
+  "pageVersion": "sha256:ece94af25d2c0dce9c1023f456203ae127e483f9681fdf5308bd8e4687781042",
   "claims": [
     {
       "id": "claim_f1a27ee09c9e428b89da63c6e773bb2b",
@@ -157,10 +157,52 @@
           "version": "repo-lines-v1:sha256:7bf3f14a8e616a01190c386740f29aca1c8ee3449bd9c435a60514fd27c4e25a:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4Njc5ZTkzZmFjZjc3ZDVjOTQ0MDM2NWNiMzYyMGJmNzBhOWQwZjRlOGM1NWVmZjNkNzE1YTBlOTFkZjg5NjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEzMDNlY2RkNGE0ZDEwZjE5YzczZmQ0MmZkMTI0MzdmZDMzNTRhODI2ODE2MDVkYTUyNTVhOTdhMzkwNjhkYmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU1YjZlODcwNmI0MzA0N2YyYTZkYjY3ZjEzMjYzODU5NTYwNGU2N2YzNjk2Njg3NmNlMDE1OGYwMDUzZTZiZDEifQ"
         }
       ]
+    },
+    {
+      "id": "claim_9fd908f8e94b481c84b99bec7ed97412",
+      "statement": "Threshold classification adds overlapping boolean flags to already measured event vectors; it neither discovers observation windows nor constructs the mutually exclusive event-type column that occurrence counting expects alongside event starts.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/combined_event_identification/classification.py#L46-L78",
+          "version": "repo-lines-v1:sha256:c1c985846598fd800a0754e66d9f836d8643e88e2fa170d51f0a7d6d4ca6df50:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2MDM4YWU2MWU1Y2M2OTJhMjAxOGM0ZDkyNWZlYzY5YjdkOWFiYTQ3OTNjYzM1NGNkZjUwZGJlNDIzNmE2M2UiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlmNmJhYjdlNjdkNThhMTQ3YzYwZWQzMDlhMzViYzljMDBmNWMzZTRiODYxNWExNTkyNWRiNjAwYTliZDhlY2EiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZmMzZhYTBlNzFjNDUzMGIzMjYxNmEzN2YzYWNiMTEzZDU5NjMxNWZmYzNmMjI5YTQ4ZTdmMDAzYjgyZjJlNDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNiMjM2N2JkMGRmMGE2MmRmYzNkMTIxOTkxYjI5OGZlNGU5YzNkMzI2NzUyZTY5ODU1OTQzYjZjZjRiMjQ4M2QifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/event_occurrence_modelling/observed_occurrence.py#L43-L81",
+          "version": "repo-lines-v1:sha256:1eecdbb13e3c8d4e93260b29d71e173f32e975f6f8887c12eef98980f99bbc09:eyJzZWxlY3RlZExpbmVDb3VudCI6MzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM4OWIwNDVjN2Y4ZTE4YTI2YWYzMzVhOWRiMzRjMWI1ZGYyNDFjMzhmYjFhZWVjMWIzNzE5OTg0MDY1NDBlN2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE5ODQ2NmFkZWU2NjU3NzYwYjQ2ZWMwYWExZmVhODM4ZTg0MWI0MDYwNTIwNDkyODk1NzZhYjI5NDE1YzNmZjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBjNzZmMDFhNTA3NTQ3OGJiZDcxYTVmNDZmYWRkZDNlM2E2ZThlNDFjOWM1MjEyOWQ3NGQxZTc1NGM0YmY3NjQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA3OGE5MmM5ZjBmZWEwZWI1ZjA0MDA1ZDU2OTRjZWVjOTY5ODQ5YzQxZGRiMTRmOGJkMDBkOWNmOTBhYzFiNzMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_ed926783c9e8404183361b56ee73f1ab",
+      "statement": "The current simulated candidate filter removes rows with undefined statistics before requiring one type label per remaining row from a caller-supplied predicate; it keeps only the target label and does not implicitly run the observed-threshold helper.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/event_occurrence_modelling/candidate_supply.py#L100-L115",
+          "version": "repo-lines-v1:sha256:a36ea82bd768429c8a1df350271e8f5bee9102c8c5e7822f18fe8f943abed0b7:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE0OGVkNzk0OTdlOWQ0NmM5ZjNmZjQ0ZDc3NDZkNDg4MzFiMjdlNjdiNWIyNDEwMTc1ZGI5ZjgwMzM3NjcwZTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRiMDIyNGJkOTQ2NjlhODU1NmFlNGQ3NDIwNmI4OGMwYThkZjk1ZjMyZjFhOTJlZDUzOTc1OTk3NWQyMjI4ODciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc4MTA2NmZiZDJmYWZhYmVjMDBkMDBkZTVlNWJjMmY3YmM5ZWFkYTIzMGVhMGRlMjUxNDUxNGI2ZWZhMmZkOWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFhM2UyOGY2Yjg1OTkwMWEzODYwZDg5MjI0NjcyMGJiZGIyYTliNTY4OTE1OGQwYTFjYzhmNTAzMzIzNjExMDUifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/event_occurrence_modelling/candidate_supply.py#L172-L178",
+          "version": "repo-lines-v1:sha256:d32737f73f310de02108ce201c4f52de21a89bac556e31de39886e401e0b5529:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDBlNzA4OTM3MzJhMzYwNzRiMjM3NjgyODk3OWYwZTFiNzAyY2JiNzQ5N2ZkMzM2YjVkYmUwOTU4OTc1YjNlNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjkyMjFjNjliMTUwMjIzNDIzZGQ1YjEwMmRlODVjZjkyYTY3YWU3OTg0OGNlYTJmZDIzMGM0NDRjOGM1NGY1MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTJhMWNmNDZlOWMxYTY1M2VjM2M0NWNhYWYyM2Q4YzQwZDg0NDQ3YjQxNWJmZDUwMzM3YjNlYWYwNWE5ZDYzOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzA5YmJhNzRmNzkzZWU4ODMwMTE4YmMyYmQ0NjNhZjljMGQyMzJhNzFhZGJiNDA2MmQ0ZmM5YzNkZDIwNDljZSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_634214dd17c143d88f9fccaff41b8e75",
+      "statement": "The declared event-set artifact feeds marginal fitting and acceptance, dependence fitting, and both occurrence rows, but the installed scientific rule bodies for those handoffs remain stubs.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/workflow/graph.py#L335-L397",
+          "version": "repo-lines-v1:sha256:26fec68f175ae883c4c410c77b713699fb1a5a1c732ae7d5127ad8f20bedff96:eyJzZWxlY3RlZExpbmVDb3VudCI6NjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhMjgyOGM5ODc5NjcyMTg0NGRhODllNzhjODk0NjAxYWM2NzkyYzcyYmFjYWUzZDQ0NzYwM2UzNDIxNjVlMzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwMmM0MTRiNTRjZjg2ZGZiNGY5MGRmZTdkN2JkYmZhNjY2YjdkZGRkMzJmMTI4NmYyMzBhNWI1MzI0MTgxOGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRhMTA1Yjc0NjBmNmUwOTNkODk0OGU4ZDg1ZTY2OTY0OGM5NjczZDAxNjBkMDMxNDI1YmM2OGYyMWI1M2E3NTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQxN2RkNWVlZmYyN2Y3MThiYWIzYWM0NDc0ZTlkMjRlZGNhYTliMzVlNGJkY2EzNTE0ZjZlMjRkNmRjYjg3ODMifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L101-L128",
+          "version": "repo-lines-v1:sha256:40cfc3ac0171e68760620cac9cfc0cb73278eb87bfb09f73f2a151aebf833f18:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY4NDIxOThiMjI0MmEzZmMyYTM1YTQ5ZDFlY2Y5ZGI4MDNkN2I0OGU3ZTMwNmFhNTcxZjNkZjU0OThkM2NjYWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZiMGI0NTM5MzNhNmNlM2NkZDEwODAxMDlmODczMThjZWU2YjYwMTM4MWQ0Zjg5MzAyNGJhNmEzMWY5NjYzZGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU4ZjA0ZTkyOWY0ZmNiMjUzOTkzZTMxOTMwYWRlZmQ5MDk5YWNlMWEwZWIwNDI5MDFlYmNjYjNlMWM3YzY5YTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-08T05:16:33.290Z"
+    "at": "2026-12-12T05:48:51.299Z"
   }
 }

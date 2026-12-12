@@ -5,10 +5,16 @@ description: How local and SLURM launches bind resources, classify completion, r
 tags: [execution, slurm, recovery]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-08T05:16:33.290Z
+    at: 2026-12-12T05:48:51.299Z
 sources:
   - id: openwiki-source-642add6b4a8bd8436dd0bc71
     resource: repo://docs/usage.md
+  - id: openwiki-source-5ecb7f1965f3f4ae30c4ac49
+    resource: repo://src/multidriver_swg/event_occurrence_modelling/count_routes.py
+  - id: openwiki-source-60c33f0ac03652c4787f3080
+    resource: repo://src/multidriver_swg/run_configuration/routes.py
+  - id: openwiki-source-57635c94b7662644faa5b8e2
+    resource: repo://src/multidriver_swg/timeseries_synthesis/admission.py
   - id: openwiki-source-4848d71ba0714fc9991173c8
     resource: repo://src/multidriver_swg/workflow/cli.py
   - id: openwiki-source-0a1a55ae1a1203be303d69b5
@@ -19,7 +25,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/modes.py
   - id: openwiki-source-f0ef694cda92c207cdb31d2a
     resource: repo://src/multidriver_swg/workflow/pre_run.py
-generated: { by: "omp", at: "2026-12-08T05:16:33.290Z" }
+generated: { by: "omp", at: "2026-12-12T05:48:51.299Z" }
 ---
 
 # Local and SLURM execution, exits, and recovery
@@ -55,6 +61,12 @@ Submission classification reads the last nonempty stdout candidate before an opt
 ### Selection-related preparation failures
 
 The default interactive route preserves the selection document. If `judgement.automatic_selection` names an unregistered route, preparation refuses before launch. The supported `lowest-bic-calibrated` procedure requires marginal choices first. A marginal-only document without the diagnostic file is not a failure: the run targets diagnostics and can be invoked again. Once diagnostics exist, an unreadable or empty diagnostic record or failed calibration prevents launch; repair the named input or choose a joint setting interactively. A successful delegation writes the completed selection during preparation, before the rerun-reach check and engine launch; a later refusal does not undo that document update.
+
+### Occurrence route refusals and warnings
+
+An unregistered `[event_occurrence_modelling].count_route` is a preparation refusal (band `2`); omit it to use `resample_record_years`. Choosing the registered `independent_poisson` route instead warns that independent yearly draws lose dependence between event types. Preparation records the resolved route and its known issues in the run-start record, even for a route with no issues. The warning is not a refusal.
+
+The CLI calls workflow preparation, not the time-series synthesis preflight. A successful launch check does not certify synthesis inputs.
 
 ## Interrupts and locks
 

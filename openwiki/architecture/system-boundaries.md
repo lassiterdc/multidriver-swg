@@ -5,7 +5,7 @@ description: The scientific library APIs, the installed workflow's artifact and 
 tags: [architecture, workflow, scientific-computing]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-08T05:16:33.290Z
+    at: 2026-12-12T05:48:51.299Z
 sources:
   - id: openwiki-source-58d270f56db6b6279ab1d325
     resource: repo://_old_code_to_refactor/README.md
@@ -15,10 +15,14 @@ sources:
     resource: repo://src/multidriver_swg/combined_event_identification/__init__.py
   - id: openwiki-source-eaa7c87e315eeef87b542a2e
     resource: repo://src/multidriver_swg/dependence_modelling/__init__.py
+  - id: openwiki-source-db27de156f52bb5a141cb99c
+    resource: repo://src/multidriver_swg/event_occurrence_modelling/__init__.py
   - id: openwiki-source-3a10c8a620aceddcc9ceacf7
     resource: repo://src/multidriver_swg/method_attribution/resolution.py
   - id: openwiki-source-1f8e9f3cb81fce4b82aa20ba
     resource: repo://src/multidriver_swg/observed_record_assembly/__init__.py
+  - id: openwiki-source-366d5c0f5370b0d8004e489b
+    resource: repo://src/multidriver_swg/timeseries_synthesis/__init__.py
   - id: openwiki-source-b27a2f93c215033e37aa355a
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
@@ -31,14 +35,18 @@ sources:
     resource: repo://src/multidriver_swg/workflow/Snakefile
   - id: openwiki-source-de9274ba9e42deec3d3631b9
     resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-08T05:16:33.290Z" }
+generated: { by: "omp", at: "2026-12-12T05:48:51.299Z" }
 ---
 
 # System boundaries and scientific workflow graph
 
 ## What is implemented
 
-The package exposes callable scientific APIs even where the installed workflow does not call them. `observed_record_assembly` adapts delivered rainfall and water-level products, builds coverage calendars, and aligns time steps. `combined_event_identification` exposes event independence, statistics, classification, and configurable rain and surge selection. `dependence_modelling` exposes joint-model artifact reading, fitting and refitting, sampling (including conditional sampling), and exceedance queries. The package root also lists `generator_validation`, `method_attribution`, `conformance`, `dispatch`, `divergence_ledger`, `divergence_report`, `pairs`, `run_configuration`, `side_record`, and `workflow`. The rendered scientific rules still use stubs; their presence is not evidence of a fitted model or generated forcing.
+The package exposes callable scientific APIs even where the installed workflow does not call them. `observed_record_assembly` adapts delivered rainfall and water-level products, builds coverage calendars, and aligns time steps. `combined_event_identification` exposes event independence, statistics, classification, and configurable rain and surge selection. `dependence_modelling` exposes joint-model artifact reading, fitting and refitting, sampling (including conditional sampling), and exceedance queries.
+
+`event_occurrence_modelling` exposes observed occurrence records, count simulation, slot construction, and candidate draws and assignment. `timeseries_synthesis` exposes donor and rescaling tools, timing, tide composition, and sea-level scenario decisions. The package root also lists `generator_validation`, `method_attribution`, `conformance`, `dispatch`, `divergence_ledger`, `divergence_report`, `pairs`, `run_configuration`, `side_record`, and `workflow`.
+
+The rendered scientific rules still use stubs; their presence is not evidence of a fitted model or generated forcing. `RULE_BODIES` registers the licence checkpoint stub and method attribution's `use-resolution` body. The fit checkpoint uses the checkpoint fallback; the occurrence and synthesis rows use the ordinary stub.
 
 The workflow separates three owners:
 
@@ -59,13 +67,14 @@ The workflow separates three owners:
 | `event_frequency_fit` (checkpoint) | `observed_record.json` | `exceedance_fits.json` |
 | `combined_event_identification` | `observed_record.json`, `exceedance_fits.json` | `event_set.json` |
 | `marginal_distribution_fitting` | `event_set.json` | `candidate_marginals.json` |
-| `event_occurrence_modelling` | `observed_record.json`, `event_set.json` | `occurrence_model.json` |
+| `event_occurrence_counts` | `observed_record.json`, `event_set.json` | `observed_occurrence.json`, `simulated_occurrence.json`, `event_slots.json`, `occurrence_figures.html` |
 | `interactive_decision_support` | `event_set.json`, `candidate_marginals.json` | `decision_views.html` |
 | `marginal_acceptance` | `candidate_marginals.json`, `event_set.json` | `accepted_marginals.json`, `copula_input.json` |
 | `dependence_diagnostics` | `accepted_marginals.json`, `copula_input.json` | `dependence_diagnostics.json` |
 | `dependence_modelling` | `accepted_marginals.json`, `copula_input.json`, `event_set.json` | `joint_model.json`, `fit_input_census.json` |
-| `timeseries_synthesis` | `joint_model.json`, `occurrence_model.json`, `observed_record.json` | `synthetic_forcing.json` |
-| `event_frequency_labelling` | `exceedance_fits.json`, `event_set.json`, `synthetic_forcing.json`, `joint_model.json`, `occurrence_model.json` | `univariate_labels.json`, `multivariate_labels.json` |
+| `event_occurrence_candidates` | `event_slots.json`, `joint_model.json`, `accepted_marginals.json`, `event_set.json` | `candidate_pools.json`, `rejected_draws.json`, `candidate_figures.html` |
+| `timeseries_synthesis` | `joint_model.json`, `event_slots.json`, `candidate_pools.json`, `observed_record.json` | `synthetic_forcing.json` |
+| `event_frequency_labelling` | `exceedance_fits.json`, `event_set.json`, `synthetic_forcing.json`, `joint_model.json`, `observed_occurrence.json`, `simulated_occurrence.json` | `univariate_labels.json`, `multivariate_labels.json` |
 | `boundary_condition_output` | `synthetic_forcing.json` | `boundary_conditions.json` |
 | `generator_validation` | `observed_record.json`, `event_set.json`, `boundary_conditions.json` | `validation_results.json` |
 | `monte_carlo_design_storms` | `exceedance_fits.json`, `joint_model.json` | `design_storm_realizations.json` |
@@ -73,7 +82,9 @@ The workflow separates three owners:
 
 Every fixed read has an earlier producer. The row name identifies a job; one system can own several rows. Marginal fitting and acceptance share an owner, and both dependence rows now read acceptance outputs. Fit and labelling share an owner, but labelling consumes synthesis rather than gating it.
 
-`judgement_rules()` derives the selection consumers from `selection_stage`: combined event identification and marginal acceptance require `marginals`; dependence modelling, timeseries synthesis, event-frequency labelling, and generator validation require `complete`. Dependence diagnostics requires no selection of its own, though its input comes from marginal acceptance. These stages declare dependencies, not scientific computations performed by the stubs.
+`judgement_rules()` derives the selection consumers from `selection_stage`: combined event identification and marginal acceptance require `marginals`; dependence modelling, occurrence candidate supply, timeseries synthesis, event-frequency labelling, and generator validation require `complete`. Occurrence counts and dependence diagnostics have no selection stage of their own, but depend on upstream rows that do. These stages declare dependencies, not scientific computations performed by the stubs.
+
+The two occurrence rows declare `occurrence_figures.html` and `candidate_figures.html` under the Occurrence report category. A report flag tells Snakemake how to present an output; it does not register a body or make the placeholder HTML a generated figure.
 
 ## Rendering and dynamic edges
 

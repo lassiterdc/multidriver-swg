@@ -5,7 +5,7 @@ description: How the rain and surge APIs bound independent events, apply duratio
 tags: [event-selection, rainfall, storm-surge, statistics]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-08T05:16:33.290Z
+    at: 2026-12-12T05:48:51.299Z
 sources:
   - id: openwiki-source-15c072ac4c1007eadcf1cfad
     resource: repo://src/multidriver_swg/combined_event_identification/classification.py
@@ -27,7 +27,15 @@ sources:
     resource: repo://src/multidriver_swg/dependence_modelling/census.py
   - id: openwiki-source-f05ca03ae718fc87cb56259c
     resource: repo://src/multidriver_swg/dependence_modelling/fit_input.py
-generated: { by: "omp", at: "2026-12-08T05:16:33.290Z" }
+  - id: openwiki-source-3c408f5f548517cb55b2580a
+    resource: repo://src/multidriver_swg/event_occurrence_modelling/candidate_supply.py
+  - id: openwiki-source-7683214778233e593b6aa362
+    resource: repo://src/multidriver_swg/event_occurrence_modelling/observed_occurrence.py
+  - id: openwiki-source-b27a2f93c215033e37aa355a
+    resource: repo://src/multidriver_swg/workflow/graph.py
+  - id: openwiki-source-7e6fcbe79be386d124a4a73d
+    resource: repo://src/multidriver_swg/workflow/rule_bodies.py
+generated: { by: "omp", at: "2026-12-12T05:48:51.299Z" }
 ---
 
 # Event definitions, statistics, and selection
@@ -55,7 +63,13 @@ For the multi-duration route the floor is event depth in millimetres for rain an
 
 `classification.event_thresholds` derives two physical thresholds from observed event tables: the minimum nonmissing `surge_peak_ft` among surge events and the minimum nonmissing `precip_depth_mm` among rain events. Missing columns or a table with no stated value are refused. `label_events` returns a copy with `rain_event`, `surge_event` and `compound_event` labels. Equality reaches a threshold; compound requires both rain and surge to reach their thresholds. Missing numeric values do not reach a threshold. `label_event_types` applies the same thresholds across a mapping of event tables, preserving mapping order.
 
+Selection and classification operate on different inputs. Rain and surge selection finds windows on the observed grid and measures their statistics. The threshold helper derives comparison levels from those observed event tables and adds boolean flags to a table of measured statistics; it does not discover windows or supply a single mutually exclusive `event_type` column. A compound row can have all three flags set.
+
+The occurrence reader expects an already classified event set with a single `event_type` and an `event_start` per row. It uses those starts and the coverage calendar to count observed events, rather than labelling them again. By contrast, simulated candidate rows have no observed windows to select: `keep_by_predicate` removes rows with undefined statistics and asks a caller-supplied predicate for one type label per remaining vector. It keeps only the requested type. The candidate API does not implicitly invoke `label_events` or derive the observed thresholds.
+
 The joint-model fit consumes complete-event copula input, not the original selection result. Its missingness census reads the event set with event identifiers and observed statistics, checks that the complete events match the copula table's identifiers in order, and reports what the fit excludes. See [Joint dependence modelling](dependence-modelling.md).
+
+In the declared workflow, `combined_event_identification` publishes `event_set.json` to marginal fitting and acceptance, dependence fitting, and both occurrence rows. Occurrence counts also read `observed_record.json`; occurrence candidates additionally need slots, accepted marginals, and the joint model. These are graph dependencies, not a call chain: the installed scientific bodies for those rows are stubs.
 
 ## Publication and extension
 
@@ -63,4 +77,4 @@ After method selection, the entry point measures each returned event on the sour
 
 `register_method` declares a parameter type, the statistic keys derived from it, extra input names, and an optional legacy pair. Configuration reads parameter tables through the variable's registry. Duplicate method names are refused at registration, and the entry points reject undeclared caller inputs. Paired methods dispatch the whole result through `SideSelection`; an unpaired current method can resolve a `Pair`, `AnyOf`, or `AllOf` from candidates and vectors, but a pre-refactor request raises `NoPreRefactorSideError`.
 
-See [Observed record](observed-record.md), [Legacy correspondence](legacy-correspondence.md), and [System boundaries](../architecture/system-boundaries.md) for the library-to-workflow boundary.
+See [Observed record](observed-record.md), [Event occurrence and candidate supply](event-occurrence.md), [Legacy correspondence](legacy-correspondence.md), and [System boundaries](../architecture/system-boundaries.md) for the library-to-workflow boundary.

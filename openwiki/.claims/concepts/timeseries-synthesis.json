@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:509badf55c739453c172d638a8b1061fc6ad53a39ca643bc215f4a83fa166de9",
+  "claims": [
+    {
+      "id": "claim_15c6599efc3d48c2afc8bfd3c58298af",
+      "statement": "The graph declares synthesis inputs and synthetic_forcing.json for downstream consumers, but the installed row still runs a stub instead of invoking the synthesis library.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/workflow/graph.py#L398-L424",
+          "version": "repo-lines-v1:sha256:a3192d96e7ac88352c5695805d71e079184182531fe3b331ff31fd4e413f7e94:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhMjgyOGM5ODc5NjcyMTg0NGRhODllNzhjODk0NjAxYWM2NzkyYzcyYmFjYWUzZDQ0NzYwM2UzNDIxNjVlMzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwMmM0MTRiNTRjZjg2ZGZiNGY5MGRmZTdkN2JkYmZhNjY2YjdkZGRkMzJmMTI4NmYyMzBhNWI1MzI0MTgxOGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgwMWFjNzg3NWM0ZTYwZDczNDc5NGMxOGIwMDE3MzVkMzM0YzA1ZDFlMTA0MzE0MGEyMDViMmU1YjBiMDgwYzUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImExZGEwMmE3MGE1YWJjODljZWE1NmM0NTQ0ZTJlNTFmNDllZGRjZTM5MTQxNDYxZDU2N2JhYzNlMGYxMjJlYmYifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L97-L128",
+          "version": "repo-lines-v1:sha256:7b8d3568df81f91ebad659d96632acffcd626c326e34bc32b3939a16789d3291:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI2NjNiZTNhNTg2NzQ3OTllOTY5ZDUxZWEyYzMyMDQwOWQ3OGVhZWU3MWEzM2RmYWZmYjU2NDhlNGEwYTNmM2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZiMGI0NTM5MzNhNmNlM2NkZDEwODAxMDlmODczMThjZWU2YjYwMTM4MWQ0Zjg5MzAyNGJhNmEzMWY5NjYzZGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZlNzA5NTUzYTAwZWM0MGI5MjE2ZDdhMjkwOTdjODJjODk4MjcxMmNhOGU3MjI2ZjU5OWIwMTc5YzE5YWY3MzEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_504c25abbfc8422690347b75ac8bad60",
+      "statement": "Synthesis form rows define shared window, gate, parent and NTR basis contracts, with arm-specific published variables, reached inputs and not-applicable metadata; sampled, legacy and constant forms expose different components.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/forms.py#L213-L295",
+          "version": "repo-lines-v1:sha256:82b7cb8770aafa60d5e84c4ce11d60c5c076761d965ca9e2c9a4ab53801701a0:eyJzZWxlY3RlZExpbmVDb3VudCI6ODMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMzNzlkYzQxODgwY2ZjZWQ4MTA5ZGEyZDdlNjc0OTVmM2MzZTU3N2FiODgxNGM4YWJjMzY3MTJkMTlhODFlMWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU3N2NjYWEyOGE3YjMyZjgwZTIwNDc5YTE2OGI5MWVkYmYxMTQyOWQ2MDQyNjU4NzNlNjUwYjk1YWQ4NmMwMjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFlNmZkNDQ4Y2E1YzNhYWEzZDJjODlhZWI0M2Q0ZGFhMTUzZmM5NDZjM2MwZmM0ZWI3NDc4YjY0YTJhMDVhYTMifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/forms.py#L65-L105",
+          "version": "repo-lines-v1:sha256:a87986062cb19be97aac699c13648008279d61241fd2e44fc852b3ef9dd2a064:eyJzZWxlY3RlZExpbmVDb3VudCI6NDEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJhMTc5NDI5ZGQ2YzA5MWFhYTJlZWU2M2FmZmVjMjQ5ZjkxNTQ0N2U1MWJmM2VhYmM2Y2RmZGRmOTIwNTllNzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY5YjdmMjNiNzM3NmVhMGFhNTM3MmY3MDIyZmI3NjU5OTUxMGUzMTQyZWI1MWJkNDljODMzNzc5ZjZlZTRhODAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJkNGM4MDQ0YTVjMzhhNWQ1OTJjZTQ3NmUwZTEwNjQ5Mzk5Y2I4MThkZjgxMzg1NGIxMjhiMGQzNWVjOWIwNTgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_22ff5d5ddcba496b9e3c8153a84a7bff",
+      "statement": "Synthesis preflight accumulates configuration and input refusals without drawing, while the shared per-vector admission check rejects unsupported rain roles and nonpositive peak-ratio targets under the refuse policy before donor attempts.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/admission.py#L147-L198",
+          "version": "repo-lines-v1:sha256:9184dad875056294ac2d92cef2d5e5a8088a07c3448f8b04ed7a0191b8704171:eyJzZWxlY3RlZExpbmVDb3VudCI6NTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMxNjhmNGM5Zjg5ODcwY2ZmZjY1ZDFkNjRjMzEyNjIyNTY2OGJhMmYxZTFiZjgzNGY2NWYyNTg5MTFmMzIzYmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk3ODAwZjYwNGRkOWU2NTk1MWRhOWU2MzkwYzgxZWM5NTg0NmZkNTBlNTU1ZjhiODZkOTdjNzkyNThhNWUzM2IiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU4MmE1ODRjMzhhODBhMTE3NDIzZmVjMGU1OTMwNGY5NjhmMjI2MDEyMjQwYzU2N2VlZmE0NmQ1M2FiZWZkNWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjcwY2UzZjI0YWI0N2MyZjVhOWQzMzdmMzc3ZWQ4NTczZmE1NjU4NDA3NjQwMmYxYWYwNTRhM2RlZDYxOTQ2MmYifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/admission.py#L257-L278",
+          "version": "repo-lines-v1:sha256:9fa75b31c5ab1c96d5742bb69ab20b01bacff62cdf210012d787590623f78c08:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg2NjZlYTBhOWQ4YmIxNjdkYjY4OWMzMzJhZjJlY2IyMmIyZTYxYzhjY2ZjM2IxMjdiMzZjZmU5ZTIyNWUxZjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEwYzRiMmMzZDM2ZGM1ZGNhNGRmNzM3NWI0YmI5ZTg0ODAxMzJmYmI2OGIxNDAxNGM3ZmU1NDY1ZjA2MzA1NWUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY1NDYxZGJlMzg3ZTRiNGZlZDQyMjQ4MzY1NzNmZmMyNWVhZmE0NmZiZWQ2YjUyOGI4MTBmZmVmYjU1YzFhNTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlkMGZiZWZjYTMyMDUzZjQzNjAxMDMxN2QwYmI1YTM3NzQzMjIyYmUzODkzYzNmNWJjMzBkYzQ0YTU5OGU1MTMifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/admission.py#L441-L469",
+          "version": "repo-lines-v1:sha256:e2bfea743c2c2b612a5bf51c2e1893ec8fffa4a68ceb976fa371fb088ec58ba7:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU1ZTg5Zjg4ZjFlNzNiYTZiOTNiMjY3NzkzNTI0YzEzNzFkZjk0NTFiZTE0ZmJmYjIzOGVkMDMzYWRjMWFmYmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNjNTFkNmI2NmEyNWM3NDYzYWEzMDA2YjY1YmRhYjdjNzNkZmRhZDg4ZTEzZDMxMjU4ZDI2NjRlOGZmOWJiMjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ2MjFmYmYzMjVmMTRhYTgyNDA1OTNmOTIyNmFjMmExNWI1YzVkODAyNjQyMzA4NjFiMTFiNjBiNWU4MDgzZGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQyYTNlMTViMzIwNmIzNDI3OGJhZTg3ZjA1NjlmNTRmOTNjOWJhNmEyMWMzYTM2NTA2NGExODZhZjQ0ZDU3ODUifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/decisions.py#L233-L263",
+          "version": "repo-lines-v1:sha256:3d93eaa5b4302caee550732c459f916c47db4470f739a2a0ff60eac687592fae:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2N2I0Y2JiMTljYTExZTAwY2E0YTMwZTVjYTU4MmUwZDZjZTIzNWZhYmI2YWY4ZmE1ZWY2ZWM5YmRhNmQxNmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVhZmNmNWE0YWI0ZTUwNzA0ZTkzZDhiMmVjOGU3NWY0Y2RlOGFmYWMzMmFiMWNiMmNiN2U2MTYwNTZmZGMxMzAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY2NTliNWIzNzRmYjJkNTM2ZmJhNjBiOTY0YWEzZjkyMjkwNjk3M2MxZGIyM2UwNmNjZTkzMDBiMDQxZjJmZmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE1ZGFlNmVjYzg1Yjg5YzBlYTAxZGM2YjNlZDZhMTA2YTkxNjBlZDAyYmVlN2FhMjVhZmNmMGMyMzViMTI1MjIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_8c5efd6c16de481db9d5fd134071b21f",
+      "statement": "The legacy donor route searches and retries rain and NTR donors independently, while the single-event route ranks one shared donor by standardized distance.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/donors.py#L1-L22",
+          "version": "repo-lines-v1:sha256:f9473545249563589c94e2da079ee71156ffcfa8b64806f526d10ce1b9f36f60:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJiYTY1YjY0ZDNlNzBmOTRhMDAwMzUzZmNlZmI3ZDhkN2YzYmY1MGEwY2FlMTExZWFkOGU2ZTBlODZlNWM0ZjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5ZWY1NDRlYmE5YjEyZTY5M2Y3YWY1NDg0MTdhMjkwN2ViMTljNmMxYmNlNjUxNmNhYjY4YTA4N2I1ZjU5M2EiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY5MmU5MDEwZjk0ODIyNWU4MzBiY2E0NWNhZDk1NjQ0M2MxN2IxYjljZWI0NjE0ZmZmMTVlOWJmNWFhYzIzYzMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_bf602f68d1ab4f37ac883812f326b0ff",
+      "statement": "Rain routes either rescale intensity and stretch time to reach two targets or multiply to attain one role; rescale_unit returns a typed nonconvergence outcome without a series when rescaling fails.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/rain.py#L3-L23",
+          "version": "repo-lines-v1:sha256:5281216e038bdfabffcf59c9a8d1298b92f44f8794dad3ad00c39056a5b267c1:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJkOWI5YjM1NGUzNTIzNWVjYjNjYTY3MjZiYzI1NTI0OTg0MzdkMTgzMzRhYjAxMTY0Yzk2OTZiNDM2ZTEyNGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY1Mjg3NDk4MmJhNTQ5YzczYTA0ZGFlYjFjOWRiNWZkMzZmNTU3NjU0MzBjOGQyMWJhYTcxZWRlYjc1YzFkZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjoyLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYzOTQwYmM1N2JiMzMzNjU2N2VkNmIwODc2NDFlNTE3ZTM5ZWE1MWIzMTJhZGRkMWNmMWM3YzMxNzg5YWVhMWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFlOTQ4MGI2NjBmOTg4NzkwZTEzNDkyZmRlYzI4YjgwOWFlNzI5NTIxZmJmYzk0YzkwMDUxNzA3YTA3Y2Q4MWUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_807c70648c2a465fba5c38a4a2e12715",
+      "statement": "NTR routes offset or scale donor values without converting their declared basis; peak-ratio scaling treats a nonpositive donor as inapplicable and can return the unscaled donor with an explicit non-attainment marker for a nonpositive target.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/ntr.py#L3-L25",
+          "version": "repo-lines-v1:sha256:4104fc167f1cd49ae1ae0929a3913fb00a7a97909996711363eedc85fe13a0a5:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI5YWI2MzRhODkwYzkzYzAzNzZjNzcxNWMwNjc1MTAxNTJjMWQyZmU1MjE2MjI0ZjkxNjIwNDkyNmQyZjJmOTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUyYTY5NzMxODNlYzU4YmE4MDcxNDY1NjY2Mzc1ZWViNTZjMzZkZGU5MmUxZjgwMjZmY2Y4ODUxNDA5NWU0YzQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjoyLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI1MmY5NTgwZDFhZmFlOGUyOTg3YjA0MzM3MTNhOWI3M2Y0ZTJjMWJhMDA5MDcxZmY3NjQ4YzFhYmIwNzZlNGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAxMDU5ZmUwZmVjOTk2MDhlM2YyZDM3N2VmMjAyYTM0MWVlMTQ0ZmYwYWQyZDI5N2JiNzk5NzA2NjQ3MTUzOTkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_daf70842cbb54003a10b2aedbc8e671c",
+      "statement": "Timing uses a carried delay in its declared sign convention or resolves the first applicable configured lag method; only reached lag support declarations are checked and synthesis does not fit those supports.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/lag_supports.py#L1-L20",
+          "version": "repo-lines-v1:sha256:3f15e9940cbe28ac874a4fe93f615285f47ce1c815d6da61c6e1f7c170820f6e:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJkMzE3ZTFjYjIyOTRhMGI0YmQ5NjMzYTYwZGJmMzhhZWNmYzE2MDYwZDQ3MDQyM2JmNWY1ODIwMjllZTNmNmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA4ZWUwYjIyMTQxNWNkOGRjZWQwYjVkNmNjYzk3Mjk0MTRlZTE1ZDg5OGI4NTc1MTQ0M2UwODA1NGJkMTc0ZjciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFhYWY3NjM3Y2I2ZTdlNWRiODVkNjM0Mjc0NjAxNGRmMDQxY2NkNTU4YTkyMGIyOWViNmFjNzE5ZDdiYWY1YzIifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/timing.py#L3-L28",
+          "version": "repo-lines-v1:sha256:a16c61a9bba6ff1e201fcd543fb3a99f2629b3a46fb5e9f8e7d9fed3b45490bb:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZmNDAwNDY3OTY3NTNmNmE5MDY1ODVjZDFkNzU3YTRjZWVhOGQ3YjBmNDBkMGRhNWY4MzQyOGQ3MmMwZDUxYzQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYxZDI2ZDM1ZGMxMGM3NGEyYThlYTI3YjQyNzc4ZTM4ZTNlNzY4NTUxMWVlMjM5NzcxMmNmYTBjYjU3NzVjN2MiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjoyLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFlZmFmNTk5NjAyNWFkY2MzMjc2NzViYTZjNzM2OGI4ZDVkOWM5MDhmODIxM2UyOGNjZGM0OTExZjdmZGFjNWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVmODQwZjUxZWVjOThlMmUzYmZlYzcxN2QzY2YxZmM0MzkzNzA4ZjJiZjljNmI5NmYyOGMwMmE3Njg0Nzc2ZTMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_2833ca2fadc24355bcf00cbdd54cea22",
+      "statement": "Tide routes accept only complete segments on the requested grid or return a typed empty-pool failure; current composition adds a finite mean-sea-level term to tide and separated NTR, whereas legacy composition uses raw NTR and forbids the term.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/tide.py#L1-L29",
+          "version": "repo-lines-v1:sha256:e83352dbb8619dffd5bf3f2a79d891e51f254293a0a2427d398c0386bdfca659:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdiYmIzYjA0MjdkZWJlMWU2YWE2OTg0YjYwMjI1YmQyMzVkNzJhMzdkOWY1OGM2ZGQzMWI5ZTAzZDJhZDFjZjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFjNTU0NGM3NzZiYjRhODRhMTljMzBiYmE0NjA2ODFjNTRhNzc5Mzc2MmI3NGY3MDEyZDdiMjYwOTBmZmU2ZjAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFhYWY3NjM3Y2I2ZTdlNWRiODVkNjM0Mjc0NjAxNGRmMDQxY2NkNTU4YTkyMGIyOWViNmFjNzE5ZDdiYWY1YzIifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/tide.py#L638-L672",
+          "version": "repo-lines-v1:sha256:0e4307f56b49a5481a5a7c4eb6a713cdfb2e3bd9f58db7344121b520e2f00b81:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUzMDZiZWM1Y2E2MWYzNWQ2NGQ0ODQ0MjQ4MDkxYzlkNDNjYjNkZWQ3MTcwNjAzNGY5NzE1YjU5MDYzODNjNTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMxNjFiOWNjYzc2OGM1YzAzYmIzZGE3MGZmYTQ1MjczOGJiZTFhZDA0MDJmZjNiNzc1OTU4MzAxNTk3NWFhMDciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM3YjBjZDVlMjc1ZmY5Yzc2YzAwYzRiMDNmODhlZWRkN2E2ZDdjOGI0OGQyMjE2NzdiMzM3ZjczZjU2NmU2NzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZlMTU5NzZhNjFhNzY5ZmY0NTM5ZWZkMmMzOTM4NWE0YmU5ZjQ0NmMyNzZkNTE2NjY2ZjM3OTFmMmY3NjQxY2UifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_e615ddaf19394d36ae36dbfa5492a49b",
+      "statement": "The scenario term is a baseline, baseline plus rise, or supplied projection evaluated at the event reference time; replay rejects a changed input digest, and an absolute projection does not add the baseline.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/scenario.py#L278-L310",
+          "version": "repo-lines-v1:sha256:50e85d5455fae586ed8361a35a04a23079ce1d1f456ff688b66f2586aeb50fa1:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZhYzAzMWY5NjljMThjZmQyMWE2ODNmODRjMmFhNWRkYjk4ZTcwNzQzYTk5NjU4OWYwZmE2NjlkZmUyOTg0YzkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1MDMyZTk2NGQwOTMyMzUxZTVkMTg1MjY5MjgxYjE3MWEzYTA5YjA4YjI4NmU2NjFlYTQ3MDMyM2M4MmViNGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA5ZjkzMDgzYzE5NzEyMWI5ODI3MDBiYThhZmFiZDE3MjJjZjFkM2U3NDA0NTA5ZTgwZWZhMjcyNDdmNjJmMDciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImIyZWNhNmE2NGI0NDQwZWY5NmFmZmIxNzgxMDIzNTZmYTVjMWY4NGFjYjc1Y2ZlNTcwZTZkYjhjMTkxNzYzMTgifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/scenario.py#L3-L18",
+          "version": "repo-lines-v1:sha256:b556b23593f9e27276e349ab722248ba51e6d78f895f1df928d9261bf3ddfa7d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU3MDZjZDUyNTA4ZTQ1ODAxOGY1NDY3OTY3NzdlODEwMTU4NzE0ZDQ0NzFhZTM3ZjlhMGI5NjRmNDA4ZGQ1YzgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA4ODY4ODlkNmU5ZTU5YWQzZGMyNGE5YjdiYzAxYTJhNjRmNmNkMDgyZTZiNjg2ZGQwNmY4YmVkMjE1NDE3MDMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjoyLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNiNmI5NDAwN2ZkYWMxYTg5ODA1N2ZlZTQ2NDI4NjM0OTM0MjNjMzBiYzZiNjIyODUwNDhiMTI0ZjBjYjVlZGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM0Nzg4ZDdiMWU5Yjc1NjU5MTc0MWNjZWFlMDU3N2U1YmUxZWYwMzVhYzcwYjg1ZGZlNzdhZjM3MGM1ZTQzMjYifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-12T05:48:51.299Z"
+  }
+}

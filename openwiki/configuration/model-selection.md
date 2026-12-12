@@ -5,7 +5,7 @@ description: The versioned modelling-choice TOML contract, from marginal and joi
 tags: [configuration, selection, marginals, dependence, provenance]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-08T05:16:33.290Z
+    at: 2026-12-12T05:48:51.299Z
 sources:
   - id: openwiki-source-311eb5e8577b5019287e5d89
     resource: repo://src/multidriver_swg/dependence_modelling/selection_procedure.py
@@ -13,13 +13,19 @@ sources:
     resource: repo://src/multidriver_swg/run_configuration/seed_propagation.py
   - id: openwiki-source-643c9664231d31231875d321
     resource: repo://src/multidriver_swg/run_configuration/selection_artifact.py
+  - id: openwiki-source-b27a2f93c215033e37aa355a
+    resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-f0ef694cda92c207cdb31d2a
     resource: repo://src/multidriver_swg/workflow/pre_run.py
+  - id: openwiki-source-7e6fcbe79be386d124a4a73d
+    resource: repo://src/multidriver_swg/workflow/rule_bodies.py
   - id: openwiki-source-685829dfcc70e72379d29f44
     resource: repo://src/multidriver_swg/workflow/ruling_stop.py
   - id: openwiki-source-e6732b5e2c894519d2f82693
     resource: repo://src/multidriver_swg/workflow/run_start.py
-generated: { by: "omp", at: "2026-12-08T05:16:33.290Z" }
+  - id: openwiki-source-de9274ba9e42deec3d3631b9
+    resource: repo://src/multidriver_swg/workflow/stubs.py
+generated: { by: "omp", at: "2026-12-12T05:48:51.299Z" }
 ---
 
 # Model selection, frequency choices, and pooling rulings
@@ -93,11 +99,13 @@ Before `capture()`, nested TOML input tables and arrays become read-only proxies
 | Marginal selection without joint fit setting | Absolute path | `marginals-selected` |
 | Complete selection | Absolute path | `present` |
 
-Marginal readiness allows marginal acceptance and dependence diagnostics; complete readiness targets the full graph. Attribution and the final record remain in all initial lists. Checkpoints may cut the list further.
+Marginal readiness allows marginal acceptance, dependence diagnostics, and occurrence counts once their input producers are admitted. Occurrence candidate supply needs the joint model and complete selection or successful delegation. Complete readiness targets the full graph. Attribution and the final record remain in all initial lists. Checkpoints may cut the list further.
 
 The default `interactive` route preserves the person's choices. `judgement.automatic_selection = "lowest-bic-calibrated"` chooses only the joint fit setting, not the marginals. It refuses readiness `none`; with marginal readiness but no diagnostic file yet, it leaves the document unchanged so diagnostics can be produced. On subsequent preparation with diagnostics it reads accepted marginals and copula input, ranks settings by BIC and chooses the first whose recomputed calibration passes. It atomically replaces the document with the completed selection and updated stamp, then targets the full graph with judgement `delegated`. An already complete selection is left unchanged.
 
-`run_start.json` (`run-start:4`) carries configuration path, targets, nullable selection path and judgement, plus the compute-system tables, seed, side selection and mixed-version switch. Path and target shape checks alone do not establish existence, graph membership or selection/judgement consistency.
+The shipped `dependence_diagnostics` row writes an empty stub artifact. Its presence is not evidence that diagnostics are available: delegation refuses a file that is not valid JSON or does not contain a nonempty class mapping.
+
+`run_start.json` (`run-start:4`) carries configuration path, targets, nullable selection path and judgement, plus the compute-system tables, seed, side selection, mixed-version switch and the occurrence route's `known_issues` report. That report is the only field the reader may default when omitted. Path and target shape checks alone do not establish existence, graph membership or selection/judgement consistency.
 
 ## Errors and repair boundaries
 

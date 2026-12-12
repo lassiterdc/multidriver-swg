@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:d6a6d6d535bd124d1fb1d604ed9685dde11eb2c53035b3daa3a0b6e4940b1beb",
+  "pageVersion": "sha256:bb655baeede276bf48a510952f4babc4da635349b2e33f0cc2e6889b030b65d1",
   "claims": [
     {
       "id": "claim_7a9e2560b1854d549d17fbaf917b33e9",
@@ -15,7 +15,7 @@
           "version": "repo-lines-v1:sha256:4cc22e8900c84e6e4c42195da57776b8f3442b4ad6b8eb208122ac071ef91a85:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3OWE0ODNjMWQ3ZDlmMmM3ZjJmYjVhNzFhNmNjNmFiN2FjYmRmYzgwYWUzN2NhM2FkYzgwNDc1ZDg0NDVhYzMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYxNWVlNGVjNTAyMTRlZTEzNWYzMGM3OTJjNzU3YTA1ODk0NDIyMGYxYjA2MTI1NDhmMDNhMmUxYjJjY2NmYjEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE5OGIwNjNkOWI0N2U2NTM3OTYyNTU3MmNjZTE5NzY2OWQ1NzY3ZTEyYzE4YmUwNzU2NTJiOGNkOTgxY2U4ZDUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlmMWNlZTE3MjI0ZDgyNTg3ODY1ODM1MTdlZjJjNmI2Mzg4ZjMyNWJiNmFkOTRlNDJhODYxNzEwZGZlMjgyNjYifQ"
         },
         {
-          "resource": "repo://src/multidriver_swg/workflow/graph.py#L283-L312",
+          "resource": "repo://src/multidriver_swg/workflow/graph.py#L296-L325",
           "version": "repo-lines-v1:sha256:d46a2255c0966cb0844fdf521249c162974a0733d372f15795729e734cb8cba2:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg3NWQ0NmUxY2U3MDcyNTljNzkyMGMxMTA2MmE3YTQyZTNjZDI3ZmQxNDQ4ZDdiMzVhZDJmMTM1NjcyYzY4NzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwMmM0MTRiNTRjZjg2ZGZiNGY5MGRmZTdkN2JkYmZhNjY2YjdkZGRkMzJmMTI4NmYyMzBhNWI1MzI0MTgxOGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFmNGFiZGI5YjFkZmFmNWRlN2M3YWIzNGY2YWY4YzgxZWI2MzZlMTE2MmY3MjkyM2E4OGIxMDhjYjhhNDEwZGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE1MWEwNGM1ZWYyNzAxOTBhNjVkZDU2MmY0YTkyYzliYjc2YmNhZWQ4MDAxNDhhMGU1M2Y0YmQ3OWZjMjRhMGUifQ"
         },
         {
@@ -111,10 +111,44 @@
           "version": "repo-lines-v1:sha256:6c52f2b04a571ac2606af6ddcb17bbaea890815301145e7ce25f971165741020:eyJzZWxlY3RlZExpbmVDb3VudCI6OTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc1MTNlYzE0MWUxY2JhZTJlOTk1NWQ5YjhkOTA0ZmJhNDU3MDE0NjdlNmVkMjhhMWJiZWI2NTc1MzE4MzY3OWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjExZWY5ZTZhZWIwYTVlNTRlYjU4NjUzY2Q0NmMyYzAyOWQwOTE0OTNlNGIxZjkzZTk0ZDc3NmI3NWQwNWNjN2MiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRkOTczODYxYWNiNTc3YmU5OTc2YTdiMjg1MDZlZGI5NjZlNjA2ZWZiYmEyZjIyNWVhZGRjOTc0NDE2ZTczNGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         }
       ]
+    },
+    {
+      "id": "claim_31bbf0b9e8034e8d987b625d3e1e1688",
+      "statement": "Occurrence modelling takes daily joint, rainfall, and water-level coverage columns, while observed-record assembly's joint_calendar returns only the joint coverage series.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/event_occurrence_modelling/record_years.py#L55-L69",
+          "version": "repo-lines-v1:sha256:cece5cf7cc93f8b061cd904440da04c31c7b6ff84e62657519e135a5884131bf:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFiODY2NWZmMmNjYzYzZjUwZTA5MzlmYjU0MDkxYjEzY2I0YmE1MDMxNTViZjg5ODYxODFjM2JkNDgxNjA3ZWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkNjNiNzJhZDRlMTYwODM3ZTM5ZDRmNDdlZDhlYTkzNTg3ZWU5NmFkZmIzYWMwNTViNmMyYmY4ODBlYjNmOGMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNjNmZiN2FlOTA2ZDI3MjBiZGM1NTBjN2RiYzFmY2RlNzI3ZDA1YWI5ZDVmZDRmODhkMzkzZmJjNjJlZjk4MzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjcyZjcxODE2OGIyYjQ4ZjlkNzc3YTFiMmQwN2NlMzYxNDI1OTU3NmNjN2RjNDJiMDlmOTMzOGY1N2ZhMmZmYzUifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/observed_record_assembly/calendar.py#L86-L97",
+          "version": "repo-lines-v1:sha256:b67b3286af55e89179a534beb044693dbb775041017a771c5ba4c4ff9feb18d7:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdmOWFmNzgwNDk2NmYxZTA2NTUyNmNjMGViNjg1Mzk4NGVhNWQwODFkNDhkYjI5OTY0MmE3M2Y2NDQyZmY0NDUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFiNjBmODVlNWJmZjYxNWI2NDk0ZTE2NDgxYTQ1ODllMDM5NGRiMTdhODM5ODcyNjQ0MzY1MDIwZTMwZWQ3MjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJlYTg4MDU2MTMwNTczMmE3ZGM1MWJmNTdiZTAzN2ZiOGJkMDIxYzdlMTUyYmVjMDQzMGRmY2Y4NjBkY2VmYjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU1YzFhYTlkMmIyZWQxNGQ1YzJlMTViNmJmZWMwNWQ0ZTFiYjkzMTQzNDkzOTYwZmQyYWM0OGM4YjNjMGZmMTIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_c9e2d9ad79c740d2961053e2bdf51754",
+      "statement": "Record-year eligibility uses a strict upper bound on jointly uncovered days, including unlisted days and dates beyond the calendar span within the boundary years; the result also reports uncovered rainfall and water-level days separately.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/event_occurrence_modelling/record_years.py#L55-L93",
+          "version": "repo-lines-v1:sha256:c38c0503e526d6f2cb9342145bead487c596f3a04bcf2a50847302cb9e0a046b:eyJzZWxlY3RlZExpbmVDb3VudCI6MzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFiODY2NWZmMmNjYzYzZjUwZTA5MzlmYjU0MDkxYjEzY2I0YmE1MDMxNTViZjg5ODYxODFjM2JkNDgxNjA3ZWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUzNzJlNjcwZTQxMDgwYzZjMThhM2UxZDY2OWUxMTZkNWZjYWQyYWViOWQ1ZjVkNGQ4MTQxZjBkOWU4MGJlN2MiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNjNmZiN2FlOTA2ZDI3MjBiZGM1NTBjN2RiYzFmY2RlNzI3ZDA1YWI5ZDVmZDRmODhkMzkzZmJjNjJlZjk4MzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_bdb2f6ec06ee4043993304a2a9131b13",
+      "statement": "Observed occurrence counts classified events by their start day only if it is jointly covered and lies in an eligible record year, retaining eligible years even if they contain no events.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/event_occurrence_modelling/observed_occurrence.py#L43-L86",
+          "version": "repo-lines-v1:sha256:a97bcd98bcbfe087bfd941dd9c50891bc40fc515f78eada82dd6fc9d59c63055:eyJzZWxlY3RlZExpbmVDb3VudCI6NDQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM4OWIwNDVjN2Y4ZTE4YTI2YWYzMzVhOWRiMzRjMWI1ZGYyNDFjMzhmYjFhZWVjMWIzNzE5OTg0MDY1NDBlN2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMwMWZhMGUyMWI0ZWI5MTg3YTM0MWQ2OTNlN2NiNzA0ZTJmN2E4YzlmZThiOTQ1MGUwZjRkOTliMjljYzM5MzIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBjNzZmMDFhNTA3NTQ3OGJiZDcxYTVmNDZmYWRkZDNlM2E2ZThlNDFjOWM1MjEyOWQ3NGQxZTc1NGM0YmY3NjQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc2NWI3MDkwNTYzZmI5MWUyYjJjZDdmN2JlYmU2ODJkOTc1M2MxNzIwN2YyZGM4MmRkNWMxYmY0YjEwZWJjOGQifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-02T17:03:26.765Z"
+    "at": "2026-12-12T05:48:51.299Z"
   }
 }

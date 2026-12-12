@@ -5,7 +5,7 @@ description: Install the current source, prepare external estate inputs, and fin
 tags: [quickstart, installation, workflow, navigation]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-08T05:16:33.290Z
+    at: 2026-12-12T05:48:51.299Z
 sources:
   - id: openwiki-source-133836d39d09110782d86224
     resource: repo://docs/estate-bindings.md
@@ -23,8 +23,14 @@ sources:
     resource: repo://pyproject.toml
   - id: openwiki-source-23775c3de52f3ab95a13cb8b
     resource: repo://README.md
+  - id: openwiki-source-7030645839129425893ea6ad
+    resource: repo://src/multidriver_swg/run_configuration/main_configuration.py
   - id: openwiki-source-3c8444a85a2033a86bf58062
     resource: repo://src/multidriver_swg/run_configuration/revision_gate.py
+  - id: openwiki-source-57635c94b7662644faa5b8e2
+    resource: repo://src/multidriver_swg/timeseries_synthesis/admission.py
+  - id: openwiki-source-4848d71ba0714fc9991173c8
+    resource: repo://src/multidriver_swg/workflow/cli.py
   - id: openwiki-source-b27a2f93c215033e37aa355a
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-f0ef694cda92c207cdb31d2a
@@ -35,7 +41,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/rule_runner.py
   - id: openwiki-source-de9274ba9e42deec3d3631b9
     resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-08T05:16:33.290Z" }
+generated: { by: "omp", at: "2026-12-12T05:48:51.299Z" }
 ---
 
 # Quickstart and task routing
@@ -74,6 +80,8 @@ The toolkit does not supply machine-specific paths or create a default run confi
 4. In the project directory, provide `toolkit_revision.toml` with `rule = "toolkit-revision:1"` and `commit` equal to the intended forty-character lowercase Git commit. An optional `tag` is descriptive, not revision authority.
 5. Ensure the bound run-output directory already exists and is writable: preparation writes `run_start.json` there rather than creating the directory.
 
+`[timeseries_synthesis]` is optional in the main configuration, unlike the two required compute tables. The [synthesis API](concepts/timeseries-synthesis.md) has its own preflight, which requires explicit route choices when exercising synthesis; the CLI does not run that preflight or generate forcing.
+
 The selection **binding** is required even when the file is absent. Preparation validates any existing document: rulings or frequency choices alone keep the shorter graph, marginal choices extend it through dependence diagnostics, and a complete joint selection enables full targets. A registered automatic-selection route can complete the joint choice from existing diagnostics after marginal choices have been supplied; unknown routes and unmet preconditions refuse preparation. The scientific workflow bodies remain stubs, so do not assume an initial run produces usable diagnostics. See [model selection](configuration/model-selection.md) and [run lifecycle](workflows/run-lifecycle.md).
 
 ## Launch and interpret the result
@@ -102,6 +110,8 @@ Use [run lifecycle](workflows/run-lifecycle.md) for the handoff from preparation
 | Trace rainfall/surge event selection and independence | [Combined event selection](concepts/event-selection.md) |
 | Read fit inputs, fit or sample a vine, or estimate joint exceedance | [Joint dependence modelling](concepts/dependence-modelling.md) |
 | Compare candidate settings, interpret calibration, select a joint model or validate draws | [Dependence diagnostics and generator validation](concepts/dependence-diagnostics.md) |
+| Build annual occurrence records, simulate counts, assign slots, or supply candidates | [Event occurrence, slots, and candidate supply](concepts/event-occurrence.md) |
+| Check synthesis inputs, choose donor and lag routes, or compose storm tide | [Time-series synthesis, donor routes, and composition](concepts/timeseries-synthesis.md) |
 | Trace preparation, target selection, graph gates, and completion | [Run lifecycle](workflows/run-lifecycle.md) |
 | Run locally or under Slurm; recover from interrupts and locks | [Execution and recovery](operations/execution-and-recovery.md) |
 | Understand implementation identities, closing provenance, and seed contracts | [Provenance and randomness](concepts/provenance-and-randomness.md) |

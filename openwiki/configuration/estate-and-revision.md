@@ -5,7 +5,7 @@ description: External TOML ownership, logical estate-path resolution, launch-mod
 tags: [configuration, estate, paths, reproducibility]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-08T05:16:33.290Z
+    at: 2026-12-12T05:48:51.299Z
 sources:
   - id: openwiki-source-133836d39d09110782d86224
     resource: repo://docs/estate-bindings.md
@@ -13,12 +13,18 @@ sources:
     resource: repo://docs/main-configuration.md
   - id: openwiki-source-311eb5e8577b5019287e5d89
     resource: repo://src/multidriver_swg/dependence_modelling/selection_procedure.py
+  - id: openwiki-source-5ecb7f1965f3f4ae30c4ac49
+    resource: repo://src/multidriver_swg/event_occurrence_modelling/count_routes.py
   - id: openwiki-source-7030645839129425893ea6ad
     resource: repo://src/multidriver_swg/run_configuration/main_configuration.py
   - id: openwiki-source-aad4c9e5762f6ebc3cfec001
     resource: repo://src/multidriver_swg/run_configuration/path_resolver.py
   - id: openwiki-source-3c8444a85a2033a86bf58062
     resource: repo://src/multidriver_swg/run_configuration/revision_gate.py
+  - id: openwiki-source-60c33f0ac03652c4787f3080
+    resource: repo://src/multidriver_swg/run_configuration/routes.py
+  - id: openwiki-source-57635c94b7662644faa5b8e2
+    resource: repo://src/multidriver_swg/timeseries_synthesis/admission.py
   - id: openwiki-source-9239874f5ebb25aa0025708c
     resource: repo://src/multidriver_swg/workflow/exercised_set.py
   - id: openwiki-source-432e9e79a89827275cf0b537
@@ -31,7 +37,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/run_start.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
-generated: { by: "omp", at: "2026-12-08T05:16:33.290Z" }
+generated: { by: "omp", at: "2026-12-12T05:48:51.299Z" }
 ---
 
 # Estate paths, launch configuration, and revision gates
@@ -51,7 +57,7 @@ Here `{project}` in the three keys means the entire two-segment configuration va
 
 ## Strict main configuration
 
-The exact version literal is `main-configuration:1`. Top-level keys are limited to `rule`, `estate_root`, `bindings`, `project`, `mode`, `seed`, `marginal_distribution_fitting`, `event_occurrence_modelling`, `pre_refactor_method`, `pre_refactor_pairs`, `judgement`, `local`, `slurm`, `version_stacking`, and `dependence_modelling`. The loader refuses unknown settings and does not parse or migrate version headers.
+The exact version literal is `main-configuration:1`. Top-level keys are limited to `rule`, `estate_root`, `bindings`, `project`, `mode`, `seed`, `marginal_distribution_fitting`, `event_occurrence_modelling`, `pre_refactor_method`, `pre_refactor_pairs`, `judgement`, `local`, `slurm`, `version_stacking`, `dependence_modelling`, and `timeseries_synthesis`. The loader refuses unknown settings and does not parse or migrate version headers.
 
 Required scalars include the rule, an absolute estate root, a non-empty relative bindings path, a two-segment project, a mode, and an explicit non-negative integer `seed` (zero allowed; no default or booleans). Project segments use the logical-key grammar; `shared` is forbidden as the project segment. These checks establish syntax, not that the estate or project exists. Checking that `bindings` is relative does not establish canonical containment under the estate root.
 
@@ -71,13 +77,17 @@ The loader **requires** `[marginal_distribution_fitting]`, including on a run th
 
 The loader also **requires** `[event_occurrence_modelling]`. Set `year_start` (`MM-DD`, never `02-29`), `missing_day_limit`, `synthetic_years` and `draw_limit` (positive integers), and `reserve` (a number of at least `0`); `count_route` is optional text, and its absence means the system's default route. A count route the system does not register is refused at run preparation, not by the loader.
 
+Preparation resolves an omitted `count_route` to `resample_record_years`. It records the resolved route, its decision and its declared issues in `run_start.json` under `known_issues` and emits a warning per issue from the same declaration. `independent_poisson` declares that it loses dependence between annual counts of different event types. The report records the choice even if no occurrence rule runs; it is not a closing-provenance input.
+
 `[dependence_modelling]` optionally defines an ordered `candidate_grid` for pre-selection diagnostics, defaulting to the 48-setting legacy grid. Each entry names `selection_criterion`, `parametric_method`, `tree_criterion`, `select_trunc_lvl`, and optionally an ordered `conditioning_set`. Empty grids, duplicate settings and malformed entries are refused. Class-specific admissibility is checked when the settings are used, not at configuration load. Final fitting reads the selected setting, not the grid.
 
-`pre_refactor_method = true` selects the legacy side by default; otherwise the default is `current`. `[pre_refactor_pairs]` overrides named pairs. Preparation checks the keys against the populated registry. The two fitting routes supply derived sides only when their pairs are registered; the loader refuses a separate per-pair override for either route-controlled pair.
+`[timeseries_synthesis]` is optional at load time. The loader checks the shape of decision entries and the ordered lag-method list; it does not resolve route names. The synthesis library's preflight requires the table when called, checks selections against its registry for the reached form and arm, and checks any extra decisions explicitly named. Workflow run preparation does not invoke this synthesis preflight. See [Time-series synthesis](../concepts/timeseries-synthesis.md).
+
+`pre_refactor_method = true` selects the legacy side by default; otherwise the default is `current`. `[pre_refactor_pairs]` overrides named pairs. Preparation checks the keys against the populated registry. Fitting routes and configured synthesis decisions with a legacy pair derive the side for their registered pairs. The loader refuses a separate per-pair override when a route already decides that pair.
 
 `[version_stacking]` defaults to no `rerun_rules` and `allow_mixed_versions = false`. Preparation validates rerun names and refuses checkpoint-crossing lists that would leave stale outputs; the launcher passes accepted names to Snakemake via `--forcerun`. The mixed-version switch controls completion, not which rules run. See [run provenance](../concepts/provenance-and-randomness.md).
 
-`run-start:4` snapshots the compute-system tables (including defaults), seed, side selection and mixed-version switch, but not the rerun list. The closing provenance copies compute-system settings from that snapshot rather than rereading TOML.
+`run-start:4` snapshots the compute-system tables (required marginal fitting and occurrence, optional synthesis when present), seed, side selection and mixed-version switch, but not the rerun list. Closing provenance copies the compute-system tables from the snapshot rather than rereading TOML. The run-start reader accepts an omitted `known_issues` field as an empty report.
 
 ## Binding document and logical keys
 

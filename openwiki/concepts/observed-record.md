@@ -5,12 +5,16 @@ description: How the observed-record library declares delivered rainfall and wat
 tags: [observed-record, rainfall, water-level, time-series]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-02T17:03:26.765Z
+    at: 2026-12-12T05:48:51.299Z
 sources:
   - id: openwiki-source-58d270f56db6b6279ab1d325
     resource: repo://_old_code_to_refactor/README.md
   - id: openwiki-source-ea9543ad3f08971dd655a07b
     resource: repo://src/multidriver_swg/divergence_ledger.toml
+  - id: openwiki-source-7683214778233e593b6aa362
+    resource: repo://src/multidriver_swg/event_occurrence_modelling/observed_occurrence.py
+  - id: openwiki-source-499e980284684fb25ff57c00
+    resource: repo://src/multidriver_swg/event_occurrence_modelling/record_years.py
   - id: openwiki-source-716e36ef03e0abebc8737525
     resource: repo://src/multidriver_swg/observed_record_assembly/alignment.py
   - id: openwiki-source-64ae2b8fdc243b8420246269
@@ -23,7 +27,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
-generated: { by: "omp", at: "2026-12-02T17:03:26.765Z" }
+generated: { by: "omp", at: "2026-12-12T05:48:51.299Z" }
 ---
 
 # Observed inputs, coverage, and time alignment
@@ -50,6 +54,14 @@ The gauge adapter drops exact duplicate date/value rows, then handles the `999.9
 `product_calendar` returns dense daily booleans over the first through last day with a row. A day is covered when at least one row has nonmissing readings for **all** requested value columns; status flags are not readings. The legacy calendar instead counts any day with a row. `joint_calendar` builds the union of the input spans, filling dates outside each product's span as uncovered. A day is jointly covered if at least one rainfall product and the water-level product both cover it. Current and legacy joint-calendar forms agree on that rule.
 
 Build calendars from delivered readings, not rows introduced by alignment. A product calendar can supply the covered years used by [event selection](event-selection.md). `rejected_period_coverage` extracts per-day coverage for annual-count periods at or above a missing-day threshold (default 10); figure helpers summarize their covered days by month. The radar figure separately supports rain rate and depth per step.
+
+## Hand daily coverage to occurrence modelling
+
+Observed-record assembly defines whether a day has readings; it does not decide whether a year is eligible for occurrence modelling. Pass occurrence modelling a daily frame with `covered` (joint coverage), `rainfall` (any selected rainfall product), and `water_level` on the same day index. `joint_calendar` supplies the joint series, not the three-column frame.
+
+`record_years` groups days into years bounded by the configured `MM-DD` start. It counts absent dates, including dates outside the calendar span in the first and last year, as uncovered. It keeps a year only when its jointly uncovered days are **strictly fewer** than `missing_day_limit`; it also reports rainfall and water-level missing-day counts separately.
+
+`observed_record` combines those eligible years with the classified event set. It counts an event by `event_start` only when that day is jointly covered and belongs to an eligible year. Eligible years remain in the record even when they have no events. See [Event occurrence](event-occurrence.md) for how those counts are used.
 
 ## Align normalized values explicitly
 

@@ -1,0 +1,128 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:9c77ee8745b842b43fdfd0c936b3abe8b2b17fd2ead77b60c17eef84c3f6570d",
+  "claims": [
+    {
+      "id": "claim_da872f9c0c9e4246ba3af5765c903eb8",
+      "statement": "A record year starts on the configured month-day and is retained only below the joint uncovered-day limit; absent dates and the uncovered portions of partial boundary years count toward that limit.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/event_occurrence_modelling/record_years.py#L38-L93",
+          "version": "repo-lines-v1:sha256:2808f2e5b2ba3f84a8fae1eaf1bceb7073b02a9a5cc8bf0e225f114933ea274b:eyJzZWxlY3RlZExpbmVDb3VudCI6NTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYxYjQwNWFmOTkwNDI5MmQ1NmQzM2ExOGJhNzY5NWZhMzdjNTNiZTMwODFiZTNhMDJjMGQ2YmZlMzI0NDAxNWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUzNzJlNjcwZTQxMDgwYzZjMThhM2UxZDY2OWUxMTZkNWZjYWQyYWViOWQ1ZjVkNGQ4MTQxZjBkOWU4MGJlN2MiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA5ZjkzMDgzYzE5NzEyMWI5ODI3MDBiYThhZmFiZDE3MjJjZjFkM2U3NDA0NTA5ZTgwZWZhMjcyNDdmNjJmMDciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_bbbd42ca7e4643cf887272b09bd688df",
+      "statement": "Observed occurrence counts events whose start day is jointly covered and in a retained year, preserves zero-count years, and stores the full calendar's covered-day total. Current rates divide by record year count, while the legacy comparison divides by covered days over 365.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/event_occurrence_modelling/observed_occurrence.py#L43-L91",
+          "version": "repo-lines-v1:sha256:d7a9f58395fa2b5d242aa257f62abcd4e87855d16e7a79f0998fe6adc07c6df3:eyJzZWxlY3RlZExpbmVDb3VudCI6NDksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM4OWIwNDVjN2Y4ZTE4YTI2YWYzMzVhOWRiMzRjMWI1ZGYyNDFjMzhmYjFhZWVjMWIzNzE5OTg0MDY1NDBlN2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBjNzZmMDFhNTA3NTQ3OGJiZDcxYTVmNDZmYWRkZDNlM2E2ZThlNDFjOWM1MjEyOWQ3NGQxZTc1NGM0YmY3NjQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ3NTIzZmJmMzk2NmVjZGIzMzEyZDZhNDYwYmZkZWU0ODQ1MDYwZGFjZjRlZmQ3NGIwNjFlOTdkYzM3MzI0OWIifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/event_occurrence_modelling/occurrence_record.py#L211-L243",
+          "version": "repo-lines-v1:sha256:bfe13bc58880543c14e4678e55644a9eff9d2c210ec7d3b9c689ebcd789b2549:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRiN2NhNjU1N2RhNDQ4NzFjODBkNzJlYzlmNTc3NjM0YTgwNTc3YjBiM2I4NGRlYTllY2UzNzczNjhlNzM5ZWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZjNGFmNTAxYjdiMWE5MTI2MGExZmVjM2YwMGM0MDQ4NGQwMmJjNTViZDA3MDNlOWVmMjczYWYyYjdhYmVmNzMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBmMzJiMzY5ODlkMDZiYzhiOTUwMWVjYmIxOTBhZjM3NDA0MmY1MjlkYjQ1NTgxZDc3MWY5OGJjZjBkNGZlOGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_e1c0891c291d49a9b71036aa58dd5bcd",
+      "statement": "Occurrence JSON writing refuses inconsistent row counts, empty observed records, or a simulated length that disagrees with a supplied configured year count.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/event_occurrence_modelling/occurrence_record.py#L179-L199",
+          "version": "repo-lines-v1:sha256:93e784107156f362013019dc9dd8a08dd462034c9aebf2bba7a0f273d0458867:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhhNTE2ZjdhODhlM2NmZWNiNjJmZmNmZTllYTQ3MDNiMWJjMTFlNTFlNGNiYmFiNmI4MTZjZmVlYjI2MmZkYmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwNjFlYzYzMDVmODM4ZDMwOWY0ODkyOWMwOWI2NTdjYmU5ZjQzMzAwM2M3NmY1MDQzYzRkZTU3NTZhMTEyNGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI5ZWUxOTMyODRlODJmYjc2YWY0ZjRmNTgzZTQzZjA1MDdiNWYxMzJiMTY0ZTZkMzUyM2JhZmI5NGMwYzdiMWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU0MWVlYTI4YTFjYjgxNGIzYzA4OWMxMDBkYjhmOWU4OGIwMDQ4MmM1OGQ3ODY3OTRkNWEzNzRkYjM3NmIzMDkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_7a50369d1e6443cdbceee7aa329cc0e2",
+      "statement": "Both count routes use the caller's generator for exactly the requested number of years. Default resampling keeps the three observed counts together and records their source row; independent Poisson draws the three types separately at their observed rates and records no source row.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/event_occurrence_modelling/count_routes.py#L50-L51",
+          "version": "repo-lines-v1:sha256:5836b840ae3454841f86d43600f7c2e1e3077cb6926aa6049d25d679097d3fe1:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOWY0OTcwZmQ5NWQ3MzA3Yzg3ZjNiNDhiZDg2YjExZjI3MmQyNzgyMWUwMjc1NjliMTExNWE1ZjEzOTlmYzhlNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODNiYjE2ZTU2YjMyMjM1ZDc1ZjdkY2M5Y2M0MzRhZGQ3MTQ3YjA5ZWI4MTNhMDY4ZjQ2NGNjYmFlN2IwOTg0ZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzg4NzkyM2VlMTdkOTk0NmQzZTBmNzVkMDY3MTYzZmZmZmZmZjNkZjdhZWQ3YWJiZjRhYzlmNDVmMDg3Mjg2ZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMGY5MTE5OWI2OGMzN2U2ZWI5YmZjNzZkYjE1ZmJmM2U4N2IyMzZjMTU3OGRmZjNhMzhiZWNkN2FmN2RiY2Y1ZSJ9"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/event_occurrence_modelling/count_routes.py#L92-L166",
+          "version": "repo-lines-v1:sha256:5419c2660a4935e00386d8db9d9630a70da6fe536b5d7b88fa8b90c9226f7697:eyJzZWxlY3RlZExpbmVDb3VudCI6NzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU1NWI2ZmQwYTYyMTlkMjMxNjMwNWU5YWFmMTFlYWVhZGNjNWNlYWMwNDg5ZTc1YmQ0MDFmMDU5NWY4NzFhMjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU4NmNhNTg0NTBiNmE2Y2EzYTBkZWEyYTI0NTQ4YzZlYjRiZDEwNWM5MjRiN2IyMjJkYTk1OTg0OWRmODIzMTciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhjYzRhN2QxY2M3OTZhYmEzZTQ2NzIzMzI3ZjUxN2U5ZjgxMTk4MmQyNTBmMDcwMjk4NmU0YjU3NjRhZDk1ODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNiMTk2ZDNjOTlmNTM5MGFjMDUwYTc3NmM5YjRjNDUyZmFlYWUyNDRjYzY1NjcxNjgyNjNkYjAzYWIzZjBjZDkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_37fd24429520406d844e9281d7143902",
+      "statement": "Slots are keyed by event type, zero-based simulated year, and one-based event number within type and year; cardinality checks name missing, extra, and repeated event keys and numbering gaps.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/event_occurrence_modelling/event_slots.py#L118-L142",
+          "version": "repo-lines-v1:sha256:b42aac2c3cc148df227a72c8fcf7bd563fb9d48c6862cf0d15824ffec276abeb:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIwZDhlMjg0OWZiMWVlMGZmNTQ3NDA2NTFhNzZiOWNmMjE4Nzk4MmQ0MWFhMzM3YTgyOWY4ODM3NDg1ZmMwODAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEwOWU3MTRiZjAwMGZkMDUyZDQ1NDE1OWU1ODE0N2NjYmFlY2JiZjBlM2ZlNTViNDNiZmI1OTZkNDRiMTUzNmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjlhODJlYmU5ZWQ0MDdjM2E2YmE0YjAwMzQyOTJiYWE1MmMxMWNlNWFlMjg2MTA3NDAyZGU0NzkyZWVlY2FjZmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/event_occurrence_modelling/event_slots.py#L54-L70",
+          "version": "repo-lines-v1:sha256:592574ce02cd101dd92e649ab6f642e973c6059deb117d3b32bcfccb734d6ff4:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZlOWU2ZjVlNTViZmZjOTZhM2NiNDMzNmRjMTViNWIwYWVlYTI3YmI3NTQ1YjkxZjMxNjcxOTRlODJjOWNlZGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdlMjNmNDczYTViZmYxM2NkY2QyODE3MWU2MmRkMWFkMmEwMTdhYTcxYWFjZDRiZjM3YWQ2MWViMzc5ODZmOTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQyMmExMTM2MDJkOTVhMTI0ZjQ2N2JlYzcxNzY2ZDVkN2I2NTVmMWRkYzZmMDNjMzg5NzhiNGFlNjRiZmY2YjAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_660c9328fc1043de9d030105a6e0a33f",
+      "statement": "Candidate supply uses a named stream per type and reserves extra vectors based on that type's slot count. It retains only complete real-space vectors classified as that type, draws nothing for an empty slot set, and raises a shortfall if the draw limit cannot fill the reserve-sized pool.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/event_occurrence_modelling/candidate_supply.py#L100-L115",
+          "version": "repo-lines-v1:sha256:a36ea82bd768429c8a1df350271e8f5bee9102c8c5e7822f18fe8f943abed0b7:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE0OGVkNzk0OTdlOWQ0NmM5ZjNmZjQ0ZDc3NDZkNDg4MzFiMjdlNjdiNWIyNDEwMTc1ZGI5ZjgwMzM3NjcwZTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRiMDIyNGJkOTQ2NjlhODU1NmFlNGQ3NDIwNmI4OGMwYThkZjk1ZjMyZjFhOTJlZDUzOTc1OTk3NWQyMjI4ODciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc4MTA2NmZiZDJmYWZhYmVjMDBkMDBkZTVlNWJjMmY3YmM5ZWFkYTIzMGVhMGRlMjUxNDUxNGI2ZWZhMmZkOWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFhM2UyOGY2Yjg1OTkwMWEzODYwZDg5MjI0NjcyMGJiZGIyYTliNTY4OTE1OGQwYTFjYzhmNTAzMzIzNjExMDUifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/event_occurrence_modelling/candidate_supply.py#L135-L216",
+          "version": "repo-lines-v1:sha256:eb61c88a0f42b46170353bc4909201a41d8e5bba8959739ff827a5e1a65b3ec2:eyJzZWxlY3RlZExpbmVDb3VudCI6ODIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBlYmJjMzAwZWQ1NWRhOTkzMzcwZmY1OTYzNzAyNThiMDJiOGJlNWNiNjI2YTlhNjIzYjkwMDY4ZDBhOTU5Y2QiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZhNDdiZmIzNWZmYjI5NzJkNzg0Yjg5ZmRjYjM5NmMxNjlkM2VjMTQ4YjJlNjI2NGRjN2JlN2M2OThkYmRiOTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFiMWU4NTQwNTM5MWYyMmQwYzI5NzliZjM3MjczMWFmZGJmM2VhOWUyZjc1YTVjODcxZDcxYTJjZTE4NjNjMjIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ1ZWNjMTc2ZWZkYWRkNjI1NzQzMzJkNWIxM2UwZWNjODQ0ODk0N2ExYTg4NWEyZjYyMTJjZWQyNjE5ZjRjOTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_dd6672c23d764310aadcf2022484ad72",
+      "statement": "Assignment pairs accepted candidates in pool order with slots in year and event-number order within a type, without reuse; an acceptance deficit raises a shortfall.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/event_occurrence_modelling/candidate_supply.py#L219-L244",
+          "version": "repo-lines-v1:sha256:6da820fd1afd5787ff76c28ebcc654c85df8f07dfc947f01019b6699006c8549:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ2NDNhY2ZhNTc4ZDUwNGFiYzNkNWY4NGEwNWJjMWVjNzVlMjJkNzc2MDYxNTU3MzkwMTI3ZWIzMzkyYjZjNDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk0NjhhZmEzZDU2ZmUxYjE5NTlkYmQ4MzIwYzZiZDQ3NjlhNTc4Y2FlYjI0M2RmZDM4NGFkMDBjNzgxZDQ2OGIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYwYjBlNTA5YmFiZmYyNWYwYmYyYTU1MTE3Mjc3Y2EwNzU2Y2Y2ODk1NmEwOTk1NjE0NmZkMjhjODQzNjFkYTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJlNzIwZGM3MzNkODJkN2FmMjZmZGZjMzc3YzNmNGVhZDU3OWRlNzQxY2QxMmViM2QyNzBlMzE3NGUwNzM0ZWIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_fc6ccb54b56f474d8c2dd4ace7d314f7",
+      "statement": "The occurrence configuration records calendar and simulation settings and an optional count route, with the route registry rejecting unknown names during preparation.",
+      "evidence": [
+        {
+          "resource": "repo://docs/main-configuration.md#L178-L184",
+          "version": "repo-lines-v1:sha256:5301090f2acad82b85a65bc03103097eefe1a295eb3bb25eb64eaf50e57ee4be:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGU4YmU2YzkyN2MzYTQ1YjE1NWY5ZGVlZDNjMTExZTlmZWZmYTMzMGExMjgzZjFkMzc4MWRjMDY3NmJlOTNlMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDg1ZjllNTY2ZDEzNGYyYTRhZGQ0N2FiNjQwZjFiMWQzYzM3YzA4MTRjMTc2YmEyZGM4NDMzYzdkODc1ZmQzNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNThiYWNjM2ExMDE0ODlkNTQxY2RmMzgzNGFiMTE1Yzc0Nzc1Mjc5OTEwYzNkOTljMDAwZGEwZmEyMGVjYmQ1YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDUwZmEwMGZjMDhmYWU3YjFhMGI3ZmEyNGYzMjNiZGQxNWVhYTEyYmFhZDEwNGQzYTUzOGYzNWFmM2FkZjI4MyJ9"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/event_occurrence_modelling/count_routes.py#L127-L154",
+          "version": "repo-lines-v1:sha256:d99f69cf8c5676150d5c00ff28941f34f50cf186161557ec37c752eb395abf9a:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc5NjhjMGEyODMwMmJhZmRiZDk2NDFlZmFmOTIyZTI2NWQ4ZDA0NTJjMmY1MjhiOGU1MDQ5M2ZjYjQyNGRlMWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY0YTdjMjhkMWM2YWI1ZWJlMTA2ODlkZTY0YzRjODg2YTI3MThiODQ3YTQ0ZGU1ODZhNGMxMWM1N2NlYmM4OWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY3NjE3MTRmZWJlNzNjNmRiMTJhYTdmZDBjNDk0MmE2NWQ0OWY3OGI1MjM4ZWE3MDRhODM4ZGMwOWI2MWRmYWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdjMTA2YmE0ZTY1MzhkNGZkYzIzM2FiNGQ0MDc2ZWJiNmE2MGE3ZmYxZTM1NjRjMjcxMDU3MjczMmFiMDUzZTQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_86e27bf2fcfd46edbcd804272fc57bdc",
+      "statement": "The installed occurrence rules are artifact placeholders, not callable science: the graph feeds slots and candidate pools to synthesis and occurrence records to frequency labelling without installing either occurrence rule body.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/workflow/graph.py#L348-L361",
+          "version": "repo-lines-v1:sha256:d87aa00a8deb322731779b0aaa2fbf2e7df968daba5267d1e13219395b9deb5d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEzMjZhYWUyMWFmYmEyZTk0OWY1OWE4YzllNzhhNGNkMzBkMTAxNDQyNjM0YjNkYzRhZjgxNWNlYjhhZDQ2NGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwMmM0MTRiNTRjZjg2ZGZiNGY5MGRmZTdkN2JkYmZhNjY2YjdkZGRkMzJmMTI4NmYyMzBhNWI1MzI0MTgxOGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIxYWNlOTc3NjgwY2RiODc1NDI0NmU2OTkzYWMzZmIzNzU4MmJlNmZiMjUzYWIwOTkxM2EwMjBhNzg3NTkxZDYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc0ZDE3M2I1YWI1M2JkMTRjZWNlMWE1YjM4NmYwMGVmNjljZGQ5MzQ5ZWNiODlkYTQxYmViMzc1Y2NlNDI3ZjUifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/workflow/graph.py#L390-L418",
+          "version": "repo-lines-v1:sha256:03894228447c33c9f6c53a66e6cb8cb156ff8a1385f42495de3ee4e2062ec804:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhMjgyOGM5ODc5NjcyMTg0NGRhODllNzhjODk0NjAxYWM2NzkyYzcyYmFjYWUzZDQ0NzYwM2UzNDIxNjVlMzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwMmM0MTRiNTRjZjg2ZGZiNGY5MGRmZTdkN2JkYmZhNjY2YjdkZGRkMzJmMTI4NmYyMzBhNWI1MzI0MTgxOGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFlNTlhMTdhZDIwMmZiYjBhYWMxNGI5ZjA1YzUzZWNhYjgzNTVkNWZkNzhmMmY5ZmE4NDcwMzRiOTUzNmY2N2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFhNzA5MzMzMDljNzA5YjUzMzc2MTNiOWUzMWZiMmNiMDgxNDQzOWY0ZjUzMTlkYTc3NzllZTdhYmE0OTRlZTQifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L101-L128",
+          "version": "repo-lines-v1:sha256:40cfc3ac0171e68760620cac9cfc0cb73278eb87bfb09f73f2a151aebf833f18:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY4NDIxOThiMjI0MmEzZmMyYTM1YTQ5ZDFlY2Y5ZGI4MDNkN2I0OGU3ZTMwNmFhNTcxZjNkZjU0OThkM2NjYWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZiMGI0NTM5MzNhNmNlM2NkZDEwODAxMDlmODczMThjZWU2YjYwMTM4MWQ0Zjg5MzAyNGJhNmEzMWY5NjYzZGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU4ZjA0ZTkyOWY0ZmNiMjUzOTkzZTMxOTMwYWRlZmQ5MDk5YWNlMWEwZWIwNDI5MDFlYmNjYjNlMWM3YzY5YTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-12T05:48:51.299Z"
+  }
+}

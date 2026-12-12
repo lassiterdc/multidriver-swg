@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:daa0b8eb7d4fdb58e7cd968c672ba1775ffce65307c3462361b3ad26e3f33144",
+  "pageVersion": "sha256:d918fd8586be7a46a5ae3f53c7ad29f118337b1f07a9be5a826abefe7aeee664",
   "claims": [
     {
       "id": "claim_94138535138a49b2ab1ceb59fa8b23ff",
@@ -97,8 +97,50 @@
       "statement": "Dependence diagnostics and fitting are callable scientific library functions but their declared workflow rows still dispatch to stubs.",
       "evidence": [
         {
-          "resource": "repo://src/multidriver_swg/workflow/graph.py#L367-L381",
+          "resource": "repo://src/multidriver_swg/workflow/graph.py#L375-L389",
           "version": "repo-lines-v1:sha256:01b5593f292d1244ee929bb4150694ae7cf369a9a10582f5f5b24db7cef69ba7:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlhMzllYmM1YWI1MmZlOWNkMzE2NThkMTI0ZmE2NjMxYWQzODBmYmU5NjgzYzlmNjhkMWJlYTAzZTA2ODgwYWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwMmM0MTRiNTRjZjg2ZGZiNGY5MGRmZTdkN2JkYmZhNjY2YjdkZGRkMzJmMTI4NmYyMzBhNWI1MzI0MTgxOGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjIzZjFhNmNmNmJlNzZkMmQ4M2MwOTNlN2QyZTJmZGY2MmQ1ZTliNjBkYzNkODBlNDc3NDNlYzFiYzc2ZGJlZWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQxN2RkNWVlZmYyN2Y3MThiYWIzYWM0NDc0ZTlkMjRlZGNhYTliMzVlNGJkY2EzNTE0ZjZlMjRkNmRjYjg3ODMifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L101-L128",
+          "version": "repo-lines-v1:sha256:40cfc3ac0171e68760620cac9cfc0cb73278eb87bfb09f73f2a151aebf833f18:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY4NDIxOThiMjI0MmEzZmMyYTM1YTQ5ZDFlY2Y5ZGI4MDNkN2I0OGU3ZTMwNmFhNTcxZjNkZjU0OThkM2NjYWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZiMGI0NTM5MzNhNmNlM2NkZDEwODAxMDlmODczMThjZWU2YjYwMTM4MWQ0Zjg5MzAyNGJhNmEzMWY5NjYzZGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU4ZjA0ZTkyOWY0ZmNiMjUzOTkzZTMxOTMwYWRlZmQ5MDk5YWNlMWEwZWIwNDI5MDFlYmNjYjNlMWM3YzY5YTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_7858f40203d14eca9b08c155931c2cf6",
+      "statement": "Candidate supply sizes each type's pool from that type's slot count and reserve and obtains an independent `candidates:<type>` stream from the run keyring.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/event_occurrence_modelling/candidate_supply.py#L145-L161",
+          "version": "repo-lines-v1:sha256:3231c16ccdc6a18de258de0b102e941eef730ea4dcdaabfd9b73a8f140991792:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRhNzU0NzFiY2I3ODBiOGQ5ZmZlNDM5YTU4YmYzNGEyZDYyMzA3ZmRkNzY0MTM2ZWNjNGJhMWM1YjNiOThmNzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY5YTZiMmU4NTkzN2FkNmY2ODY3NTFiYTVjOWY0MGZjMGJlMWE2MTU1ODZhMjRiMDA4MDE3NTIyYTZmZTJkYTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM5OWEyNWVmNzdjN2E4MzBlNjFhZDZkNzA1Y2U5YTRlZWE4M2Q5MjUwNjI5N2NjMjRiNzJlMjAxYjQyOGU0NzAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdkZTViZDdiYTRlYTgzY2Q0M2NkMjA4OTQ0MzRjZTQ3NDM0Zjc5MGZmM2ZlMzY2NGRlMGJhNzA4ZDBkODdhMWQifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/event_occurrence_modelling/candidate_supply.py#L192-L216",
+          "version": "repo-lines-v1:sha256:d15c83058e2796c223ed4e574ad6f8ec14b5d2b7178d0dc3b0fe753791a50b2c:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBlYzY1YzY5YjFhZDA2OTExNmU1YzU3YjQwNmJmYmNmZWU1ZDkyY2JiZDk5YzlhMzEzNjFhODVkYTk5NjE1NGUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZhNDdiZmIzNWZmYjI5NzJkNzg0Yjg5ZmRjYjM5NmMxNjlkM2VjMTQ4YjJlNjI2NGRjN2JlN2M2OThkYmRiOTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQxYTJhNjMwNjIyODczMzBlZGI2YjQwODRlNjMwZjgxZTM3OWViZmMyMTJhMzcwM2Y4ZTUzMGJkZTZkOTU5ZDEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ1ZWNjMTc2ZWZkYWRkNjI1NzQzMzJkNWIxM2UwZWNjODQ0ODk0N2ExYTg4NWEyZjYyMTJjZWQyNjE5ZjRjOTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_f289d03a2ca4444e99cc6438100996a2",
+      "statement": "The occurrence candidate pool calls the vine sampler and the marginal adapter in batches, then filters fully valid vectors by the requested type, tallies invalid and other-type vectors, draws nothing for zero slots, and refuses a shortfall at the draw limit.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/event_occurrence_modelling/candidate_supply.py#L100-L115",
+          "version": "repo-lines-v1:sha256:a36ea82bd768429c8a1df350271e8f5bee9102c8c5e7822f18fe8f943abed0b7:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE0OGVkNzk0OTdlOWQ0NmM5ZjNmZjQ0ZDc3NDZkNDg4MzFiMjdlNjdiNWIyNDEwMTc1ZGI5ZjgwMzM3NjcwZTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRiMDIyNGJkOTQ2NjlhODU1NmFlNGQ3NDIwNmI4OGMwYThkZjk1ZjMyZjFhOTJlZDUzOTc1OTk3NWQyMjI4ODciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc4MTA2NmZiZDJmYWZhYmVjMDBkMDBkZTVlNWJjMmY3YmM5ZWFkYTIzMGVhMGRlMjUxNDUxNGI2ZWZhMmZkOWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFhM2UyOGY2Yjg1OTkwMWEzODYwZDg5MjI0NjcyMGJiZGIyYTliNTY4OTE1OGQwYTFjYzhmNTAzMzIzNjExMDUifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/event_occurrence_modelling/candidate_supply.py#L135-L189",
+          "version": "repo-lines-v1:sha256:0c21c246467ef0d79a7ebba59d75b3ba004b726972a754878cd3a6eaf7746d4c:eyJzZWxlY3RlZExpbmVDb3VudCI6NTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBlYmJjMzAwZWQ1NWRhOTkzMzcwZmY1OTYzNzAyNThiMDJiOGJlNWNiNjI2YTlhNjIzYjkwMDY4ZDBhOTU5Y2QiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZkMGFiZWRkNmRmMmUwNzhlNWE4NGY0NmFjZDAwYmQ2Yjg4OTI0YWYzYjBmOTA0ZjQ2NjM3MWYxZGRjODJlM2YiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFiMWU4NTQwNTM5MWYyMmQwYzI5NzliZjM3MjczMWFmZGJmM2VhOWUyZjc1YTVjODcxZDcxYTJjZTE4NjNjMjIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVlY2VjNGIzZTk4NTdlNjIwMmY0MjExYTBmOTViZTUzMzQxMGQ2YmRmNjY4MGNkNjdmMmM0YjMxZTJkOTlkOGIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d167dc611a92484c99fb82a043d89c3f",
+      "statement": "The workflow declares the joint-model-to-candidate-pool-to-synthesis handoff as artifact edges, without registering the corresponding library computations as rule bodies.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/workflow/graph.py#L383-L404",
+          "version": "repo-lines-v1:sha256:a7ac33781b43b51997d14ee9f7d397ef33c9ed43818912f572a2bc64b8c05b95:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhMjgyOGM5ODc5NjcyMTg0NGRhODllNzhjODk0NjAxYWM2NzkyYzcyYmFjYWUzZDQ0NzYwM2UzNDIxNjVlMzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwMmM0MTRiNTRjZjg2ZGZiNGY5MGRmZTdkN2JkYmZhNjY2YjdkZGRkMzJmMTI4NmYyMzBhNWI1MzI0MTgxOGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjUzY2RkYjM5OTI4NDhiNjBjZTljYTVjYTBhNjBlY2I2MzUyYTZiNTI1NjVlMjdmY2Q1NjdhNjU0ZTgxOTUwYzYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBmNjk3YWI0ZjRhNGZhOGNlZGMwMzY2ZGRlMmNlYWM5MWRiMDUzYmZmOTQzOWY0M2ZlZmMwNzkzMDhiMDg5ZTEifQ"
         },
         {
           "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L101-L128",
@@ -109,6 +151,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-08T05:16:33.290Z"
+    "at": "2026-12-12T05:48:51.299Z"
   }
 }

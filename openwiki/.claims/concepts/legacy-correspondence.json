@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:b7db1e581b7d3dab9329ea021a9948842ef77b43fd11643d4ec06718f2174ead",
+  "pageVersion": "sha256:5bd31b6b3ba9445daea8b49eb891d993a70a4bdb0fd13f366bb3b56889bf037a",
   "claims": [
     {
       "id": "claim_d515cb6568914b7ea1753eed744250d3",
@@ -48,15 +48,15 @@
     },
     {
       "id": "claim_2d10aedcea1c4115b7fe9777c0cdd3b2",
-      "statement": "Pairs register on import without wrapping callables, reject duplicate or invalid sides, and declare EXPECTED_PAIR_COUNT nineteen: six observed-record, three event-selection, two generator-validation and eight dependence-modelling pairs.",
+      "statement": "Pairs register on import without wrapping callables, reject duplicate or invalid sides, and declare EXPECTED_PAIR_COUNT of 31: six observed-record, three event-selection, two generator-validation, eight dependence-modelling, four occurrence-modelling, and eight timeseries-synthesis pairs.",
       "evidence": [
         {
           "resource": "repo://src/multidriver_swg/divergence_ledger.toml",
-          "version": "repo-file-v1:sha256:3e5d7f349849520349b1e1f43e0469258456e6e7fe0c7e403f3d99afd7ecbee8"
+          "version": "repo-file-v1:sha256:e640af60fb931ca4d62f30dffbff907a83f9b32592b17b6d662b02e2294330e3"
         },
         {
           "resource": "repo://src/multidriver_swg/pairs.py#L8-L72",
-          "version": "repo-lines-v1:sha256:f002f3c1c596f08be3a28c732fc7ff0901ddb19721c4e9eeb182ebf6bf66a445:eyJzZWxlY3RlZExpbmVDb3VudCI6NjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU0YWI4OTRiYzZhZDAxZjQ2NzZmZWRhYThmM2UwZjBjMGQ1NjVjM2U4ZDRiYzk1OGNmZjgxZTM5YzRhNjQ5NDkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUxNGRlZGNkMGQxMzRmMzM5OGE4YzJlZDAxZTk5OGE0ODk5ZjM0ODBiNzA3YjdkYzMzYmRkOTI5ZjZhMzViNzEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk0ZmMyZTE0YWYxZjFkMzEyMWJiYzMzNjY1YmMzNzFhYzUxMmE2NzE4MTc4YzExYTA0NzU3YmYwYzM3ZjRjZDciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMwMzA4Y2VhMzMyY2EyMmJkMzZkZThkMjkyMTI1MjY2YTJhZDJkMDAyMzhkZGY4MTZmZDkxZTI5MjAwNjA1N2EifQ"
+          "version": "repo-lines-v1:sha256:a72c4d6153543a9a7c4d7585bc2c252ccb3f983d979ce1080a96dc037f2a89b2:eyJzZWxlY3RlZExpbmVDb3VudCI6NjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU0YWI4OTRiYzZhZDAxZjQ2NzZmZWRhYThmM2UwZjBjMGQ1NjVjM2U4ZDRiYzk1OGNmZjgxZTM5YzRhNjQ5NDkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUxNGRlZGNkMGQxMzRmMzM5OGE4YzJlZDAxZTk5OGE0ODk5ZjM0ODBiNzA3YjdkYzMzYmRkOTI5ZjZhMzViNzEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk0ZmMyZTE0YWYxZjFkMzEyMWJiYzMzNjY1YmMzNzFhYzUxMmE2NzE4MTc4YzExYTA0NzU3YmYwYzM3ZjRjZDciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMwMzA4Y2VhMzMyY2EyMmJkMzZkZThkMjkyMTI1MjY2YTJhZDJkMDAyMzhkZGY4MTZmZDkxZTI5MjAwNjA1N2EifQ"
         }
       ]
     },
@@ -108,15 +108,27 @@
     },
     {
       "id": "claim_56e1d5bf078840eaace3ae065c3aa9ce",
-      "statement": "Departure records distinguish planned corrections (including numerical underflow, classification and overlap handling) from implemented upper-tail refitting CvM and seeded copula sampling; some placeholder status entries also have fingerprints.",
+      "statement": "Departure records distinguish planned corrections such as density-product underflow, duration-based reclassification, and partial-overlap merging from current changes such as upper-tail refitting CvM, seeded copula sampling, and occurrence candidate filtering and seed isolation. Some placeholders still have fingerprints, including the tide shift and tide year.",
       "evidence": [
         {
-          "resource": "repo://src/multidriver_swg/divergence_ledger.toml#L170-L278",
-          "version": "repo-lines-v1:sha256:2dc0dd7811624a8b7be73219494e9829abaf4822be6f211febd1b370a840cc53:eyJzZWxlY3RlZExpbmVDb3VudCI6MTA5LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIzYWM5YjRiYTJiYzM3Mzc4NGY0Nzg3NTZiMjllMzMyYmFhYmVkYjI1MmYzNjhiODY5N2MzNTZiZjMzZTVkNGE1IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJhNmI1MmJkNGYzNDM4MDMwZjRkM2I1YmNlZWVhN2ZiNGNkNDg3ZjEzOGZmZDA2MTlhMmI4MGY2NGUyYWZmY2NmIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJmYTQ3MjdkMGJhZGE3NDg3ODA2ZDhmMmIwNjg4NjcyNWUyNDM3OTE3NTJlODk4NWY5MWQyYTc1M2RhYjA4Yjg3IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJmMGJkMDRlYzUxOGI5NDVhN2FjMDdhOTU4NmY2NDdlMjYzNWNhZjA0YzRhNzA2MzI5YWEyOWEwYmZmYmVlNzAyIn0"
+          "resource": "repo://src/multidriver_swg/divergence_ledger.toml#L170-L177",
+          "version": "repo-lines-v1:sha256:18c3e4b0e11b016e15e574741ffe39aaeb36fa63f010fcce132dbaac956d7bdc:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiM2FjOWI0YmEyYmMzNzM3ODRmNDc4NzU2YjI5ZTMzMmJhYWJlZGIyNTJmMzY4Yjg2OTdjMzU2YmYzM2U1ZDRhNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiN2FiZWQ4NzRlZTJmZDBlMTQ0NTI0YTVmNzg3NDExMmUxOTJiYThkOTdkNTJhNDU1M2I1MGI4ZTg1YjU0MDhiNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmE0NzI3ZDBiYWRhNzQ4NzgwNmQ4ZjJiMDY4ODY3MjVlMjQzNzkxNzUyZTg5ODVmOTFkMmE3NTNkYWIwOGI4NyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjFjMWI3N2JhM2NjZGU0ZTRkNWUxNjM5MTgxY2M3ZjgyODE1MjgyZDIzMzkwOGQ1MGIyZDlkNGU3YTJiZGE0MiJ9"
         },
         {
-          "resource": "repo://src/multidriver_swg/divergence_ledger.toml#L307-L352",
-          "version": "repo-lines-v1:sha256:2c98d9ef7dfa77fa3bc6c1af8d3d67bb080a19881732cc8e92f9afe83c9493d3:eyJzZWxlY3RlZExpbmVDb3VudCI6NDYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNhYzliNGJhMmJjMzczNzg0ZjQ3ODc1NmIyOWUzMzJiYWFiZWRiMjUyZjM2OGI4Njk3YzM1NmJmMzNlNWQ0YTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ2YTcyNzcxZjZlNGJiYmU3NWNiNTJjMmZkZDZlZjA1NDJjZmQzNzM1OGRlZDkxMWQyMWMyNTAzODhjZTMyNmEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhlOWNjZDIzOGIyN2M5MDc2ZDIyNWFlODQxNzFlMzZhOTg5NmY3NjlhOTc1Nzk5YTE1ODU4NTdiY2U0OGRiNGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU0ZGY1OTBkZTI0NmE0YTI0ZWI2N2RhNTAxNjExMTdlYmQzZjMzZGVkNTc5MzAzNzllMzcxMzlmYWUyNDUwODYifQ"
+          "resource": "repo://src/multidriver_swg/divergence_ledger.toml#L225-L283",
+          "version": "repo-lines-v1:sha256:32bdc984768fe7069802312c362b5555449d91b0d991abe4688d7ee80b12286c:eyJzZWxlY3RlZExpbmVDb3VudCI6NTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNhYzliNGJhMmJjMzczNzg0ZjQ3ODc1NmIyOWUzMzJiYWFiZWRiMjUyZjM2OGI4Njk3YzM1NmJmMzNlNWQ0YTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRkODUyNGMxYjVlYjk2YTQ0ZTUzNWU3YWFiMTU4M2ExODM2MmQ0YjQwN2Y1NDEwODk3NDRhZDNhYWU1MTkwZDMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU4ODM4YmMzMmNiZTVhNjI0ZjkzMzM0ZDRiZDRlYzE0NjIzNTBmZjFmODVlMmI3NTBjZmVjYmFhYzlhNjUwNDUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZlYThjNzZmNjVjZWNjMGI2ZmI5NGVmNGIzNjM4NDllOGNhNDEyNTA2YTMyOWFlODNkMjliZGNjYTMyNzU1MWYifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/divergence_ledger.toml#L294-L301",
+          "version": "repo-lines-v1:sha256:7ce90cbce549ada6fb4fc8a255a700cf6df3f90b4ab34238e042b21d8e626c5c:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiM2FjOWI0YmEyYmMzNzM3ODRmNDc4NzU2YjI5ZTMzMmJhYWJlZGIyNTJmMzY4Yjg2OTdjMzU2YmYzM2U1ZDRhNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTZiNTJiZDRmMzQzODAzMGY0ZDNiNWJjZWVlYTdmYjRjZDQ4N2YxMzhmZmQwNjE5YTJiODBmNjRlMmFmZmNjZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTUwZjI3YzE4ODZlMjZkM2Y4NzMzY2ZhOGEyMjBjNzEyZjMwYWYzMWQ2ZDNjMjAxOWM1MWQ5NWExMzNjYzFmYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjBiZDA0ZWM1MThiOTQ1YTdhYzA3YTk1ODZmNjQ3ZTI2MzVjYWYwNGM0YTcwNjMyOWFhMjlhMGJmZmJlZTcwMiJ9"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/divergence_ledger.toml#L313-L341",
+          "version": "repo-lines-v1:sha256:61f490ede8f4f900acb1a975d63ab420c093eea8bda464d5f203ab82b679175a:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNhYzliNGJhMmJjMzczNzg0ZjQ3ODc1NmIyOWUzMzJiYWFiZWRiMjUyZjM2OGI4Njk3YzM1NmJmMzNlNWQ0YTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhjYTRlM2U5NTc1YmE5ODdmM2IzY2Q0ZTRkYzNkMGZhZmNmZWJiYTI0YmNiNmVhODc4ZjljNDI5ZTRkODdjNTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE0OTlhN2Q4MzNhOTFhNzQ0NWU4NzAxMjZiZTYwY2NmNGMzZDEzNDk0OGZjMzEyZjgyNGY5NmQ1OWE1NWE2MTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU5MWUzMDlmZDllMGM1ZmQzZDY0OTJhZDZkZDE2YWVhNGQ0NDljY2FmMGQ4YzYwZGU2ZWUzNWQzMjYzYTE3MmQifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/divergence_ledger.toml#L407-L414",
+          "version": "repo-lines-v1:sha256:0708929e44857e59c92ad0bd9b223450d0d1ab670ba7b458847288ed2324b364:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiM2FjOWI0YmEyYmMzNzM3ODRmNDc4NzU2YjI5ZTMzMmJhYWJlZGIyNTJmMzY4Yjg2OTdjMzU2YmYzM2U1ZDRhNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDZhNzI3NzFmNmU0YmJiZTc1Y2I1MmMyZmRkNmVmMDU0MmNmZDM3MzU4ZGVkOTExZDIxYzI1MDM4OGNlMzI2YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDk4YmVmNTEzNjE5NWI3ZGFmMmJjYWNjYTI1ZWRhNjA0ZjZlNmU1Nzc4MTI4Y2NmMmY0OWQxNzExNjAzMGMxOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDdiYTA4NjViMzE3MGI3ODI0NzYzYTAzNjg1MGU3OGIwOTI1OTg3ZGUyMjQ0MzI5OTQxMzY0NWJjYTQ5OTQ2ZCJ9"
         }
       ]
     },
@@ -140,15 +152,11 @@
     },
     {
       "id": "claim_46e069e1573741ab804f9a2376dc3087",
-      "statement": "The ledger marks four agreements and fifteen deliberate divergences, including preservation of a marked missing gauge hour and a distance limit on nearest-surge alignment.",
+      "statement": "The installed divergence ledger contains 31 pair entries, consisting of five agreements and 26 deliberate divergences, plus 30 top-level departures. Example divergences include retaining a marked missing gauge hour and limiting nearest-surge matching distance.",
       "evidence": [
         {
-          "resource": "repo://src/multidriver_swg/divergence_ledger.toml#L20-L169",
-          "version": "repo-lines-v1:sha256:3762680a0c8088172e26291fe5ac3f51ab0122f57419335115adb4a9c2ddff43:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUwLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJhYjE4YzUxZWM3MzI4Njk3MmU5ZjdmZTZhYmE0Y2VhZDA5MjdlZjNlNWU2OGE1ZDk5NzA0N2YyM2Q4ZjNlNzIzIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIwMWJhNDcxOWM4MGI2ZmU5MTFiMDkxYTdjMDUxMjRiNjRlZWVjZTk2NGUwOWMwNThlZjhmOTgwNWRhY2E1NDZiIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI0MThkODUwNTc2YjM2NzU5ODc1MTk5ZTc5ZGE1MDQzMWZlYWIxNjU1YTAxNDM5YTI0NTkzM2M2YzEwZmZiZDc3IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJhOWNhNTNhZjA5MDJiNzA4OTRkZDM2ZGM2NzFkYWEyYzYzYWEyZDg1MDJiNzAyMTZlNTdhYmI0Y2NmMDAxN2E4In0"
-        },
-        {
-          "resource": "repo://src/multidriver_swg/divergence_ledger.toml#L354-L361",
-          "version": "repo-lines-v1:sha256:5afd574988f58bb390e84a7649b34b6a5f8ca40f381d2a7e4d995d50a366bffb:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWIxOGM1MWVjNzMyODY5NzJlOWY3ZmU2YWJhNGNlYWQwOTI3ZWYzZTVlNjhhNWQ5OTcwNDdmMjNkOGYzZTcyMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjc1ODNiYzdiYTlmZjhiMWIyMmJmNDk2ZGNmMGRjMDUwM2VjODkyZmIzZDhiMmZlMjlkNTQ4M2YwZDcxMmU2MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjZkNWM4MWRiNjFiY2MyZGM3YjhlNWNjYjI3ZDFjZTkxZDc5MDc2OWI5MzJhZGRjMmQ0NDBlMTkzNjk4MjgxYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+          "resource": "repo://src/multidriver_swg/divergence_ledger.toml",
+          "version": "repo-file-v1:sha256:e640af60fb931ca4d62f30dffbff907a83f9b32592b17b6d662b02e2294330e3"
         }
       ]
     },
@@ -189,10 +197,38 @@
           "version": "repo-lines-v1:sha256:c66111dc350d3bdc3808e38d51b711f9e14de0db26289bd9194cc328c143be29:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVmMmJlMzcwNzYzYmQxMTBhYmYyMWFiZTY3MGUyY2ZjM2Q4MTZiOTZmZTc1OGFiNWVlNmUwYzk5Mjc4YThiYjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVmNTVkZjdkYTVjZjU2NjgzZDQ0ODQyNzA3NjlmYWEyODQxZjNiNDg0MjIxYTFiZDliOWEwMTYxM2M5NzU3N2YiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ5Yjk0NDdkN2RmYjY0NWQzODBkNWY3MTE0MTM3ZTU2NzkyZDk1N2Q4NTc5YjVmNjFmNGQxOTdhZDliZDRhOGEifQ"
         }
       ]
+    },
+    {
+      "id": "claim_35efc055e1f24fef9886c3a4c7f28326",
+      "statement": "The late flood-frequency corpus identifies three unit-source scripts without attesting that they run. Its scope dispositions and reminder inventory are distinct from evidence of executable equivalence; the State check workflow excludes both refactor reminders and equivalence tests.",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/state-check.yml#L19-L31",
+          "version": "repo-lines-v1:sha256:82da59cd645075679a76455b824def5674f33539693d9333027857ee7c0e4766:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU5ZDgwMTU0ZWQ0MmZjNWM3NzliMTMzMTU3OGI1OGI4OWM4MDFlYWNlNzRmMjRjZDQ4ZWI0YTIzNTc5NDBhOTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjllMGUxOGRmMDNjOTM2NGRkMGE0YTExNmRiNjQwYjkyNWIyNTBiNTViOGI1MGRiOWJhMmM2ZDkyYjgxOTZjMjciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZmMWQ3MGQ3MmJhZDIzMWQ0M2M1NzVhY2VmNjk0NjU4MGU0MzljODc5Nzk0ZWQyZWExZjRhNDAzNDAyNDUxNzIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://legacy_corpus_record.toml#L235-L293",
+          "version": "repo-lines-v1:sha256:35ec8f82596c1c461ff1ae8b3e89569e570c2d7fea0151ffb9a65cb37c077f0a:eyJzZWxlY3RlZExpbmVDb3VudCI6NTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkxOTA4MDFjZTJlNjMzODQ0N2E5Zjk4MWMyYTY3ODQ5ZWYwNDQ1M2E0ZWI5ODRiMjk2ZTEyM2MyMmZiMmIwMDMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU0NWNmNjJiMDI2YjJiODNkOTliYjlhZjIxMzIwMWE3ODE0ODc2NGIyMGRjNmEyMmIyNDBmYjYxODM4M2ZiYWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA5YmUxMGJhNzEyMmUyZjJiOWQ2MTBlMjdiMmM0YTM5ZjMwNWZmYTEyNjE4ODk1ZDcxNmNkNzJmZTAzMTY3ZWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_675455a1d59e457dadda341ea6f42dda",
+      "statement": "The installed ledger reader only validates form and delegates fingerprint resolution to the separate test-tree detector, which is configured as a pre-commit hook rather than an output-equivalence comparison.",
+      "evidence": [
+        {
+          "resource": "repo://.pre-commit-config.yaml#L58-L65",
+          "version": "repo-lines-v1:sha256:b4c54a26e88ab3850dce584c8c71570a4b4461eb216dbaa2bdb2b3d6ed4e5cfe:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTA1YWM3YTc4Y2U4ODNmYTE4YjcwN2U4MmYzNTVmNGRkNDQ5Y2ZlY2M3OTJmZWQxZjBkZDI4YWUzZjYwOTg1NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNGQ4ZjgwYjVhNzNlODRiMjY2ZDQ5ZDc3ZGI1NDg1NzQzNjJlNzkxNjBjMDliZjQ2MDExMTJmM2JhZjNlY2RhMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTA1YjI2NzE0Mjg0YjYyNWM3YTQyY2QwYThkYTVkNTM2Njk1ODNlZjZlZDA5NmQyNTEyODQwMjg3MDUwNWM3YSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/divergence_ledger.py#L13-L23",
+          "version": "repo-lines-v1:sha256:6da970c0184ac6cd2084f076cb79069b8a58b4b6c80d55b7dde50b99d724c5dd:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBjNzRlY2Y2YzNhY2EyNmM3NDMzOWQ4YjkyMGVjOTQ2MTk2ODUwMWFjMWFlODRmYmIyOWQ5MTc0OTQ1OGZlMmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI2N2Q2ODM1YWQ2NTA1NWI5ZjAwOTllZWVlZDNjM2EzMDhiOTI2NTk2NDE4YTE4MGQ2ZTgwYmIzMTZhNTA5MDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVhOWUxMDU1ODQ1MjA0ZGVjMTU5YTRjZjZjMzgyN2YzNWVkOGE3NzI1MTM4MGU4YjZhZjhhMGMwNDIwOTMwYzUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFhYWY3NjM3Y2I2ZTdlNWRiODVkNjM0Mjc0NjAxNGRmMDQxY2NkNTU4YTkyMGIyOWViNmFjNzE5ZDdiYWY1YzIifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-08T05:16:33.290Z"
+    "at": "2026-12-12T05:48:51.299Z"
   }
 }

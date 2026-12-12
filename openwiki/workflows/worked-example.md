@@ -5,7 +5,7 @@ description: Prepare the local synthetic example, read its closing artifacts, an
 tags: [workflow, example, fixtures, reproducibility]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-08T05:16:33.290Z
+    at: 2026-12-12T05:48:51.299Z
 sources:
   - id: openwiki-source-41eef8d630cb1b1e04ca943a
     resource: repo://.github/workflows/worked-example-deposit.yml
@@ -19,6 +19,8 @@ sources:
     resource: repo://examples/worked_example/fixture/SHA256SUMS
   - id: openwiki-source-415975539ac8f3e3f99a56f2
     resource: repo://examples/worked_example/setup.py
+  - id: openwiki-source-5ecb7f1965f3f4ae30c4ac49
+    resource: repo://src/multidriver_swg/event_occurrence_modelling/count_routes.py
   - id: openwiki-source-b27a2f93c215033e37aa355a
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-f0ef694cda92c207cdb31d2a
@@ -27,7 +29,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
   - id: openwiki-source-de9274ba9e42deec3d3631b9
     resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-08T05:16:33.290Z" }
+generated: { by: "omp", at: "2026-12-12T05:48:51.299Z" }
 ---
 
 # Worked example and input deposit
@@ -53,7 +55,9 @@ The setup command checks the destination for shell/template placeholder characte
 
 Setup binds `projects/example/selection.toml` but does not create it. With a fresh destination, the missing marginal selection shortens the target list; setup is not a reset of an existing run directory.
 
-The fresh example has readiness `none` (`judgement = "kept-absent"` in the run-start record). Its targets include the five upstream rows through `event_frequency_fit`, method attribution, and the final record. Adding marginal choices extends the prepared graph through dependence diagnostics; only a complete selection or successful automatic joint selection enables the full graph. These are scheduling distinctions, not evidence that the stub rules perform the computations.
+Setup also writes occurrence settings: a January 1 year start, at most 10 missing days, 1,000 synthetic years, a `0.5` candidate reserve, and a 1,000,000 draw limit. It leaves the count route unset, so preparation records the default `resample_record_years`. The generated marginal-fit settings are `real-space-likelihood`, `parametric-bootstrap`, and p-value thresholds `0.05` and `0.1`. These settings are present even when the corresponding work is not targeted.
+
+The fresh example has readiness `none` (`judgement = "kept-absent"` in the run-start record). Its targets are `observed_record_pre_selection`, `per_source_event_selection`, `observed_record_licence`, `observed_record_assembly`, `event_frequency_fit`, method attribution, and `end_of_run/record`. Marginal choices extend the graph to counts and slots and through dependence diagnostics; candidate supply and time-series synthesis are only targeted by complete or successfully delegated selection. The fresh example runs neither occurrence nor synthesis work; even when targeted, those graph rows have stub bodies.
 
 ## Read the result
 
@@ -70,4 +74,5 @@ A populated manifest requires a DOI and at least one file entry with name, URL a
 - [Quickstart](../quickstart.md)
 - [Estate and revision](../configuration/estate-and-revision.md)
 - [Run lifecycle](run-lifecycle.md)
+- [Observed record](../concepts/observed-record.md)
 - [Verification environments](../testing/verification-map.md)

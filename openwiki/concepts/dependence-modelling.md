@@ -5,7 +5,7 @@ description: Complete-event copula input, per-class vine fitting and persistence
 tags: [dependence, copula, modelling, sampling]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-08T05:16:33.290Z
+    at: 2026-12-12T05:48:51.299Z
 sources:
   - id: openwiki-source-425f6dbe266328f8352fd268
     resource: repo://src/multidriver_swg/dependence_modelling/adapter.py
@@ -21,11 +21,13 @@ sources:
     resource: repo://src/multidriver_swg/dependence_modelling/query.py
   - id: openwiki-source-faee293e2efa16283be28693
     resource: repo://src/multidriver_swg/dependence_modelling/sampling.py
+  - id: openwiki-source-3c408f5f548517cb55b2580a
+    resource: repo://src/multidriver_swg/event_occurrence_modelling/candidate_supply.py
   - id: openwiki-source-b27a2f93c215033e37aa355a
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
-generated: { by: "omp", at: "2026-12-08T05:16:33.290Z" }
+generated: { by: "omp", at: "2026-12-12T05:48:51.299Z" }
 ---
 
 # Joint dependence modelling
@@ -53,6 +55,14 @@ The package implements a vine copula per event class. Its callable APIs are sepa
 Conditional draws require an admissible conditioning set (the vine must place those statistics last in sampling order). An inadmissible set is refused with admissible alternatives. Returned conditioned coordinates must agree with the requested values within the normal-score tolerance, otherwise the entire draw is refused; successful draws replace those columns with the exact requested values.
 
 `adapter.MarginalMap` explicitly supplies inverse map, forward map, real-space interval and monotonic direction. `to_real_space` is the sole inverse-map boundary: invalid coordinates, nonfinite inverses and values outside the interval become NaN and false mask entries, without removing rows. Threshold conversion uses the forward map and reverses the inequality for a decreasing (reflected) marginal.
+
+### Handoff to candidate supply
+
+`event_occurrence_modelling.supply_candidates` takes the models keyed by event type, caller-supplied marginal maps and a classification predicate, and the slot table. It counts the slots for each model's type and obtains that type's `candidates:<type>` stream from the run keyring. Changing the reserve for one type does not perturb the draws for another.
+
+`candidate_pool` draws in batches with `sample`, maps each batch through `to_real_space`, then keeps only fully valid rows that the predicate labels as the requested type. It owns reserve sizing, invalid and other-type counts, and the draw limit; exhausting that limit before filling the pool raises `CandidateShortfall`. A type with no slots draws nothing. Neither the vine artifact nor the inverse-map adapter makes these decisions.
+
+The graph declares the same handoff as an artifact dependency: `event_occurrence_candidates` reads `joint_model.json` alongside the slots, accepted marginals, and event set. Its declared `candidate_pools.json` feeds synthesis. These edges do not call the library APIs in the installed workflow.
 
 ## Joint exceedance
 

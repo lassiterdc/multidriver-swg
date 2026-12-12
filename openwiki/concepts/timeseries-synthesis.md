@@ -1,0 +1,70 @@
+---
+type: concept
+title: Time-series synthesis, donor routes, and composition
+description: How synthesis forms and route choices govern input admission, donor transformation, lag placement, and storm-tide composition.
+tags: [time-series, synthesis, rainfall, water-level]
+verified:
+  - by: openwiki/0.9.0
+    at: 2026-12-12T05:48:51.299Z
+sources:
+  - id: openwiki-source-57635c94b7662644faa5b8e2
+    resource: repo://src/multidriver_swg/timeseries_synthesis/admission.py
+  - id: openwiki-source-b12ff028fa21a97b8064128d
+    resource: repo://src/multidriver_swg/timeseries_synthesis/decisions.py
+  - id: openwiki-source-7d9750255daf6297dc6ddd89
+    resource: repo://src/multidriver_swg/timeseries_synthesis/donors.py
+  - id: openwiki-source-3fe2f859068fe76932872458
+    resource: repo://src/multidriver_swg/timeseries_synthesis/forms.py
+  - id: openwiki-source-a8091da1afc65481208a955f
+    resource: repo://src/multidriver_swg/timeseries_synthesis/lag_supports.py
+  - id: openwiki-source-4276f21b6d50629ecbdbedc4
+    resource: repo://src/multidriver_swg/timeseries_synthesis/ntr.py
+  - id: openwiki-source-92af499739139887f9f42129
+    resource: repo://src/multidriver_swg/timeseries_synthesis/rain.py
+  - id: openwiki-source-bddea63abda01a8b5bd9d2c3
+    resource: repo://src/multidriver_swg/timeseries_synthesis/scenario.py
+  - id: openwiki-source-559ae925df82e3290ee0553b
+    resource: repo://src/multidriver_swg/timeseries_synthesis/tide.py
+  - id: openwiki-source-104db43f5abe7c4d0ddc8ce2
+    resource: repo://src/multidriver_swg/timeseries_synthesis/timing.py
+  - id: openwiki-source-b27a2f93c215033e37aa355a
+    resource: repo://src/multidriver_swg/workflow/graph.py
+  - id: openwiki-source-7e6fcbe79be386d124a4a73d
+    resource: repo://src/multidriver_swg/workflow/rule_bodies.py
+generated: { by: "omp", at: "2026-12-12T05:48:51.299Z" }
+---
+
+# Time-series synthesis, donor routes, and composition
+
+The library transforms event statistics and observed donor series into forcing components. [Event occurrence](event-occurrence.md) supplies slots and candidate vectors. The workflow graph declares a `timeseries_synthesis` row that reads the joint model, slots, candidate pools and observed record, and declares `synthetic_forcing.json` for downstream frequency labelling and boundary-condition output. It still runs a stub: declaration of the row does not invoke these library routines.
+
+## Choose the form and admit inputs before drawing
+
+The form registry declares the event window, acceptance checks, observed-parent binding and expected non-tidal residual (NTR) basis. Each arm declares its published variables, reached inputs and not-applicable metadata. Consumers take their own slices of the same row.
+
+| Form | Distinction |
+| --- | --- |
+| `sampled_components` | Separated NTR and a mean-sea-level term. The conventional rainfall-target arm has no NTR target, NTR donor or lag and does not reach observed residuals. |
+| `legacy_components` | Raw NTR and tide, with no separate mean-sea-level term. |
+| `rainfall_constant_boundary` | Rainfall and a constant boundary; the scenario-relative arm also publishes the base and the mean-sea-level term. |
+| `coastal_only_constant` | Constant boundary without rainfall, tide or NTR; likewise has absolute and scenario-relative arms. |
+
+A route is selected explicitly for each reached decision; lookup checks its registered name and the presence and types of all declared parameters, without running it. A caller registers rainfall routes using the role names from the modelled-statistic artifact. Synthesis `preflight` aggregates refusals from registered checks before computation or drawing. Checks cover the form and arm, route selection, reached NTR artifact basis and compatibility of tide and sea-level scenario selections. The legacy tide route cannot be combined with a scenario.
+
+`admit` is the same per-vector check used in preflight and available before an individual attempt. For applicable forms, it refuses rain roles the selected route cannot realize and nonpositive NTR targets under `peak_ratio` with `nonpositive_target_handling = "refuse"`. Admission concerns the input and route, not whether a particular donor can be rescaled or a candidate will pass the final acceptance checks.
+
+## Select and transform donors
+
+- `legacy_two_search` ranks rain and NTR donors separately. It tries donors in inverse-rank-weighted order without replacement and can pair passing donors from different positions in their orders. A donor marked inapplicable is skipped, not charged as an attempt. `one_event_both_drivers` instead uses the same observed event for both drivers, ordering by standardized distance over the carried statistics with pool order breaking ties.
+- Rain's `multiplier_time_stretch` alternates intensity multiplication and time-axis changes to attain depth and moving-mean intensity within tolerances; `single_multiplier` targets one role without stretching time. `rescale_unit` reports nonconvergence without returning a series in that outcome.
+- NTR's `additive_offset` shifts all samples by the peak difference; `peak_ratio` scales them by the ratio of target to donor peak. Neither converts between raw and separated NTR. A nonpositive donor peak is inapplicable to `peak_ratio`; `apply_unscaled` for a nonpositive target preserves the donor and marks the target as not attained, rather than recording a successful match.
+
+## Place peaks and compose the water level
+
+A carried delay goes straight to the shift calculation in the artifact's declared sign convention. Otherwise, the first applicable method in the configured lag sequence supplies the lag, measured as NTR peak time minus rain peak time. Later methods are not evaluated. For sampling and fitted lag methods, preflight checks the reached support declarations against the run; synthesis reads the supplied supports rather than measuring or fitting them. The timing routes separately select the peak definition and whether to truncate to observed support.
+
+Tide routes use a recent-year donor date with a shift, match the month across all years, or read a donor-date window with both tide and separated NTR. A tide segment must cover every requested step with a reading; a pool with no complete segment yields `tide_pool_empty`. The decomposed route supplies its own residual window and refuses a second residual series at composition.
+
+Current tide composition sums predicted tide, separated NTR and a finite mean-sea-level term. The legacy route sums tide and raw NTR and refuses a separate term. The scalar scenario term is the declared observed baseline, that baseline plus a configured rise, or a supplied projection at the event's reference time. An absolute projection is used directly; a relative projection is added once to the matching baseline. Replay recomputes from the recorded route, settings and reference time and rejects a changed input digest.
+
+See [System boundaries](../architecture/system-boundaries.md) for graph ownership and [Estate and revision](../configuration/estate-and-revision.md) for configuration and run preparation.

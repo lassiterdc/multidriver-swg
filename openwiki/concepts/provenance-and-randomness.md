@@ -5,7 +5,7 @@ description: How per-rule identity and seed origins become cumulative run proven
 tags: [provenance, randomness, workflow, reporting]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-08T05:16:33.290Z
+    at: 2026-12-12T05:48:51.299Z
 sources:
   - id: openwiki-source-d3d1000fc9a1ee02f232a7ee
     resource: repo://src/multidriver_swg/dependence_modelling/cvm.py
@@ -19,8 +19,12 @@ sources:
     resource: repo://src/multidriver_swg/dependence_modelling/seed.py
   - id: openwiki-source-311eb5e8577b5019287e5d89
     resource: repo://src/multidriver_swg/dependence_modelling/selection_procedure.py
+  - id: openwiki-source-3c408f5f548517cb55b2580a
+    resource: repo://src/multidriver_swg/event_occurrence_modelling/candidate_supply.py
   - id: openwiki-source-f790ff775c8d4ccbf13b5c9a
     resource: repo://src/multidriver_swg/run_configuration/provenance.py
+  - id: openwiki-source-60c33f0ac03652c4787f3080
+    resource: repo://src/multidriver_swg/run_configuration/routes.py
   - id: openwiki-source-2b12b818de1c72fbacd2ea8c
     resource: repo://src/multidriver_swg/run_configuration/seed_contract.py
   - id: openwiki-source-9fe9d3061e612c252889a866
@@ -45,7 +49,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/Snakefile
   - id: openwiki-source-de9274ba9e42deec3d3631b9
     resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-08T05:16:33.290Z" }
+generated: { by: "omp", at: "2026-12-12T05:48:51.299Z" }
 ---
 
 # Producer identity, run provenance, reports, and seed contracts
@@ -70,6 +74,8 @@ Metadata must be a JSON object with `record_format_version == 6`, `incomplete is
 
 `build_provenance()` reads one persisted identity per producing rule, refuses missing identities and ownership mismatches, and checks coverage against the exercised systems. It captures the configuration path, actual target list, selection path, judgement state and compute-system tables from `run-start:4`, not from a reread of the main TOML. The `seeds` mapping holds only non-null origins from producer files, keyed by rule; an all-stub run therefore has an empty mapping.
 
+Run preparation records the resolved occurrence count route in `run_start.json` under `known_issues`, even if that route has no declared issues. The same report builder emits one `RouteKnownIssueWarning` per declared issue. This records a route choice, not that the route executed: closing provenance does not copy `known_issues` into `inputs`.
+
 This producer set is **cumulative**: outputs reused from previous invocations still retain their producers. `invocation_rules()` is a separate informational list, in graph order, based on metadata `endtime >=` the run-start file's modification time. A missing/non-numeric end time is refused. Direct engine reuse of an old run-start record broadens that time window; it is not a fresh-invocation detector independent of run preparation.
 
 Version stacking compares identities within each owning system, including package versions but excluding seed origins. Unequal identities refuse completion by default. With `[version_stacking].allow_mixed_versions = true`, the record lists mixed systems and retains every producer's identity; the summary identity for a mixed system comes from its latest producing rule in graph order, not its latest invocation by time.
@@ -82,7 +88,9 @@ The current `end-of-run-provenance:4` envelope contains `format`, `inputs`, `see
 
 Divergence text and HTML are written only when the side record selects at least one `pre_refactor` side. HTML escapes the text actually written inside a `pre` block. The closing step fills the pair registry and resolves the side selection saved in run-start, including configured overrides. This is a record of choices, not proof of function invocation.
 
-The final step writes report artifacts, not the engine's assembled report. The Snakefile flags declared report outputs from graph `report_items`, flags the final directory's HTML under `Divergence report`, and keeps the final rule local to the driver. `ReportItem` admits non-empty headings and case-sensitive `.html`, `.svg`, `.png`, `.jpg`, `.jpeg`, or `.gif` suffixes; the graph additionally requires each item to name its own declared output. The current graph flags the attribution HTML under `Citation`. Empty stub files do not become meaningful scientific reports merely because an engine flag exists.
+The final step writes report artifacts, not the engine's assembled report. The Snakefile flags declared report outputs using graph `report_items`, flags the final directory's HTML under `Divergence report`, and keeps the final rule local to the driver. `ReportItem` admits non-empty headings and case-sensitive `.html`, `.svg`, `.png`, `.jpg`, `.jpeg`, or `.gif` suffixes; the graph additionally requires each item to name its own declared output.
+
+The graph flags `citation_section.html` under `Citation`, and `occurrence_figures.html` and `candidate_figures.html` under `Event occurrence`. The occurrence-count row can enter the target list at marginal-selection readiness once its observed-record and event-set inputs are admitted; the candidate row needs complete selection or delegation and its own input producers. Checkpoint pruning can still remove either row. Both occurrence rows are stubs: a report flag does not mean a scientific figure was rendered.
 
 ## Random streams and their origins
 
@@ -97,6 +105,10 @@ Stochastic functions take a caller-owned `numpy.random.Generator` named `rng`, w
 `vine_seeds()` turns the caller's NumPy generator into a one-element integer seed list in the inclusive range 0 to 2³¹−1. Each seeded library call consumes one integer regardless of the requested sample size. `class_generator()` derives a stream keyed by the `event_class` wildcard from the run seed and rule name. Fitting, sampling, exceedance queries and calibrated CDF evaluations fix library thread counts at one.
 
 The automatic `lowest-bic-calibrated` selection procedure uses a separate generator derived from the run seed, rule name `dependence_modelling_selection`, and empty wildcards. It shares that generator across classes in the procedure's input order, rather than using `class_generator()`. The completed selection document carries the origin under `stamp.seeds.dependence-modelling` and the procedure identity, toolkit version and declared dependency versions under `stamp.identities.dependence-modelling`. This selection stamp is distinct from the workflow producer identities.
+
+## Occurrence candidate streams
+
+`supply_candidates()` takes a caller-owned `SeedKeyring` and requests one object stream per model type, named `candidates:{type}`. Changing one type's reserve does not advance another type's stream. The library returns pools, not a persisted seed origin. A workflow body that uses these streams must return the keyring's origin after constructing them for the runner to record it; the shipped candidate row has no such body.
 
 ## Related pages
 

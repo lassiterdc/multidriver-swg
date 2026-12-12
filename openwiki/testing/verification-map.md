@@ -5,7 +5,7 @@ description: Configured CI checks, pinned test environments, generated documenta
 tags: [testing, ci, environments, evidence]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-08T05:16:33.290Z
+    at: 2026-12-12T05:48:51.299Z
 sources:
   - id: openwiki-source-4cd1f7cdaad0608a7dcfb6b8
     resource: repo://.github/workflows/anonymization-guard.yml
@@ -33,22 +33,22 @@ sources:
     resource: repo://pyproject.toml
   - id: openwiki-source-7e5fb20040f8993f9cc07e0c
     resource: repo://scripts/check_release_tag.py
-generated: { by: "omp", at: "2026-12-08T05:16:33.290Z" }
+generated: { by: "omp", at: "2026-12-12T05:48:51.299Z" }
 ---
 
 # Verification environments and available evidence
 
 ## Available evidence versus intended checks
 
-This checkout's `tests/` hierarchy contains directories for correspondence, equivalence, reminders, registrations, lifts, conformance, fixtures, and workflow checks, but file discovery found no Python test implementations. Directory names are not coverage. No suite was run for this wiki, and no passing results or live-cluster verification are asserted.
+The tracked `tests/` files are deleted in this working tree. Directory names are not coverage, and the committed suite can orient readers but does not provide executable checks here. No suite was run for this wiki, and no passing results or live-cluster verification are asserted.
 
-In particular, dependence modelling and generator validation have test directories but no executable checks visible there. The current calibration and legacy comparison implementations are available as source evidence, not as evidence of passing tests.
+For example, the committed candidate-supply tests show where to look for the exact-budget completion case, and the committed synthesis preflight tests show where to look for ordered aggregation of refusals. These are examples of test intent, not observed results. The current calibration and legacy comparison implementations likewise provide source evidence, not passing test evidence.
 
-The whole-suite workflow names `tests/correspondence/record.py` as the recorder for `--result-record`. That recorder is absent here; the root `conftest.py` bootstraps imports but does not register the option. The pre-commit divergence hook likewise names a test-tree module (`tests.correspondence.divergence`) absent from this checkout.
+The whole-suite workflow names `tests/correspondence/record.py` as the recorder for `--result-record`. Both that recorder and the committed `tests/conftest.py` that calls its option registration are absent here. The top-level `conftest.py` only bootstraps imports; it does not register the option. The pre-commit divergence hook likewise names a test-tree module (`tests.correspondence.divergence`) absent from this checkout.
 
 ## Environment declaration
 
-Python support starts at 3.11. Runtime dependencies are Matplotlib, NumPy, pandas, pyvinecopulib, scikit-learn, SciPy and Snakemake; the optional HPC extra pins the SLURM executor plugin. The test dependency group pins the scientific stack, runner, build and documentation tools. These pins describe a reproduction environment, not verification results.
+Python support starts at 3.11. Runtime dependencies are Matplotlib, NumPy, pandas, pyvinecopulib, scikit-learn, SciPy and Snakemake; the optional HPC extra pins the SLURM executor plugin. The separate `test` group pins the scientific stack (including scikit-learn 1.9.1), the runner, build and documentation tools. These pins describe a reproduction environment, not verification results.
 
 The whole-suite job installs hashed `requirements.txt`, installs the project editable without dependency resolution, then installs the test group. State check installs editable source with the test group directly. They share declarations but not identical installation procedures. Lock generation and release-byte checks are described in [release verification](../operations/release-verification.md).
 
@@ -78,7 +78,7 @@ The worked-example tutorial marks commands with `corpus-run` and associates quot
 
 ## Markers and result-record contract
 
-`pyproject.toml` declares `docs_corpus` for documentation checks, `state_check` for pre-refactor state checks and `conformance(unit, system, part)` for publication-math tests. It does not declare the `equivalence` or `refactor_reminder` names used in the state workflow's exclusion expression. The marker declarations and `strict_markers = true` are configuration, not proof of collected tests or runtime marker enforcement.
+`pyproject.toml` declares `docs_corpus` for documentation checks, `state_check` for pre-refactor state checks and `conformance(unit, system, part)` for publication-math tests. It does not declare the `equivalence` or `refactor_reminder` names used in the state workflow's exclusion expression; the committed test-tree conftest registers those names. The marker declarations and `strict_markers = true` are configuration, not proof of collected tests or runtime marker enforcement.
 
 The release tag checker requires the result record to report `pass`, `complete`, no exclusions, and a null collection scope. A passing subset cannot meet that policy. The checker reads these fields but does not compare an embedded record commit against `--commit`; the release workflow separately checks enumeration identity against gate outputs. Never infer whole-suite success from an uploaded artifact name alone.
 
@@ -92,4 +92,6 @@ For distribution usability, use the install checks against built artifacts. For 
 - [Execution and recovery](../operations/execution-and-recovery.md)
 - [Release verification](../operations/release-verification.md)
 - [Publication conformance](publication-conformance.md)
+- [Event occurrence modelling](../concepts/event-occurrence.md)
+- [Time-series synthesis](../concepts/timeseries-synthesis.md)
 - [Worked example](../workflows/worked-example.md)
