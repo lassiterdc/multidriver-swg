@@ -11,7 +11,7 @@ package's own contributions:
 - `selection`: every registered decision has a route and parameters in the configuration that its route declares, a
   configured decision is registered, and the configuration table exists;
 - `admission`: every input vector passes `admit`;
-- `ntr_basis`: an NTR artifact the form reads declares the NTR basis the form's row requires;
+- `ntr_basis`: an NTR artifact the form reads, and the NTR shape source an arm reading an NTR pattern selects, declare the NTR basis the form's row requires;
 - `tide_scenario`: the legacy tide route is not selected together with a sea-level scenario.
 
 `admit` is the one admission implementation. The preflight's `admission` contribution calls it for each vector, and a
@@ -28,7 +28,7 @@ import math
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
 from enum import Enum
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 from multidriver_swg.timeseries_synthesis import forms
 from multidriver_swg.timeseries_synthesis.decisions import (
@@ -45,6 +45,7 @@ __all__ = [
     "CONTRIBUTIONS",
     "UNSUPPORTED_ROLES",
     "Admitted",
+    "CatalogView",
     "ContributionRegistry",
     "NtrArtifact",
     "PreflightContext",
@@ -70,6 +71,13 @@ ORDERED_LAG_ROUTE = "ordered_lag_methods"
 LAG_METHODS_PARAMETER = "methods"
 DONOR_DECISION = "donor"
 LAG_DECISIONS = (LAG_SUPPLY_DECISION, "lag_measurement", "lag_truncation")
+PATTERN_RESAMPLING_DECISION = "pattern_resampling"
+SURGE_SOURCE_DECISION = "surge_source"
+HUFF_DECISION = "huff_derivation"
+SURGE_SHAPE_DECISION = "surge_shape_derivation"
+DERIVED_NTR_ROUTE = "derived_ntr_pattern"
+SUPPLIED_NTR_ROUTE = "supplied_ntr_pattern"
+HUFF_DERIVED_SOURCE_KIND = "huff_derived"
 NONPOSITIVE_SETTINGS = ("refuse", "apply_unscaled")
 
 PEAK_RATIO_ROUTE = "peak_ratio"
@@ -112,14 +120,38 @@ class NtrArtifact:
     declared_basis: str | None
 
 
+@runtime_checkable
+class CatalogView(Protocol):
+    """What the preflight reads of a design-storm catalog: the declared basis of each NTR shape source and the kinds of its patterns.
+
+    The catalog reader of ts-design-storm-composition implements this contract, so the preflight imports nothing of it.
+    """
+
+    @property
+    def surge_event_set_basis(self) -> str | None:
+        """The basis the catalog's `surge_event_set` declares, None if it declares none or holds no such set."""
+        ...
+
+    @property
+    def supplied_ntr_shape_basis(self) -> str | None:
+        """The basis the catalog's `supplied_ntr_shape` declares, None if it declares none or holds no such shape."""
+        ...
+
+    @property
+    def pattern_source_kinds(self) -> frozenset[str]:
+        """The `source_kind` of every pattern the catalog declares."""
+        ...
+
+
 @dataclass(frozen=True)
 class PreflightInputs:
-    """What the preflight is handed of the run's inputs: the candidate's event form and arm, its vectors and its NTR artifacts."""
+    """What the preflight is handed of the run's inputs: the candidate's event form and arm, its vectors, its NTR artifacts and its design-storm catalog."""
 
     form: str
     arm: str
     vectors: tuple[SynthesisInput, ...] = ()
     ntr_artifacts: tuple[NtrArtifact, ...] = ()
+    design_storm_catalog: CatalogView | None = None
 
     def __post_init__(self) -> None:
         """Freeze the vectors and artifacts as tuples."""
@@ -315,22 +347,38 @@ def _supplied(configuration: TimeseriesSynthesisConfiguration, name: str) -> tup
     return None, {}
 
 
-def _reached(row: forms.FormRow, arm: str, decision: str) -> bool:
+def _reached(row: forms.FormRow, arm: str, decision: str, context: PreflightContext) -> bool:
     """Whether the form's `arm` reaches `decision`; a decision the form contract does not tie to its rows is always reached.
 
     The form lists what it publishes and reads, and nothing it does not list is requested: a rainfall route is reached
-    where rainfall is published, the donor, NTR and lag decisions where a modelled-statistic artifact is read, the tide
-    route where a tide is published, and the sea-level scenario where the mean-sea-level term is. A decision the
-    configuration names is checked whether or not the form reaches it.
+    where rainfall is published, the donor and NTR decisions where a modelled-statistic artifact is read, the lag
+    decisions where a modelled-statistic artifact or an NTR pattern is read, the tide route where a tide is published,
+    and the sea-level scenario where the mean-sea-level term is. Of the design-storm decisions, pattern resampling is
+    reached where a rainfall pattern is read, the surge source where an NTR pattern is read, the Huff derivation where
+    the catalog declares a `huff_derived` pattern, and the surge-shape derivation where the configuration selects
+    `derived_ntr_pattern` for the surge source. A decision the configuration names is checked whether or not the form
+    reaches it.
     """
     if decision == RAINFALL_DECISION:
         return row.publishes(forms.RAINFALL, arm)
-    if decision in (DONOR_DECISION, NTR_DECISION, *LAG_DECISIONS):
+    if decision in (DONOR_DECISION, NTR_DECISION):
         return row.reaches(forms.MODELLED_STATISTIC_INPUT, arm)
+    if decision in LAG_DECISIONS:
+        return row.reaches(forms.MODELLED_STATISTIC_INPUT, arm) or row.reaches(forms.NTR_PATTERN_INPUT, arm)
     if decision == TIDE_DECISION:
         return row.publishes("predicted_tide", arm) or row.publishes("tide", arm)
     if decision == SCENARIO_DECISION:
         return row.publishes(forms.MEAN_SEA_LEVEL_TERM, arm)
+    if decision == PATTERN_RESAMPLING_DECISION:
+        return row.reaches(forms.RAINFALL_PATTERN_INPUT, arm)
+    if decision == SURGE_SOURCE_DECISION:
+        return row.reaches(forms.NTR_PATTERN_INPUT, arm)
+    if decision == HUFF_DECISION:
+        catalog = context.inputs.design_storm_catalog
+        return catalog is not None and HUFF_DERIVED_SOURCE_KIND in catalog.pattern_source_kinds
+    if decision == SURGE_SHAPE_DECISION:
+        route, _ = _supplied(context.configuration, SURGE_SOURCE_DECISION) if context.configuration else (None, {})
+        return route == DERIVED_NTR_ROUTE
     return True
 
 
@@ -355,7 +403,7 @@ def _resolve(context: PreflightContext) -> tuple[dict[str, RouteSelection], list
         named_decisions.add(LAG_SUPPLY_DECISION)
     for decision in context.decisions.decisions():
         name = decision.name
-        if name not in named_decisions and row is not None and not _reached(row, context.inputs.arm, name):
+        if name not in named_decisions and row is not None and not _reached(row, context.inputs.arm, name, context):
             continue
         route, parameters = _supplied(configuration, name)
         try:
@@ -415,27 +463,39 @@ def _admission_check(context: PreflightContext) -> Iterable[PreflightRefusal]:
 
 
 def _ntr_basis_check(context: PreflightContext) -> Iterable[PreflightRefusal]:
-    """Refuse an NTR artifact whose declared basis differs from the one the form requires, or that declares none."""
+    """Refuse an NTR artifact or NTR pattern source whose declared basis differs from the one the form requires, or that declares none."""
     row = _form_row(context)
     arm = context.inputs.arm
     if row is None or row.ntr_basis == forms.NTR_NOT_APPLICABLE:
         return []
-    if not (row.reaches(forms.OBSERVED_RESIDUAL_INPUT, arm) or row.reaches(forms.MODELLED_STATISTIC_INPUT, arm)):
-        return []
     refusals = []
-    for artifact in context.inputs.ntr_artifacts:
-        if artifact.declared_basis != row.ntr_basis:
-            declared = "no basis" if artifact.declared_basis is None else f"the {artifact.declared_basis} basis"
-            refusals.append(
-                PreflightRefusal(
-                    NTR_DECISION,
-                    "ntr_basis",
-                    artifact.declared_basis,
-                    f"artifact {artifact.name!r} ({artifact.kind}) declares {declared}; form {row.name!r} reads "
-                    f"the {row.ntr_basis} basis, and no artifact is converted at run time",
-                )
-            )
+    if row.reaches(forms.OBSERVED_RESIDUAL_INPUT, arm) or row.reaches(forms.MODELLED_STATISTIC_INPUT, arm):
+        for artifact in context.inputs.ntr_artifacts:
+            if artifact.declared_basis != row.ntr_basis:
+                refusals.append(_basis_refusal(row, artifact.name, artifact.kind, artifact.declared_basis))
+    if row.reaches(forms.NTR_PATTERN_INPUT, arm) and context.configuration is not None:
+        route, _ = _supplied(context.configuration, SURGE_SOURCE_DECISION)
+        catalog = context.inputs.design_storm_catalog
+        if route == DERIVED_NTR_ROUTE:
+            source, basis = "surge_event_set", None if catalog is None else catalog.surge_event_set_basis
+        elif route == SUPPLIED_NTR_ROUTE:
+            source, basis = "supplied_ntr_shape", None if catalog is None else catalog.supplied_ntr_shape_basis
+        else:
+            return refusals
+        if basis != row.ntr_basis:
+            refusals.append(_basis_refusal(row, source, "pattern", basis))
     return refusals
+
+
+def _basis_refusal(row: forms.FormRow, name: str, kind: str, basis: str | None) -> PreflightRefusal:
+    declared = "no basis" if basis is None else f"the {basis} basis"
+    return PreflightRefusal(
+        NTR_DECISION,
+        "ntr_basis",
+        basis,
+        f"artifact {name!r} ({kind}) declares {declared}; form {row.name!r} reads "
+        f"the {row.ntr_basis} basis, and no artifact is converted at run time",
+    )
 
 
 def _tide_scenario_check(context: PreflightContext) -> Iterable[PreflightRefusal]:

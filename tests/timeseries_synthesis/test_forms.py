@@ -156,3 +156,28 @@ def test_the_census_does_detect_a_form_table():
     tree = ast.parse("TABLE = {'sampled_components': 1, 'legacy_components': 2}")
     assert any(len(strings & set(FORM_NAMES)) >= 2 for _, strings in _string_collections(tree))
     assert forms.FORMS is FORMS
+
+
+def test_the_conventional_combined_target_arm_publishes_the_sampled_variables_and_reads_both_patterns():
+    row = form("sampled_components")
+    arm = "conventional_combined_target"
+    assert arm in row.arms
+    assert row.published_variables[arm] == row.published_variables["stochastic"]
+    assert row.not_applicable[arm] == ("ntr_donor",)
+    assert row.reached_inputs[arm] == (
+        "predicted_tide",
+        "observed_baseline",
+        "rainfall_pattern",
+        "ntr_pattern",
+    )
+    assert not row.reaches("modelled_statistic_artifact", arm)
+
+
+def test_the_pattern_input_kinds_are_reached_by_the_conventional_arms_only():
+    row = form("sampled_components")
+    assert row.reaches(forms.RAINFALL_PATTERN_INPUT, "conventional_rainfall_target")
+    assert not row.reaches(forms.NTR_PATTERN_INPUT, "conventional_rainfall_target")
+    assert not row.reaches(forms.RAINFALL_PATTERN_INPUT, "stochastic")
+    assert not row.reaches(forms.NTR_PATTERN_INPUT, "stochastic")
+    assert forms.RAINFALL_PATTERN_INPUT == "rainfall_pattern"
+    assert forms.NTR_PATTERN_INPUT == "ntr_pattern"

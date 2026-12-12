@@ -35,6 +35,17 @@ from multidriver_swg.timeseries_synthesis.decisions import (
     RouteSelectionError,
     SelectionPolicy,
 )
+from multidriver_swg.timeseries_synthesis.design_storms import (
+    CompositionOutcomes,
+    CompositionSelections,
+    DesignStormCatalog,
+    DesignStormComposition,
+    DesignStormEntry,
+    DesignStormError,
+    PatternRecord,
+    compose,
+    read_design_storm_catalog,
+)
 from multidriver_swg.timeseries_synthesis.forms import FORMS, FormError, FormRegistry, FormRow, form, slice
 from multidriver_swg.timeseries_synthesis.lag_supports import (
     FitEntry,
@@ -65,6 +76,7 @@ from multidriver_swg.timeseries_synthesis.rain import (
     register_rainfall_decision,
     rescale_unit,
 )
+from multidriver_swg.timeseries_synthesis.replay import RebuildHandler, ReplayError, rebuild_handler, register_rebuild
 from multidriver_swg.timeseries_synthesis.scenario import (
     MeanSeaLevelTerm,
     ObservedBaseline,
@@ -109,6 +121,19 @@ from multidriver_swg.timeseries_synthesis.timing import (
 THIRD_PARTY_PACKAGES: tuple[str, ...] = ("numpy", "pandas", "scikit-learn", "scipy")
 
 __all__ = [
+    "CompositionOutcomes",
+    "CompositionSelections",
+    "DesignStormCatalog",
+    "DesignStormComposition",
+    "DesignStormEntry",
+    "DesignStormError",
+    "PatternRecord",
+    "RebuildHandler",
+    "ReplayError",
+    "compose",
+    "read_design_storm_catalog",
+    "rebuild_handler",
+    "register_rebuild",
     "CONTRIBUTIONS",
     "DECISIONS",
     "FORMS",

@@ -90,7 +90,12 @@ test = [
 # so they ship in the wheel; setuptools ships only Python modules by default. The Snakefile is copied with
 # the package's own data because the command starts the engine with the installed file's path.
 [tool.setuptools.package-data]
-multidriver_swg = ["divergence_ledger.toml", "method_attribution/method_register.toml", "workflow/Snakefile"]
+multidriver_swg = [
+    "divergence_ledger.toml",
+    "method_attribution/method_register.toml",
+    "workflow/Snakefile",
+    "timeseries_synthesis/patterns/*",
+]
 
 # The cutoff the release lock renders at: `scripts/render_lock.py` reads this value with `tomllib` and
 # passes it to `uv pip compile` as `--exclude-newer`, and uv itself reads it for any `uv pip` command

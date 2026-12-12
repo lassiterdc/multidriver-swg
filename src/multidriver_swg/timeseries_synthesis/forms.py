@@ -61,6 +61,8 @@ OBSERVED_RESIDUAL_INPUT = "observed_residual_series"
 MODELLED_STATISTIC_INPUT = "modelled_statistic_artifact"
 OBSERVED_BASELINE_INPUT = "observed_baseline"
 SCENARIO_SOURCE_INPUT = "scenario_source"
+RAINFALL_PATTERN_INPUT = "rainfall_pattern"
+NTR_PATTERN_INPUT = "ntr_pattern"
 
 # The slice each consumer reads: the row fields it is handed, and no others.
 CONSUMERS: Mapping[str, tuple[str, ...]] = MappingProxyType(
@@ -225,10 +227,18 @@ FORMS = FormRegistry(
                     MEAN_SEA_LEVEL_TERM,
                     "storm_tide",
                 ),
+                "conventional_combined_target": (
+                    "rainfall",
+                    "predicted_tide",
+                    "separated_ntr",
+                    MEAN_SEA_LEVEL_TERM,
+                    "storm_tide",
+                ),
             },
             not_applicable={
                 "stochastic": (),
                 "conventional_rainfall_target": ("ntr_target", "ntr_donor", "lag"),
+                "conventional_combined_target": ("ntr_donor",),
             },
             reached_inputs={
                 "stochastic": (
@@ -237,7 +247,13 @@ FORMS = FormRegistry(
                     MODELLED_STATISTIC_INPUT,
                     OBSERVED_BASELINE_INPUT,
                 ),
-                "conventional_rainfall_target": (PREDICTED_TIDE_INPUT, OBSERVED_BASELINE_INPUT),
+                "conventional_rainfall_target": (PREDICTED_TIDE_INPUT, OBSERVED_BASELINE_INPUT, RAINFALL_PATTERN_INPUT),
+                "conventional_combined_target": (
+                    PREDICTED_TIDE_INPUT,
+                    OBSERVED_BASELINE_INPUT,
+                    RAINFALL_PATTERN_INPUT,
+                    NTR_PATTERN_INPUT,
+                ),
             },
             observed_parent=OBSERVED_PARENT_BOUND,
             ntr_basis=NTR_SEPARATED,

@@ -1,0 +1,30 @@
+{
+  "nrcs_24h_type_i": {
+    "file": "nrcs_24h_type_i.csv",
+    "source": "NRCS National Engineering Handbook Part 630 Chapter 4, 24-hour Type I rainfall distribution",
+    "transcribed_from": "SCS TR-20 Computer Program Users Manual, Appendix G, Table 1 (RAINFL table 1, 0.1 h increment), via https://www.wcc.nrcs.usda.gov/ftpref/wntsc/H&H/other/tr20userManual.pdf",
+    "licence": "US federal work, public domain, 17 U.S.C. 105",
+    "sha256": "ead83f5de4582c72f42ed3bdbc335a8197b7f6a8694125d912650b3b7727e9b5"
+  },
+  "nrcs_24h_type_ia": {
+    "file": "nrcs_24h_type_ia.csv",
+    "source": "NRCS National Engineering Handbook Part 630 Chapter 4, 24-hour Type IA rainfall distribution",
+    "transcribed_from": "SCS TR-20 Computer Program Users Manual, Appendix G, Table 3 (RAINFL table 3, 0.1 h increment), via https://www.wcc.nrcs.usda.gov/ftpref/wntsc/H&H/other/tr20userManual.pdf",
+    "licence": "US federal work, public domain, 17 U.S.C. 105",
+    "sha256": "1a681c196af9e26e8b0e533ceeae6ae686f4a88101add2b0a5525291c8fb9432"
+  },
+  "nrcs_24h_type_ii": {
+    "file": "nrcs_24h_type_ii.csv",
+    "source": "NRCS National Engineering Handbook Part 630 Chapter 4, 24-hour Type II rainfall distribution",
+    "transcribed_from": "SCS TR-20 Computer Program Users Manual, Appendix G, Table 2 (RAINFL table 2, 0.1 h increment), via https://www.wcc.nrcs.usda.gov/ftpref/wntsc/H&H/other/tr20userManual.pdf",
+    "licence": "US federal work, public domain, 17 U.S.C. 105",
+    "sha256": "b229bf8f79ec03f05b800e835f1c88fb13c323a1712f27fce43c8b472d5ca497"
+  },
+  "nrcs_24h_type_iii": {
+    "file": "nrcs_24h_type_iii.csv",
+    "source": "NRCS National Engineering Handbook Part 630 Chapter 4, 24-hour Type III rainfall distribution",
+    "transcribed_from": "SCS TR-20 Computer Program Users Manual, Appendix G, Table 4 (RAINFL table 4, 0.1 h increment), via https://www.wcc.nrcs.usda.gov/ftpref/wntsc/H&H/other/tr20userManual.pdf",
+    "licence": "US federal work, public domain, 17 U.S.C. 105",
+    "sha256": "0d3cc272729725a9f739cc7dc65f9a4ae8ab42b056efac1faf130b195bb10a06"
+  }
+}

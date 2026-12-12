@@ -234,6 +234,10 @@ TIMESERIES_SYNTHESIS_ROUTE_DECISIONS = (
     "lag_truncation",
     "tide",
     "sea_level_scenario",
+    "pattern_resampling",
+    "huff_derivation",
+    "surge_shape_derivation",
+    "surge_source",
 )
 
 _TIMESERIES_SYNTHESIS_LAG_SUPPLY = "lag_supply"

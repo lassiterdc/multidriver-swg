@@ -7,6 +7,7 @@ generator spy stands in for the seeded generator, so a refusal that came after a
 from __future__ import annotations
 
 import ast
+from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
@@ -415,3 +416,213 @@ def test_a_form_that_applies_the_scenario_refuses_its_omission(observer):
     configuration = _configuration(_complete(sea_level_scenario=None))
     refusals = _refusals(configuration, _inputs(), PreflightMode.STOCHASTIC, _registry(observer))
     assert [(r.decision, r.field) for r in refusals] == [("sea_level_scenario", "route")]
+
+
+@dataclass(frozen=True)
+class StubCatalog:
+    """A stand-in for the design-storm catalog: only what `CatalogView` reads."""
+
+    surge_event_set_basis: str | None = None
+    supplied_ntr_shape_basis: str | None = None
+    pattern_source_kinds: frozenset[str] = frozenset()
+
+
+def _design_registry(observer, *, lag_supply=False) -> DecisionRegistry:
+    registry = _registry(observer)
+    registry.register(Decision("pattern_resampling", (_route(observer, "pattern_resampling", "linear_cumulative"),)))
+    registry.register(
+        Decision(
+            "surge_source",
+            (
+                _route(observer, "surge_source", "derived_ntr_pattern"),
+                _route(observer, "surge_source", "supplied_ntr_pattern"),
+            ),
+        )
+    )
+    registry.register(
+        Decision(
+            "huff_derivation",
+            (_route(observer, "huff_derivation", "huff_quartile_quantile", parameters={"quartile": int}),),
+        )
+    )
+    registry.register(
+        Decision(
+            "surge_shape_derivation",
+            (
+                _route(
+                    observer, "surge_shape_derivation", "peak_aligned_ensemble_quantile", parameters={"quantile": float}
+                ),
+            ),
+        )
+    )
+    if lag_supply:
+        registry.register(
+            Decision(
+                "lag_supply", (_route(observer, "lag_supply", "ordered_lag_methods", parameters={"methods": tuple}),)
+            )
+        )
+    return registry
+
+
+@dataclass(frozen=True)
+class _DesignEntry:
+    """A configured decision of the design-storm plan; the run-configuration schema does not yet admit these names, so the preflight reads this duck-typed stand-in."""
+
+    decision: str
+    route: str
+    parameters: dict
+
+
+@dataclass(frozen=True)
+class _DesignConfiguration:
+    decisions: tuple
+    lag_supply_methods: tuple | None
+
+
+def _design_entry(decision, route, **parameters):
+    return _DesignEntry(decision, route, parameters)
+
+
+_PATTERN_ENTRIES = {
+    "pattern_resampling": _design_entry("pattern_resampling", "linear_cumulative"),
+    "rainfall": _design_entry("rainfall", "single"),
+    "sea_level_scenario": _design_entry("sea_level_scenario", "observed_epoch"),
+    "tide": _design_entry("tide", "month_matched_any_year", step_count=4),
+}
+_SUPPLIED = _design_entry("surge_source", "supplied_ntr_pattern")
+_DERIVED = _design_entry("surge_source", "derived_ntr_pattern")
+_SHAPE = _design_entry("surge_shape_derivation", "peak_aligned_ensemble_quantile", quantile=0.5)
+
+
+def _pattern_configuration(*extra, lag=True, **replaced) -> _DesignConfiguration:
+    entries = {**_PATTERN_ENTRIES, **replaced}
+    methods = ("configured_lag",) if lag else None
+    return _DesignConfiguration(
+        tuple(entry for entry in entries.values() if entry is not None) + extra, lag_supply_methods=methods
+    )
+
+
+def _combined(**overrides) -> PreflightInputs:
+    return _inputs(arm="conventional_combined_target", **overrides)
+
+
+@pytest.mark.parametrize("mode", MODES)
+def test_a_combined_target_run_names_no_donor_and_passes_with_its_pattern_decisions(observer, mode):
+    registry = _design_registry(observer, lag_supply=True)
+    inputs = _combined(design_storm_catalog=StubCatalog(supplied_ntr_shape_basis="separated"))
+    preflight(_pattern_configuration(_SUPPLIED), inputs, mode, decisions=registry)
+    assert observer.computations == [] and observer.generators == 0
+
+
+def test_a_combined_target_run_must_state_the_lag_supply_decision(observer):
+    inputs = _combined(design_storm_catalog=StubCatalog(supplied_ntr_shape_basis="separated"))
+    refusals = _refusals(
+        _pattern_configuration(_SUPPLIED, lag=False),
+        inputs,
+        PreflightMode.STOCHASTIC,
+        _design_registry(observer, lag_supply=True),
+    )
+    assert [(r.decision, r.field) for r in refusals] == [("lag_supply", "route")]
+
+
+def test_a_rainfall_target_run_is_not_asked_for_a_lag_or_a_surge_source(observer):
+    registry = _design_registry(observer, lag_supply=True)
+    preflight(
+        _pattern_configuration(lag=False),
+        _inputs(arm="conventional_rainfall_target"),
+        PreflightMode.STOCHASTIC,
+        decisions=registry,
+    )
+
+
+def test_a_combined_target_run_must_state_the_surge_source_and_resampling(observer):
+    refusals = _refusals(
+        _pattern_configuration(pattern_resampling=None),
+        _combined(design_storm_catalog=StubCatalog()),
+        PreflightMode.STOCHASTIC,
+        _design_registry(observer, lag_supply=True),
+    )
+    assert sorted((r.decision, r.field) for r in refusals) == [
+        ("pattern_resampling", "route"),
+        ("surge_source", "route"),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("route_entry", "field", "basis", "refused"),
+    [
+        (_DERIVED, "surge_event_set_basis", None, True),
+        (_DERIVED, "surge_event_set_basis", "raw", True),
+        (_DERIVED, "surge_event_set_basis", "separated", False),
+        (_SUPPLIED, "supplied_ntr_shape_basis", None, True),
+        (_SUPPLIED, "supplied_ntr_shape_basis", "raw", True),
+        (_SUPPLIED, "supplied_ntr_shape_basis", "separated", False),
+    ],
+)
+def test_an_arm_reading_an_ntr_pattern_refuses_the_selected_sources_unseparated_basis(
+    observer, route_entry, field, basis, refused
+):
+    # the basis of the source that is not selected is separated, so only the selected source's basis can decide
+    other = "supplied_ntr_shape_basis" if field == "surge_event_set_basis" else "surge_event_set_basis"
+    catalog = StubCatalog(**{field: basis, other: "separated"})
+    configuration = _pattern_configuration(route_entry, *([_SHAPE] if route_entry is _DERIVED else []))
+    registry = _design_registry(observer, lag_supply=True)
+    if not refused:
+        preflight(configuration, _combined(design_storm_catalog=catalog), PreflightMode.STOCHASTIC, decisions=registry)
+        return
+    refusals = _refusals(configuration, _combined(design_storm_catalog=catalog), PreflightMode.STOCHASTIC, registry)
+    assert [(r.plan, r.decision, r.field, r.value) for r in refusals] == [("ntr_basis", "ntr", "ntr_basis", basis)]
+    source = "surge_event_set" if field == "surge_event_set_basis" else "supplied_ntr_shape"
+    assert source in refusals[0].reason
+
+
+def test_an_arm_reading_an_ntr_pattern_with_no_catalog_is_refused_for_its_basis(observer):
+    refusals = _refusals(
+        _pattern_configuration(_SUPPLIED),
+        _combined(),
+        PreflightMode.STOCHASTIC,
+        _design_registry(observer, lag_supply=True),
+    )
+    assert [(r.plan, r.field, r.value) for r in refusals] == [("ntr_basis", "ntr_basis", None)]
+
+
+def test_a_stochastic_donor_run_naming_none_of_the_design_storm_decisions_passes(observer):
+    registry = _design_registry(observer)
+    preflight(_configuration(_complete()), _inputs(), PreflightMode.STOCHASTIC, decisions=registry)
+
+
+def test_a_rainfall_target_run_that_omits_pattern_resampling_is_refused_naming_it(observer):
+    refusals = _refusals(
+        _pattern_configuration(pattern_resampling=None, lag=False),
+        _inputs(arm="conventional_rainfall_target"),
+        PreflightMode.STOCHASTIC,
+        _design_registry(observer),
+    )
+    assert [(r.decision, r.field) for r in refusals] == [("pattern_resampling", "route")]
+
+
+def test_the_huff_derivation_is_asked_for_only_when_the_catalog_declares_a_huff_pattern(observer):
+    registry = _design_registry(observer)
+    arm = _inputs(arm="conventional_rainfall_target")
+    preflight(_pattern_configuration(lag=False), arm, PreflightMode.STOCHASTIC, decisions=registry)
+    catalog = StubCatalog(pattern_source_kinds=frozenset({"supplied", "chicago"}))
+    preflight(
+        _pattern_configuration(lag=False),
+        _inputs(arm="conventional_rainfall_target", design_storm_catalog=catalog),
+        PreflightMode.STOCHASTIC,
+        decisions=registry,
+    )
+    huff = StubCatalog(pattern_source_kinds=frozenset({"huff_derived"}))
+    inputs = _inputs(arm="conventional_rainfall_target", design_storm_catalog=huff)
+    refusals = _refusals(_pattern_configuration(lag=False), inputs, PreflightMode.STOCHASTIC, registry)
+    assert [(r.decision, r.field) for r in refusals] == [("huff_derivation", "route")]
+
+
+def test_the_surge_shape_derivation_is_asked_for_only_under_the_derived_route(observer):
+    registry = _design_registry(observer, lag_supply=True)
+    catalog = StubCatalog(surge_event_set_basis="separated", supplied_ntr_shape_basis="separated")
+    inputs = _combined(design_storm_catalog=catalog)
+    preflight(_pattern_configuration(_SUPPLIED), inputs, PreflightMode.STOCHASTIC, decisions=registry)
+    refusals = _refusals(_pattern_configuration(_DERIVED), inputs, PreflightMode.STOCHASTIC, registry)
+    assert [(r.decision, r.field) for r in refusals] == [("surge_shape_derivation", "route")]
+    preflight(_pattern_configuration(_DERIVED, _SHAPE), inputs, PreflightMode.STOCHASTIC, decisions=registry)
