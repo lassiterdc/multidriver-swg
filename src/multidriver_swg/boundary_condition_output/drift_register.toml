@@ -1,0 +1,245 @@
+# The drift register: the curated rows of the drift report. `drift_report.load_register` reads this file and
+# refuses a table, key or status it does not know, and an artifact that is not a kind of artifact_table.toml.
+#
+# [tier1.<field>]      one row per reflected field of hhemt's analysis_config (weather_*, water_level_boundary_*,
+#                      rainfall_units). The report supplies the field's own line in src/hhemt/config/analysis.py.
+# [containers.<name>]  one row per container the publication contract admits, so a publication in another container
+#                      reports its own status.
+# [tier2.<id>]         one row per invariant hhemt enforces at a weather read site. `site` is `path:line` of one
+#                      `# FORCING-READ:` marker line at the pin (drift_pin.toml); every marker line of the census at the
+#                      pin must be cited by at least one row of [containers] or [tier2].
+#
+# artifact:    a kind of artifact_table.toml.   published: the value the publication carries.
+# status:      conforms (the published value meets the requirement), departs (it does not, or the artifact is not
+#              produced) or declared-not-read (the publication declares it and hhemt never reads it).
+#
+# Rows were curated against hhemt 79ca308d32cb86cc119a144651eb8ad809932346, the first pin.
+
+# ---- tier 1: the fields of analysis_config ------------------------------------------------------------------------
+
+[tier1.weather_event_indices]
+artifact = "generated_series"
+published = "the event_type, year and event_id coordinates of the series"
+status = "conforms"
+
+[tier1.weather_timeseries]
+artifact = "generated_series"
+published = "one NETCDF4 file per publication"
+status = "conforms"
+
+[tier1.weather_time_series_timestep_dimension_name]
+artifact = "generated_series"
+published = "the dimension and coordinate named timestep"
+status = "conforms"
+
+[tier1.weather_time_series_spatial_mean_rainfall_datavar]
+artifact = "generated_series"
+published = "the rainfall variable of the series contract; the reference analysis configuration names mm_per_hr, so a configuration must name the published variable"
+status = "departs"
+
+[tier1.rainfall_units]
+artifact = "generated_series"
+published = "units mm h-1 on the rainfall variable, in the UDUNITS grammar; hhemt's allowed values are mm and mm/hr and it never reads the attribute"
+status = "declared-not-read"
+
+[tier1.weather_event_summary_csv]
+artifact = "hhemt_input_tables"
+published = "not produced; no hhemt module reads the contents of this table"
+status = "declared-not-read"
+
+[tier1.weather_events_to_simulate]
+artifact = "hhemt_input_tables"
+published = "not produced: the table of events a run simulates is hhemt's run input, and the publication does not shape its output to it"
+status = "departs"
+
+[tier1.weather_event_windows_csv]
+artifact = "hhemt_input_tables"
+published = "not produced: the per-event window table on the series' own time axis"
+status = "departs"
+
+[tier1.weather_event_start_column]
+artifact = "hhemt_input_tables"
+published = "names a column of the windows table, which is not produced"
+status = "departs"
+
+[tier1.weather_event_end_column]
+artifact = "hhemt_input_tables"
+published = "names a column of the windows table, which is not produced"
+status = "departs"
+
+[tier1.weather_event_label_column]
+artifact = "hhemt_input_tables"
+published = "optional label column of the windows table, which is not produced"
+status = "declared-not-read"
+
+[tier1.water_level_boundary_series_source]
+artifact = "generated_series"
+published = "water level travels in the series file itself, which is the weather_time_series source"
+status = "conforms"
+
+[tier1.water_level_boundary_outfall_variables]
+artifact = "generated_series"
+published = "the water_level, surge and tide variables; the reference analysis configuration maps outfalls to waterlevel_m, so a configuration must map them to a published name"
+status = "departs"
+
+[tier1.water_level_boundary_variable_units]
+artifact = "generated_series"
+published = "units m on water_level, surge and tide"
+status = "conforms"
+
+[tier1.water_level_boundary_variable_datum_offsets]
+artifact = "generated_series"
+published = "vertical_datum, tidal_epoch and elevation_meaning attributes on the water-level variables; hhemt takes its offsets from configuration and never reads them"
+status = "declared-not-read"
+
+[tier1.water_level_boundary_outfall_attribute]
+artifact = "generated_series"
+published = "no counterpart: the layer column hhemt matches its SWMM outfalls by, which the publication neither states nor constrains"
+status = "conforms"
+
+[tier1.water_level_boundary_unequal_outfall_series]
+artifact = "generated_series"
+published = "no counterpart: how hhemt treats outfalls whose series differ, which the publication neither states nor constrains"
+status = "conforms"
+
+[tier1.water_level_boundary_outfall_max_distance_m]
+artifact = "generated_series"
+published = "no counterpart: hhemt's outfall-to-record distance limit, which the publication neither states nor constrains"
+status = "conforms"
+
+# ---- the containers the publication contract admits ---------------------------------------------------------------
+
+[containers.netcdf4]
+artifact = "generated_series"
+requirement = "the series is a netCDF-4 file that hhemt opens with the h5netcdf engine"
+site = "src/hhemt/scenario.py:2268"
+published = "NETCDF4 file written with the netcdf4 engine"
+status = "conforms"
+
+# ---- tier 2: the invariants hhemt enforces at its weather read sites ----------------------------------------------
+
+[tier2.selection]
+artifact = "generated_series"
+requirement = "the event is selected by .sel on the declared index fields"
+site = "src/hhemt/scenario.py:2268"
+published = "event_type, year and event_id are coordinates of the series"
+status = "conforms"
+
+[tier2.time_axis]
+artifact = "generated_series"
+requirement = "the time axis is read as datetimes (pd.Timestamp, DatetimeIndex)"
+site = "src/hhemt/scenario.py:2268"
+published = "timestep is a CF reference-time coordinate on the 2025-08-31 epoch that decodes to datetimes"
+status = "conforms"
+
+[tier2.uniform_step]
+artifact = "generated_series"
+requirement = "the time axis over the clipped window has one uniform step (the interval helper's uniformity assertion)"
+site = "src/hhemt/scenario.py:2268"
+published = "timestep offsets of one step in the coarsest exact unit"
+status = "conforms"
+
+[tier2.units_from_configuration]
+artifact = "generated_series"
+requirement = "rainfall units come from rainfall_units in configuration, never from the file"
+site = "src/hhemt/scenario.py:2268"
+published = "units attributes on every variable, which hhemt never reads"
+status = "declared-not-read"
+
+[tier2.file_exists]
+artifact = "generated_series"
+requirement = "the weather file exists at the configured path before a run"
+site = "src/hhemt/validation.py:800"
+published = "one file at the path the publication step is given"
+status = "conforms"
+
+[tier2.file_exists_reported_value]
+artifact = "generated_series"
+requirement = "the preflight reports the configured weather path"
+site = "src/hhemt/validation.py:805"
+published = "one file at the path the publication step is given"
+status = "conforms"
+
+[tier2.completeness_window]
+artifact = "generated_series"
+requirement = "forcing variables hold no missing value inside the declared event window; hhemt will not pad or interpolate"
+site = "src/hhemt/validation.py:1866"
+published = "a complete series, with a NaN fill value declared on floating-point variables"
+status = "conforms"
+
+[tier2.events_to_simulate_table]
+artifact = "hhemt_input_tables"
+requirement = "the events to simulate are read from weather_events_to_simulate, keyed on the index fields"
+site = "src/hhemt/validation.py:1866"
+published = "not produced"
+status = "departs"
+
+[tier2.windows_table]
+artifact = "hhemt_input_tables"
+requirement = "each event's window is read from weather_event_windows_csv, on the weather file's own time axis"
+site = "src/hhemt/validation.py:1890"
+published = "not produced"
+status = "departs"
+
+[tier2.weather_file_readable]
+artifact = "generated_series"
+requirement = "the weather file opens with h5netcdf and its data variables are listed"
+site = "src/hhemt/validation.py:2003"
+published = "NETCDF4 file that the h5netcdf engine reads"
+status = "conforms"
+
+[tier2.rainfall_variable_present]
+artifact = "generated_series"
+requirement = "the configured rainfall variable is a data variable of the weather file"
+site = "src/hhemt/validation.py:2008"
+published = "the rainfall variable of the series contract; the reference analysis configuration names mm_per_hr"
+status = "departs"
+
+[tier2.water_level_variables_listed]
+artifact = "generated_series"
+requirement = "the water-level boundary check lists the data variables of the weather file"
+site = "src/hhemt/water_level_boundary.py:1158"
+published = "water_level, surge and tide are data variables of the series"
+status = "conforms"
+
+[tier2.test_subset_slice]
+artifact = "generated_series"
+requirement = "the test subset slices the master series positionally on the configured timestep dimension"
+site = "src/hhemt/analysis.py:4152"
+published = "timestep is a dimension of the series"
+status = "conforms"
+
+[tier2.render_conduit_flow_event]
+artifact = "generated_series"
+requirement = "the conduit-flow renderer reads the master series by the event index fields, for its rainfall panel"
+site = "src/hhemt/report_renderers/per_sim_conduit_flow.py:190"
+published = "event_type, year and event_id coordinates and the rainfall variable"
+status = "conforms"
+
+[tier2.render_conduit_flow_window]
+artifact = "generated_series"
+requirement = "the conduit-flow renderer opens the master series to read the axis endpoints of an event"
+site = "src/hhemt/report_renderers/per_sim_conduit_flow.py:736"
+published = "a datetime timestep axis"
+status = "conforms"
+
+[tier2.render_event_page_source]
+artifact = "generated_series"
+requirement = "the event page lists the master series as a source path of its provenance"
+site = "src/hhemt/report_renderers/per_sim_event_page.py:136"
+published = "one file at the path the publication step is given"
+status = "conforms"
+
+[tier2.render_peak_flood_depth_event]
+artifact = "generated_series"
+requirement = "the peak-flood-depth renderer reads the master series by the event index fields, for its rainfall panel"
+site = "src/hhemt/report_renderers/per_sim_peak_flood_depth.py:530"
+published = "event_type, year and event_id coordinates and the rainfall variable"
+status = "conforms"
+
+[tier2.render_peak_flood_depth_window]
+artifact = "generated_series"
+requirement = "the peak-flood-depth renderer opens the master series to read the axis endpoints of an event"
+site = "src/hhemt/report_renderers/per_sim_peak_flood_depth.py:1023"
+published = "a datetime timestep axis"
+status = "conforms"
