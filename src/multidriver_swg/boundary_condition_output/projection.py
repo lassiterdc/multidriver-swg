@@ -23,7 +23,6 @@ import xarray as xr
 from xarray.conventions import cf_encoder
 
 from multidriver_swg.boundary_condition_output.encoding import encoding_for
-from multidriver_swg.boundary_condition_output.registry import attributes_for
 
 if TYPE_CHECKING:
     from multidriver_swg.boundary_condition_output.container import Container
@@ -37,14 +36,6 @@ _CF_ENCODING_KEYS = ("units", "calendar", "dtype")
 
 class ProjectionError(ValueError):
     """A dataset whose text cannot be stored: not valid UTF-8, missing in a column that is not nullable, or not text."""
-
-
-def nullable_columns(kind: str) -> frozenset[str]:
-    """The columns the registry marks nullable for the artifact kind `kind`."""
-    declared = {row.name: row for row in attributes_for(kind)}.get("nullable")
-    if declared is None or declared.variables is None:
-        return frozenset()
-    return frozenset(declared.variables)
 
 
 def _is_missing(value: object) -> bool:
