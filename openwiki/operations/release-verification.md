@@ -5,7 +5,7 @@ description: Ordered tag and artifact gates, reproducible lock checks, release-s
 tags: [release, packaging, licensing, provenance]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-08T05:16:33.290Z
+    at: 2026-12-14T05:34:46.151Z
 sources:
   - id: openwiki-source-3c099d9af7cba6b30d6eaf07
     resource: repo://.gitattributes
@@ -47,7 +47,11 @@ sources:
     resource: repo://scripts/record_identifiers.py
   - id: openwiki-source-d52826cef5388d209134146c
     resource: repo://scripts/render_lock.py
-generated: { by: "omp", at: "2026-12-08T05:16:33.290Z" }
+  - id: openwiki-source-fe5a67bab82c8dd4de0e53a3
+    resource: repo://src/multidriver_swg/timeseries_synthesis/patterns.py
+  - id: openwiki-source-791e0e46b9654521e0ed0c20
+    resource: repo://src/multidriver_swg/timeseries_synthesis/patterns/manifest.json
+generated: { by: "omp", at: "2026-12-14T05:34:46.151Z" }
 ---
 
 # Release gates, distribution bytes, licensing, and identifiers
@@ -90,7 +94,9 @@ The `documentation-and-examples` system declares `examples/**` released under `A
 | --- | --- |
 | Git source archive | Committed `.gitattributes` controls `git archive`. It keeps the worked example and excludes `openwiki/`, tests, CI, legacy sources, corpus records, and refactor tools. |
 | sdist | Built from a checkout; `.gitattributes` does not govern it. `MANIFEST.in` includes `pylock.toml` and `requirements.txt` and prunes `tests/`. Check enumeration for actual contents, rather than assuming every source-archive exclusion applies. |
-| Wheel | The explicit runtime data list is the divergence ledger, method register and Snakefile. The worked-example installation instructions use a checkout, not the installed wheel. |
+| Wheel | `pyproject.toml` declares the divergence ledger, method register, Snakefile, and `timeseries_synthesis/patterns/*` as runtime package data. The worked-example installation instructions use a checkout, not the installed wheel. |
+
+The pattern glob covers the four NRCS 24-hour CSVs (Types I, IA, II, and III) and their `manifest.json`. At runtime the pattern loader reads these as package resources and checks a selected CSV's SHA-256 against the manifest before parsing it. The package-data list declares intended inclusion; consult the post-build release enumeration for what a particular wheel actually contains.
 
 ## Documentation and worked-example checks
 
@@ -117,4 +123,5 @@ The resulting citation identifiers and `releases/<tag>/release-enumeration.json`
 - [Legacy correspondence](../concepts/legacy-correspondence.md)
 - [Verification map](../testing/verification-map.md)
 - [Quickstart](../quickstart.md)
+- [Design-storm composition](../workflows/design-storm-composition.md)
 - [Worked example](../workflows/worked-example.md)

@@ -5,7 +5,7 @@ description: The scientific library APIs, the installed workflow's artifact and 
 tags: [architecture, workflow, scientific-computing]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-12T05:48:51.299Z
+    at: 2026-12-14T05:34:46.151Z
 sources:
   - id: openwiki-source-58d270f56db6b6279ab1d325
     resource: repo://_old_code_to_refactor/README.md
@@ -23,6 +23,8 @@ sources:
     resource: repo://src/multidriver_swg/observed_record_assembly/__init__.py
   - id: openwiki-source-366d5c0f5370b0d8004e489b
     resource: repo://src/multidriver_swg/timeseries_synthesis/__init__.py
+  - id: openwiki-source-6aa56301a05baa87e38a7e49
+    resource: repo://src/multidriver_swg/timeseries_synthesis/design_storms.py
   - id: openwiki-source-b27a2f93c215033e37aa355a
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
@@ -35,7 +37,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/Snakefile
   - id: openwiki-source-de9274ba9e42deec3d3631b9
     resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-12T05:48:51.299Z" }
+generated: { by: "omp", at: "2026-12-14T05:34:46.151Z" }
 ---
 
 # System boundaries and scientific workflow graph
@@ -44,9 +46,9 @@ generated: { by: "omp", at: "2026-12-12T05:48:51.299Z" }
 
 The package exposes callable scientific APIs even where the installed workflow does not call them. `observed_record_assembly` adapts delivered rainfall and water-level products, builds coverage calendars, and aligns time steps. `combined_event_identification` exposes event independence, statistics, classification, and configurable rain and surge selection. `dependence_modelling` exposes joint-model artifact reading, fitting and refitting, sampling (including conditional sampling), and exceedance queries.
 
-`event_occurrence_modelling` exposes observed occurrence records, count simulation, slot construction, and candidate draws and assignment. `timeseries_synthesis` exposes donor and rescaling tools, timing, tide composition, and sea-level scenario decisions. The package root also lists `generator_validation`, `method_attribution`, `conformance`, `dispatch`, `divergence_ledger`, `divergence_report`, `pairs`, `run_configuration`, `side_record`, and `workflow`.
+`event_occurrence_modelling` exposes observed occurrence records, count simulation, slot construction, and candidate draws and assignment. `timeseries_synthesis` exposes donor and rescaling tools, timing, tide composition, and sea-level scenario decisions. It also exposes `read_design_storm_catalog()` and `compose()`: callers can load a catalog and compose one entry using its form and arm, without invoking Snakemake. The package root also lists `generator_validation`, `method_attribution`, `conformance`, `dispatch`, `divergence_ledger`, `divergence_report`, `pairs`, `run_configuration`, `side_record`, and `workflow`.
 
-The rendered scientific rules still use stubs; their presence is not evidence of a fitted model or generated forcing. `RULE_BODIES` registers the licence checkpoint stub and method attribution's `use-resolution` body. The fit checkpoint uses the checkpoint fallback; the occurrence and synthesis rows use the ordinary stub.
+The rendered scientific rules still use stubs; their presence is not evidence of a fitted model or generated forcing. `RULE_BODIES` registers the licence checkpoint stub and method attribution's `use-resolution` body. The fit checkpoint uses the checkpoint fallback; the occurrence rows use the ordinary stub. Both `timeseries_synthesis` (`synthetic_forcing.json`) and `monte_carlo_design_storms` (`design_storm_realizations.json`) also use the ordinary stub. Neither calls the library composer.
 
 The workflow separates three owners:
 
@@ -111,5 +113,7 @@ To wire in a scientific implementation, register its body in `RULE_BODIES` and u
 - [Event selection](../concepts/event-selection.md)
 - [Method attribution](../concepts/method-attribution.md)
 - [Provenance and randomness](../concepts/provenance-and-randomness.md)
+- [Time-series synthesis](../concepts/timeseries-synthesis.md)
+- [Design-storm composition](../workflows/design-storm-composition.md)
 - [Model selection](../configuration/model-selection.md)
 - [Run lifecycle](../workflows/run-lifecycle.md)

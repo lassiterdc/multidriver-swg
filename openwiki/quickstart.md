@@ -5,7 +5,7 @@ description: Install the current source, prepare external estate inputs, and fin
 tags: [quickstart, installation, workflow, navigation]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-12T05:48:51.299Z
+    at: 2026-12-14T05:34:46.151Z
 sources:
   - id: openwiki-source-133836d39d09110782d86224
     resource: repo://docs/estate-bindings.md
@@ -27,8 +27,12 @@ sources:
     resource: repo://src/multidriver_swg/run_configuration/main_configuration.py
   - id: openwiki-source-3c8444a85a2033a86bf58062
     resource: repo://src/multidriver_swg/run_configuration/revision_gate.py
+  - id: openwiki-source-366d5c0f5370b0d8004e489b
+    resource: repo://src/multidriver_swg/timeseries_synthesis/__init__.py
   - id: openwiki-source-57635c94b7662644faa5b8e2
     resource: repo://src/multidriver_swg/timeseries_synthesis/admission.py
+  - id: openwiki-source-6aa56301a05baa87e38a7e49
+    resource: repo://src/multidriver_swg/timeseries_synthesis/design_storms.py
   - id: openwiki-source-4848d71ba0714fc9991173c8
     resource: repo://src/multidriver_swg/workflow/cli.py
   - id: openwiki-source-b27a2f93c215033e37aa355a
@@ -41,7 +45,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/rule_runner.py
   - id: openwiki-source-de9274ba9e42deec3d3631b9
     resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-12T05:48:51.299Z" }
+generated: { by: "omp", at: "2026-12-14T05:34:46.151Z" }
 ---
 
 # Quickstart and task routing
@@ -49,6 +53,8 @@ generated: { by: "omp", at: "2026-12-12T05:48:51.299Z" }
 ## Start with the implementation boundary
 
 **The current workflow does not simulate weather.** Ordinary compute stubs write empty artifacts, and checkpoint stubs write requirements documents. The runner records `implementation = "stub"` and the executing revision. Successful graph execution is not computed rainfall, storm surge, tidal phase, or scientifically usable flood forcing. See [system boundaries](architecture/system-boundaries.md).
+
+Catalog design-storm composition is available from the editable source as a Python library workflow. Read a catalog with `timeseries_synthesis.read_design_storm_catalog`, bind the selected inputs, and call `compose` for one entry. For admission and replay from recorded outcomes, see [compose and replay a catalog design storm](workflows/design-storm-composition.md). Neither the installed CLI nor the `monte_carlo_design_storms` graph stub calls this composer.
 
 Use a released library for imports from your own code. The README identifies the older PyPI release as `0.1.0` (MIT); installing it does not give you this source, which declares **`0.2.0.dev0`, AGPL-3.0-or-later**. Both legacy corpora (`_old_code_to_refactor/` and `_old_code_to_refactor_flood_frequency/`) carry separate MIT licences; the first also carries third-party attribution notices.
 
@@ -112,6 +118,7 @@ Use [run lifecycle](workflows/run-lifecycle.md) for the handoff from preparation
 | Compare candidate settings, interpret calibration, select a joint model or validate draws | [Dependence diagnostics and generator validation](concepts/dependence-diagnostics.md) |
 | Build annual occurrence records, simulate counts, assign slots, or supply candidates | [Event occurrence, slots, and candidate supply](concepts/event-occurrence.md) |
 | Check synthesis inputs, choose donor and lag routes, or compose storm tide | [Time-series synthesis, donor routes, and composition](concepts/timeseries-synthesis.md) |
+| Read a design-storm catalog, compose rainfall and coastal forcing, or replay an entry without new draws | [Compose and replay a catalog design storm](workflows/design-storm-composition.md) |
 | Trace preparation, target selection, graph gates, and completion | [Run lifecycle](workflows/run-lifecycle.md) |
 | Run locally or under Slurm; recover from interrupts and locks | [Execution and recovery](operations/execution-and-recovery.md) |
 | Understand implementation identities, closing provenance, and seed contracts | [Provenance and randomness](concepts/provenance-and-randomness.md) |

@@ -5,7 +5,7 @@ description: External TOML ownership, logical estate-path resolution, launch-mod
 tags: [configuration, estate, paths, reproducibility]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-12T05:48:51.299Z
+    at: 2026-12-14T05:34:46.151Z
 sources:
   - id: openwiki-source-133836d39d09110782d86224
     resource: repo://docs/estate-bindings.md
@@ -25,6 +25,8 @@ sources:
     resource: repo://src/multidriver_swg/run_configuration/routes.py
   - id: openwiki-source-57635c94b7662644faa5b8e2
     resource: repo://src/multidriver_swg/timeseries_synthesis/admission.py
+  - id: openwiki-source-6aa56301a05baa87e38a7e49
+    resource: repo://src/multidriver_swg/timeseries_synthesis/design_storms.py
   - id: openwiki-source-9239874f5ebb25aa0025708c
     resource: repo://src/multidriver_swg/workflow/exercised_set.py
   - id: openwiki-source-432e9e79a89827275cf0b537
@@ -37,7 +39,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/run_start.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
-generated: { by: "omp", at: "2026-12-12T05:48:51.299Z" }
+generated: { by: "omp", at: "2026-12-14T05:34:46.151Z" }
 ---
 
 # Estate paths, launch configuration, and revision gates
@@ -81,7 +83,11 @@ Preparation resolves an omitted `count_route` to `resample_record_years`. It rec
 
 `[dependence_modelling]` optionally defines an ordered `candidate_grid` for pre-selection diagnostics, defaulting to the 48-setting legacy grid. Each entry names `selection_criterion`, `parametric_method`, `tree_criterion`, `select_trunc_lvl`, and optionally an ordered `conditioning_set`. Empty grids, duplicate settings and malformed entries are refused. Class-specific admissibility is checked when the settings are used, not at configuration load. Final fitting reads the selected setting, not the grid.
 
-`[timeseries_synthesis]` is optional at load time. The loader checks the shape of decision entries and the ordered lag-method list; it does not resolve route names. The synthesis library's preflight requires the table when called, checks selections against its registry for the reached form and arm, and checks any extra decisions explicitly named. Workflow run preparation does not invoke this synthesis preflight. See [Time-series synthesis](../concepts/timeseries-synthesis.md).
+`[timeseries_synthesis]` is optional at load time. The loader checks the shape of decision entries and the ordered `lag_supply.methods` list; it does not resolve route names. The accepted design-storm decision tables are `pattern_resampling`, `huff_derivation`, `surge_shape_derivation`, and `surge_source`. Each takes a `route` and an optional `parameters` table.
+
+The synthesis library's preflight requires `[timeseries_synthesis]` when called, resolves selections for the reached form and arm against the decision registry, and checks decisions explicitly named even if the arm does not reach them. A rainfall-pattern input reaches `pattern_resampling`; an NTR-pattern input reaches `surge_source`; a catalog declaring a `huff_derived` pattern reaches `huff_derivation`; and the `derived_ntr_pattern` source reaches `surge_shape_derivation`. For a reached NTR pattern, preflight checks the basis declared by the selected catalog source (`surge_event_set` or `supplied_ntr_shape`) against the form's required basis. A missing or mismatched declaration is refused, not converted.
+
+The catalog reader separately validates the JSON catalog, including its pattern declarations and unique event IDs. Workflow run preparation does not invoke synthesis preflight. See [Time-series synthesis](../concepts/timeseries-synthesis.md) and [Design-storm composition](../workflows/design-storm-composition.md).
 
 `pre_refactor_method = true` selects the legacy side by default; otherwise the default is `current`. `[pre_refactor_pairs]` overrides named pairs. Preparation checks the keys against the populated registry. Fitting routes and configured synthesis decisions with a legacy pair derive the side for their registered pairs. The loader refuses a separate per-pair override when a route already decides that pair.
 

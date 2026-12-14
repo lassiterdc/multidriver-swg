@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:e80df0c12b8a7fcd78d2136bb12d60ca7d41647619d1a723131e3574335ee1a4",
+  "pageVersion": "sha256:f4e2442810941bce512cb84afb505eb3c130a56b6f3608f9dc906512e23b8487",
   "claims": [
     {
       "id": "claim_5fb84b4aaeac45109ab2925d87a17405",
@@ -87,7 +87,7 @@
           "version": "repo-lines-v1:sha256:88d1c5aa597e6c3a867a027a04b4b332c84e23f97c75908e7a2f06e713cb908e:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMxMmJlOTlkM2E3NWQ1NTA2NTgxMDMyM2Y2Nzk4MGQwYzM0MGJkNTZlOTI1ZGVhYmU5YzI3ZjdlYmM4ZDZlZjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJiMmE5NGM3YjNhOWQwNTE2NTllNjJjNzFhZWNjZmM5NzhhODU4N2U0YmRjYmE1MjQ0ZGVjNWFiMDU4MGUyMjEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM5ZjFiZmEyMjNiOGU0OGIwMTRmNzY1MjIxZWMxNDM0Zjk3NWNiMjVmNGVjMzYzMjkwNjcxNzk4NWIxMDY0MzAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         },
         {
-          "resource": "repo://pyproject.toml#L111-L119",
+          "resource": "repo://pyproject.toml#L116-L124",
           "version": "repo-lines-v1:sha256:e89b129afe2bc1242d202b27b9a1b65d0b0911b66bb6c5c070e3c580719b1e1b:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODY3NmU2NDE0NjVhNjU1MWU5ZTljZmZkN2ZhYTFlNmE0MmY5YjcyNDgwOTgxM2M5MDNkN2VkY2I1MmYzMDA2ZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMGI0MzZmYzIxNmNjNjA0YmI3YjAwMjZkYWY5OTk5YWZlOGUxZjg4ZDY3MTAzNzE2Y2Q1Y2JjNTQ3OWY4Y2Y4MCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDU4YTAwMWM3MjEwNGJhMDdmOGE3NjEzMGI0OWE3MjM2ZTdkOTM3MjNiMDQyZDNkN2E5YzVmMzdlMTc0OTcyNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
         }
       ]
@@ -161,10 +161,58 @@
           "version": "repo-lines-v1:sha256:9724226071d3b39bd9465f5b7d773c32aa0280128d4d1e16db217c87683c240d:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNmRmNzA3YTM5MzgzMzJkNzc0MDg5MDljMTk0OTczOTNlMzhjNjVmNjk4Njk1Y2U3OGZiYjJjNTZkMThlMTEwNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2JiZTg1ZjBiMjA4OGZkYWI3ZmU4YjE1ODdhNTRmNDFiOWNlYzRkN2YyNDViMjE2MWY0ZDlhMTFiZDk1NWU4OCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzU4MmVhYjhhNTk3YTg3MDg0YzY0MTEyMTgxM2IwZGU2ZjYyODdkOGQ1ZWIxNzhmMzM0N2Y4MDBjNDk4NzllZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzE0MTJmZmVmYzk5ODg2MTY2MGQwZDBjODZiZmE4ZGZmZjAxMDVmOGUwYjE0N2ZmNTg1ZDA3OTNmMzQ1M2Q3YiJ9"
         }
       ]
+    },
+    {
+      "id": "claim_a21e03b200f34e24851f8d7c0e2d31c4",
+      "statement": "The design-storm preflight contribution accumulates configuration-level and per-entry refusals for a typed catalog before composition.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/design_storms.py#L965-L980",
+          "version": "repo-lines-v1:sha256:031ea17ddc6703847703b5162fdcf7286864ceff7ed29aa3590fc54d372aa078:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdmNTEwZWY5MmFiZDkyM2M0Y2IxYTcyYjllYjZjZGI1YjgxMmZlZmFiMTRiZjg0NjYzOWI3OTcwNjllMzc2YzQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZiNmE5MjMxMzJiMGI4ODJhMWJkZGVhZDgwODIxNDRjNTViMmUzNjhiODcyNTk3ZDc4NmJhMjE5MDM0YTEwNmEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdhMDdiNjdjZmI3YjEzMWE1ZmNjYzgwNTY3Mzc3YTY5MzJmNzM5MTM3MjgwZDgyODU2ZDgxZGQ3OGMxYzdlZTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjcwY2MyNzRkNDE0NTM4OTk1NTQ1NGVhYTM0YWU1OGE3NzcxMTg1OWEwYTcyMGU2Y2IzMzZhOTU4OWY4ZGU5MDcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_3efcabb0658d46aebbf0dfbc5cede6b4",
+      "statement": "The shipped NRCS loader refuses unknown pattern names and checks file bytes against the packaged manifest before parsing them as cumulative hours-axis patterns.",
+      "evidence": [
+        {
+          "resource": "repo://pyproject.toml#L89-L98",
+          "version": "repo-lines-v1:sha256:3a5f2f2d5d848215abfd4046234d747e2ab09edcc0063da4871cb3ba7a3a074a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRiN2FhNDJjN2YwYWEyNGJjNGI3NWMzZjJmMWQ3Y2Q1YWE1M2QwODU4MDA4OGI1YWFlMzc1YzFmM2Y2ZGNhNzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY5NDE2ZTA5Zjc4YmEzMTZjMDMyNTY4MjEzYjg1NWVlNzU2ZTQxNTY1ZDkxOGYwOTUxOWM4MWZkNjIwZjQwNjAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI5MTE1YzY5ZmE3YzhiY2VmNjI3YzFjOTRlNTc1OTFhMGY3MmVjYzhkMTVkY2QyMzVlM2E2NjYyZTU4NGI2Y2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjczOTg2NWZjZDI3ZTQyZDgyNzRkMzYzZDE2NGJjNjc3ZDBlODg1ZmRhODQxYTRjNWQ0NWUzM2UzMmYwNzQ1OWIifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/patterns.py#L546-L581",
+          "version": "repo-lines-v1:sha256:82333ceacea9e57bd2241c469c4c73bfdad2e3943e9ee6d9e333ef5eae9c9340:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM3YjMyMGI1NzcxZTNkYmM1MWIzM2Y3NDNiMWY2ZjJhNGNjMjA3MmJjNzI0Y2FkMGY5NzdkZmFlODc4N2JmNDUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhjYzRhN2QxY2M3OTZhYmEzZTQ2NzIzMzI3ZjUxN2U5ZjgxMTk4MmQyNTBmMDcwMjk4NmU0YjU3NjRhZDk1ODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjljMTliOTU5Y2JmZGY1YzcyMjgyODQwODYwMTU3NTY1MmNiYWEzNGY3MTljY2Y1OTgwOGU4ZDk0MWUzMTgxZTgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_5a3abfdcf1b54b41bee4ec2349378055",
+      "statement": "The design-storm rebuild handler rejects missing required outcomes before calling composition rather than replacing them with new draws.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/design_storms.py#L1414-L1439",
+          "version": "repo-lines-v1:sha256:304404496474f0b4294b1509c6c6759b1016e8b9b9d27495a8beb8268a682caa:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMyZGZhYWQ3ZTFkODgyMTViMzQ5NjE0OTM3MjE5ZDUwZWYwMzRkYmNhYzY3ZGEwMmNjNWZkNzVmNDg1YTczZjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg0YjZjMjhmYWM1OTc1N2Y3MjZhN2IzY2VkNmJmNjExNmRlMzI2NzEwZDAwNzZiMDE3ZjU2ZmM5ODRjM2IwNzMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVlM2M1YzVkMDExNWEwMzhmYzYzMjczODFlNGY2N2ZkY2UwMjBmYjRlMTYwOGE0MzM1NjA3MWE1ZDc1ZTNiYmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_97ba1cddd91b463fbe4f1915522fd51e",
+      "statement": "The replay registration point maps forms to rebuild handlers, refuses duplicate registrations and unregistered forms, and does not dispatch whole attempt tokens.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/replay.py#L1-L7",
+          "version": "repo-lines-v1:sha256:2e340185a97b85d15f5d4995e9f098ae185143c1343f9a4d37eb6bda01c3a15d:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTgyYzcyYzJkNWJmOWE3ZGYwY2M3OGM4NDYxNGY4ZmQ4M2MwODJhZDI0MDE0MjQwYzIwMTExYTU2NDJlNGJkOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTMwM2VjZGQ0YTRkMTBmMTljNzNmZDQyZmQxMjQzN2ZkMzM1NGE4MjY4MTYwNWRhNTI1NWE5N2EzOTA2OGRiYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTViNmU4NzA2YjQzMDQ3ZjJhNmRiNjdmMTMyNjM4NTk1NjA0ZTY3ZjM2OTY2ODc2Y2UwMTU4ZjAwNTNlNmJkMSJ9"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/replay.py#L34-L46",
+          "version": "repo-lines-v1:sha256:36715770f152bad932b599579e03ee65cbf81d771332f7234607bcf1c5e32376:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNmNTQ1YzhhNmVkYzQ3ODRmNDk4NzFlYzY3MTc2MjNiMzNiNWQ3MDNkMDhiNGNhYWRhZjc2NDBkMmU5MzQ1MGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU4MzIxODk5N2FiMGM0YzNhODg3NDg4MTkxYmFkYWYyZWZkZjc1N2FiNmJmOGRjZTg4OGIwOTgxMjg3YjRjNTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdhYjFjZTcyYjgzNTU2YjQ1N2I0NTdmNTQxZGYxN2E3MmYyMGUzMDEzNzY3OTc4M2IyMGJiM2NiYzU2NTMzMmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-12T05:48:51.299Z"
+    "at": "2026-12-14T05:34:46.151Z"
   }
 }

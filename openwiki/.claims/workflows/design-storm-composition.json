@@ -1,0 +1,202 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:d2bc127b878e37a32043578947fe5af12926e2965ac66813d832ac888e4ac294",
+  "claims": [
+    {
+      "id": "claim_3bb7e7d1ffb04e0ba51e6df4af28526e",
+      "statement": "Catalog composition is a Python library seam, not the compute body of the graph's monte_carlo_design_storms row.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/design_storms.py#L1374-L1411",
+          "version": "repo-lines-v1:sha256:b28857384532ee0c6e0ae5ddac667b9b165878987e3caa325f6eaacd678b6818:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwZDk4OTczZTMxNGI2NTYxNmM4NjRlMmVmZGY5MzkzODI1NjJjZGU1YWY2NDA5MmNkOTA5NWQ5Nzc0NGJhNmMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjczMWM0NWFmNWU2YzZhODJkMjUxMzlmODFlNWZiNTk4MjQwM2MwODA1MjM2ZTNjNmU4MDg5YjMxOGMxMjY1NjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhjYzRhN2QxY2M3OTZhYmEzZTQ2NzIzMzI3ZjUxN2U5ZjgxMTk4MmQyNTBmMDcwMjk4NmU0YjU3NjRhZDk1ODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJjZjZiNTRjOWVlOWMxNTY1MWY5ZTJhZjhkNzJjNWVkNjI0MTBkNzc2ZWZjZDQ1M2JjYmFmNzUwNDU0NjdjMGEifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/workflow/graph.py#L432-L437",
+          "version": "repo-lines-v1:sha256:2987a015827877c3ca22e8701ba6a51b5399348f8628ac7d94033ac04ab9ffa8:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmEyODI4Yzk4Nzk2NzIxODQ0ZGE4OWU3OGM4OTQ2MDFhYzY3OTJjNzJiYWNhZTNkNDQ3NjAzZTM0MjE2NWUzNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzAyYzQxNGI1NGNmODZkZmI0ZjkwZGZlN2Q3YmRiZmE2NjZiN2RkZGQzMmYxMjg2ZjIzMGE1YjUzMjQxODE4YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNWYxZTQ2M2ZmNWYwMTlmMjcyNGMwNjQyYzkzYTY5NDJjODI5MWQ1ZmU2NDI2N2U0ZGFiMTA2MGUyMDk5MTdjNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTA0MjRkYzJlOWI3MDUzYzFkNzY3YjVlNmZiZTIyZGE3NjhlNmI1NWM5YTE5ZTcwMTgxY2UyMWZkMGE4ZTMzMSJ9"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L101-L128",
+          "version": "repo-lines-v1:sha256:40cfc3ac0171e68760620cac9cfc0cb73278eb87bfb09f73f2a151aebf833f18:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY4NDIxOThiMjI0MmEzZmMyYTM1YTQ5ZDFlY2Y5ZGI4MDNkN2I0OGU3ZTMwNmFhNTcxZjNkZjU0OThkM2NjYWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZiMGI0NTM5MzNhNmNlM2NkZDEwODAxMDlmODczMThjZWU2YjYwMTM4MWQ0Zjg5MzAyNGJhNmEzMWY5NjYzZGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU4ZjA0ZTkyOWY0ZmNiMjUzOTkzZTMxOTMwYWRlZmQ5MDk5YWNlMWEwZWIwNDI5MDFlYmNjYjNlMWM3YzY5YTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_6ff36b8ad8944653bcc708e3f0e68ac2",
+      "statement": "The JSON catalog reader resolves relative sources against the catalog directory, rejects duplicate design-event IDs, and records the SHA-256 of its bytes.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/design_storms.py#L544-L574",
+          "version": "repo-lines-v1:sha256:9ab26322d00d3a0bb1f66602ed28d6d03799962523160d86c01a13b9614e1af6:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIzOGI0MjgxODQwZWU5NDVlOGU1YzkzNTg4N2JlYmIxN2MzZDUwMWM3MzhlZWU1OGM5N2ZmOTQzMjkwYTM0MDUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRkNzllMzlkMzhiNGQ1OWMwODhjMmNiYTFiMmY3OWMzZjVjY2M5MzQ4NjkyNTI1OGU2NTZhMmVmM2MxZDUzOTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhjYzRhN2QxY2M3OTZhYmEzZTQ2NzIzMzI3ZjUxN2U5ZjgxMTk4MmQyNTBmMDcwMjk4NmU0YjU3NjRhZDk1ODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ5M2M4YTE1YjdmOTU4YWRmMzIxODljZTQxZDE3Y2EzMTVhOGU1N2VhODg1YjAzY2Y2NGUzMjZiYzg1MjIzYWQifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/design_storms.py#L599-L643",
+          "version": "repo-lines-v1:sha256:09fee148c1fefbea8b5c1f5276423071231057f5e27307946c138e5fe99722f8:eyJzZWxlY3RlZExpbmVDb3VudCI6NDUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjViYjFiMDhlZmZjOWIyZjk4NzY0NzEzMjMxN2VjMDlmMGY2YmE5YmM3MjM0NThjYzdiYmY0YjMyNzlkNTEwNjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBlYWJiZjZkNGM3Y2JkOGQzMDcxNDRkNGRiZTU0YWFlYmNkZGJhYjQzMTY2ODg5ZWEyYjVhMTM4ZTcxZWI4MWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg2MTFkNTM2M2IzNWJkZTk1OGFiNTM5YzBkODU1NTZmMGNjNzM3MDk5NzI2YWMxM2U5MWQxODRkNTc2ODg3MTQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_b5037467d5004e48b06af1fc5f297f87",
+      "statement": "The catalog enforces family-specific inputs: component sums require a month, only combined targets carry lag, and coastal-only entries use event length instead of rainfall duration and placements.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/design_storms.py#L470-L528",
+          "version": "repo-lines-v1:sha256:c1d9950636257bc6fde64fc7a1a0cf597c1371b024ae44a3df84e62b36922be3:eyJzZWxlY3RlZExpbmVDb3VudCI6NTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVlYTQ4YzdiYTEyZDg5NmE1MWU5NWRlOWZhNWMyODRlYWEwNzI5ZjFiZTIwZjQwZTdkYzMxYmE1NjZkYjU3OGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM1MjNkYjExMDhkMTRmNmI1MDE5M2JmOTA3MjMyNjc4MWU2ZjZhZTg5MDM2YmJjMTUwOWJiZTBmMGQyZGJhYzYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhjYzRhN2QxY2M3OTZhYmEzZTQ2NzIzMzI3ZjUxN2U5ZjgxMTk4MmQyNTBmMDcwMjk4NmU0YjU3NjRhZDk1ODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU1NGVmZDg3NmQ5NzlmOWIxZjMzNzIyMWRjOWM0Nzc4NWViMjEzMjE2NWYzNGNkMjQwNGUyZmM0MjUyMjZiMjYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_5747bd2a0f434b15bad22782a34032d9",
+      "statement": "Catalog rainfall can use supplied CSV, packaged NRCS, Huff-derived, or Chicago patterns; the packaged NRCS loader checks the CSV digest before parsing.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/design_storms.py#L544-L581",
+          "version": "repo-lines-v1:sha256:42af0e265b717a983481c949cedf07ba867fa0acc8b68ab343988cd155a418f6:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIzOGI0MjgxODQwZWU5NDVlOGU1YzkzNTg4N2JlYmIxN2MzZDUwMWM3MzhlZWU1OGM5N2ZmOTQzMjkwYTM0MDUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJiZTQxMWY5MGI2ZmU5Njc1ZWU5Mjc5NDJlYjUzNTg0N2M0MzQ4ZDQwZDg2Njg0NjU2MDQ1ZWVmMzZiMGM2YTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhjYzRhN2QxY2M3OTZhYmEzZTQ2NzIzMzI3ZjUxN2U5ZjgxMTk4MmQyNTBmMDcwMjk4NmU0YjU3NjRhZDk1ODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU0NDIxNDhjNGJmMmM0MDM3ODI3MjliYzAxNDg3NzBhOTE3OTEwN2EyYjlmNDA3ZTFkMDZkYjJlMWM4M2I5YjAifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/patterns.py#L546-L581",
+          "version": "repo-lines-v1:sha256:82333ceacea9e57bd2241c469c4c73bfdad2e3943e9ee6d9e333ef5eae9c9340:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM3YjMyMGI1NzcxZTNkYmM1MWIzM2Y3NDNiMWY2ZjJhNGNjMjA3MmJjNzI0Y2FkMGY5NzdkZmFlODc4N2JmNDUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhjYzRhN2QxY2M3OTZhYmEzZTQ2NzIzMzI3ZjUxN2U5ZjgxMTk4MmQyNTBmMDcwMjk4NmU0YjU3NjRhZDk1ODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjljMTliOTU5Y2JmZGY1YzcyMjgyODQwODYwMTU3NTY1MmNiYWEzNGY3MTljY2Y1OTgwOGU4ZDk0MWUzMTgxZTgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1fac507ea2144f7dbd1db9c0eab6756f",
+      "statement": "Placement checks require positive exact-decimal weights summing to one and whole-step geometry; normalized patterns need a placement duration, hours-axis patterns reject one, and exact-end placements are admitted.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/patterns.py#L307-L366",
+          "version": "repo-lines-v1:sha256:dca3f01b7078904d84b28bc9e2bc424ce285909ebbe80fb47fcf53e7eaccc760:eyJzZWxlY3RlZExpbmVDb3VudCI6NjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg0MGJhZGU2MjJjMTIzN2QxMTE1YjNjZTI5Njk4MjdkYzA1ZDEzM2ZlZWJiZTg4ZTk3ODAzYTM5MzM4M2U2ZjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3NzNkNDM2MjUxMWZlMTBiZWQ4NzJhNTljYjE5YmU1MTY2YTA1MWMyMzI3ZDg0MTc0YmFmZjYxMGYzM2IyMmEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY4ODE1YzIyMDgyZWJkZDhjMjQ1Nzg1ZjJjZjk0N2EwOGFmYjNiYzNiYWYyMTgzZjBiMDUyZGUzNThmN2E3ZDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU5NDJlMmZjM2Q0OTEzNjkxMjJlYTM0ZmQwOTFiNTFkZWI3Y2VhNjNkYThhNzNmYWVhNWM4NmI0ZmQ4MDExZTMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_699ba99929bb46b69a0413ac1b12279c",
+      "statement": "Conventional rainfall uses weighted cumulative-resampled depth fractions converted to step intensity and one single_multiplier scaling against the bound statistic target.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/design_storms.py#L1109-L1152",
+          "version": "repo-lines-v1:sha256:f87084e500fd70972d3af68e72ae8be18252f47454127759d031e1b9411be554:eyJzZWxlY3RlZExpbmVDb3VudCI6NDQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFjMzA4MTVhMWI0NzAwMWQxMzYwZDA0YjMwNzA4NDVjNzc1MGNhMTllOGY0MjQ4MDMwNmJmNDhiODQyNTgyMzgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgwMTExMjJjYTBmZjdkYTI3YjY5NDJhODgyMTEyYTJlNTA0MzIxZTEyNjIwNGE4YjI1MDEzNTgwOTAzNDI3NTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk2ZDYwMmVhNjU0NjE2ZTBmOTNmNjZlOThiYTdkMWQ5Y2IwZTc2ODNkMDdjZjkzMjIyMTYwMzk0MDBhZDVlMjgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJkNDI2ZGNiNGU1ZTE5OGQ3MjZjODU0M2Y4MWRiZTgwN2JhYTkxYWEzODNkZDU0OWQxODk4NWJhODg2MmIxZGYifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/patterns.py#L253-L294",
+          "version": "repo-lines-v1:sha256:46facb6ad34f8aa4bf44cf3ad7cc9038021712125e9ac5ddda5b272b0aab2338:eyJzZWxlY3RlZExpbmVDb3VudCI6NDIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZlMDJkY2E5NzMwMmMyNTQzZjY3MzI5N2Y0MDU0ODEzZjU4ZjAwMGI0YWMwOWEwM2Y2YWE1ZjQ1ZmQ2YTMxMDgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZjNmQyY2I4ODlkYjg5MGZjZjIwZDVlNjVhMGY4NzQ4OGU0M2IxZTM4ZDlkMDhiOThmNTlmYmVjNTlhMWFiYjgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImMwNTM5OWU2MDMzZDc0ODFlMjY2ZmI2ZWFkYjE2MjVjZTAxOTU3MzMyMGEzZGI5MTdkMzNhZjRiYjgzOGRlZGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjcwY2UzZjI0YWI0N2MyZjVhOWQzMzdmMzc3ZWQ4NTczZmE1NjU4NDA3NjQwMmYxYWYwNTRhM2RlZDYxOTQ2MmYifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/patterns.py#L369-L392",
+          "version": "repo-lines-v1:sha256:2d8a49818bdd01162d37df219643ea4ecbc4d5b202ac79cf9bb5a7df8e96f479:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg2N2QyOWY1YjdlODljY2YyOWQ4ZjA1NDE4MjkxN2M1ZjViYTJjOGNiZTc2ZWNkNWVhZjk2YzEwYTljMGYyMDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhNzc5YmVjOWE0NTU4MzBlNWMwNDc1ZTkzNjQ4ZGZlMmFkYmQzOWY3NjMxNWE5NmZkZDcwNTJhNTNmYzRiOTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM3ZjY0NDdmNzI2MWFmNzg0ZDRlN2VkNTI5ZThhOTA1M2E4YmM4ZjZmYmFhOWY1NzViMGRjYmNlOTk5NTViZDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMwMWNmMmM1OTAzNWE3OTIwMThmMDYxNDBkYzQ0N2ZhMWY5YTU3ZjcyZTA5M2EzZDI5NjNjNjU0ZGY1YjJkOGIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_f47a8586c4694e338f62d6a7c0190235",
+      "statement": "Design-storm preflight collects route and per-entry refusals before composition, including time-stretch use for conventional rainfall, placement errors, and rain peak plus configured lag outside the event.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/design_storms.py#L810-L825",
+          "version": "repo-lines-v1:sha256:51de31f24870c0b71c513d742bf6632197a37dcee81c8dfdafd5fd044c934e90:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY4YmUxYzUwMzA5MGM5ODU4OWZjZTM3NWQ0MDk5MGU2ZTAxZTRhMmJhMzllNWNmNjkzNWU1ZTE0ODI1ZjU2ZGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkZDI0NDU4MmI2ZmIwM2QyM2I4NDE1YWJlY2QzNDZiMGM5ZjQ2NmI2Zjc1MmIwNjgxODljZTdlOWEyZGMzNTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjIwNzFjNGUxNzMxZjZkNTkwOGFhY2Q2YmU0MmY3NzBiZWFjMTI1NTUzMzhmNWE5YWVkYmZjZWViYThjZDgxY2UiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYxYjAzYmYxNDFmMDVmZjU0NjU5NzU1ZmRmZjhmZGJmMDYxMjM5NDY2MjcwMTIwY2RiNzgyYzQyNzI4ODI1ZmIifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/design_storms.py#L919-L980",
+          "version": "repo-lines-v1:sha256:54136679097583601407310e97b50a0db5ed9d8039d141ffd693efc0b9ab16c9:eyJzZWxlY3RlZExpbmVDb3VudCI6NjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBjMWE2ZjdhMTJlNzMxZjJlMTRlNmQ4NWE1NWRmNzJlZGU4ZjIyYzgzNDlhNmM4NjU2NTU2NWU4NWY0ZjRmMzQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZiNmE5MjMxMzJiMGI4ODJhMWJkZGVhZDgwODIxNDRjNTViMmUzNjhiODcyNTk3ZDc4NmJhMjE5MDM0YTEwNmEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjczM2U4NDg3Yzg1ZGZkY2Y5ZmE3YjkzYzc0NmM5NDYyNWFlNDdlMTIwYzc5N2U3OTFlNzM3ZjllZDdmZmM3M2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjcwY2MyNzRkNDE0NTM4OTk1NTQ1NGVhYTM0YWU1OGE3NzcxMTg1OWEwYTcyMGU2Y2IzMzZhOTU4OWY4ZGU5MDcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_05406c0f52844d44ada68f38579d81cb",
+      "statement": "The two surge-source routes read either a derived separated-NTR event set or a peak-normalized supplied CSV; preflight checks declared source use and existence separately from the arm's basis check and does not parse the surge CSV there.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/admission.py#L465-L498",
+          "version": "repo-lines-v1:sha256:16f8d82794457a2828295484bdae04c4d1464bdf692eb294d2cba05084708e29:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk1ZTUwMDhkODVlZDA5ZDA2ODU2Nzc0ZGFlZDYyYzQ2NTI1ZjZkYTVlM2NmZWRiN2U2ZTRjMWQzODAyNzMyZDUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ2MjFmYmYzMjVmMTRhYTgyNDA1OTNmOTIyNmFjMmExNWI1YzVkODAyNjQyMzA4NjFiMTFiNjBiNWU4MDgzZGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhlNWU1ZjYzZTI1MWQxZDZmMjYzMDkzMmU4OGY1ZThmNjEwN2YzZTE3Mzc5M2ZlNzc4NWM2NmYxZjU0MWJiZTQifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/design_storms.py#L705-L773",
+          "version": "repo-lines-v1:sha256:059c48a1cc07ceb2e874e694735e5c776d7dbe0e8af1887e6f4ab004f43281e1:eyJzZWxlY3RlZExpbmVDb3VudCI6NjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ4MWJmMzgxMjQ5Y2MzYTNiMWI1YWE0YzM4ZjBhMzlmYmNlYzcwYjE5ZTNiMDIyNzgyZDQwMmJjMGM0MTcwYjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEyNWVmOTA5ZmUwY2UwYWM0MzMxMWMyZmVkOGRlNTJlOTRhNTE2NWJjNWZmNTdlYTU5OGZlZmNkN2U2ZjY5MWQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZjYTdmMDE1MzM5MWY2MWU4NmJlYjk1OTBjMzJkYWY5ZjYzMGI1ZWQ4NGI2ZDAzNzJhOWE1ZjVhNzIxMzgzYTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNhNjA0ZmM2Y2NkNDA4YTMxOWQzMDRjNGM3OWRhN2ZjNjc1NTc1YjAwNWNkYWYzNDlmMjE2MWI1NTdlYTQ1YWMifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/design_storms.py#L828-L860",
+          "version": "repo-lines-v1:sha256:c41ad603c1ef77bc8679748dc59c821a11d28669c90ff49981ad5a078140f04d:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM4ZmE4ODY0ZjVjM2RmOWE2ZDc3ZTY5NzIxYThiNmU0MTA5MDAyNTcxZWZkNThiMzY2YjgyZDhhYTBmODZkMWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA4ZjNiZjM5MTE1NTk3NDUzNTU5YTg1MmUwNzE5NTFlMjExY2JhZDg1YjI4ZjMxNDk2NWFiZGQzYzNiYTljMDUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjlhODJlYmU5ZWQ0MDdjM2E2YmE0YjAwMzQyOTJiYWE1MmMxMWNlNWFlMjg2MTA3NDAyZGU0NzkyZWVlY2FjZmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzM2MzNzNkYjVjNzJiM2JlNjA0YTM1NTY4NTg4MmE1NjRhYWM5MTcwMjM3OGY1ZWY4MTdjNzNkZjA4ZGJjZDkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_2691031edfbd49c09585f2f8e2442508",
+      "statement": "A component sum uses zero separated NTR for a rainfall target, but a combined target places a scaled NTR shape at rain peak plus resolved lag; only the zero-NTR arm accepts a separate requested tide extent.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/design_storms.py#L1223-L1252",
+          "version": "repo-lines-v1:sha256:ae728aa47f37bde13cfffcbd2dd26f094d3d9b8a7b30dbf07bc91409c3abc9ae:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFiZTg1OWFjNDFhNTJhZDgwMmRmZmMyYmVlYjMwOTdmMDQ1ODc2NTkxN2ExNDgwOTI3NjhkMDI2YjY1MjU0ODYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJiM2UxZmEyODIwNDM5YzcxZDM0Njg3ZjliNjhjZWVlYjA1MjFlMjZkZjVhY2MxNDkwNDQzNmRkMzhkZTcyNzkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjlmYzY1NmQ3YTAxZGVlYjY4NTEwY2U3OWJkYWRiNDYzZmJhYzIzZGQxMTYzODU1YzU2YzA0OWZjZjZmYzg5OTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM4NzA5Y2U5YjllM2FlMGMyYTA4MmE1ZmJjZmUzYzRhNTQzNjk4ZjMzNTBjZWVkMDM3ZDRmNjVkZTdjOTk1MzMifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/design_storms.py#L1284-L1316",
+          "version": "repo-lines-v1:sha256:57622a6fa969a1a0e27e26d32a098ccae048877cada20900fe0d0c01afa7f39c:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhiOTI3MmM1MWNiZGRkNWE1ZTRiN2EyZDMzMzVlMGVmYWIyMmZjMGVhYjg4MTY4M2I4N2UwY2U4YjRjY2MxMDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVlNzBkOWEyMjc3Mjc2NDYwMTEzN2IyYWRiNjNlNjA4YTI1Yzg0YTA3YWM5YjE4ZmU1MzRmMDVmMTA0MDMzM2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjljZWIzODZlZTI4YjlmOWRiNDFkNDdmOWQwOWM4NDNmZmMzODdlNDYyZGIxMzUyNDVjOWE4YTI1ZGNkMmZhZmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRkYzhmNjRiNjQ4MTE0YTUyMjVlNjczMWNmMDI3YTc3NGU5MmIzZDU4ZGI3ZGMzNjZkZDMxZDQ2N2RkZTJhZTAifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/design_storms.py#L1382-L1411",
+          "version": "repo-lines-v1:sha256:f3b441918d0425ac6006da6fe49526084a7c1161e2e50e7bdc00d25a48aa5115:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM2ZTA3YmMwNzAyNWNkZGRiNTE2ZDlhYzg0ZjRkNmU5NjA5NjZmMTU4YWQxMjg0YzE0OGY4N2Y4ZTIzN2FiMWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjczMWM0NWFmNWU2YzZhODJkMjUxMzlmODFlNWZiNTk4MjQwM2MwODA1MjM2ZTNjNmU4MDg5YjMxOGMxMjY1NjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImEzZDlmYzNhYTk5MTI0ODFkNjRiMTEyMDlhNWIyMTZhNzM0MjA5ZTc5OTJmNTNjOGFlMzU3YjQ5M2FkMjRmNTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJjZjZiNTRjOWVlOWMxNTY1MWY5ZTJhZjhkNzJjNWVkNjI0MTBkNzc2ZWZjZDQ1M2JjYmFmNzUwNDU0NjdjMGEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_f2fe107f5cd6443cbae8e26fd8735bcb",
+      "statement": "Constant-boundary forms can publish with or without rainfall, use the given level for absolute elevation, and add one datum-compatible scenario term at the entry reference time for scenario-relative elevation; combined targets have no constant form.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/design_storms.py#L1319-L1371",
+          "version": "repo-lines-v1:sha256:ac217f7ec8b1fb51c2f4cda586796fd3b11f535481d4523490a846e27deb3409:eyJzZWxlY3RlZExpbmVDb3VudCI6NTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcyMmU5MzFlZDg3NDczMDNmZDk1ZWY0YjM0ODQ2YzUzNTk4ZjkzMjI3OWIzNDUzOGYxOGUwNzNmODYwOTVhYjgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJiZWIyY2ZmNzg5MTczN2ZiOWRlN2M3ODdmMjVkZTY0OWFkOTEyYjk4M2I2OTJiNWZlOTJlYTYwYmYxOGJlYjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU2NWFhYmMyYzJkNDdlZWFhOGIwYzhmZjJhMjlhMDQ5MjdlNzY5YmExZDgxMDMzNzI1Y2M5ZDVjMjA3NWFiZGEifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/design_storms.py#L191-L198",
+          "version": "repo-lines-v1:sha256:e28663c630deb111e57acdfc5157f04ebbdfcaa940d5b8b94b5392a54181f313:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTBiYTYzNjU5MmNlYjc3Y2RjMGM4MjdkOTczNzMwYjFlZjllZTQ0NDhjYWM0OGIxNTM5Mjg0OTFkZmI3MmFkZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmU4NDhlMjE5MDQ0NzY1NGM0NzNiMjE4OWZhOWJmMjMwNDRkZjU2NTcwZGEwYWYwYmIzZTZlYmY2MzM5ZDhmMCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMmE2MjM3NzNmZTNjY2JjNmU0OTM4MTMxODcwMjM2MGUwYTFlMjQyYmUyMTFmYzIzNDk2YWNhNTlmMGNmNGExNCJ9"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/design_storms.py#L863-L906",
+          "version": "repo-lines-v1:sha256:eb32f74ad45a18053f9da6944dbda0cdbbd0221c1619fe8776e9cc61d4d8259d:eyJzZWxlY3RlZExpbmVDb3VudCI6NDQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRkNTRmOWNiMDNkMjJiZDI4YzhhMTAyODZmNGM1MWNlOGM3ZjYxYjlmMDZhMzUxM2E2YWFjNWI3OTE3MTBkZDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA4ZjNiZjM5MTE1NTk3NDUzNTU5YTg1MmUwNzE5NTFlMjExY2JhZDg1YjI4ZjMxNDk2NWFiZGQzYzNiYTljMDUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ2MjFmYmYzMjVmMTRhYTgyNDA1OTNmOTIyNmFjMmExNWI1YzVkODAyNjQyMzA4NjFiMTFiNjBiNWU4MDgzZGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY0MGMyNTE2MTY5ZGZjNzVlMDQ0NWVhZjU0ZmE4NTFhZjgzODY4NmFlOWM3YmMyNTc4MzM0YjQ4ZjBhY2MxZTkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_a7d4b66e79d24b1e82bd56d8b5511837",
+      "statement": "A tide resolution without a window returns a failed composition with the typed tide outcome but no forcing frames; successful composition checks output column names against the form and arm.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/design_storms.py#L1203-L1210",
+          "version": "repo-lines-v1:sha256:38e579b2197e3a3edc6246a7f846547cb409b0160ff338ec349603faaac36c70:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmQxYTRhNmUwOTM5ZmU4NDA5NGQ5ZGQ3OWJkZjM3M2FjMGYyZjY1OTVjODI4YWU1MmY5ZDUzOTY5MGI1ODUwMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTkwOWE1M2E2MThkMDI4ZTFkMzAwMGMwYTdhYmNlZWNiZTVmYjM3ZjRlNTExZWZlNDY2NDNmYWQ2ZTY2ODcyZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiY2UwOTliYWIxYTZiMmIxMDQzMDM1NTU0ZDc2ZGI1MGFjN2Y1NDBlZDM1Y2RhOGEyNTRmMzhiM2QzZjIyOTkzNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzM2YzZlNDgwMWM2MzhhYmM5YjNjOTJlNWE0MWI0NWU0NTg3M2Q3MDI1NjUyNTQ4YWQyYTE3OGU5OTBiNWQ5NCJ9"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/design_storms.py#L1254-L1284",
+          "version": "repo-lines-v1:sha256:3c973998c9f1ecef2d9ea8fdf7572d1d6974d76442b3d2df3cd7daf30b004a27:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZiOTFlZjUwZDA4OTEwZDlhNTUyZGJlZmRlZjIzYzYyNWJhM2JmYWYwZGU0NTZjNTVkOGQ5YTkxOTliYmJlZjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhiOTI3MmM1MWNiZGRkNWE1ZTRiN2EyZDMzMzVlMGVmYWIyMmZjMGVhYjg4MTY4M2I4N2UwY2U4YjRjY2MxMDYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjllODViMDVjODU0OTVlZTlkNDUxZTczMmY5MmJkMDNiNjhhZDM1MDI0MDU3YzI3ZjdmYzBiMzJkOGYxNmRmODQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFlODcyMDBkZWMwNmJjODY0NTFmMzE2NDk3ODkzYjY5NzU5NzhlMmEzOTllNDEwMGIwZWQ4MGMxYjhmNDhmYjQifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/design_storms.py#L1311-L1316",
+          "version": "repo-lines-v1:sha256:7939633e2f9d4b7978d37a6dcb832c665580eb5646e621ef92a92b46339f0394:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWRmOTE4ZjhiODQzNzcwNGE0NjViMTJiY2U3YzVhZDFlZjhmZWFkNGI5NDIyMjdiZDZjMmUwY2Y0ZjM4ODdiNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNWU3MGQ5YTIyNzcyNzY0NjAxMTM3YjJhZGI2M2U2MDhhMjVjODRhMDdhYzliMThmZTUzNGYwNWYxMDQwMzMzZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDhkMWFiYjllNzM0YWNiY2M3MTFkNDI2NmExNzM4N2YzMzI3MmFiZDMzNWQwMzQyZTFlZDY0ODRkMzliMjEwZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGRjOGY2NGI2NDgxMTRhNTIyNWU2NzMxY2YwMjdhNzc0ZTkyYjNkNThkYjdkYzM2NmRkMzFkNDY3ZGRlMmFlMCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_21141f4233b14e9e85b2d5f66672cf07",
+      "statement": "The three design-storm forms register a handler that rebuilds from recorded outcomes without new draws, refuses missing required outcomes, and checks a recorded surge-shape digest when present; the registration table does not dispatch full attempt tokens.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/design_storms.py#L1081-L1089",
+          "version": "repo-lines-v1:sha256:b9a4061236a1b754c3460ec49e2bad4d055d953f9001a32eb76df773e8e01def:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjNkMDBjZjI3MDk2NGQ0NGExM2RmYWM4NzUyYjA5ZmNjNDM1YjBmMTliMzE2YWJjZjgxYTdhYTY0YmIxMjJkNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTkwOWE1M2E2MThkMDI4ZTFkMzAwMGMwYTdhYmNlZWNiZTVmYjM3ZjRlNTExZWZlNDY2NDNmYWQ2ZTY2ODcyZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDNhNzk3Y2Y3YTEwNTZkYWMzZTkxNGU2ZjQ2YmQyZTEzNWJlOGQwYzc3ZGE5OTlkOTZmNDViNzUxMzE3OTM2YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWRmY2NiNjMzNTJkYTMyNGVhNTc4NDExOGZkM2IwNDQ2MWEwMzNiMGIzMDVkODY3OTM1NWYzYzExZmYxNTJiOCJ9"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/design_storms.py#L1155-L1185",
+          "version": "repo-lines-v1:sha256:509f60cbe8568736a1dddec37c0d06c61fb047b4f25c2b6c464bb9b015fa4e20:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgyYTYwZDEzNjJlZTIyMzhmODc0OTRkOGEzNTJjOWVhMjdjYmI5NDliMDM5ZWY1NjFjNDU4ZjQyMmNhNDUxMTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjExNjllZjlhZTgwNTgyNGY5NTRlZjlmMzM0NmU4YWUyMjNkMTgzMDBlMjg5MmUxN2U1ZTNmM2IyNjQxYzhkNzgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNlMGUwZDQ5OGY5OWE0YWFkNzQzNDgyYzQ0ZDJjZDRjMzhkZDEyMTNmZDRjYzRlOTQ2MGNiYzE3N2FiNTdiYjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM2ZjgyZWE1ZmFmMTE5YWFlZjljYTVhYTlhYzNmNTBjODZhYWFhNjliN2IzZGE3NmI2Njk5YjNhZjJiZGUyOTgifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/design_storms.py#L1414-L1439",
+          "version": "repo-lines-v1:sha256:304404496474f0b4294b1509c6c6759b1016e8b9b9d27495a8beb8268a682caa:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMyZGZhYWQ3ZTFkODgyMTViMzQ5NjE0OTM3MjE5ZDUwZWYwMzRkYmNhYzY3ZGEwMmNjNWZkNzVmNDg1YTczZjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg0YjZjMjhmYWM1OTc1N2Y3MjZhN2IzY2VkNmJmNjExNmRlMzI2NzEwZDAwNzZiMDE3ZjU2ZmM5ODRjM2IwNzMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVlM2M1YzVkMDExNWEwMzhmYzYzMjczODFlNGY2N2ZkY2UwMjBmYjRlMTYwOGE0MzM1NjA3MWE1ZDc1ZTNiYmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/replay.py#L1-L7",
+          "version": "repo-lines-v1:sha256:2e340185a97b85d15f5d4995e9f098ae185143c1343f9a4d37eb6bda01c3a15d:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTgyYzcyYzJkNWJmOWE3ZGYwY2M3OGM4NDYxNGY4ZmQ4M2MwODJhZDI0MDE0MjQwYzIwMTExYTU2NDJlNGJkOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTMwM2VjZGQ0YTRkMTBmMTljNzNmZDQyZmQxMjQzN2ZkMzM1NGE4MjY4MTYwNWRhNTI1NWE5N2EzOTA2OGRiYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTViNmU4NzA2YjQzMDQ3ZjJhNmRiNjdmMTMyNjM4NTk1NjA0ZTY3ZjM2OTY2ODc2Y2UwMTU4ZjAwNTNlNmJkMSJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-14T05:34:46.151Z"
+  }
+}

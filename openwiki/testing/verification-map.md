@@ -5,7 +5,7 @@ description: Configured CI checks, pinned test environments, generated documenta
 tags: [testing, ci, environments, evidence]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-12T05:48:51.299Z
+    at: 2026-12-14T05:34:46.151Z
 sources:
   - id: openwiki-source-4cd1f7cdaad0608a7dcfb6b8
     resource: repo://.github/workflows/anonymization-guard.yml
@@ -33,7 +33,13 @@ sources:
     resource: repo://pyproject.toml
   - id: openwiki-source-7e5fb20040f8993f9cc07e0c
     resource: repo://scripts/check_release_tag.py
-generated: { by: "omp", at: "2026-12-12T05:48:51.299Z" }
+  - id: openwiki-source-6aa56301a05baa87e38a7e49
+    resource: repo://src/multidriver_swg/timeseries_synthesis/design_storms.py
+  - id: openwiki-source-fe5a67bab82c8dd4de0e53a3
+    resource: repo://src/multidriver_swg/timeseries_synthesis/patterns.py
+  - id: openwiki-source-55aaf3a62e93b2869707d9b5
+    resource: repo://src/multidriver_swg/timeseries_synthesis/replay.py
+generated: { by: "omp", at: "2026-12-14T05:34:46.151Z" }
 ---
 
 # Verification environments and available evidence
@@ -43,6 +49,19 @@ generated: { by: "omp", at: "2026-12-12T05:48:51.299Z" }
 The tracked `tests/` files are deleted in this working tree. Directory names are not coverage, and the committed suite can orient readers but does not provide executable checks here. No suite was run for this wiki, and no passing results or live-cluster verification are asserted.
 
 For example, the committed candidate-supply tests show where to look for the exact-budget completion case, and the committed synthesis preflight tests show where to look for ordered aggregation of refusals. These are examples of test intent, not observed results. The current calibration and legacy comparison implementations likewise provide source evidence, not passing test evidence.
+
+## Design-storm verification routes
+
+The following files under `tests/timeseries_synthesis/` are readable from `HEAD`, not present as runnable files in this checkout. Use them to choose focused checks in a checkout that contains the tests.
+
+| Concern | Committed test intent |
+|---|---|
+| Catalog and preflight | `test_design_storm_catalog.py` separates JSON and entry validation from admission against the selected routes. It covers exact placement weights, off-grid offsets, the exact-end placement boundary, absent or wrong-basis surge sources, and refusals for multiple entries. |
+| Pattern units and derivations | `test_patterns.py` checks depth conservation, placement, Chicago curves, and the shipped NRCS tables against checkpoints and manifest digests. `test_pattern_derivations.py` checks Huff quartile and quantile selection, peak-aligned surge shapes, and provenance digests. |
+| Composition | `test_design_storm_composition.py` checks the rain-only, combined-target, rainfall-with-constant-boundary, and coastal-only paths. The cases distinguish zero NTR from a lagged NTR peak and distinguish a fixed boundary from a scenario-relative one. |
+| Replay | `test_design_storm_composition.py` checks rebuilds against recorded outcomes, including missing outcomes, a changed surge shape, and a recorded tide failure. `test_replay.py` checks that duplicate registrations and unregistered lookups are refused. |
+
+Current source provides independent evidence for these boundaries: the catalog contribution accumulates route and entry refusals before composition; the installed NRCS loader verifies file bytes against the packaged manifest; and the design-storm rebuild rejects missing required outcomes rather than replacing them with new draws. The replay table only maps forms to handlers—it does not dispatch or reconstruct whole attempt tokens.
 
 The whole-suite workflow names `tests/correspondence/record.py` as the recorder for `--result-record`. Both that recorder and the committed `tests/conftest.py` that calls its option registration are absent here. The top-level `conftest.py` only bootstraps imports; it does not register the option. The pre-commit divergence hook likewise names a test-tree module (`tests.correspondence.divergence`) absent from this checkout.
 
@@ -94,4 +113,5 @@ For distribution usability, use the install checks against built artifacts. For 
 - [Publication conformance](publication-conformance.md)
 - [Event occurrence modelling](../concepts/event-occurrence.md)
 - [Time-series synthesis](../concepts/timeseries-synthesis.md)
+- [Design-storm composition](../workflows/design-storm-composition.md)
 - [Worked example](../workflows/worked-example.md)

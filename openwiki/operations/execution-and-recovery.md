@@ -5,7 +5,7 @@ description: How local and SLURM launches bind resources, classify completion, r
 tags: [execution, slurm, recovery]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-12T05:48:51.299Z
+    at: 2026-12-14T05:34:46.151Z
 sources:
   - id: openwiki-source-642add6b4a8bd8436dd0bc71
     resource: repo://docs/usage.md
@@ -15,17 +15,23 @@ sources:
     resource: repo://src/multidriver_swg/run_configuration/routes.py
   - id: openwiki-source-57635c94b7662644faa5b8e2
     resource: repo://src/multidriver_swg/timeseries_synthesis/admission.py
+  - id: openwiki-source-6aa56301a05baa87e38a7e49
+    resource: repo://src/multidriver_swg/timeseries_synthesis/design_storms.py
   - id: openwiki-source-4848d71ba0714fc9991173c8
     resource: repo://src/multidriver_swg/workflow/cli.py
   - id: openwiki-source-0a1a55ae1a1203be303d69b5
     resource: repo://src/multidriver_swg/workflow/end_of_run.py
   - id: openwiki-source-9239874f5ebb25aa0025708c
     resource: repo://src/multidriver_swg/workflow/exercised_set.py
+  - id: openwiki-source-b27a2f93c215033e37aa355a
+    resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-dddaeeacffc9b17104ad6989
     resource: repo://src/multidriver_swg/workflow/modes.py
   - id: openwiki-source-f0ef694cda92c207cdb31d2a
     resource: repo://src/multidriver_swg/workflow/pre_run.py
-generated: { by: "omp", at: "2026-12-12T05:48:51.299Z" }
+  - id: openwiki-source-7e6fcbe79be386d124a4a73d
+    resource: repo://src/multidriver_swg/workflow/rule_bodies.py
+generated: { by: "omp", at: "2026-12-14T05:34:46.151Z" }
 ---
 
 # Local and SLURM execution, exits, and recovery
@@ -66,7 +72,11 @@ The default interactive route preserves the selection document. If `judgement.au
 
 An unregistered `[event_occurrence_modelling].count_route` is a preparation refusal (band `2`); omit it to use `resample_record_years`. Choosing the registered `independent_poisson` route instead warns that independent yearly draws lose dependence between event types. Preparation records the resolved route and its known issues in the run-start record, even for a route with no issues. The warning is not a refusal.
 
-The CLI calls workflow preparation, not the time-series synthesis preflight. A successful launch check does not certify synthesis inputs.
+### Synthesis library failures
+
+The CLI calls workflow preparation, not the time-series synthesis preflight. A successful launch or exit `0` does not certify synthesis inputs or forcing: the synthesis and Monte Carlo design-storm rules still run stubs.
+
+When calling the design-storm library directly, handle `PreflightError`, catalog or composition errors, and a composition result carrying a tide-window failure at that call site. They are not CLI exit bands. See [Design-storm composition](../workflows/design-storm-composition.md) for the input checks and their failure modes.
 
 ## Interrupts and locks
 

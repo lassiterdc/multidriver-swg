@@ -5,12 +5,14 @@ description: How synthesis forms and route choices govern input admission, donor
 tags: [time-series, synthesis, rainfall, water-level]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-12T05:48:51.299Z
+    at: 2026-12-14T05:34:46.151Z
 sources:
   - id: openwiki-source-57635c94b7662644faa5b8e2
     resource: repo://src/multidriver_swg/timeseries_synthesis/admission.py
   - id: openwiki-source-b12ff028fa21a97b8064128d
     resource: repo://src/multidriver_swg/timeseries_synthesis/decisions.py
+  - id: openwiki-source-6aa56301a05baa87e38a7e49
+    resource: repo://src/multidriver_swg/timeseries_synthesis/design_storms.py
   - id: openwiki-source-7d9750255daf6297dc6ddd89
     resource: repo://src/multidriver_swg/timeseries_synthesis/donors.py
   - id: openwiki-source-3fe2f859068fe76932872458
@@ -31,7 +33,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
-generated: { by: "omp", at: "2026-12-12T05:48:51.299Z" }
+generated: { by: "omp", at: "2026-12-14T05:34:46.151Z" }
 ---
 
 # Time-series synthesis, donor routes, and composition
@@ -44,10 +46,12 @@ The form registry declares the event window, acceptance checks, observed-parent 
 
 | Form | Distinction |
 | --- | --- |
-| `sampled_components` | Separated NTR and a mean-sea-level term. The conventional rainfall-target arm has no NTR target, NTR donor or lag and does not reach observed residuals. |
+| `sampled_components` | Publishes rainfall, predicted tide, separated NTR, the mean-sea-level term and storm tide. The three arms differ in what they read and how they construct NTR. |
 | `legacy_components` | Raw NTR and tide, with no separate mean-sea-level term. |
 | `rainfall_constant_boundary` | Rainfall and a constant boundary; the scenario-relative arm also publishes the base and the mean-sea-level term. |
 | `coastal_only_constant` | Constant boundary without rainfall, tide or NTR; likewise has absolute and scenario-relative arms. |
+
+The stochastic arm reaches modelled statistics and observed residuals for donor-based synthesis. The conventional rainfall-target arm reaches a rainfall pattern rather than those inputs; it publishes zero NTR and has no NTR target, NTR donor or lag. The conventional combined-target arm reaches rainfall and NTR patterns rather than an observed residual donor. Its surge source must supply a separated-basis shape, which the composer scales to the NTR peak target and places at the rain peak plus the selected lag. See [Design-storm composition](../workflows/design-storm-composition.md) for catalog entries, surge sources and replay.
 
 A route is selected explicitly for each reached decision; lookup checks its registered name and the presence and types of all declared parameters, without running it. A caller registers rainfall routes using the role names from the modelled-statistic artifact. Synthesis `preflight` aggregates refusals from registered checks before computation or drawing. Checks cover the form and arm, route selection, reached NTR artifact basis and compatibility of tide and sea-level scenario selections. The legacy tide route cannot be combined with a scenario.
 
