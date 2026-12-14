@@ -1,0 +1,144 @@
+"""The fit row's checkpoint reader: which fitted statistics the run's selection has not yet ruled on.
+
+`event_frequency_fit` is the run's second checkpoint, and `fit_checkpoint_reader` is the function its row names. After
+the row has written `exceedance_fits.json` the workflow hands the reader that file and the run's selection, and the
+reader answers the fitted statistics and durations the selection holds no frequency choice for; a non-empty answer
+stops the run before the rows that read the fits, and a resumed run whose selection gained the choice continues.
+
+ONLY THE STATISTICS THE RUN'S SELECTION METHODS READ ARE ASKED FOR. A fit the configured methods never read as a level
+needs no choice before the next checkpoint, so it stops nothing. The reader finds the methods the way the fit body
+does: the run directory is two levels above the artifact, its run-start record carries the
+`[combined_event_identification]` table, and each variable's configured method states, through its registration, the
+statistics it reads. A run whose methods read no fitted level, or that carries no such table, stops for nothing here.
+`lacking_selections` is the same decision over a read set given explicitly.
+
+The artifact states exactly the statistics and durations the run fitted, and which methods fitted each. A statistic is
+lacking when the selection records no family for it, when it is fitted by both methods and the selection names
+neither, when the selection names a method the statistic is not fitted by, or when the family the selection names is
+not the family the selected fit used. A run that fitted no statistic, which is every run prepared without an
+`[event_frequency_assessment]` table, lacks nothing.
+
+An entry is `"{statistic}.{duration}"` in the spelling the selection's `frequency` table keys by, such as
+`trailing_mean.24h`. The selection names a method with a hyphen (`annual-maxima`) where the artifact names it with an
+underscore (`annual_maxima`), so the reader maps one to the other in one place.
+
+Not established: that the family a selection names is one the configuration's candidate set holds, since the artifact
+states the family each fit used and nothing about the candidates the run did not fit.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Collection, Mapping
+from pathlib import Path
+
+from multidriver_swg.combined_event_identification import (
+    COMBINATION_RULES,
+    INTERVAL_ROUTES,
+    RAIN_METHODS,
+    SURGE_METHODS,
+    UNMODELLED_COUNT_ROUTES,
+)
+from multidriver_swg.combined_event_identification.configuration import (
+    RAIN,
+    SURGE,
+    EventDefinitionConfiguration,
+    read_configuration,
+)
+from multidriver_swg.combined_event_identification.statistics import TRAILING_MEAN, StatisticKey
+from multidriver_swg.event_frequency_assessment import artifact
+from multidriver_swg.event_frequency_assessment.artifact import FitRecord
+from multidriver_swg.run_configuration.main_configuration import ComputeSystemTables
+from multidriver_swg.run_configuration.selection_artifact import FrequencySelection, SelectionArtifact
+from multidriver_swg.workflow.run_start import RUN_START_FILE, read_run_start
+
+__all__ = ["fit_checkpoint_reader", "lacking_selections", "read_event_definitions"]
+
+
+def read_event_definitions(tables: ComputeSystemTables) -> EventDefinitionConfiguration | None:
+    """Read the run's `[combined_event_identification]` table with the registries and modelled statistics of the run.
+
+    This is the one place the run builds the arguments `read_configuration` takes beyond the table, so the pre-run
+    check, the fit row and the checkpoint reader cannot read one table under different registries. `modelled` is what
+    the run's fit models: for each variable, the trailing mean at every duration its `[event_frequency_assessment]`
+    `methods` fits; a run with no such table models nothing. Returns `None` when the run states no event definitions.
+    """
+    table = tables.combined_event_identification
+    if table is None:
+        return None
+    fit = tables.event_frequency_assessment
+    modelled = {
+        variable: frozenset(
+            StatisticKey(TRAILING_MEAN, duration) for duration in ({} if fit is None else fit.methods.get(variable, {}))
+        )
+        for variable in (RAIN, SURGE)
+    }
+    return read_configuration(
+        table,
+        rain_methods=RAIN_METHODS,
+        surge_methods=SURGE_METHODS,
+        combination_rules=COMBINATION_RULES,
+        interval_routes=INTERVAL_ROUTES,
+        unmodelled_count_routes=UNMODELLED_COUNT_ROUTES,
+        modelled=modelled,
+    )
+
+
+def fit_checkpoint_reader(path: Path, selection: SelectionArtifact | None) -> tuple[str, ...]:
+    """Return the fitted `"{statistic}.{duration}"` entries the selection holds no usable frequency choice for.
+
+    `path` is the fit row's `exceedance_fits.json` and `selection` is the run's selection, or `None` when the run has
+    none, in which case every fitted statistic the run's methods read is lacking. The entries are returned in the
+    artifact's statistic order, and an empty result is the run continuing past the checkpoint.
+    """
+    return lacking_selections(path, selection, _read_statistics(Path(path).parent.parent))
+
+
+def lacking_selections(
+    path: Path, selection: SelectionArtifact | None, read: Collection[StatisticKey]
+) -> tuple[str, ...]:
+    """Return the fitted entries in `read` the selection holds no usable frequency choice for.
+
+    A fitted statistic outside `read` is never lacking: no configured method reads it as a level.
+    """
+    fitted = artifact.read(path)
+    lacking: list[str] = []
+    for key in sorted(fitted.fits, key=str):
+        if key not in read:
+            continue
+        name, _, duration = str(key).partition("@")
+        choice = None if selection is None else selection.frequency_selection(name, duration)
+        if choice is None or _chosen(choice, fitted.fits[key]) is None:
+            lacking.append(f"{name}.{duration}")
+    return tuple(lacking)
+
+
+def _read_statistics(run_directory: Path) -> frozenset[StatisticKey]:
+    """The statistics the run's configured selection methods read, from the run-start record under `run_directory`."""
+    configuration = read_event_definitions(read_run_start(run_directory / RUN_START_FILE).compute_system_tables)
+    if configuration is None:
+        return frozenset()
+    read: set[StatisticKey] = set()
+    for methods, name, parameters in (
+        (RAIN_METHODS, configuration.rain_method, configuration.rain_method_parameters),
+        (SURGE_METHODS, configuration.surge_method, configuration.surge_method_parameters),
+    ):
+        if name is not None and name in parameters:
+            read.update(methods.method(name).statistics(parameters[name]))
+    return frozenset(read)
+
+
+def _chosen(choice: FrequencySelection, by_method: Mapping[str, FitRecord]) -> FitRecord | None:
+    """The fit `choice` selects, or `None` when the choice selects no fit the artifact holds.
+
+    A statistic fitted by one method is selected by its family alone; one fitted by both needs the method named. A
+    method the choice names must be one the statistic was fitted by, and the family must be the one that fit used.
+    """
+    if choice.method is None:
+        if len(by_method) != 1:
+            return None
+        record = next(iter(by_method.values()))
+    else:
+        record = by_method.get(choice.method.replace("-", "_"))
+        if record is None:
+            return None
+    return record if record.family == choice.family else None

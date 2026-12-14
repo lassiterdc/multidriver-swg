@@ -15,7 +15,9 @@ from multidriver_swg.workflow.rule_bodies import RuleBody, RuleContext, body_for
 from multidriver_swg.workflow.ruling_stop import REQUIRED_ENTRIES_KEY
 
 STUB_READER = "multidriver_swg.workflow.ruling_stop:stub_checkpoint_reader"
+FIT_READER = "multidriver_swg.event_frequency_assessment.checkpoint:fit_checkpoint_reader"
 CHECKPOINT_ROWS = ("observed_record_licence", "event_frequency_fit")
+STUB_CHECKPOINT_ROWS = ("observed_record_licence",)
 ENTRY = "compound.rainfall_depth"
 
 
@@ -30,8 +32,8 @@ def _context(rule_name: str, tmp_path: Path) -> RuleContext:
     )
 
 
-def test_exactly_the_licence_and_the_fit_name_the_stub_reader_and_no_other_row_names_one() -> None:
-    """Property: the shipped table's reader column is the stub reader's path on the two checkpoint rows and `None` on all fifteen others.
+def test_the_licence_names_the_stub_reader_the_fit_names_its_own_and_no_other_row_names_one() -> None:
+    """Property: the shipped table's reader column is the stub reader's path on the licence row, the fit system's own on the fit row, and `None` on all others.
 
     Class: the whole shipped table, read by field.
     Why it is required: the stop resolves each reader from its row, so a checkpoint whose path differs from
@@ -40,12 +42,12 @@ def test_exactly_the_licence_and_the_fit_name_the_stub_reader_and_no_other_row_n
     """
     named = {rule.name: rule.checkpoint_reader for rule in GRAPH if rule.checkpoint_reader is not None}
 
-    assert named == dict.fromkeys(CHECKPOINT_ROWS, STUB_READER)
+    assert named == {"observed_record_licence": STUB_READER, "event_frequency_fit": FIT_READER}
     assert [rule.name for rule in GRAPH if rule.checkpoint] == list(CHECKPOINT_ROWS)
 
 
-@pytest.mark.parametrize("rule_name", CHECKPOINT_ROWS)
-def test_every_checkpoint_rows_body_writes_the_document_the_mapping_holds_for_that_row(
+@pytest.mark.parametrize("rule_name", STUB_CHECKPOINT_ROWS)
+def test_every_stub_checkpoint_rows_body_writes_the_document_the_mapping_holds_for_that_row(
     rule_name: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Property: the body a checkpoint row runs leaves its first output holding `{"required_entries": [...]}` from `STUB_REQUIRED_ENTRIES[rule_name]`, and `[]` when the mapping names another row only.

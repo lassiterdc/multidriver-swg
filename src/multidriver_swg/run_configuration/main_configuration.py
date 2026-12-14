@@ -38,6 +38,21 @@ selections: one sub-table per decision, each with the `route` it selects and a `
 not exercise the system. A decision that has a legacy route is also the side override of that route's pair, so
 its pair's side is stated once — by the selected route, or by `[pre_refactor_pairs]`, never both.
 
+The optional compute-system table `[event_frequency_assessment]` carries the event-frequency-assessment
+system's declaration and fit settings: `members`, one flag per modelled statistic saying whether it carries a
+return period; `methods`, each modelled statistic's durations and the fits each duration takes; and
+`pot_thresholds`, the level each peaks-over-threshold duration is fitted above. It also carries the fits'
+configured choices — `families`, `am_year_rule`, `estimator`, `interval_method`, `bootstrap_replicates`,
+`min_valid_replicate_share`, `plotting_convention` and `ranking_measure` — and it is absent in a run that
+fits no return period. Membership is declared here and nowhere in code: a statistic a `methods` entry fits
+with no `members` flag, and a member with no method, are each refused when the table is read.
+
+The optional table `[combined_event_identification]` carries the event definition of each variable: the `rain` and
+`surge` tables, and the optional `exclusions`, that the combined-event-identification system reads into its event-definition
+configuration. This module holds it as the plain mapping the file states, because that system's own reader is the one
+place its keys are checked: the fit row reads each variable's separation and inactive level through it. It is absent
+in a run that selects no event.
+
 The optional table `[dependence_modelling]` carries `candidate_grid`, an array of fit-setting tables that
 the joint-model diagnostics compare before any selection exists. Absent, it is the legacy grid of 48
 settings; an empty grid and a repeated setting are refused. The final fit never reads it.
@@ -126,6 +141,8 @@ _TOP_LEVEL_KEYS = (
     "version_stacking",
     "dependence_modelling",
     "timeseries_synthesis",
+    "event_frequency_assessment",
+    "combined_event_identification",
 )
 
 _JUDGEMENT_KEYS = ("automatic_selection",)
@@ -215,6 +232,55 @@ _EVENT_OCCURRENCE_MODELLING_KEYS = (
     "draw_limit",
 )
 
+# The closed key set of `[event_frequency_assessment]`, and the fields of it a file must state. `pot_thresholds`
+# and `families` may be absent: the first is read only where a duration is fitted by peaks over threshold, and
+# the second's absence is the fit library's own default family set.
+_EVENT_FREQUENCY_ASSESSMENT_KEYS = (
+    "members",
+    "methods",
+    "pot_thresholds",
+    "families",
+    "am_year_rule",
+    "estimator",
+    "interval_method",
+    "bootstrap_replicates",
+    "min_valid_replicate_share",
+    "plotting_convention",
+    "ranking_measure",
+)
+
+_EVENT_FREQUENCY_ASSESSMENT_REQUIRED_KEYS = (
+    "members",
+    "methods",
+    "min_valid_replicate_share",
+    "plotting_convention",
+)
+
+# The fits a duration takes, the rules a record year without a value enters the annual-maxima fit under, and
+# the estimators and interval methods the fit library publishes. Each set is closed: a value outside it names
+# a fit the library cannot make, and every member of each is an option the design ships.
+FIT_METHODS = ("annual_maxima", "peaks_over_threshold")
+
+AM_YEAR_RULES = ("censored", "mixture", "candidate_maxima")
+
+ESTIMATORS = ("mle", "lmoments")
+
+INTERVAL_METHODS = ("record_year_bootstrap", "parametric_bootstrap")
+
+# The design's defaults, stated once: each is the answer the G1 and G2 rulings gave, and the loader writes it
+# into the value, so the run-start record carries the choice the run made rather than an absence a reader
+# would have to re-default.
+_DEFAULT_AM_YEAR_RULE = "censored"
+
+_DEFAULT_ESTIMATOR = "mle"
+
+_DEFAULT_INTERVAL_METHOD = "record_year_bootstrap"
+
+# The id the measure registry's tail-weighted quantile RMSE entry carries. Which measures the registry admits
+# is the measure registry's test, so the value is text here and a name the registry does not hold is refused where the
+# ranking is made, not here.
+_DEFAULT_RANKING_MEASURE = "tail_weighted_quantile_rmse"
+
 # `MM-DD`: two ASCII digits, a dash, two ASCII digits. `str.isdigit` and `int` admit signs, spaces and
 # other scripts' digits, so the shape is matched here before any number is read.
 _MONTH_DAY = re.compile(r"[0-9]{2}-[0-9]{2}")
@@ -222,7 +288,11 @@ _MONTH_DAY = re.compile(r"[0-9]{2}-[0-9]{2}")
 _COMPUTE_SYSTEM_TABLE_KEYS = ("marginal_distribution_fitting", "event_occurrence_modelling")
 
 # The optional compute-system tables: a record or a file that omits one is complete, and the value then holds none.
-_OPTIONAL_COMPUTE_SYSTEM_TABLE_KEYS = ("timeseries_synthesis",)
+_OPTIONAL_COMPUTE_SYSTEM_TABLE_KEYS = (
+    "timeseries_synthesis",
+    "event_frequency_assessment",
+    "combined_event_identification",
+)
 
 # The decisions of `[timeseries_synthesis]` that select one route, and the one decision that selects an ordered
 # list of methods. A sub-table outside these names is refused, because it configures a decision no rule reads.
@@ -700,6 +770,131 @@ class TimeseriesSynthesisConfiguration:
 
 
 @dataclass(frozen=True)
+class EventFrequencyAssessmentConfiguration:
+    """The `[event_frequency_assessment]` table: the return-period declaration and the fit settings.
+
+    The table the membership declaration rests on. Which statistic carries a return period is a property the run
+    declares, so `members` holds one flag per modelled statistic and this module holds no list of statistic
+    names. The declaration has two halves and neither stands alone: `methods` fits the durations, so a
+    statistic it fits with no `members` flag is a modelled statistic whose membership the run never stated,
+    and a member with no `methods` entry is one the run declares and then fits nothing.
+    `pot_thresholds` completes the peaks-over-threshold side, because that fit samples the candidates above
+    a level and a thresholdless fit fits nothing.
+
+    What this type asks is the form's: a boolean is a boolean, a duration is non-empty text, a method name is
+    one of `FIT_METHODS`. It does not establish that a family name, a measure id or a level is one the fit
+    library can use, that the statistics named are the ones the run's selection methods model, or that a
+    threshold lies inside the sample; those are the fit library's, the selection's and the sample's questions.
+    """
+
+    members: Mapping[str, bool]
+    """The return-period set: one flag per modelled statistic, keyed by the statistic's identifier."""
+
+    methods: Mapping[str, Mapping[str, tuple[str, ...]]]
+    """Each modelled statistic's durations, each naming a non-empty subset of `FIT_METHODS`."""
+
+    plotting_convention: tuple[float, float]
+    """The `(alpha, beta)` plotting-position convention, each at least 0 and below 1; stated, never defaulted."""
+
+    min_valid_replicate_share: float
+    """The share of replicates an interval needs, above 0 and at most 1; REQUIRED, so no interval publishes on a share nobody set."""
+
+    pot_thresholds: Mapping[str, Mapping[str, float]] = field(default_factory=dict)
+    """The level each peaks-over-threshold duration is fitted above; REQUIRED for every such duration."""
+
+    families: Mapping[str, tuple[str, ...]] | None = None
+    """The candidate family names per fit method, or `None` for the fit library's own default set."""
+
+    am_year_rule: str = _DEFAULT_AM_YEAR_RULE
+    """How a record year without a value enters the annual-maxima fit: one of `AM_YEAR_RULES`."""
+
+    estimator: str = _DEFAULT_ESTIMATOR
+    """Which estimator fits the distribution: one of `ESTIMATORS`; `lmoments` takes no censoring."""
+
+    interval_method: str = _DEFAULT_INTERVAL_METHOD
+    """Which bootstrap draws the interval: one of `INTERVAL_METHODS`."""
+
+    bootstrap_replicates: int = _DEFAULT_BOOTSTRAP_REPLICATES
+    """How many replicates the interval draws: a positive integer, `1999` when absent."""
+
+    ranking_measure: str = _DEFAULT_RANKING_MEASURE
+    """The goodness-of-fit measure the candidate families are ranked on, as the measure registry names it."""
+
+    def __post_init__(self) -> None:
+        """Refuse a declaration whose halves disagree, and a value outside the form its field takes."""
+        members = _member_flags_value(self.members)
+        methods = _method_schedule_value(self.methods)
+        thresholds = _pot_thresholds_value(self.pot_thresholds)
+        for statistic in methods:
+            if statistic not in members:
+                raise MainConfigurationError(
+                    f"field 'event_frequency_assessment.methods' fits the statistic {statistic!r} that field "
+                    "'event_frequency_assessment.members' holds no entry for: whether a statistic carries a "
+                    "return period is declared, so a statistic this run fits states its membership; add "
+                    f"members.{statistic} to the table"
+                )
+        for statistic, flagged in members.items():
+            if flagged and statistic not in methods:
+                raise MainConfigurationError(
+                    f"field 'event_frequency_assessment.members' marks {statistic!r} a member and field "
+                    "'event_frequency_assessment.methods' names no duration for it: a member with no method is "
+                    f"fitted at no duration, so the run declares and fits nothing; add a methods.{statistic} "
+                    "table or flag it false"
+                )
+        for statistic, durations in methods.items():
+            for duration, names in durations.items():
+                if "peaks_over_threshold" in names and duration not in thresholds.get(statistic, {}):
+                    raise MainConfigurationError(
+                        "field 'event_frequency_assessment.pot_thresholds' holds no threshold for "
+                        f"'{statistic}.{duration}', which field 'event_frequency_assessment.methods' fits by "
+                        "peaks over threshold: that fit samples the candidates above a level, so the run "
+                        "states the level it samples above"
+                    )
+        for statistic, durations in thresholds.items():
+            for duration in durations:
+                if statistic not in methods or duration not in methods[statistic]:
+                    raise MainConfigurationError(
+                        "field 'event_frequency_assessment.pot_thresholds' names the fit "
+                        f"'{statistic}.{duration}', which field 'event_frequency_assessment.methods' makes at "
+                        "no duration: a threshold for a fit the run never makes is a setting nothing reads"
+                    )
+        object.__setattr__(self, "members", members)
+        object.__setattr__(self, "methods", methods)
+        object.__setattr__(self, "pot_thresholds", thresholds)
+        if self.families is not None:
+            object.__setattr__(self, "families", _families_value(self.families))
+        object.__setattr__(self, "plotting_convention", _plotting_convention_value(self.plotting_convention))
+        _share_value(self.min_valid_replicate_share, "event_frequency_assessment.min_valid_replicate_share")
+        _closed_value(self.am_year_rule, AM_YEAR_RULES, "event_frequency_assessment.am_year_rule")
+        _closed_value(self.estimator, ESTIMATORS, "event_frequency_assessment.estimator")
+        _closed_value(self.interval_method, INTERVAL_METHODS, "event_frequency_assessment.interval_method")
+        _positive_integer_value(self.bootstrap_replicates, "event_frequency_assessment.bootstrap_replicates")
+        _text_value(self.ranking_measure, "event_frequency_assessment.ranking_measure")
+
+    def to_document(self) -> dict[str, object]:
+        """Return this table as the document the run-start record carries; every field is written."""
+        document: dict[str, object] = {
+            "members": dict(self.members),
+            "methods": {
+                statistic: {duration: list(names) for duration, names in durations.items()}
+                for statistic, durations in self.methods.items()
+            },
+            "pot_thresholds": {statistic: dict(durations) for statistic, durations in self.pot_thresholds.items()},
+            "families": (
+                None if self.families is None else {method: list(names) for method, names in self.families.items()}
+            ),
+            "am_year_rule": self.am_year_rule,
+            "estimator": self.estimator,
+            "interval_method": self.interval_method,
+            "bootstrap_replicates": self.bootstrap_replicates,
+            "min_valid_replicate_share": self.min_valid_replicate_share,
+            "plotting_convention": list(self.plotting_convention),
+            "ranking_measure": self.ranking_measure,
+        }
+        return document
+
+
+@dataclass(frozen=True)
 class ComputeSystemTables:
     """Every compute-system table of one run, as the single value each reader of the run passes on.
 
@@ -721,6 +916,8 @@ class ComputeSystemTables:
     marginal_distribution_fitting: MarginalDistributionFittingConfiguration
     event_occurrence_modelling: EventOccurrenceModellingConfiguration
     timeseries_synthesis: TimeseriesSynthesisConfiguration | None = None
+    event_frequency_assessment: EventFrequencyAssessmentConfiguration | None = None
+    combined_event_identification: Mapping[str, object] | None = None
 
     def to_document(self) -> dict[str, object]:
         """Return the tables as a one-level document mapping each table's name to its own fields.
@@ -734,6 +931,10 @@ class ComputeSystemTables:
         }
         if self.timeseries_synthesis is not None:
             document["timeseries_synthesis"] = self.timeseries_synthesis.to_document()
+        if self.event_frequency_assessment is not None:
+            document["event_frequency_assessment"] = self.event_frequency_assessment.to_document()
+        if self.combined_event_identification is not None:
+            document["combined_event_identification"] = dict(self.combined_event_identification)
         return document
 
     @classmethod
@@ -768,13 +969,17 @@ class ComputeSystemTables:
                 )
             declared_tables[name] = declared
 
-        optional_declared = document.get("timeseries_synthesis")
-        optional_present = "timeseries_synthesis" in document
-        if optional_present and not isinstance(optional_declared, Mapping):
-            raise MainConfigurationError(
-                f"{where} carries 'timeseries_synthesis' as {optional_declared!r}: it is a table of the "
-                "decisions the form names for it, and a value of another kind carries no decision this reader can read"
-            )
+        optional_declared: dict[str, Mapping[str, object]] = {}
+        for name in _OPTIONAL_COMPUTE_SYSTEM_TABLE_KEYS:
+            if name not in document:
+                continue
+            declared_optional = document[name]
+            if not isinstance(declared_optional, Mapping):
+                raise MainConfigurationError(
+                    f"{where} carries {name!r} as {declared_optional!r}: it is a table of the fields the form "
+                    "names for it, and a value of another kind carries no field this reader can read"
+                )
+            optional_declared[name] = declared_optional
 
         try:
             return cls(
@@ -784,7 +989,21 @@ class ComputeSystemTables:
                 event_occurrence_modelling=_event_occurrence_modelling_value(
                     declared_tables["event_occurrence_modelling"]
                 ),
-                timeseries_synthesis=(_timeseries_synthesis_value(optional_declared) if optional_present else None),
+                timeseries_synthesis=(
+                    _timeseries_synthesis_value(optional_declared["timeseries_synthesis"])
+                    if "timeseries_synthesis" in optional_declared
+                    else None
+                ),
+                event_frequency_assessment=(
+                    _event_frequency_assessment_value(optional_declared["event_frequency_assessment"])
+                    if "event_frequency_assessment" in optional_declared
+                    else None
+                ),
+                combined_event_identification=(
+                    dict(optional_declared["combined_event_identification"])
+                    if "combined_event_identification" in optional_declared
+                    else None
+                ),
             )
         except MainConfigurationError as error:
             raise MainConfigurationError(f"{where}: {error}") from error
@@ -944,6 +1163,12 @@ class MainConfiguration:
     timeseries_synthesis: TimeseriesSynthesisConfiguration | None = None
     """The `[timeseries_synthesis]` table, or `None` when the file omits it; the system's own preflight requires it for a run that exercises the system."""
 
+    event_frequency_assessment: EventFrequencyAssessmentConfiguration | None = None
+    """The `[event_frequency_assessment]` table, or `None` when the file omits it; a run that fits no return period names none of its decisions."""
+
+    combined_event_identification: Mapping[str, object] | None = None
+    """The `[combined_event_identification]` table as the mapping the file states, or `None` when the file omits it; the system's own reader checks its keys."""
+
     def __post_init__(self) -> None:
         """Refuse a value outside the form, then the fields the chosen mode requires but this one omits."""
         if self.rule != MAIN_CONFIGURATION_RULE:
@@ -1046,6 +1271,8 @@ class MainConfiguration:
             marginal_distribution_fitting=self.marginal_distribution_fitting,
             event_occurrence_modelling=self.event_occurrence_modelling,
             timeseries_synthesis=self.timeseries_synthesis,
+            event_frequency_assessment=self.event_frequency_assessment,
+            combined_event_identification=self.combined_event_identification,
         )
 
     def _validated_project(self) -> None:
@@ -1088,6 +1315,22 @@ class MainConfiguration:
             raise MainConfigurationError(
                 f"field 'timeseries_synthesis' is {self.timeseries_synthesis!r}: the form's [timeseries_synthesis] "
                 "table is a TimeseriesSynthesisConfiguration, so a value of another kind carries settings nothing reads"
+            )
+        if self.event_frequency_assessment is not None and not isinstance(
+            self.event_frequency_assessment, EventFrequencyAssessmentConfiguration
+        ):
+            raise MainConfigurationError(
+                f"field 'event_frequency_assessment' is {self.event_frequency_assessment!r}: the form's "
+                "[event_frequency_assessment] table is an EventFrequencyAssessmentConfiguration, so a value "
+                "of another kind carries settings nothing reads"
+            )
+        if self.combined_event_identification is not None and not isinstance(
+            self.combined_event_identification, Mapping
+        ):
+            raise MainConfigurationError(
+                f"field 'combined_event_identification' is {self.combined_event_identification!r}: the form's "
+                "[combined_event_identification] table is a mapping of the variables' event definitions, so a value "
+                "of another kind carries settings nothing reads"
             )
         if not isinstance(self.judgement, JudgementConfiguration):
             raise MainConfigurationError(
@@ -1224,9 +1467,63 @@ class MainConfiguration:
             version_stacking=_version_stacking_configuration(document),
             dependence_modelling=_dependence_modelling_configuration(document),
             timeseries_synthesis=_timeseries_synthesis_configuration(document),
+            event_frequency_assessment=_event_frequency_assessment_configuration(document),
+            combined_event_identification=_table(
+                document, "combined_event_identification", "combined_event_identification"
+            ),
             pre_refactor_method=_optional_boolean(document, "pre_refactor_method", "pre_refactor_method"),
             pre_refactor_pairs=_pre_refactor_pairs(document),
         )
+
+
+def _event_frequency_assessment_configuration(
+    document: Mapping[str, object],
+) -> EventFrequencyAssessmentConfiguration | None:
+    """Return the `[event_frequency_assessment]` table as a configuration, or `None` when the file omits it.
+
+    The table is OPTIONAL for the reason `[timeseries_synthesis]` is: a run that fits no return period
+    names none of this system's decisions, and the system's own preflight requires the table of a run that
+    does exercise it. That split is what keeps the absence meaningful — an absent table is a run with no
+    return period, never a run whose settings defaulted to something nobody chose.
+    """
+    declared = _table(document, "event_frequency_assessment", "event_frequency_assessment")
+    if declared is None:
+        return None
+    return _event_frequency_assessment_value(declared)
+
+
+def _event_frequency_assessment_value(
+    table: Mapping[str, object],
+) -> EventFrequencyAssessmentConfiguration:
+    """Return one `[event_frequency_assessment]` table as a configuration, refusing an unnamed or absent field.
+
+    The four required fields are required because each is a statement only the operator can make: which
+    statistics carry a return period, which durations they are fitted at, the share of replicates an
+    interval needs, and the plotting-position convention. The remaining keys default to the value the
+    design rules for them, and the loader writes the default into the value so the run-start record
+    carries the choice the run made rather than an absence a reader would have to re-default.
+    """
+    _require_named_keys(table, _EVENT_FREQUENCY_ASSESSMENT_KEYS, label="'event_frequency_assessment' table")
+    for key in _EVENT_FREQUENCY_ASSESSMENT_REQUIRED_KEYS:
+        if key not in table:
+            raise MainConfigurationError(
+                f"field 'event_frequency_assessment.{key}' is absent: this file is the one statement of the "
+                "run's configuration, so a key it omits is one the fit rule cannot read, and the table is "
+                "written whole or not at all"
+            )
+    return EventFrequencyAssessmentConfiguration(
+        members=cast("Mapping[str, bool]", table["members"]),
+        methods=cast("Mapping[str, Mapping[str, tuple[str, ...]]]", table["methods"]),
+        plotting_convention=cast("tuple[float, float]", table["plotting_convention"]),
+        min_valid_replicate_share=cast("float", table["min_valid_replicate_share"]),
+        pot_thresholds=cast("Mapping[str, Mapping[str, float]]", table.get("pot_thresholds", {})),
+        families=cast("Mapping[str, tuple[str, ...]] | None", table.get("families")),
+        am_year_rule=cast("str", table.get("am_year_rule", _DEFAULT_AM_YEAR_RULE)),
+        estimator=cast("str", table.get("estimator", _DEFAULT_ESTIMATOR)),
+        interval_method=cast("str", table.get("interval_method", _DEFAULT_INTERVAL_METHOD)),
+        bootstrap_replicates=cast("int", table.get("bootstrap_replicates", _DEFAULT_BOOTSTRAP_REPLICATES)),
+        ranking_measure=cast("str", table.get("ranking_measure", _DEFAULT_RANKING_MEASURE)),
+    )
 
 
 def _text_value(value: object, field_name: str) -> str:
@@ -1251,6 +1548,223 @@ def _positive_integer_value(value: object, field_name: str) -> int:
             "text value, a float or a number below one is not a limit any scheduler can honour"
         )
     return value
+
+
+def _member_flags_value(value: object) -> Mapping[str, bool]:
+    """Return `value` as statistic to boolean, refusing an empty table, a foreign key and a non-boolean flag."""
+    if isinstance(value, str) or not isinstance(value, Mapping):
+        raise MainConfigurationError(
+            f"field 'event_frequency_assessment.members' is {value!r}: it is a table mapping each modelled "
+            "statistic to whether it carries a return period, and a value of another kind declares no membership"
+        )
+    if not value:
+        raise MainConfigurationError(
+            "field 'event_frequency_assessment.members' is empty: the table is the return-period set, so a "
+            "table naming no statistic declares no membership and the fit rule has nothing to fit; name each "
+            "modelled statistic and whether it carries a return period"
+        )
+    flags: dict[str, bool] = {}
+    for statistic, flagged in value.items():
+        if not isinstance(statistic, str) or not statistic.strip():
+            raise MainConfigurationError(
+                f"field 'event_frequency_assessment.members' carries the key {statistic!r}: a statistic is "
+                "identified by non-empty text, so a flag filed under any other key declares the membership of "
+                "no statistic"
+            )
+        flags[statistic] = _boolean_value(flagged, f"event_frequency_assessment.members.{statistic}")
+    return MappingProxyType(flags)
+
+
+def _method_schedule_value(value: object) -> Mapping[str, Mapping[str, tuple[str, ...]]]:
+    """Return `value` as statistic to duration to a non-empty subset of `FIT_METHODS`, refusing another shape.
+
+    A duration's list is the fits the run makes at it, so an empty list is refused: it configures a duration
+    nothing fits, which is a statement the run cannot mean. A repeated method is refused for the same reason
+    the fit publishes one result per method and duration.
+    """
+    if isinstance(value, str) or not isinstance(value, Mapping):
+        raise MainConfigurationError(
+            f"field 'event_frequency_assessment.methods' is {value!r}: it is a table keyed by statistic and "
+            "then by duration, each naming the fits that duration takes"
+        )
+    schedule: dict[str, Mapping[str, tuple[str, ...]]] = {}
+    for statistic, durations in value.items():
+        if not isinstance(statistic, str) or not statistic.strip():
+            raise MainConfigurationError(
+                f"field 'event_frequency_assessment.methods' carries the key {statistic!r}: the table is keyed "
+                "by a statistic named as non-empty text"
+            )
+        if isinstance(durations, str) or not isinstance(durations, Mapping):
+            raise MainConfigurationError(
+                f"field 'event_frequency_assessment.methods.{statistic}' is {durations!r}: it is a table keyed "
+                "by duration, each naming the fits that duration takes"
+            )
+        written: dict[str, tuple[str, ...]] = {}
+        for duration, names in durations.items():
+            where = f"event_frequency_assessment.methods.{statistic}.{duration}"
+            if not isinstance(duration, str) or not duration.strip():
+                raise MainConfigurationError(
+                    f"field 'event_frequency_assessment.methods.{statistic}' carries the key {duration!r}: a "
+                    "duration is identified by non-empty text"
+                )
+            if isinstance(names, str) or not isinstance(names, list | tuple):
+                raise MainConfigurationError(
+                    f"field {where!r} is {names!r}: it is the list of fits this duration takes, each one of "
+                    f"{', '.join(repr(name) for name in FIT_METHODS)}"
+                )
+            chosen = tuple(names)
+            if not chosen:
+                raise MainConfigurationError(
+                    f"field {where!r} is empty: a duration this table names is fitted by at least one method, "
+                    "so an empty list configures a duration nothing fits"
+                )
+            for index, name in enumerate(chosen):
+                _closed_value(name, FIT_METHODS, f"{where} entry {index}")
+                if name in chosen[:index]:
+                    raise MainConfigurationError(
+                        f"field {where!r} entry {index} repeats {name!r}: one fit per method and duration is "
+                        "published, so a repeated method names two fits the results cannot tell apart"
+                    )
+            written[duration] = chosen
+        schedule[statistic] = MappingProxyType(written)
+    if not schedule:
+        raise MainConfigurationError(
+            "field 'event_frequency_assessment.methods' is empty: a member is fitted at the durations this "
+            "table names, so a table with none fits nothing the members declare"
+        )
+    return MappingProxyType(schedule)
+
+
+def _pot_thresholds_value(value: object) -> Mapping[str, Mapping[str, float]]:
+    """Return `value` as statistic to duration to a finite level, refusing another shape."""
+    if isinstance(value, str) or not isinstance(value, Mapping):
+        raise MainConfigurationError(
+            f"field 'event_frequency_assessment.pot_thresholds' is {value!r}: it is a table keyed by statistic "
+            "and then by duration, each naming the level that duration is fitted above"
+        )
+    thresholds: dict[str, Mapping[str, float]] = {}
+    for statistic, durations in value.items():
+        if not isinstance(statistic, str) or not statistic.strip():
+            raise MainConfigurationError(
+                f"field 'event_frequency_assessment.pot_thresholds' carries the key {statistic!r}: the table is "
+                "keyed by a statistic named as non-empty text"
+            )
+        if isinstance(durations, str) or not isinstance(durations, Mapping):
+            raise MainConfigurationError(
+                f"field 'event_frequency_assessment.pot_thresholds.{statistic}' is {durations!r}: it is a table "
+                "keyed by duration, each naming that duration's threshold"
+            )
+        written: dict[str, float] = {}
+        for duration, level in durations.items():
+            where = f"event_frequency_assessment.pot_thresholds.{statistic}.{duration}"
+            if not isinstance(duration, str) or not duration.strip():
+                raise MainConfigurationError(
+                    f"field 'event_frequency_assessment.pot_thresholds.{statistic}' carries the key "
+                    f"{duration!r}: a duration is identified by non-empty text"
+                )
+            written[duration] = _finite_number_value(level, where)
+        thresholds[statistic] = MappingProxyType(written)
+    return MappingProxyType(thresholds)
+
+
+def _families_value(value: object) -> Mapping[str, tuple[str, ...]]:
+    """Return `value` as fit method to the candidate families it compares, refusing another shape.
+
+    The names are the fit library's: this module holds no list of families, so a name it does not know is
+    carried and refused there, where the families are the ones a distribution can be built from.
+    """
+    if isinstance(value, str) or not isinstance(value, Mapping):
+        raise MainConfigurationError(
+            f"field 'event_frequency_assessment.families' is {value!r}: it is a table keyed by fit method, "
+            "each naming the candidate families that method compares"
+        )
+    named: dict[str, tuple[str, ...]] = {}
+    for method, names in value.items():
+        _closed_value(method, FIT_METHODS, "event_frequency_assessment.families")
+        if isinstance(names, str) or not isinstance(names, list | tuple):
+            raise MainConfigurationError(
+                f"field 'event_frequency_assessment.families.{method}' is {names!r}: it is the list of "
+                "candidate families the fit compares"
+            )
+        chosen = tuple(names)
+        if not chosen:
+            raise MainConfigurationError(
+                f"field 'event_frequency_assessment.families.{method}' is empty: the list names the families "
+                "this method compares, so an empty list configures a fit that ranks nothing"
+            )
+        for index, name in enumerate(chosen):
+            if not isinstance(name, str) or not name.strip():
+                raise MainConfigurationError(
+                    f"field 'event_frequency_assessment.families.{method}' entry {index} is {name!r}: a family "
+                    "is identified by non-empty text"
+                )
+            if name in chosen[:index]:
+                raise MainConfigurationError(
+                    f"field 'event_frequency_assessment.families.{method}' entry {index} repeats {name!r}: a "
+                    "repeated family is fitted and ranked twice under one name"
+                )
+        named[method] = chosen
+    return MappingProxyType(named)
+
+
+def _plotting_convention_value(value: object) -> tuple[float, float]:
+    """Return `value` as the `(alpha, beta)` convention, refusing anything but two numbers in `[0, 1)`.
+
+    The pair is the empirical comparison's plotting positions, so each offset lies in the unit interval: a
+    value outside it shifts every position off the axis the comparison is drawn on.
+    """
+    if isinstance(value, str) or not isinstance(value, list | tuple) or len(value) != 2:
+        raise MainConfigurationError(
+            f"field 'event_frequency_assessment.plotting_convention' is {value!r}: it is two numbers, alpha "
+            "and beta, each at least 0 and below 1, naming the plotting positions the comparisons use"
+        )
+    convention: list[float] = []
+    for index, entry in enumerate(value):
+        if isinstance(entry, bool) or not isinstance(entry, int | float):
+            raise MainConfigurationError(
+                f"field 'event_frequency_assessment.plotting_convention' entry {index} is {entry!r}: alpha and "
+                "beta are numbers, and a boolean or a text value names no position"
+            )
+        number = float(entry)
+        if not 0.0 <= number < 1.0:
+            raise MainConfigurationError(
+                f"field 'event_frequency_assessment.plotting_convention' entry {index} is {entry!r}: a "
+                "plotting position's offset is at least 0 and below 1, so a value outside that range names a "
+                "convention no sample admits"
+            )
+        convention.append(number)
+    return (convention[0], convention[1])
+
+
+def _share_value(value: object, field_name: str) -> float:
+    """Return `value` as a share above 0 and at most 1, refusing a boolean, text or an out-of-range number."""
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        raise MainConfigurationError(
+            f"field {field_name!r} is {value!r}: it is the share of replicates an interval needs, a number "
+            "above 0 and at most 1"
+        )
+    share = float(value)
+    if not 0.0 < share <= 1.0:
+        raise MainConfigurationError(
+            f"field {field_name!r} is {value!r}: a share is above 0 and at most 1, so a value outside that "
+            "range names no share of the replicates drawn"
+        )
+    return share
+
+
+def _finite_number_value(value: object, field_name: str) -> float:
+    """Return `value` as a finite number, refusing a boolean, text or a non-finite value."""
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        raise MainConfigurationError(
+            f"field {field_name!r} is {value!r}: it is a number, and a boolean or a text value names no level"
+        )
+    number = float(value)
+    if not math.isfinite(number):
+        raise MainConfigurationError(
+            f"field {field_name!r} is {value!r}: a level is a finite number, so an infinite or NaN value names "
+            "no threshold a sample can lie above"
+        )
+    return number
 
 
 def _name_list_value(value: object, field_name: str) -> tuple[str, ...]:

@@ -35,7 +35,9 @@ holds the same number of readings — the earliest of them where several rank al
 
 The fit sample of a duration statistic is declustered at a separation no shorter than the larger of the variable's
 separation and the statistic's duration, which `fit_sample_separation` states; event boundaries themselves keep the
-variable's own separation, so a candidate event is not shortened to suit a duration.
+variable's own separation, so a candidate event is not shortened to suit a duration; and `thin_sample` applies that
+separation to one duration statistic's candidates, so the sample it returns holds no two of them it would read as one
+stretch of record.
 
 The legacy boundary rules themselves — the rolling-sum dry window, the boundary level with the removal of a minimum
 inter-event time either side — stay inside the legacy selection texts their pairs keep as the pre-refactor side, so this
@@ -46,7 +48,7 @@ from __future__ import annotations
 
 import enum
 import math
-from collections.abc import Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from functools import reduce
 
@@ -59,7 +61,7 @@ from multidriver_swg.combined_event_identification.configuration import (
     VariableDefinition,
 )
 
-__all__ = ["Event", "fit_sample_separation", "independent_events"]
+__all__ = ["Event", "fit_sample_separation", "independent_events", "thin_sample"]
 
 
 class _Step(enum.Enum):
@@ -120,6 +122,70 @@ def fit_sample_separation(separation: pd.Timedelta | str, duration: pd.Timedelta
     one, so a caller states the statistic's configured duration without converting it first.
     """
     return max(_as_duration(separation, "separation"), _as_duration(duration, "duration"))
+
+
+def thin_sample(
+    events: Iterable[Event],
+    values: Mapping[Event, float],
+    separation: pd.Timedelta | str,
+) -> tuple[Event, ...]:
+    """The candidates of `events` a fit sample keeps when it is declustered at `separation`, in the order they come.
+
+    `values` measures each candidate, by candidate, and `separation` is a duration or the text of one, so a caller
+    states the separation `fit_sample_separation` returns for the statistic it fits. Two candidates are one
+    observation while the inactive record between them — the later one's start less the earlier one's end — is shorter
+    than `separation`, which is the gap the independence rule itself reads between two runs of activity, widened here to
+    the statistic's duration. Of two such candidates the larger is kept, and of two measured alike the earlier is, so a
+    run of candidates too close together thins to its largest and the sample resumes at the first candidate whose
+    inactive gap after the one kept reaches `separation`.
+    A candidate `values` measures by no finite number is refused by name, and so is a sequence whose starts run
+    backwards, because the larger of two candidates is not a question a candidate whose statistic was never read
+    answers, and which of two candidates is the earlier is not a question this rule can answer from a sample that
+    states no order.
+    """
+    if not isinstance(values, Mapping):
+        raise ValueError(
+            f"values {values!r} is a {type(values).__name__}: the declustering measures one value per candidate, and a "
+            "value of another kind states none"
+        )
+    gap = _as_duration(separation, "separation")
+    kept: list[Event] = []
+    previous_start: pd.Timestamp | None = None
+    kept_end: pd.Timestamp | None = None
+    kept_value = 0.0
+    for event in events:
+        if not isinstance(event, Event):
+            raise ValueError(
+                f"event {event!r} is a {type(event).__name__}: the sample holds a variable's candidates, and a value of "
+                "another kind states no start to measure two candidates apart by"
+            )
+        if event not in values:
+            raise KeyError(
+                f"event {event!r} holds no value: the declustering measures one value per candidate, and a candidate "
+                "whose statistic was never read cannot be kept against one that was"
+            )
+        measured = values[event]
+        if isinstance(measured, bool) or not isinstance(measured, int | float) or not math.isfinite(float(measured)):
+            raise ValueError(
+                f"value {measured!r} of event {event!r} is no finite number: the declustering keeps the larger of two "
+                "close candidates, which a candidate whose statistic was never read states none of"
+            )
+        value = float(measured)
+        if previous_start is not None and event.start < previous_start:
+            raise ValueError(
+                f"event {event!r} starts before {previous_start}, the candidate before it: a sample runs in time "
+                "order, so the earlier of two candidates is the one the series puts first"
+            )
+        previous_start = event.start
+        if kept_end is None or event.start - kept_end >= gap:
+            kept.append(event)
+            kept_end = event.end
+            kept_value = value
+        elif value > kept_value:
+            kept[-1] = event
+            kept_end = event.end
+            kept_value = value
+    return tuple(kept)
 
 
 def _at_series_step(series: pd.Series) -> pd.Series:

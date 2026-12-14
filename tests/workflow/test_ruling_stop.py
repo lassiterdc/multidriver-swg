@@ -63,6 +63,59 @@ STOPPED_DIRECTORIES = {
 # The mapping's declaration line in `stubs.py`, replaced in the copy to set checkpoint requirements.
 CONSTANT_LINE = "STUB_REQUIRED_ENTRIES: dict[str, tuple[str, ...]] = {}"
 
+# The declaration of the stub documents in `stubs.py`, replaced in the copy to stand a record in for the merge row.
+DOCUMENTS_LINE = "STUB_DOCUMENTS: dict[str, str] = {}"
+
+# The assembled record the merge row's stub stands in for: the fit row's fixture, which carries rain candidates for eight
+# complete record years and the calendar of the days it covers.
+RECORD_FIXTURE = (
+    Path(__file__).resolve().parents[1] / "event_frequency_assessment" / "fixtures" / "observed_record_candidates.json"
+)
+
+# The two tables a run needs to fit one rain statistic: the assessment table naming it and the duration it is fitted at,
+# and the event definitions the fit thins and censors that statistic's sample under.
+FIT_TABLES = """
+[event_frequency_assessment]
+plotting_convention = [0.44, 0.44]
+min_valid_replicate_share = 0.5
+bootstrap_replicates = 20
+
+[event_frequency_assessment.members]
+rain = true
+
+[event_frequency_assessment.methods.rain]
+24h = ["annual_maxima"]
+
+[combined_event_identification.rain]
+separation = "12h"
+inactive_level = 0.0
+missing_step = "inactive"
+long_event = { treatment = "none" }
+method = "multi_duration_return_period"
+
+[combined_event_identification.rain.methods.multi_duration_return_period]
+durations = ["24h"]
+return_period = 2.0
+candidate_floor = 12.7
+
+[combined_event_identification.rain.methods.multi_duration_return_period.threshold_sources]
+"trailing_mean@24h" = "fitted"
+
+[combined_event_identification.surge]
+separation = "12h"
+inactive_level = 0.0
+missing_step = "inactive"
+long_event = { treatment = "none" }
+
+[combined_event_identification.combination]
+rule = "time_step_overlap"
+
+[combined_event_identification.commensurability]
+interval = "exact"
+confidence_level = 0.95
+unmodelled_count = "re_resolve"
+"""
+
 # A selection document the artifact's own reader admits, holding the fit `compound.rainfall_depth`.
 _SELECTION_BODY = """rule = "modelled-selection:4"
 selection = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]
@@ -112,6 +165,12 @@ SURGE_POOLING_RULING = """
 decision = "pooled over the events of one instrument record"
 writer = "user"
 justification = "one population, one gauge"
+"""
+
+# The family the fit row's one fitted statistic is chosen under, which is the choice the fit checkpoint waits on.
+FREQUENCY_CHOICE = """
+[frequency.trailing_mean.24h]
+family = "genextreme"
 """
 
 # The document as the modelling step leaves it: fits and no answer to the pooling question.
@@ -336,13 +395,20 @@ def _commit(repository: Path, message: str) -> str:
     return completed.stdout.strip()
 
 
-def _requiring(toolkit: ToolkitCopy, estate: Estate, requirements: dict[str, tuple[str, ...]]) -> ToolkitCopy:
-    """Set the copy's checkpoint requirements, re-commit, and make the estate declare the new commit."""
+def _requiring(
+    toolkit: ToolkitCopy,
+    estate: Estate,
+    requirements: dict[str, tuple[str, ...]],
+    documents: dict[str, str] | None = None,
+) -> ToolkitCopy:
+    """Set the copy's checkpoint requirements and stub documents, re-commit, and make the estate declare the new commit."""
     stubs_file = toolkit.package / "workflow" / "stubs.py"
     text = stubs_file.read_text(encoding="utf-8")
     assert CONSTANT_LINE in text
+    assert DOCUMENTS_LINE in text
     replacement = "STUB_REQUIRED_ENTRIES: dict[str, tuple[str, ...]] = " + repr(requirements)
-    stubs_file.write_text(text.replace(CONSTANT_LINE, replacement), encoding="utf-8")
+    stubbed = "STUB_DOCUMENTS: dict[str, str] = " + repr(documents or {})
+    stubs_file.write_text(text.replace(CONSTANT_LINE, replacement).replace(DOCUMENTS_LINE, stubbed), encoding="utf-8")
     commit = _commit(toolkit.root, "require an entry")
     (estate.project_directory / "toolkit_revision.toml").write_text(
         f'rule = "toolkit-revision:1"\ncommit = "{commit}"\n', encoding="utf-8"
@@ -408,10 +474,12 @@ def test_a_licence_requirement_no_ruling_covers_ends_the_run_after_the_licence_a
     preserved_rows: tuple[str, ...],
     next_row: str,
 ) -> None:
-    """Property: an unmet pooling ruling stops at the selected checkpoint with exit 0, report and record; adding that ruling resumes every later row without rewriting any file up to the checkpoint.
+    """Property: an unmet ruling stops at the selected checkpoint with exit 0, report and record; adding that ruling resumes every later row without rewriting any file up to the checkpoint.
 
-    Class: licence requires rainfall_depth; fit also requires surge_height and starts with rainfall_depth
-    ruled. Both selections already hold the fits, distinguishing a fit from the ruling the reader needs.
+    Class: the licence requires a pooling ruling for rainfall_depth. The fit checkpoint's requirement is a frequency choice
+    for the one statistic the row really fits, from a record the merge row's stub stands in for: the first run holds the
+    pooling ruling and no frequency choice, and the resumed run holds the choice, so the fit reader is read from the
+    artifact the fit row wrote and not from a stub mapping.
     Why it is required: the real engine must plan the tail only after reading each checkpoint.
     What kills it: stopping at the first checkpoint unconditionally, reading fits instead of rulings,
     dropping attribution or the record, building beyond the stop, or rewriting an earlier row on resume.
@@ -421,11 +489,14 @@ def test_a_licence_requirement_no_ruling_covers_ends_the_run_after_the_licence_a
     requirements = {"observed_record_licence": ("compound.rainfall_depth",)}
     first_selection = UNRULED_SELECTION
     resumed_selection = SELECTION
+    documents: dict[str, str] | None = None
     if checkpoint == "event_frequency_fit":
-        requirements[checkpoint] = ("compound.surge_height",)
         first_selection = SELECTION
-        resumed_selection += SURGE_POOLING_RULING
-    toolkit = _requiring(toolkit_copy, estate, requirements)
+        resumed_selection += FREQUENCY_CHOICE
+        documents = {"observed_record_assembly": RECORD_FIXTURE.read_text(encoding="utf-8")}
+        with estate.configuration.open("a", encoding="utf-8") as stream:
+            stream.write(FIT_TABLES)
+    toolkit = _requiring(toolkit_copy, estate, requirements, documents)
     selection_path = estate.project_directory / "selection.toml"
     selection_path.write_text(first_selection, encoding="utf-8")
     _bind_three_keys(estate, selection_path)

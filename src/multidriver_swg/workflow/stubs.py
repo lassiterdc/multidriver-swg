@@ -26,7 +26,8 @@ here would be an invented result that a reader could mistake for one.
 
 The one exception is a checkpoint row: its body (`rule_bodies.licence_body`) writes the document the stop
 reads, a `required_entries` list taken from `STUB_REQUIRED_ENTRIES` for that row, a mapping that is empty in
-the shipped graph.
+the shipped graph. A second, equally empty mapping, `STUB_DOCUMENTS`, lets a test stand a document in a stub
+row's first output, for a later row that reads what the stub's producing system will one day write.
 """
 
 from __future__ import annotations
@@ -41,10 +42,18 @@ if TYPE_CHECKING:
     from multidriver_swg.workflow.rule_bodies import RuleContext
 
 # The entries each stub checkpoint's document requires, keyed by the checkpoint row's name, as
-# `"{event_class}.{statistic}"` strings. Empty in the shipped graph, so the shipped graph never stops. A test
+# `"{event_class}.{statistic}"` strings. Only the licence row's checkpoint is a stub now: the fit row's body writes
+# its own artifact and its reader reads that. Empty in the shipped graph, so the shipped graph never stops. A test
 # or the cluster probe sets it in its own copy or process; no environment variable, configuration key or
 # file is read by production code to change it.
 STUB_REQUIRED_ENTRIES: dict[str, tuple[str, ...]] = {}
+
+# The text a stub row leaves in its first declared output instead of nothing, keyed by the row's name. A row whose
+# producer is still a stub writes no document, so a later row that reads a document of it — the fit row reads the
+# assembled record the merge row will write — has nothing to read; a test sets this in its own copy to stand a
+# record in for the producer. Empty in the shipped graph, so a shipped stub writes only empty files, and no
+# environment variable, configuration key or file is read by production code to change it.
+STUB_DOCUMENTS: dict[str, str] = {}
 
 
 def write_stub_outputs(context: RuleContext) -> None:
@@ -64,6 +73,9 @@ def write_stub_outputs(context: RuleContext) -> None:
         path = Path(output)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(b"")
+    stated = STUB_DOCUMENTS.get(context.rule_name)
+    if stated is not None:
+        Path(context.outputs[0]).write_text(stated, encoding="utf-8")
 
 
 def write_checkpoint_stub(rule_name: str, path: str | Path) -> None:

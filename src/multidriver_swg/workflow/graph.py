@@ -122,6 +122,20 @@ class RuleSpec:
       checkpoint EXACTLY when it names a reader, which the read-only `checkpoint` property states; the
       table may hold several, and the workflow file renders each one as an engine checkpoint. The path is
       text, so this module stays data-only: it is resolved when the stop runs, not when the table is read.
+    - `configuration_table` — the compute-system table of the run's main configuration whose values this
+      row's body reads, by the table's own key, or `None` when the row reads no table of its own. A FIELD
+      rather than the system's name respelled with underscores, so a system that renames its table states
+      the rename on its row.
+    - `configuration_reads` — the foreign keys of the configuration this row reads, each written
+      `"{table}.{key}"`, in the order the row states them. A read names a field of a table the row does
+      not own — another system's table, whose value this row's output depends on — so the field is here
+      rather than in the row's own table for the reason ownership is a field: a system that moves its
+      value moves it here too. The row's fingerprint digests every name in it (see `row_fingerprint`).
+    - `optional_configuration_tables` — the keys of OTHER systems' tables this row reads as a whole, each one
+      non-empty segment, whose absence is itself a value: a run prepared without the table digests it as
+      `None` instead of being refused, because the table is optional in the configuration form and a row
+      that reads it still has to build in a run that omits it. The fingerprint digests each named table's
+      full mapping, so a change to any field of it rebuilds the row (see `row_fingerprint`).
 
     Frozen, so a table a consumer holds cannot be edited into a graph no reader checked. A row with no
     declared output is refused, because a rule that writes nothing cannot be a step another rule reads;
@@ -149,6 +163,9 @@ class RuleSpec:
     report_items: tuple[ReportItem, ...] = ()
     selection_stage: str = "none"
     checkpoint_reader: str | None = None
+    configuration_table: str | None = None
+    configuration_reads: tuple[str, ...] = ()
+    optional_configuration_tables: tuple[str, ...] = ()
 
     @property
     def checkpoint(self) -> bool:
@@ -170,6 +187,20 @@ class RuleSpec:
             if not isinstance(value, str) or not value.strip():
                 raise GraphLookupError(f"rule row {role} is {value!r}: a row is named by non-empty text")
         _reader_path(self.checkpoint_reader, self.name)
+        object.__setattr__(
+            self,
+            "configuration_reads",
+            _name_tuple(self.configuration_reads, self.name, "configuration read"),
+        )
+        object.__setattr__(
+            self,
+            "optional_configuration_tables",
+            _name_tuple(self.optional_configuration_tables, self.name, "optional configuration table"),
+        )
+        _configuration_table(self.configuration_table, self.name)
+        _configuration_reads(self.configuration_reads, self.name)
+        for table in self.optional_configuration_tables:
+            _configuration_table(table, self.name)
         if self.selection_stage not in SELECTION_STAGES:
             raise GraphLookupError(
                 f"rule {self.name!r} carries selection_stage {self.selection_stage!r}: the stages are "
@@ -287,10 +318,47 @@ def _reader_path(value: object, rule: str) -> None:
         )
 
 
-# The reader both stub checkpoints name until the system that owns each row publishes its own: a row's
+def _configuration_table(value: object, rule: str) -> None:
+    """Refuse a row's own configuration table that is neither `None` nor the non-empty key of a table.
+
+    The key is the name the configuration's document files the table under, which is the same text a
+    foreign read's first segment names, so the two fields are read by one grammar. It is refused here
+    rather than at the fingerprint, because a row that names no table would otherwise digest `None` and
+    silently rerun on nothing but the seed.
+    """
+    if value is None:
+        return
+    if not isinstance(value, str) or not value.strip() or "." in value:
+        raise GraphLookupError(
+            f"rule {rule!r} carries configuration_table {value!r}: a row names the configuration table it reads "
+            "as that table's own key, one non-empty segment, and None when it reads no table of its own"
+        )
+
+
+def _configuration_reads(values: tuple[str, ...], rule: str) -> None:
+    """Refuse a foreign configuration read that is not exactly `"{table}.{key}"` over one dot.
+
+    Two parts means exactly one dot: a name with three would be read as a field of a field, which no table
+    of the configuration holds, and a name with none names no table. The refusal lists the key the row
+    states, because the repair is that row's field.
+    """
+    for value in values:
+        table, separator, key = value.partition(".")
+        if not separator or not table.strip() or not key.strip() or "." in key:
+            raise GraphLookupError(
+                f"rule {rule!r} carries configuration read {value!r}: a foreign read names one table and one key "
+                "of it, written '{table}.{key}' over exactly one dot"
+            )
+
+
+# The reader the licence checkpoint names until the system that owns that row publishes its own: a row's
 # owning system re-points that field when its plan writes the artifact's real form. A private name, so this
 # module's public surface is unchanged and no plan is told a stub path is an interface.
 _STUB_CHECKPOINT_READER = "multidriver_swg.workflow.ruling_stop:stub_checkpoint_reader"
+
+# The reader the fit checkpoint names: the event-frequency-assessment system's own, which reads the fits artifact
+# the row wrote and answers the fitted statistics the run's selection holds no frequency choice for.
+_FIT_CHECKPOINT_READER = "multidriver_swg.event_frequency_assessment.checkpoint:fit_checkpoint_reader"
 
 
 # The rules, in execution order. Every `reads` entry names a declared output of an EARLIER row,
@@ -324,13 +392,24 @@ GRAPH: tuple[RuleSpec, ...] = (
         outputs=("observed_record.json",),
     ),
     # The run's SECOND checkpoint: the merge row has written the record a fit is judged on, and the reader
-    # this row names decides whether the run stops before the event set exists.
+    # this row names decides whether the run stops before the event set exists. The settings a fit reads are
+    # declared here — the return-period table that schedules it, and the two year settings a record year is
+    # read under — so a change to any of them rebuilds the row even though none of them is a file.
+    # The candidate floors DR-10 also names among this row's digest inputs are NOT a read declared here: each
+    # variable's floor travels in the candidate group of `observed_record.json`, this row's own file input, so
+    # the engine already reruns the row when one moves, and the configuration carries no floor key to read.
     RuleSpec(
         name="event_frequency_fit",
         system="event-frequency-assessment",
         reads=("observed_record.json",),
         outputs=("exceedance_fits.json",),
-        checkpoint_reader=_STUB_CHECKPOINT_READER,
+        checkpoint_reader=_FIT_CHECKPOINT_READER,
+        configuration_table="event_frequency_assessment",
+        configuration_reads=(
+            "event_occurrence_modelling.year_start",
+            "event_occurrence_modelling.missing_day_limit",
+        ),
+        optional_configuration_tables=("combined_event_identification",),
     ),
     RuleSpec(
         name="combined_event_identification",
