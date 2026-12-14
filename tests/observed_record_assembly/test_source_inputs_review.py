@@ -287,10 +287,12 @@ def test_no_computing_module_of_the_subpackage_imports_dispatch_or_a_star():
                 assert all(alias.name != "*" for alias in node.names), path
 
 
-def test_the_runtime_declaration_names_the_seven_runtime_distributions():
+def test_the_runtime_declaration_names_the_expected_runtime_distributions():
+    expected = ["lmoments3", "matplotlib", "numpy", "pandas", "pyvinecopulib", "scikit-learn", "scipy", "snakemake"]
     project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
     names = sorted(entry.split(">")[0].split("=")[0].split("<")[0].strip() for entry in project["dependencies"])
-    assert names == ["matplotlib", "numpy", "pandas", "pyvinecopulib", "scikit-learn", "scipy", "snakemake"]
+    assert names == expected
+    assert len(names) == len(project["dependencies"])
     assert pairs.EXPECTED_PAIR_COUNT >= 1
     ledger = tomllib.loads((ROOT / "src" / "multidriver_swg" / "divergence_ledger.toml").read_text())
     entry = [p for p in ledger["pair"] if p["id"] == PAIR]

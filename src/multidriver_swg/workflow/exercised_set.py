@@ -42,6 +42,7 @@ import json
 import os
 from base64 import urlsafe_b64encode
 from collections.abc import Iterable, Mapping
+from dataclasses import replace
 from pathlib import Path
 
 from multidriver_swg.run_configuration.provenance import (
@@ -56,6 +57,8 @@ from multidriver_swg.run_configuration.seed_propagation import SeedOrigin, SeedO
 from multidriver_swg.side_record import SideRecord
 from multidriver_swg.workflow.graph import GRAPH, IDENTITY_FILE
 from multidriver_swg.workflow.run_start import RUN_START_FILE, RunStart
+
+STUB_IMPLEMENTATION = "stub"
 
 # The record format the engine writes at the version this module was written against. A record carrying
 # another number was written by an engine whose layout this reader has not been checked against.
@@ -284,12 +287,42 @@ def mixed_systems(rule_identities: Mapping[str, PersistedIdentity]) -> tuple[str
     because it names no system to group under.
     """
     systems = {rule.name: rule.system for rule in GRAPH}
-    grouped: dict[str, set[ImplementationIdentity]] = {}
+    grouped: dict[str, dict[str, ImplementationIdentity]] = {}
     for rule_name, persisted in rule_identities.items():
         if rule_name not in systems:
             raise ExercisedSetError(f"{rule_name!r} is not a row of the graph, so its identity names no system")
-        grouped.setdefault(systems[rule_name], set()).add(persisted.identity)
-    return tuple(sorted(system for system, identities in grouped.items() if len(identities) > 1))
+        grouped.setdefault(systems[rule_name], {})[rule_name] = persisted.identity
+    return tuple(
+        sorted(system for system, identities in grouped.items() if len(set(_beside_real_body(identities).values())) > 1)
+    )
+
+
+def _beside_real_body(identities: Mapping[str, ImplementationIdentity]) -> dict[str, ImplementationIdentity]:
+    """Return `identities` with each stub's implementation and packages read as the system's real body's.
+
+    A stub names no implementation and no package, so beside a row with a real body it is the same build whenever its
+    code version is the same: the system is part real and part stub while its plan is built row by row, and that is
+    not a mix of versions. A stub at another code version still differs, so the refusal keeps its meaning. A system
+    with no real body is compared as it stands.
+    """
+    real = next((entry for entry in identities.values() if entry.implementation != STUB_IMPLEMENTATION), None)
+    if real is None:
+        return dict(identities)
+    return {
+        rule: entry
+        if entry.implementation != STUB_IMPLEMENTATION
+        else replace(entry, implementation=real.implementation, package_versions=real.package_versions)
+        for rule, entry in identities.items()
+    }
+
+
+def _identities_by_system(persisted: Mapping[str, PersistedIdentity]) -> dict[str, dict[str, ImplementationIdentity]]:
+    """Group each producing rule's persisted identity under the system its graph row names."""
+    systems = {rule.name: rule.system for rule in GRAPH}
+    grouped: dict[str, dict[str, ImplementationIdentity]] = {}
+    for rule_name, entry in persisted.items():
+        grouped.setdefault(systems[rule_name], {})[rule_name] = entry.identity
+    return grouped
 
 
 def _mixed_refusal(
@@ -366,8 +399,10 @@ def build_provenance(
     if mixed and not run_start.allow_mixed_versions:
         raise _mixed_refusal(working_directory, mixed[0], persisted)
 
-    systems = {rule.name: rule.system for rule in GRAPH}
-    identities = {systems[rule_name]: entry.identity for rule_name, entry in persisted.items()}
+    identities = {
+        system: list(_beside_real_body(rules).values())[-1]
+        for system, rules in _identities_by_system(persisted).items()
+    }
     seeds = {rule_name: entry.seed_origin for rule_name, entry in persisted.items() if entry.seed_origin is not None}
 
     record = capture(

@@ -62,12 +62,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from multidriver_swg.combined_event_identification.configuration import ConfigurationError
 from multidriver_swg.dependence_modelling.selection_procedure import (
     DEFAULT_ROUTE,
     ROUTES,
     RouteFunction,
     write_selection,
 )
+from multidriver_swg.event_frequency_assessment.checkpoint import read_event_definitions
 from multidriver_swg.event_occurrence_modelling import count_routes
 from multidriver_swg.run_configuration.main_configuration import (
     PATH_KEY_KINDS,
@@ -340,6 +342,16 @@ def prepare_run(configuration: MainConfiguration, configuration_path: str | Path
             f"remove the field to run the default route, {count_routes.DEFAULT_ROUTE!r}"
         )
     selected_routes = (count_routes.resolve_route(count_route),)
+
+    event_definitions = configuration.compute_system_tables().combined_event_identification
+    if event_definitions is not None:
+        try:
+            read_event_definitions(configuration.compute_system_tables())
+        except ConfigurationError as error:
+            raise PreRunError(
+                f"the configuration's [combined_event_identification] table is refused by the system's own reader, "
+                f"so no row would read it: {error}"
+            ) from error
 
     for name in configuration.version_stacking.rerun_rules:
         try:

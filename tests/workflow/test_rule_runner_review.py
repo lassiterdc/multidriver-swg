@@ -259,9 +259,10 @@ def test_the_runner_creates_the_rule_directory_and_accepts_an_existing_one(
     assert (tmp_path / "fresh" / ENTRY_FILE).exists()
 
 
-def test_the_table_holds_the_licence_and_attribution_rows_and_every_other_name_is_the_stub():
-    """Property: the table's two keys are the licence row and the attribution row, and a name it does not hold answers the stub itself."""
-    assert set(RULE_BODIES) == {LICENCE_RULE, ATTRIBUTION_RULE}
+def test_the_table_holds_the_licence_attribution_and_fit_rows_and_every_other_name_is_the_stub():
+    """Property: the table's keys are the licence, attribution and fit rows, and a name it does not hold answers the stub itself."""
+    assert set(RULE_BODIES) == {LICENCE_RULE, ATTRIBUTION_RULE, "event_frequency_fit"}
+    assert RULE_BODIES["event_frequency_fit"].implementation == "exceedance-fit"
     assert LICENCE_RULE == "observed_record_licence"
     assert ATTRIBUTION_RULE == "method_attribution"
     for rule in (LICENCE_RULE, ATTRIBUTION_RULE):

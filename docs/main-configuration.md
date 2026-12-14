@@ -53,6 +53,8 @@ table the form does not name is refused rather than ignored.
         - version_stacking
         - dependence_modelling
         - timeseries_synthesis
+        - event_frequency_assessment
+        - combined_event_identification
 
 ::: multidriver_swg.run_configuration.main_configuration.MarginalDistributionFittingConfiguration
     options:

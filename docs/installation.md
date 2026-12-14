@@ -24,7 +24,8 @@ source .venv/bin/activate
 python -m pip install "multidriver-swg=={toolkit_version}"
 ```
 
-The package's runtime dependencies — `numpy`, `pandas`, `matplotlib`, `scipy`, `scikit-learn`, `pyvinecopulib` and `snakemake` — install beside it.
+The package's runtime dependencies — `numpy`, `pandas`, `matplotlib`, `scipy`, `scikit-learn`, `pyvinecopulib`, `snakemake` and `lmoments3` — install beside it.
+`lmoments3` supplies the L-moment estimates of the `lmoments` estimator option and is licensed GPL-3.0, which is compatible with this project's AGPL-3.0-or-later license.
 The environment then holds the package and the `multidriver-swg` command, which starts a run from one main
 configuration file. The activation line is the POSIX shell's; in PowerShell it is
 `.venv\Scripts\Activate.ps1`.

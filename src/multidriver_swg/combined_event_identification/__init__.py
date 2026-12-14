@@ -92,6 +92,7 @@ from multidriver_swg.combined_event_identification.independence import (
     Event,
     fit_sample_separation,
     independent_events,
+    thin_sample,
 )
 from multidriver_swg.combined_event_identification.missing_data import (
     ExclusionRecord,
@@ -271,4 +272,5 @@ __all__ = [
     "single_duration",
     "surge_histogram_figure",
     "surge_selection_report",
+    "thin_sample",
 ]

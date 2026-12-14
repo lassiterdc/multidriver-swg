@@ -457,7 +457,7 @@ def test_an_unrecognized_resolution_is_a_usage_error(tmp_path):
 
 
 def test_the_runtime_declaration_names_the_imports_and_the_test_group_pins_the_versions_they_run_under():
-    """The declaration names `matplotlib`, `numpy`, `pandas`, `pyvinecopulib`, `scikit-learn`, `scipy` and `snakemake`, and the test group pins each floor's version.
+    """The declaration names `lmoments3`, `matplotlib`, `numpy`, `pandas`, `pyvinecopulib`, `scikit-learn`, `scipy` and `snakemake`, and the test group pins each floor's version.
 
     Class: REGRESSION -- red on the tree the observed-record assembly's first module starts from, whose
     declaration is `["numpy>=2,<3", "snakemake==9.15.0"]` and whose pandas and matplotlib imports it forbids.
@@ -470,6 +470,7 @@ def test_the_runtime_declaration_names_the_imports_and_the_test_group_pins_the_v
     project = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))
 
     assert project["project"]["dependencies"] == [
+        "lmoments3>=1.0.8,<2",
         "matplotlib>=3.11.2,<4",
         "numpy>=2,<3",
         "pandas>=2.3.3,<3",
@@ -510,8 +511,10 @@ def test_every_third_party_import_under_src_is_named_by_the_declaration():
                 imported.update(alias.name.split(".", 1)[0] for alias in node.names)
             elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
                 imported.add(node.module.split(".", 1)[0])
+    # The one import name that differs from its distribution's: scikit-learn is imported as `sklearn`.
+    distribution_of = {"sklearn": "scikit-learn"}
     third_party = {
-        name
+        distribution_of.get(name, name)
         for name in imported
         if name not in sys.stdlib_module_names and name not in {"__future__", "multidriver_swg"}
     }

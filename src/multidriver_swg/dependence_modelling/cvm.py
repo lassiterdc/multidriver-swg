@@ -42,13 +42,13 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
-from scipy.stats import rankdata
 
 from multidriver_swg.dependence_modelling.artifact import JointModelArtifact
 from multidriver_swg.dependence_modelling.fit import refit
 from multidriver_swg.dependence_modelling.fit_input import ROUTES
 from multidriver_swg.dependence_modelling.sampling import sample
 from multidriver_swg.dependence_modelling.seed import vine_seeds
+from multidriver_swg.event_frequency_assessment.empirical import empirical_cdf
 from multidriver_swg.generator_validation.shared_tests import FAIL_TO_REJECT, REJECT, two_sample_tests
 from multidriver_swg.run_configuration import FitSetting
 
@@ -171,6 +171,11 @@ def _setting_of(artifact: JointModelArtifact) -> FitSetting:
     )
 
 
+def _pseudo_observations(drawn: np.ndarray) -> np.ndarray:
+    """The rank pseudo-observations of `drawn`: each column's vendored empirical CDF at `(0, 0)`, ties at their mid-rank."""
+    return np.column_stack([empirical_cdf(column, 0.0, 0.0, "average") for column in drawn.T])
+
+
 def _replicate_statistic(
     artifact: JointModelArtifact, rows: int, route: str, setting: FitSetting, generator: np.random.Generator
 ) -> float:
@@ -181,7 +186,7 @@ def _replicate_statistic(
             "package cannot import, so the replicate is refused"
         )
     drawn = sample(artifact, rows, generator)
-    pseudo = np.column_stack([rankdata(column, method="average") / (rows + 1) for column in drawn.T])
+    pseudo = _pseudo_observations(drawn)
     refitted = refit(artifact.event_class, artifact.statistics, pseudo, setting, generator)
     fitted = _vine_cdf(refitted.vinecop(), pseudo, generator)
     return cvm_statistic(empirical_joint_cdf(pseudo), fitted)

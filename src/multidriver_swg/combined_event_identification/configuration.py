@@ -61,6 +61,11 @@ refuses a length under `none` and a missing length under `cut`. `MissingStepTrea
 bears on an event boundary: `INACTIVE` reads it as inactive for the separation, `LEGACY` reads it the way the pre-refactor
 rule of that variable did, and `NEITHER` makes it neither active nor inactive, so a stretch of missing steps does not count
 toward the separation.
+
+The run's production caller of `read_configuration` is the fit row's body in `workflow.rule_bodies`. It reads the
+`[combined_event_identification]` table the run-start record carries as the plain mapping the main configuration
+stored, with the two variables' method registries, so each variable's separation and inactive level reach a fit
+sample through this reader and no second reading of the table exists.
 """
 
 from __future__ import annotations
