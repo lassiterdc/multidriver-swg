@@ -1,0 +1,46 @@
+# The artifact table: every artifact the boundary-condition-output system publishes or is asked to publish,
+# keyed by artifact kind. One row per requester contract. `registry.load_artifact_table` reads this file and
+# refuses a key it does not know.
+#
+# requester: who asks for the artifact.   contract: how the artifact is carried.
+# produced:  false for a row that is a departs row of the drift report, which this system does not write.
+
+[artifacts.generated_series]
+requester = "timeseries-synthesis"
+contract = "root group of the publication"
+produced = true
+
+[artifacts.statistics_table]
+requester = "timeseries-synthesis"
+contract = "group tables/statistics"
+produced = true
+
+[artifacts.occurrence_and_slot_tables]
+requester = "event-occurrence-modelling"
+contract = "groups tables/occurrence and tables/slots"
+produced = true
+
+[artifacts.label_tables]
+requester = "event-frequency-assessment"
+contract = "groups tables/labels_univariate and tables/labels_multivariate"
+produced = true
+
+[artifacts.design_storm_catalog]
+requester = "timeseries-synthesis, monte-carlo-design-storms"
+contract = "a publication under the series contract"
+produced = true
+
+[artifacts.citation_record]
+requester = "method-attribution"
+contract = "root attribute method_citation_record"
+produced = true
+
+[artifacts.observed_event_dataset_identifier]
+requester = "combined-event-identification, observed-record-assembly"
+contract = "identify() called by the observed side"
+produced = true
+
+[artifacts.hhemt_input_tables]
+requester = "hhemt configuration (weather_events_to_simulate, weather_event_windows_csv)"
+contract = "not produced; departs rows of the drift report"
+produced = false
