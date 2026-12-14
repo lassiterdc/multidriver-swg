@@ -1,0 +1,18 @@
+# The drift pin: the hhemt commit the drift report is generated at, and the two digests a clone must still
+# reproduce for the gate to report `current`. `drift_report.load_pin` reads this file and refuses an unknown key.
+#
+# commit:            the hhemt tip when chunk D1 landed.
+# tier1_sha256:      sha256 of the sorted tier-1 field names of analysis_config at the commit, one per line.
+# census_sha256:     sha256 of the sorted (path, line text) pairs of every `# FORCING-READ:` line under src/ at the
+#                    commit, each pair written as the path, a tab, the stripped line text and a newline.
+# reference_*:       the analysis and system configurations, at the commit, that the per-case names come from.
+#
+# To re-pin, regenerate the report at the new commit, curate the register rows it refuses, and write the new commit
+# and both digests here.
+
+[pin]
+commit = "79ca308d32cb86cc119a144651eb8ad809932346"
+tier1_sha256 = "b14c6e8fee1e71a8a03922d82472212a715553dfc8ee8a8b194fa67e9cd6592e"
+census_sha256 = "6d867869710dd7c4ad4497fb57102ecad068893e44fbc555943c9d7dd768f41d"
+reference_analysis = "test_data/norfolk_coastal_flooding/template_analysis_config.yaml"
+reference_system = "test_data/norfolk_coastal_flooding/template_system_config.yaml"
