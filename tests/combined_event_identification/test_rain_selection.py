@@ -39,6 +39,8 @@ from multidriver_swg.combined_event_identification import (
     select_rain_events,
     single_duration,
 )
+from multidriver_swg.combined_event_identification.pairing import COMBINATION_RULES
+from tests.combined_event_identification.test_configuration import COMMENSURABILITY_ROUTES, COMMENSURABILITY_TABLE
 from tests.correspondence import pair_scan
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -90,7 +92,13 @@ def _configuration(rain: dict[str, Any] | None = None, **extra: Any) -> EventDef
     """A complete configuration read against the real rain registry, with any top-level table replaced by `extra`."""
     document: dict[str, Any] = {"rain": _rain_table() if rain is None else rain, "surge": _surge_table()}
     document.update(extra)
-    return read_configuration(document, rain_methods=RAIN_METHODS, surge_methods={})
+    return read_configuration(
+        {"combination": {"rule": "time_step_overlap"}, "commensurability": COMMENSURABILITY_TABLE, **document},
+        rain_methods=RAIN_METHODS,
+        surge_methods={},
+        combination_rules=COMBINATION_RULES,
+        **COMMENSURABILITY_ROUTES,
+    )
 
 
 def _selected(
@@ -267,7 +275,13 @@ def test_a_method_table_is_refused_by_the_key_path_it_cannot_read(
     document: dict[str, Any] = {"rain": rain, "surge": _surge_table()}
 
     with pytest.raises(refusal_type) as refusal:
-        read_configuration(document, rain_methods=RAIN_METHODS, surge_methods={})
+        read_configuration(
+            {"combination": {"rule": "time_step_overlap"}, "commensurability": COMMENSURABILITY_TABLE, **document},
+            rain_methods=RAIN_METHODS,
+            surge_methods={},
+            combination_rules=COMBINATION_RULES,
+            **COMMENSURABILITY_ROUTES,
+        )
 
     assert message in str(refusal.value)
 

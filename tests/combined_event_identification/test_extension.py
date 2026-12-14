@@ -37,6 +37,8 @@ from multidriver_swg.combined_event_identification import (
     select_surge_events,
 )
 from multidriver_swg.combined_event_identification.criterion import CONFIGURED
+from multidriver_swg.combined_event_identification.pairing import COMBINATION_RULES
+from tests.combined_event_identification.test_configuration import COMMENSURABILITY_ROUTES, COMMENSURABILITY_TABLE
 
 HOUR = pd.Timedelta(hours=1)
 START = pd.Timestamp("2020-01-01 00:00")
@@ -203,7 +205,13 @@ def _configuration(name: str = METHOD) -> EventDefinitionConfiguration:
     rain["method"] = name
     surge["method"] = name
     document: dict[str, Any] = {"rain": rain, "surge": surge}
-    return read_configuration(document, rain_methods=RAIN_METHODS, surge_methods=SURGE_METHODS)
+    return read_configuration(
+        {"combination": {"rule": "time_step_overlap"}, "commensurability": COMMENSURABILITY_TABLE, **document},
+        rain_methods=RAIN_METHODS,
+        surge_methods=SURGE_METHODS,
+        combination_rules=COMBINATION_RULES,
+        **COMMENSURABILITY_ROUTES,
+    )
 
 
 def _kept_identifiers(selection: Any) -> list[str]:

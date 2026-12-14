@@ -34,6 +34,7 @@ from sklearn.preprocessing import StandardScaler
 
 from multidriver_swg.dispatch import SideSelection, function_for
 from multidriver_swg.timeseries_synthesis import TideRecord, TideUnit, compose_tide, donors, tide_generator
+from multidriver_swg.timeseries_synthesis.event_buffer import legacy_event_buffer
 from tests.correspondence.binding import registers
 
 DEPTH_PAIR = "timeseries-synthesis.depth-rescaling"
@@ -407,3 +408,42 @@ def randomized_tide_component(part, inputs):
             "draw_shift": ((), str(window.start - TIDE_EVENT_START)),
         }
     )
+
+
+# The buffer settings the legacy cell read as module-level values, as the lift binds them.
+BUFFER_SETTINGS = {
+    "timeseries_buffer_around_peaks_h": 3,
+    "timeseries_buffer_before_first_rain_h": 2,
+    "buffer_window_raindepth_fraction_to_trigger_tserties_extension": 0.1,
+}
+
+
+def _buffer_frame(steps, surge, mm):
+    """A frame of `steps` hourly entries with the given surge and rainfall sequences, on a dated index."""
+    index = pandas.date_range("2020-01-01 00:00", periods=steps, freq="1h", name="date_time")
+    return pandas.DataFrame({"surge_ft": surge, "mm_per_hr": mm}, index=index)
+
+
+@registers(unit="_utils.py:335-398")
+def buffered_event_frames(part, inputs):
+    """The frame the legacy buffer returns for a short surge series, a short rainfall plug and an already buffered frame.
+
+    Each case is the legacy buffer, built once in this system, called with the settings the lift binds. The index, the
+    surge, the rainfall and the index name are packed as the lift packs them, so every component is this system's.
+    """
+    cases = (
+        ("surge_short", _buffer_frame(5, [0.0, 1.0, 3.0, 1.0, 0.0], [0.0, 0.0, 0.0, 0.0, 0.0])),
+        ("rain_short", _buffer_frame(5, [0.0] * 5, [0.0, 1.0, 5.0, 1.0, 0.0])),
+        (
+            "buffered",
+            _buffer_frame(9, [0.0, 0.0, 0.0, 1.0, 3.0, 1.0, 0.0, 0.0, 0.0], [0.0] * 4 + [2.0, 6.0, 2.0] + [0.0, 0.0]),
+        ),
+    )
+    data = {}
+    for label, table in cases:
+        out = legacy_event_buffer(table.copy(), **BUFFER_SETTINGS)
+        data[f"{label}__index"] = (f"{label}__step", numpy.asarray([str(v) for v in out.index], dtype=str))
+        data[f"{label}__surge"] = (f"{label}__step", out["surge_ft"].to_numpy(dtype=float))
+        data[f"{label}__mm"] = (f"{label}__step", out["mm_per_hr"].to_numpy(dtype=float))
+        data[f"{label}__index_name"] = ((), str(out.index.name))
+    return xarray.Dataset(data)

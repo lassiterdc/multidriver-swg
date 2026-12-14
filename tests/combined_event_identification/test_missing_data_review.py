@@ -24,6 +24,8 @@ from multidriver_swg.combined_event_identification import (
     event_statistics,
     read_configuration,
 )
+from multidriver_swg.combined_event_identification.pairing import COMBINATION_RULES
+from tests.combined_event_identification.test_configuration import COMMENSURABILITY_ROUTES, COMMENSURABILITY_TABLE
 
 START = pd.Timestamp("2020-01-01T00:00")
 HOUR = pd.Timedelta(hours=1)
@@ -41,7 +43,13 @@ def _configuration(**exclusions: object):
     document: dict[str, object] = {"rain": dict(variable), "surge": dict(variable)}
     if exclusions:
         document["exclusions"] = exclusions
-    return read_configuration(document, rain_methods={}, surge_methods={})
+    return read_configuration(
+        {"combination": {"rule": "time_step_overlap"}, "commensurability": COMMENSURABILITY_TABLE, **document},
+        rain_methods={},
+        surge_methods={},
+        combination_rules=COMBINATION_RULES,
+        **COMMENSURABILITY_ROUTES,
+    )
 
 
 @pytest.fixture(scope="module")

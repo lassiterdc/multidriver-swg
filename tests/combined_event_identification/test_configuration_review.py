@@ -26,6 +26,8 @@ from multidriver_swg.combined_event_identification import (
     VariableDefinition,
     read_configuration,
 )
+from multidriver_swg.combined_event_identification.pairing import COMBINATION_RULES
+from tests.combined_event_identification.test_configuration import COMMENSURABILITY_ROUTES, COMMENSURABILITY_TABLE
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PACKAGE_DIRECTORY = Path(package.__file__).parent
@@ -65,7 +67,14 @@ def _mapping(rain: dict[str, Any] | None = None, surge: dict[str, Any] | None = 
 
 def _read(mapping: Any) -> EventDefinitionConfiguration:
     """`read_configuration` with two empty registries."""
-    return read_configuration(mapping, rain_methods={}, surge_methods={})
+    stated = (
+        {"combination": {"rule": "time_step_overlap"}, "commensurability": COMMENSURABILITY_TABLE, **mapping}
+        if isinstance(mapping, dict)
+        else mapping
+    )
+    return read_configuration(
+        stated, rain_methods={}, surge_methods={}, combination_rules=COMBINATION_RULES, **COMMENSURABILITY_ROUTES
+    )
 
 
 def _without(table: dict[str, Any], key: str) -> dict[str, Any]:
@@ -266,7 +275,7 @@ def test_dr_5_the_reader_does_not_mutate_its_input():
 
 
 def test_dr_5_the_registries_are_keyword_only_and_required():
-    """DR-5's signature: `read_configuration(mapping, *, rain_methods, surge_methods)`."""
+    """DR-5's signature: `read_configuration(mapping, *, rain_methods, surge_methods, combination_rules)`."""
     with pytest.raises(TypeError):
         read_configuration(_mapping())  # type: ignore[call-arg]
     with pytest.raises(TypeError):

@@ -32,6 +32,7 @@ from multidriver_swg.combined_event_identification import (
     read_configuration,
     select_surge_events,
 )
+from multidriver_swg.combined_event_identification.pairing import COMBINATION_RULES
 from multidriver_swg.combined_event_identification.statistics import StatisticKey
 from multidriver_swg.combined_event_identification.surge_selection import (
     CALENDAR,
@@ -40,6 +41,7 @@ from multidriver_swg.combined_event_identification.surge_selection import (
     surge_histogram_figure,
 )
 from multidriver_swg.observed_record_assembly import product_calendar
+from tests.combined_event_identification.test_configuration import COMMENSURABILITY_ROUTES, COMMENSURABILITY_TABLE
 
 HOUR = pd.Timedelta(hours=1)
 START = pd.Timestamp("2020-01-01 00:00")
@@ -156,7 +158,13 @@ def _surge_table(
 def _configuration(table: dict[str, Any] | None = None, **changes: Any) -> EventDefinitionConfiguration:
     """A complete configuration read against the two real registries, with this method's table as it states it."""
     document: dict[str, Any] = {"rain": _rain_table(), "surge": _surge_table(table, **changes)}
-    return read_configuration(document, rain_methods=RAIN_METHODS, surge_methods=SURGE_METHODS)
+    return read_configuration(
+        {"combination": {"rule": "time_step_overlap"}, "commensurability": COMMENSURABILITY_TABLE, **document},
+        rain_methods=RAIN_METHODS,
+        surge_methods=SURGE_METHODS,
+        combination_rules=COMBINATION_RULES,
+        **COMMENSURABILITY_ROUTES,
+    )
 
 
 def _parameters(configuration: EventDefinitionConfiguration) -> object:

@@ -45,7 +45,9 @@ from multidriver_swg.combined_event_identification import (
     surge_histogram_figure,
     surge_selection_report,
 )
+from multidriver_swg.combined_event_identification.pairing import COMBINATION_RULES
 from multidriver_swg.observed_record_assembly.calendar import product_calendar
+from tests.combined_event_identification.test_configuration import COMMENSURABILITY_ROUTES, COMMENSURABILITY_TABLE
 
 ROOT = Path(__file__).resolve().parents[2]
 PAIR = "combined-event-identification.surge-peak-kernel"
@@ -118,7 +120,13 @@ def _annual_rate_table(events_per_year: float = 1.0) -> dict[str, Any]:
 def _configuration(surge: dict[str, Any]) -> EventDefinitionConfiguration:
     """A complete configuration read against the two real registries."""
     document: dict[str, Any] = {"rain": _rain_table(), "surge": surge}
-    return read_configuration(document, rain_methods=RAIN_METHODS, surge_methods=SURGE_METHODS)
+    return read_configuration(
+        {"combination": {"rule": "time_step_overlap"}, "commensurability": COMMENSURABILITY_TABLE, **document},
+        rain_methods=RAIN_METHODS,
+        surge_methods=SURGE_METHODS,
+        combination_rules=COMBINATION_RULES,
+        **COMMENSURABILITY_ROUTES,
+    )
 
 
 def _named(
@@ -128,7 +136,13 @@ def _named(
     document: dict[str, Any] = {"rain": _rain_table(), "surge": _surge_table(method=method, methods=methods, **changes)}
     if exclusions is not None:
         document["exclusions"] = exclusions
-    return read_configuration(document, rain_methods=RAIN_METHODS, surge_methods=SURGE_METHODS)
+    return read_configuration(
+        {"combination": {"rule": "time_step_overlap"}, "commensurability": COMMENSURABILITY_TABLE, **document},
+        rain_methods=RAIN_METHODS,
+        surge_methods=SURGE_METHODS,
+        combination_rules=COMBINATION_RULES,
+        **COMMENSURABILITY_ROUTES,
+    )
 
 
 def _selected(

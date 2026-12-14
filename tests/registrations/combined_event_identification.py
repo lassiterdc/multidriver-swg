@@ -19,6 +19,7 @@ import xarray
 
 from multidriver_swg.combined_event_identification import (
     AnnualCount,
+    EventType,
     LongEventTreatment,
     MissingStepTreatment,
     PeakKernelParameters,
@@ -27,10 +28,11 @@ from multidriver_swg.combined_event_identification import (
     StatisticKey,
     TargetCount,
     Threshold,
+    TypingBasis,
     VariableDefinition,
     annual_events_figure,
     event_thresholds,
-    label_event_types,
+    event_type,
     surge_histogram_figure,
     surge_selection_report,
 )
@@ -40,6 +42,9 @@ from tests.correspondence.binding import registers
 STATISTICS_PAIR = "combined-event-identification.event-statistics"
 RAIN_PAIR = "combined-event-identification.rain-single-duration"
 SURGE_PAIR = "combined-event-identification.surge-peak-kernel"
+COMBINATION_PAIR = "combined-event-identification.event-combination"
+COMBINED_STATISTICS_PAIR = "combined-event-identification.combined-statistics"
+SIMULATED_TYPE_PAIR = "combined-event-identification.simulated-type"
 PRE_REFACTOR = SideSelection(default_side="pre_refactor")  # the equivalence tests compare the pre-refactor run
 
 # The durations the legacy cell analysed, which its lift states as the same five hour counts.
@@ -488,7 +493,7 @@ def _drawn(prefix, figure, where):
 
 
 # The event types of the legacy simulation cell, in the order its lift packs them.
-CELL_EVENT_TYPES = ("surge_events", "rain_events", "compound_events")
+CELL_EVENT_TYPES = ("surge_events", "rain_events", "compound_events")  # legacy column name (G1Q1)
 
 
 @registers(unit="_b6_simulate_from_vincop.py:490-492,549-555")
@@ -496,24 +501,118 @@ def event_thresholds_and_labels(part, inputs):
     """The two thresholds the observed events state and the three label columns of each event type's real-space draws.
 
     The thresholds are read from the observed surge and rain events, and each event type's draws, cut out of the one
-    table that holds them, are labelled against them. Every component is this system's: the draws hold no draw of their
-    own, so nothing here depends on a seed.
+    table that holds them, are labelled by the simulated-type pair's pre-refactor side, which reads the same thresholds
+    off the basis it is given. Every component is this system's: the draws hold no draw of their own, so nothing here
+    depends on a seed.
     """
     draws = inputs["b6_realspace_draws"]
-    thresholds = event_thresholds(inputs["b6_surge_events"], inputs["b6_rain_events"])
-    labelled = label_event_types(
-        {
-            key: draws[draws["event_type"] == key].drop(columns="event_type").reset_index(drop=True)
-            for key in CELL_EVENT_TYPES
-        },
-        thresholds,
-    )
+    basis = TypingBasis(observed_surge_events=inputs["b6_surge_events"], observed_rain_events=inputs["b6_rain_events"])
+    thresholds = event_thresholds(basis.observed_surge_events, basis.observed_rain_events)
+    label = function_for(SIMULATED_TYPE_PAIR, PRE_REFACTOR)
+    labelled = {
+        key: label(draws[draws["event_type"] == key].drop(columns="event_type").reset_index(drop=True), basis)
+        for key in CELL_EVENT_TYPES
+    }
     data = {
         "surge_event_threshold": ((), float(thresholds.surge_peak_ft)),
         "rain_event_threshold": ((), float(thresholds.rain_depth_mm)),
     }
     for key, frame in labelled.items():
         dimension = f"labelled_{key}"
-        for column in ("rain_event", "surge_event", "compound_event"):
+        for column in ("rain_event", "surge_event", "compound_event"):  # legacy column name (G1Q1)
             data[f"{dimension}__{column}"] = (dimension, numpy.asarray(frame[column].to_numpy(), dtype=bool))
     return xarray.Dataset(data)
+
+
+@registers(unit="_utils.py:1613-1785")
+def event_combination_tables(part, inputs):
+    """The combined events the legacy pairing function returns for an ordinary and an overlapping scenario.
+
+    Each scenario is this pair's pre-refactor side called on the four legacy frames the lift passes, in the order the
+    legacy function takes them: the surge series, the surge summaries, the rain series and the rain summaries. The tables
+    are packed as the lift packs them, so every component is this system's.
+    """
+    combine = function_for(COMBINATION_PAIR, PRE_REFACTOR)
+    data = {}
+    for prefix, names in (
+        ("ordinary", ("cmb_surge_tseries", "cmb_surge_summary", "cmb_rain_mrms_tseries", "cmb_rain_mrms_summary")),
+        ("overlap", ("ov_surge_tseries", "ov_surge_summary", "ov_rain_tseries", "ov_rain_summary")),
+    ):
+        data.update(_pack(prefix, combine(*(inputs[name].copy() for name in names))))
+    return xarray.Dataset(data)
+
+
+# The label each current event type takes in the legacy table, which names a multi-driver event by the legacy word.
+LEGACY_TYPE_LABELS = {
+    EventType.COMBINED: "compound",  # legacy column name (G1Q1)
+    EventType.SURGE: "surge",
+    EventType.RAIN: "rain",
+}
+
+
+@registers(unit="_utils.py:2060-2071")
+def event_type_labels(part, inputs):
+    """The label of each event of two rainfall sources' summaries, read from the single flags-to-type mapping.
+
+    A summary row is typed by `event_type` from its two per-variable flags, and a row the legacy table flags as both
+    drivers reaches both. The type is then written as the legacy label the equivalence test compares, and every other
+    column is the summary's own.
+    """
+    data = {}
+    for source in ("mrms", "ncei"):
+        table = inputs[f"rb_{source}_summary"].copy()
+        both = table["compound"].astype(bool)  # legacy column name (G1Q1)
+        rain = table["rain_event"].astype(bool) | both
+        surge = table["surge_event"].astype(bool) | both
+        table["event_type"] = [
+            LEGACY_TYPE_LABELS[event_type(bool(rain_reached), bool(surge_reached))]
+            for rain_reached, surge_reached in zip(rain, surge, strict=True)
+        ]
+        data.update(_pack(source, table))
+    return xarray.Dataset(data)
+
+
+# The buffer settings the legacy combined-statistics cell read as module-level values, as the lifts bind them.
+COMBINED_STATISTICS_BUFFER = {
+    "timeseries_buffer_around_peaks_h": 3,
+    "timeseries_buffer_before_first_rain_h": 2,
+    "buffer_window_raindepth_fraction_to_trigger_tserties_extension": 0.1,
+}
+
+
+def _combined_statistics_tables(inputs, sources):
+    """The summary table and the series table of the pre-refactor combined-statistics side for each rainfall source.
+
+    Each source is the pre-refactor side called on the surge frames, the source's rain frames and series, and the
+    water-level table, with the five-duration list the legacy cell analysed. The tables are packed as the lifts pack them.
+    """
+    statistics = function_for(COMBINED_STATISTICS_PAIR, PRE_REFACTOR)
+    data = {}
+    for source in sources:
+        rain = inputs[f"cmb_rain_{source}_series"]
+        summary, series = statistics(
+            inputs["cmb_surge_tseries"].copy(),
+            inputs["cmb_surge_summary"].copy(),
+            inputs[f"cmb_rain_{source}_tseries"].copy(),
+            inputs[f"cmb_rain_{source}_summary"].copy(),
+            inputs["wlevels_6min"],
+            rain["mm_per_hr"],
+            rain["mm"],
+            DURATIONS,
+            **COMBINED_STATISTICS_BUFFER,
+        )
+        data.update(_pack(f"{source}_summary", summary))
+        data.update(_pack(f"{source}_tseries", series))
+    return xarray.Dataset(data)
+
+
+@registers(unit="_utils.py:1786-1989")
+def combined_event_statistics_tables(part, inputs):
+    """The combined-event statistics table and series for the radar and the gauge rainfall, from the pre-refactor side."""
+    return _combined_statistics_tables(inputs, ("mrms", "ncei"))
+
+
+@registers(unit="_b2_event_selection.py:588-617")
+def combined_event_pairing_cell(part, inputs):
+    """The six combined-event tables the pairing cell writes, for the radar, reanalysis and gauge rainfall sources."""
+    return _combined_statistics_tables(inputs, ("mrms", "aorc", "ncei"))

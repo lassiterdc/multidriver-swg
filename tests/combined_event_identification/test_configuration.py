@@ -12,19 +12,51 @@ from typing import Any, cast
 
 import pandas as pd
 import pytest
+from scipy import stats
 
 from multidriver_swg import combined_event_identification
 from multidriver_swg.combined_event_identification import (
+    INTERVAL_ROUTES,
+    RAIN_METHODS,
+    SURGE_METHODS,
+    UNMODELLED_COUNT_ROUTES,
     ConfigurationError,
     EventDefinitionConfiguration,
     LongEventTreatment,
     MissingStepTreatment,
+    StatisticKey,
     VariableDefinition,
     configuration,
+    modelled_statistics,
     read_configuration,
 )
+from multidriver_swg.combined_event_identification.pairing import COMBINATION_RULES
+from multidriver_swg.run_configuration.selection_artifact import SelectionArtifact
 
 NO_METHODS: dict[str, object] = {}
+
+# The commensurability table and the registries and modelled statistics a complete read of the configuration takes, which the
+# other test files of this package share. Every statistic the shipped methods declare over a whole number of half-hours is modelled.
+COMMENSURABILITY_TABLE: dict[str, Any] = {
+    "interval": "exact",
+    "confidence_level": 0.95,
+    "unmodelled_count": "re_resolve",
+}
+_EVERY_STATISTIC = frozenset(
+    [
+        StatisticKey("peak"),
+        *(
+            StatisticKey(name, f"{minutes}min")
+            for name in ("trailing_mean", "window_depth", "window_mean")
+            for minutes in range(30, 96 * 60 + 1, 30)
+        ),
+    ]
+)
+COMMENSURABILITY_ROUTES: dict[str, Any] = {
+    "interval_routes": INTERVAL_ROUTES,
+    "unmodelled_count_routes": UNMODELLED_COUNT_ROUTES,
+    "modelled": {"rain": _EVERY_STATISTIC, "surge": _EVERY_STATISTIC},
+}
 
 
 def _variable(**changes: Any) -> dict[str, Any]:
@@ -58,7 +90,18 @@ def _configuration(**changes: Any) -> dict[str, Any]:
 
 def _read(document: object) -> EventDefinitionConfiguration:
     """Read `document` with the two empty method registries, which is what a configuration stating no method table has."""
-    return read_configuration(cast(Mapping[str, object], document), rain_methods=NO_METHODS, surge_methods=NO_METHODS)
+    stated = (
+        {"combination": {"rule": "time_step_overlap"}, "commensurability": COMMENSURABILITY_TABLE, **document}
+        if isinstance(document, Mapping)
+        else document
+    )
+    return read_configuration(
+        cast(Mapping[str, object], stated),
+        rain_methods=NO_METHODS,
+        surge_methods=NO_METHODS,
+        combination_rules=COMBINATION_RULES,
+        **COMMENSURABILITY_ROUTES,
+    )
 
 
 def _refusal(document: object) -> str:
@@ -234,7 +277,14 @@ def test_a_configuration_cannot_hold_a_definition_under_the_other_variables_key(
     definitions = _read(_configuration())
 
     with pytest.raises(ConfigurationError):
-        EventDefinitionConfiguration(rain=definitions.surge, surge=definitions.rain)
+        EventDefinitionConfiguration(
+            rain=definitions.surge,
+            surge=definitions.rain,
+            combination_rule="time_step_overlap",
+            interval_route="exact",
+            confidence_level=0.95,
+            unmodelled_count_route="re_resolve",
+        )
 
 
 def test_a_definition_cannot_hold_a_non_finite_level():
@@ -299,3 +349,210 @@ def test_the_package_publishes_every_name_the_module_publishes():
     for name in configuration.__all__:
         assert name in combined_event_identification.__all__
         assert getattr(combined_event_identification, name) is getattr(configuration, name)
+
+
+def _combination(table: Any) -> dict[str, Any]:
+    """A complete configuration whose `combination` table is `table`."""
+    return _configuration(combination=table)
+
+
+def test_a_configuration_with_no_combination_table_is_refused_naming_the_key():
+    """The combination rule is a route with selection required: a configuration stating no table gets no default rule."""
+    with pytest.raises(ConfigurationError) as refusal:
+        read_configuration(
+            _configuration(),
+            rain_methods=NO_METHODS,
+            surge_methods=NO_METHODS,
+            combination_rules=COMBINATION_RULES,
+            **COMMENSURABILITY_ROUTES,
+        )
+    assert "'combination'" in str(refusal.value)
+
+
+def test_a_combination_table_with_no_rule_is_refused_naming_the_key():
+    """A `combination` table that names no `rule` is refused by the dotted path of the missing key."""
+    assert "'combination.rule'" in _refusal(_combination({}))
+
+
+def test_a_configuration_naming_an_unregistered_rule_is_refused_naming_the_rules_the_registry_holds():
+    """A rule the registry does not hold is refused, and the refusal names the rules that are registered."""
+    message = _refusal(_combination({"rule": "surge_first"}))
+    assert "'surge_first'" in message
+    assert all(f"'{name}'" in message for name in COMBINATION_RULES)
+
+
+def test_a_combination_table_holding_another_key_is_refused():
+    """The `combination` table is closed over its one key, so a second key is refused rather than left unread."""
+    assert "combination.window" in _refusal(_combination({"rule": "time_step_overlap", "window": "1h"}))
+
+
+@pytest.mark.parametrize("rule", sorted(COMBINATION_RULES))
+def test_each_registered_rule_is_read_into_the_configuration(rule):
+    """A rule the registry holds is read, and the configuration states the name the run gave."""
+    assert _read(_combination({"rule": rule})).combination_rule == rule
+
+
+def _commensurability(**changes: Any) -> dict[str, Any]:
+    """A complete configuration whose `commensurability` table is the shared one with `changes` applied."""
+    return _configuration(commensurability={**COMMENSURABILITY_TABLE, **changes})
+
+
+def _read_without(document: dict[str, Any], key: str) -> EventDefinitionConfiguration:
+    """Read `document` with `key` removed, nothing standing in for it."""
+    stated = {"combination": {"rule": "time_step_overlap"}, "commensurability": COMMENSURABILITY_TABLE, **document}
+    del stated[key]
+    return read_configuration(
+        stated,
+        rain_methods=NO_METHODS,
+        surge_methods=NO_METHODS,
+        combination_rules=COMBINATION_RULES,
+        **COMMENSURABILITY_ROUTES,
+    )
+
+
+def test_commensurability_is_read_into_the_configuration():
+    """The table's two routes and its confidence level are the fields the configuration holds."""
+    read = _read(_commensurability(interval="wilsoncc", confidence_level=0.9, unmodelled_count="any_unmodelled"))
+    assert (read.interval_route, read.confidence_level, read.unmodelled_count_route) == (
+        "wilsoncc",
+        0.9,
+        "any_unmodelled",
+    )
+
+
+def test_commensurability_table_absent_is_refused_naming_the_key_and_no_default_is_applied():
+    """A configuration with no `commensurability` table is refused: neither route nor the level has a default."""
+    with pytest.raises(ConfigurationError, match="'commensurability'"):
+        _read_without(_configuration(), "commensurability")
+
+
+@pytest.mark.parametrize("key", ["interval", "confidence_level", "unmodelled_count"])
+def test_commensurability_key_left_unset_is_refused_naming_its_path(key):
+    """Each of the three keys is a decision the run makes, so each absent key is refused by its dotted path."""
+    table = {name: value for name, value in COMMENSURABILITY_TABLE.items() if name != key}
+    assert f"'commensurability.{key}'" in _refusal(_configuration(commensurability=table))
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [("interval", "bootstrap"), ("unmodelled_count", "guess"), ("interval", 3), ("unmodelled_count", None)],
+)
+def test_commensurability_route_the_registry_does_not_hold_is_refused_naming_the_registry_contents(key, value):
+    """A route name outside its registry, or no name at all, is refused, and the refusal lists the routes the registry holds."""
+    message = _refusal(_commensurability(**{key: value}))
+    assert f"'commensurability.{key}'" in message
+    registry = INTERVAL_ROUTES if key == "interval" else UNMODELLED_COUNT_ROUTES
+    if isinstance(value, str):
+        assert all(f"'{name}'" in message for name in registry)
+
+
+@pytest.mark.parametrize("level", [0, 1, 0.0, 1.0, -0.5, 1.5, "0.95", True, float("nan")])
+def test_commensurability_confidence_level_outside_the_open_unit_interval_is_refused(level):
+    """A confidence level is a number strictly between 0 and 1, and the refusal names the key."""
+    assert "'commensurability.confidence_level'" in _refusal(_commensurability(confidence_level=level))
+
+
+def test_commensurability_table_holding_another_key_is_refused():
+    """The `commensurability` table is closed over its three keys."""
+    assert "commensurability.method" in _refusal(_commensurability(method="exact"))
+
+
+def test_commensurability_wilson_is_scipys_wilson_interval():
+    """Naming `wilson` selects the Wilson interval, which differs from the exact interval the default route would state."""
+    wilson = INTERVAL_ROUTES.method(_read(_commensurability(interval="wilson")).interval_route).function(3, 10, 0.9)
+    expected = stats.binomtest(3, 10).proportion_ci(confidence_level=0.9, method="wilson")
+    assert wilson == pytest.approx((expected.low, expected.high))
+    assert wilson != pytest.approx(INTERVAL_ROUTES.method("exact").function(3, 10, 0.9))
+
+
+def _surge_with_trailing_mean_one_hour() -> dict[str, Any]:
+    """A surge table naming the multi-duration method over a one-hour and a six-hour duration."""
+    return {
+        "separation": "12h",
+        "inactive_level": 0.0,
+        "long_event": {"treatment": "none"},
+        "missing_step": "inactive",
+        "method": "multi_duration_return_period",
+        "methods": {
+            "multi_duration_return_period": {
+                "durations": ["1h", "6h"],
+                "return_period": 2.0,
+                "threshold_sources": {"trailing_mean@1h": "fitted", "trailing_mean@6h": "fitted"},
+                "candidate_floor": 0.5,
+            }
+        },
+    }
+
+
+def _read_with_modelled(modelled: Any) -> EventDefinitionConfiguration:
+    """The surge multi-duration configuration read against the real registries with `modelled` as the fits' statistics."""
+    document = {
+        "combination": {"rule": "time_step_overlap"},
+        "commensurability": COMMENSURABILITY_TABLE,
+        **_configuration(surge=_surge_with_trailing_mean_one_hour()),
+    }
+    routes = {**COMMENSURABILITY_ROUTES, "modelled": modelled}
+    return read_configuration(
+        document, rain_methods=RAIN_METHODS, surge_methods=SURGE_METHODS, combination_rules=COMBINATION_RULES, **routes
+    )
+
+
+def test_modelled_statistic_a_surge_method_declares_that_only_rain_models_is_refused_naming_the_variable_and_key():
+    """Rain modelling `trailing_mean@1h` does not admit a surge criterion reading it: the key carries no variable."""
+    one_hour = StatisticKey("trailing_mean", "1h")
+    modelled = {"rain": _EVERY_STATISTIC, "surge": _EVERY_STATISTIC - {one_hour}}
+
+    with pytest.raises(ConfigurationError) as refusal:
+        _read_with_modelled(modelled)
+
+    message = str(refusal.value)
+    assert "surge" in message
+    assert "'trailing_mean@1h'" in message
+    assert "trailing_mean@6h" in message
+
+
+def test_modelled_the_same_configuration_is_read_when_the_surge_fit_models_the_statistic():
+    """With `trailing_mean@1h` modelled for surge too, the configuration is read, and no fit was supplied to read it."""
+    read = _read_with_modelled({"rain": _EVERY_STATISTIC, "surge": _EVERY_STATISTIC})
+    assert read.surge_method == "multi_duration_return_period"
+
+
+def test_modelled_is_required_and_holds_exactly_the_two_variables():
+    """The `modelled` argument has no default, and a mapping that lacks a variable or adds another is refused."""
+    with pytest.raises(TypeError):
+        read_configuration(  # type: ignore[call-arg]
+            {}, rain_methods=NO_METHODS, surge_methods=NO_METHODS, combination_rules=COMBINATION_RULES
+        )
+    for modelled in ({"rain": frozenset()}, {"rain": frozenset(), "surge": frozenset(), "tide": frozenset()}, []):
+        with pytest.raises(ConfigurationError, match="modelled"):
+            _read_with_modelled(modelled)
+
+
+def test_modelled_statistics_from_a_selection_document_decide_the_refusal():
+    """The modelled mapping built from a selection document's frequency table is what `read_configuration` refuses against."""
+    document = {
+        "rule": "modelled-selection:4",
+        "frequency": {
+            "rain_peak": {"step": {"family": "gev"}},
+            "surge_trailing_mean": {"6h": {"family": "gev"}},
+            "surge_peak": {"step": {"family": "gev"}},
+        },
+        "stamp": {
+            "inputs": {"mrms": "mrms-2020"},
+            "seeds": {},
+            "identities": {
+                "swg": {
+                    "system": "swg",
+                    "implementation": "frequency",
+                    "code_version": "0.2.0.dev0",
+                    "package_versions": {"numpy": "2.4.6"},
+                }
+            },
+        },
+    }
+    modelled = modelled_statistics(SelectionArtifact(document).frequency)
+
+    with pytest.raises(ConfigurationError, match="trailing_mean@1h"):
+        _read_with_modelled(modelled)
+    document["frequency"]["surge_trailing_mean"]["1h"] = {"family": "gev"}
+    assert _read_with_modelled(modelled_statistics(SelectionArtifact(document).frequency)).surge_method

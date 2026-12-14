@@ -21,6 +21,8 @@ from multidriver_swg.combined_event_identification import (
     read_configuration,
     select_rain_events,
 )
+from multidriver_swg.combined_event_identification.pairing import COMBINATION_RULES
+from tests.combined_event_identification.test_configuration import COMMENSURABILITY_ROUTES, COMMENSURABILITY_TABLE
 
 HOUR = pd.Timedelta(hours=1)
 START = pd.Timestamp("2020-01-01 00:00")
@@ -56,7 +58,13 @@ def _mapping(
 
 def _read(mapping: dict[str, Any]) -> EventDefinitionConfiguration:
     """The configuration `mapping` states, read against the real rain registry."""
-    return read_configuration(mapping, rain_methods=RAIN_METHODS, surge_methods={})
+    return read_configuration(
+        {"combination": {"rule": "time_step_overlap"}, "commensurability": COMMENSURABILITY_TABLE, **mapping},
+        rain_methods=RAIN_METHODS,
+        surge_methods={},
+        combination_rules=COMBINATION_RULES,
+        **COMMENSURABILITY_ROUTES,
+    )
 
 
 def test_an_input_the_method_does_not_name_is_refused_naming_it_whole():

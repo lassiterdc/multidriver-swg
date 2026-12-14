@@ -23,6 +23,8 @@ from multidriver_swg.combined_event_identification import (
     independent_events,
     read_configuration,
 )
+from multidriver_swg.combined_event_identification.pairing import COMBINATION_RULES
+from tests.combined_event_identification.test_configuration import COMMENSURABILITY_ROUTES, COMMENSURABILITY_TABLE
 
 NO_METHODS: dict[str, object] = {}
 START = pd.Timestamp("2020-01-01 00:00")
@@ -53,7 +55,17 @@ def _definitions(
         "rain": rain if rain is not None else _table(),
         "surge": surge if surge is not None else _table(),
     }
-    return read_configuration(cast(Mapping[str, object], document), rain_methods=NO_METHODS, surge_methods=NO_METHODS)
+    return read_configuration(
+        {
+            "combination": {"rule": "time_step_overlap"},
+            "commensurability": COMMENSURABILITY_TABLE,
+            **cast(Mapping[str, object], document),
+        },
+        rain_methods=NO_METHODS,
+        surge_methods=NO_METHODS,
+        combination_rules=COMBINATION_RULES,
+        **COMMENSURABILITY_ROUTES,
+    )
 
 
 def _series(values: Sequence[float]) -> pd.Series:
@@ -261,7 +273,17 @@ def test_a_configuration_naming_no_long_event_treatment_is_refused_by_its_reader
     del document["surge"]["long_event"]["treatment"]
 
     with pytest.raises(ConfigurationError, match=r"surge\.long_event\.treatment"):
-        read_configuration(cast(Mapping[str, object], document), rain_methods=NO_METHODS, surge_methods=NO_METHODS)
+        read_configuration(
+            {
+                "combination": {"rule": "time_step_overlap"},
+                "commensurability": COMMENSURABILITY_TABLE,
+                **cast(Mapping[str, object], document),
+            },
+            rain_methods=NO_METHODS,
+            surge_methods=NO_METHODS,
+            combination_rules=COMBINATION_RULES,
+            **COMMENSURABILITY_ROUTES,
+        )
 
 
 def test_a_one_row_series_holds_its_event_under_a_cut_too():

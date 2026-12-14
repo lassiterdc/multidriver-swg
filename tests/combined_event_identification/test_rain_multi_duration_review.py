@@ -20,7 +20,9 @@ from multidriver_swg.combined_event_identification import (
     read_configuration,
     select_rain_events,
 )
+from multidriver_swg.combined_event_identification.pairing import COMBINATION_RULES
 from multidriver_swg.combined_event_identification.rain_selection import CALENDAR, LEVEL_MAPS
+from tests.combined_event_identification.test_configuration import COMMENSURABILITY_ROUTES, COMMENSURABILITY_TABLE
 
 METHOD = "multi_duration_return_period"
 START = pd.Timestamp("2020-01-01 00:00")
@@ -70,7 +72,13 @@ def _configuration(durations: tuple[str, ...]) -> Any:
             "missing_step": "inactive",
         },
     }
-    return read_configuration(document, rain_methods=RAIN_METHODS, surge_methods={})
+    return read_configuration(
+        {"combination": {"rule": "time_step_overlap"}, "commensurability": COMMENSURABILITY_TABLE, **document},
+        rain_methods=RAIN_METHODS,
+        surge_methods={},
+        combination_rules=COMBINATION_RULES,
+        **COMMENSURABILITY_ROUTES,
+    )
 
 
 def _select(freq: str, levels: dict[StatisticKey, float], durations: tuple[str, ...] = ("1h",)) -> Any:

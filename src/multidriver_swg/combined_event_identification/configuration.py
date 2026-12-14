@@ -18,12 +18,28 @@ A duration is text `pandas.Timedelta` parses, such as `12h` or `48h`, and it is 
 no window. Whether a duration is a whole number of a series' steps is a question only a series can answer, so it is asked
 where the duration meets a series and never here.
 
+The `combination` table names the rule that joins a product's rain events with the surge events into combined events. It
+holds one key, `rule`, and the rule is a methodological route with selection required: the reader is handed the registry
+of combination rules, refuses a table, a key or a name outside it, and applies no rule when the run names none.
+
 The `exclusions` table is the one table whose keys are optional, because its absence is a decision this package states: an
 event that touches a gap in the record is kept by default, so a run that names no exclusion keeps every event its
 criterion selects and publishes each one's missing-data measure instead. Its two keys are a percent-missing threshold and
 a list of event identifiers, and a list entry is refused unless it is written `<variable>:<product>:<start>`, the form the
 `missing_data` module's `event_identifier` builds; whether a listed identifier names an event of the run is a question
 only the selection can answer, so it is refused there and not here.
+
+The `commensurability` table states the three decisions of the commensurability test, none of which has a default: `interval`,
+the name of the route that computes the per-class interval of the diagonal proportion, `confidence_level`, the confidence
+level of that interval, and `unmodelled_count`, the name of the route that counts the observed events only durations outside
+the modelled set would have selected. Each route is a methodological route with selection required, so the reader is handed
+the two registries, refuses a name outside them and applies no route when the run names none. The confidence level is a
+number strictly between 0 and 1.
+
+The reader also takes the statistics each variable's fit models. A method's declared statistics are read through its
+registry before any fit exists, and a statistic the method declares that the variable's fit does not model is refused naming
+the variable, the key and the variable's modelled set, because a criterion over a statistic no fit models resolves to no
+threshold and would be refused only when a fit arrives, long after the configuration was accepted.
 
 An inactive level is a finite number. A NaN compares false against every step and an infinity stands above or below every
 one, so either leaves the rule "a step is inactive at or below the level" with no step it can decide while the reading looks
@@ -50,7 +66,7 @@ toward the separation.
 from __future__ import annotations
 
 import enum
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 
 import pandas as pd
@@ -67,19 +83,23 @@ __all__ = [
 RAIN = "rain"
 SURGE = "surge"
 EXCLUSIONS = "exclusions"
+COMBINATION = "combination"
+COMMENSURABILITY = "commensurability"
 
 # The closed key set. A module that adds a key of this configuration adds it to the tuple it belongs to in the same change,
 # so the reader refuses an unknown key rather than leaving a setting nothing reads. A variable's table is closed over the
 # keys that variable's modules read, so a variable's method keys are admitted by the change that reads them: `surge`'s two
 # arrive with the surge methods, just as `rain`'s arrived with the rain method.
 _VARIABLE_NAMES = (RAIN, SURGE)
-_CONFIGURATION_KEYS = (*_VARIABLE_NAMES, EXCLUSIONS)
+_CONFIGURATION_KEYS = (*_VARIABLE_NAMES, COMBINATION, COMMENSURABILITY, EXCLUSIONS)
 _VARIABLE_KEYS = {
     RAIN: ("inactive_level", "long_event", "method", "methods", "missing_step", "separation"),
     SURGE: ("inactive_level", "long_event", "method", "methods", "missing_step", "separation"),
 }
 _LONG_EVENT_KEYS = ("length", "treatment")
 _EXCLUSION_KEYS = ("events", "percent_missing")
+_COMBINATION_KEYS = ("rule",)
+_COMMENSURABILITY_KEYS = ("confidence_level", "interval", "unmodelled_count")
 
 
 class ConfigurationError(ValueError):
@@ -218,17 +238,28 @@ class VariableDefinition:
 class EventDefinitionConfiguration:
     """One run's configuration: the event definition of each variable, the method each selection runs, and its exclusions.
 
-    Each definition names its own variable. `rain_method` and `surge_method` are the names of the methods the run's two
-    selections run, absent when the run names none, and `rain_method_parameters` and `surge_method_parameters` hold the
-    parameter object read for each method of that variable whose table the run states, by the method's name: a run names
-    one method per variable and may state tables beside it, and a multi-duration method is the one a table is stated for
-    without being the method a run selects through. `exclusion_percent_missing` is the percent-missing threshold above
-    which an event is excluded, absent when the run configures none, and `exclusion_identifiers` is the events the run
-    names to exclude whatever their measure states, which the `exclusions.events` key states.
+    Each definition names its own variable. `combination_rule` is the name of the combination rule that joins a product's
+    rain events with the surge events into combined events; a configuration states it, because a run that names no rule
+    is refused and the rule is a methodological route with no default. `rain_method` and `surge_method` are the names of
+    the methods the run's two selections run, absent when the run names none, and `rain_method_parameters` and
+    `surge_method_parameters` hold the parameter object read for each method of that variable whose table the run states,
+    by the method's name: a run names one method per variable and may state tables beside it, and a multi-duration method
+    is the one a table is stated for without being the method a run selects through. `exclusion_percent_missing` is the
+    percent-missing threshold above which an event is excluded, absent when the run configures none, and
+    `exclusion_identifiers` is the events the run names to exclude whatever their measure states, which the
+    `exclusions.events` key states.
+
+    `interval_route` and `unmodelled_count_route` name the two routes of the commensurability test and `confidence_level` is
+    the level of the interval the first computes; each is a decision the run makes, so each is required and none has a
+    default.
     """
 
     rain: VariableDefinition
     surge: VariableDefinition
+    combination_rule: str
+    interval_route: str
+    confidence_level: float
+    unmodelled_count_route: str
     rain_method: str | None = None
     rain_method_parameters: Mapping[str, object] = field(default_factory=dict)
     surge_method: str | None = None
@@ -238,6 +269,23 @@ class EventDefinitionConfiguration:
 
     def __post_init__(self) -> None:
         """Refuse a variable given anything but a `VariableDefinition` naming that same variable, and a method it cannot read."""
+        if not isinstance(self.combination_rule, str) or not self.combination_rule:
+            raise ConfigurationError(
+                f"the combination rule {self.combination_rule!r} is not text: a rule is named by the name its registration "
+                "states"
+            )
+        for attribute, noun in (
+            ("interval_route", "interval route"),
+            ("unmodelled_count_route", "unmodelled-count route"),
+        ):
+            stated = getattr(self, attribute)
+            if not isinstance(stated, str) or not stated:
+                raise ConfigurationError(
+                    f"the {noun} {stated!r} is not text: a route is named by the name its registration states"
+                )
+        object.__setattr__(
+            self, "confidence_level", _confidence_level(self.confidence_level, f"{COMMENSURABILITY}.confidence_level")
+        )
         for field_name in (RAIN, SURGE):
             definition = getattr(self, field_name)
             if not isinstance(definition, VariableDefinition):
@@ -287,6 +335,10 @@ def read_configuration(
     *,
     rain_methods: Mapping[str, object],
     surge_methods: Mapping[str, object],
+    combination_rules: Mapping[str, object],
+    interval_routes: Mapping[str, object],
+    unmodelled_count_routes: Mapping[str, object],
+    modelled: Mapping[str, Collection[object]],
 ) -> EventDefinitionConfiguration:
     """Read one configuration mapping into the two variables' event definitions, their methods and the exclusions.
 
@@ -295,6 +347,20 @@ def read_configuration(
     type its own method declares at registration, so this module imports no selection module and no method's parameters are
     restated here. A registry that offers neither statement is refused when a table states one, because a table cannot be
     read without the registry that holds its method.
+
+    `combination_rules` is the registry of combination rules, and the `combination` table's one key, `rule`, names the rule
+    that joins rain and surge events. The rule is a methodological route with selection required: a configuration that
+    states no `combination` table, no `rule`, or a rule the registry does not hold is refused, and no rule is applied by
+    default.
+
+    `interval_routes` and `unmodelled_count_routes` are the registries of the two routes the `commensurability` table names,
+    which are read as `combination_rules` is: each name is a methodological route with selection required, and the table's
+    `confidence_level` is a number strictly between 0 and 1.
+
+    `modelled` maps each variable (`rain`, `surge`) to the statistics that variable's fit models. For each variable whose
+    table names a method, the statistics the method declares from its parameters are read through the variable's registry
+    and every one outside `modelled[variable]` is refused with a `ConfigurationError` naming the variable, the key and that
+    variable's modelled set. The refusal needs no fit.
 
     A configuration whose table names no method is read, and a configuration that names one whose table it states is
     read too: whether the registry holds the name is the selection's question, and each entry point refuses a name no
@@ -307,14 +373,25 @@ def read_configuration(
             f"the configuration is a {type(mapping).__name__}: it is a mapping of one table per variable, and a value of "
             "another kind carries no key this reader names"
         )
+    held = _modelled_sets(modelled)
     _refuse_keys_outside(mapping, _CONFIGURATION_KEYS, prefix="")
     percent_missing, identifiers = _exclusions(mapping)
+    combination_rule = _combination_rule(mapping, combination_rules)
+    interval_route, confidence_level, unmodelled_count_route = _commensurability(
+        mapping, interval_routes, unmodelled_count_routes
+    )
     rain = _read_variable(mapping, RAIN)
     rain_method, rain_parameters = _read_methods(mapping[RAIN], RAIN, rain_methods)
+    _refuse_unmodelled(RAIN, rain_method, rain_parameters, rain_methods, held[RAIN])
     surge = _read_variable(mapping, SURGE)
     surge_method, surge_parameters = _read_methods(mapping[SURGE], SURGE, surge_methods)
+    _refuse_unmodelled(SURGE, surge_method, surge_parameters, surge_methods, held[SURGE])
     return EventDefinitionConfiguration(
         rain=rain,
+        combination_rule=combination_rule,
+        interval_route=interval_route,
+        confidence_level=confidence_level,
+        unmodelled_count_route=unmodelled_count_route,
         surge=surge,
         rain_method=rain_method,
         rain_method_parameters=rain_parameters,
@@ -323,6 +400,122 @@ def read_configuration(
         exclusion_percent_missing=percent_missing,
         exclusion_identifiers=identifiers,
     )
+
+
+def _combination_rule(mapping: Mapping[str, object], registry: Mapping[str, object]) -> str:
+    """Read the `combination` table into the name of a rule `registry` holds, refusing a table, a key or a name it cannot."""
+    table = _table_at(mapping, COMBINATION, prefix="")
+    _refuse_keys_outside(table, _COMBINATION_KEYS, prefix=COMBINATION)
+    return _route_name(table, "rule", registry, prefix=COMBINATION, noun="combination rule")
+
+
+def _route_name(
+    table: Mapping[str, object], key: str, registry: Mapping[str, object], *, prefix: str, noun: str
+) -> str:
+    """Read `key` of `table` into the name of a route `registry` holds, refusing a name of another kind and one it lacks.
+
+    A route is a methodological route with selection required, so no name is a default: an absent key, a value that is no
+    text and a name outside the registry are each refused by the key's dotted path.
+    """
+    path = f"{prefix}.{key}"
+    name = _value_at(table, key, prefix=prefix)
+    if not isinstance(name, str) or not name:
+        raise ConfigurationError(
+            f"key {path!r} is {name!r}: the {noun} is named by the name its registration states, and a value of another "
+            "kind names none"
+        )
+    if name not in registry:
+        held = ", ".join(repr(held_name) for held_name in registry) or "none"
+        raise ConfigurationError(
+            f"key {path!r} names {name!r}, which no {noun} answers to: the registry holds {held}, and the {noun} is a "
+            "decision the run makes, so there is no default"
+        )
+    return name
+
+
+def _commensurability(
+    mapping: Mapping[str, object], interval_routes: Mapping[str, object], unmodelled_count_routes: Mapping[str, object]
+) -> tuple[str, float, str]:
+    """Read the `commensurability` table into its interval route, its confidence level and its unmodelled-count route."""
+    table = _table_at(mapping, COMMENSURABILITY, prefix="")
+    _refuse_keys_outside(table, _COMMENSURABILITY_KEYS, prefix=COMMENSURABILITY)
+    interval = _route_name(table, "interval", interval_routes, prefix=COMMENSURABILITY, noun="interval route")
+    level = _confidence_level(
+        _value_at(table, "confidence_level", prefix=COMMENSURABILITY), f"{COMMENSURABILITY}.confidence_level"
+    )
+    count = _route_name(
+        table, "unmodelled_count", unmodelled_count_routes, prefix=COMMENSURABILITY, noun="unmodelled-count route"
+    )
+    return interval, level, count
+
+
+def _confidence_level(value: object, path: str) -> float:
+    """Return `value` as the confidence level it is, refusing a number outside the open interval (0, 1) and no number at all."""
+    level = _number(value, path)
+    if not 0.0 < level < 1.0:
+        raise ConfigurationError(
+            f"key {path!r} is {level}: a confidence level is a number strictly between 0 and 1, such as 0.95"
+        )
+    return level
+
+
+def _modelled_sets(modelled: object) -> dict[str, Collection[object]]:
+    """Return `modelled` as one collection of statistics per variable, refusing a mapping that is not exactly that.
+
+    `StatisticKey` carries no variable, so the modelled statistics are stated per variable: an unqualified set would accept
+    a surge criterion reading a statistic only rain models.
+    """
+    if not isinstance(modelled, Mapping):
+        raise ConfigurationError(
+            f"modelled is a {type(modelled).__name__}: it maps each variable to the statistics that variable's fit models"
+        )
+    unknown = [name for name in modelled if name not in _VARIABLE_NAMES]
+    absent = [name for name in _VARIABLE_NAMES if name not in modelled]
+    if unknown or absent:
+        raise ConfigurationError(
+            f"modelled holds the variables {sorted(map(str, modelled))}: it holds exactly {', '.join(_VARIABLE_NAMES)}, "
+            "one set of modelled statistics each"
+        )
+    held: dict[str, Collection[object]] = {}
+    for variable in _VARIABLE_NAMES:
+        statistics = modelled[variable]
+        if isinstance(statistics, str | bytes) or not isinstance(statistics, Collection):
+            raise ConfigurationError(
+                f"modelled[{variable!r}] is a {type(statistics).__name__}: it is the collection of statistics the "
+                f"{variable} fit models"
+            )
+        held[variable] = statistics
+    return held
+
+
+def _refuse_unmodelled(
+    variable: str,
+    method: str | None,
+    parameters: Mapping[str, object],
+    registry: Mapping[str, object],
+    modelled: Collection[object],
+) -> None:
+    """Refuse a statistic the selected method declares that `modelled` does not hold, naming the variable and the key.
+
+    The declared statistics are read from the method's own parameters through its registry, so the refusal needs no fit.
+    A variable whose table names no method declares none.
+    """
+    if method is None:
+        return
+    statistics = getattr(registry, "statistics", None)
+    if not callable(statistics):
+        raise ConfigurationError(
+            f"key {f'{variable}.method'!r} states a method and the {variable} registry states no statistics for it: the "
+            "statistics a method declares are read through its registry"
+        )
+    for key in statistics(method)(parameters[method]):
+        if key not in modelled:
+            held = ", ".join(sorted(str(candidate) for candidate in modelled)) or "none"
+            raise ConfigurationError(
+                f"{variable} method {method!r} declares the statistic {str(key)!r}, which the {variable} fit does not "
+                f"model: the {variable} fit models {held}, and a criterion over a statistic no fit models resolves to no "
+                "threshold"
+            )
 
 
 def _read_variable(mapping: Mapping[str, object], variable: str) -> VariableDefinition:

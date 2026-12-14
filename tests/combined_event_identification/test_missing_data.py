@@ -39,6 +39,8 @@ from multidriver_swg.combined_event_identification import (
     missing_measure,
     read_configuration,
 )
+from multidriver_swg.combined_event_identification.pairing import COMBINATION_RULES
+from tests.combined_event_identification.test_configuration import COMMENSURABILITY_ROUTES, COMMENSURABILITY_TABLE
 
 SOURCE = Path(__file__).resolve().parents[2] / "src" / "multidriver_swg" / "combined_event_identification"
 START = pd.Timestamp("2020-01-01T00:00")
@@ -68,7 +70,13 @@ def _document(**changes: object) -> dict[str, object]:
 
 def _read(document: object) -> EventDefinitionConfiguration:
     """Read `document` with the two empty method registries, which is what a configuration stating no method has."""
-    return read_configuration(document, rain_methods=NO_METHODS, surge_methods=NO_METHODS)  # type: ignore[arg-type]
+    return read_configuration(
+        {"combination": {"rule": "time_step_overlap"}, "commensurability": COMMENSURABILITY_TABLE, **document},
+        rain_methods=NO_METHODS,
+        surge_methods=NO_METHODS,
+        combination_rules=COMBINATION_RULES,
+        **COMMENSURABILITY_ROUTES,
+    )  # type: ignore[arg-type]
 
 
 def _series(start: pd.Timestamp, periods: int, gaps: tuple[int, ...] = ()) -> pd.Series:

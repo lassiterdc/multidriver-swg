@@ -8,7 +8,7 @@ verified:
     at: 2026-12-12T05:48:51.299Z
 sources:
   - id: openwiki-source-15c072ac4c1007eadcf1cfad
-    resource: repo://src/multidriver_swg/combined_event_identification/classification.py
+    resource: repo://src/multidriver_swg/combined_event_identification/predicates.py
   - id: openwiki-source-9b81cc7255679ec1905ffd7e
     resource: repo://src/multidriver_swg/combined_event_identification/configuration.py
   - id: openwiki-source-fc5903de3bd215ffb8f65ca4
@@ -59,13 +59,15 @@ Both selection entry points check that the declared statistic durations are whol
 
 For the multi-duration route the floor is event depth in millimetres for rain and peak level in feet for surge. Rain trailing means remain rates, so the floor check converts a fitted rain rate to depth over its duration; surge thresholds and floor are already in feet. A level at or below the floor is refused. The caller supplies a covered-day calendar and one or more `LevelMap`s. The first refit supplies the selection criterion; the rate record reports that refit's realized rate, the across-refit rate band, the candidate rate, and per-statistic additions relative to the one-step statistic. Covered years are covered days divided by 365.25.
 
-## Classification and dependence input
+## Simulated-event typing and dependence input
 
-`classification.event_thresholds` derives two physical thresholds from observed event tables: the minimum nonmissing `surge_peak_ft` among surge events and the minimum nonmissing `precip_depth_mm` among rain events. Missing columns or a table with no stated value are refused. `label_events` returns a copy with `rain_event`, `surge_event` and `compound_event` labels. Equality reaches a threshold; compound requires both rain and surge to reach their thresholds. Missing numeric values do not reach a threshold. `label_event_types` applies the same thresholds across a mapping of event tables, preserving mapping order.
+The pair `combined-event-identification.simulated-type` types a table of simulated events from `(events, basis)`, where the `TypingBasis` carries what each side reads. Its pre-refactor side, `predicates.legacy_simulated_type`, is the legacy re-classification: `event_thresholds` derives two physical thresholds from the observed event tables in the basis (the minimum nonmissing `surge_peak_ft` among surge events and the minimum nonmissing `precip_depth_mm` among rain events; missing columns or a table with no stated value are refused), and `label_events` returns a copy with `rain_event`, `surge_event` and the legacy combined-event column. Equality reaches a threshold; the combined label requires both thresholds to be reached; missing numeric values do not reach a threshold.
 
-Selection and classification operate on different inputs. Rain and surge selection finds windows on the observed grid and measures their statistics. The threshold helper derives comparison levels from those observed event tables and adds boolean flags to a table of measured statistics; it does not discover windows or supply a single mutually exclusive `event_type` column. A compound row can have all three flags set.
+Its current side, `predicates.simulated_type`, derives no threshold from any event. It reads the rain and surge resolved criteria the observed events were selected with, through `simulated_typing`, a function of two statistic vectors and the two criteria that returns each variable's verdict (with its unevaluated pairs) and the label `pairing.event_type` gives the two flags: combined before surge before rain, none when neither criterion selects the event. The basis maps each events-table column to the `StatisticKey` it holds. Because the observed labelling and the simulated labelling share `event_type`, an observed event and a simulated event with the same statistics receive the same label.
 
-The occurrence reader expects an already classified event set with a single `event_type` and an `event_start` per row. It uses those starts and the coverage calendar to count observed events, rather than labelling them again. By contrast, simulated candidate rows have no observed windows to select: `keep_by_predicate` removes rows with undefined statistics and asks a caller-supplied predicate for one type label per remaining vector. It keeps only the requested type. The candidate API does not implicitly invoke `label_events` or derive the observed thresholds.
+Selection and typing operate on different inputs. Rain and surge selection finds windows on the observed grid and measures their statistics. Typing adds flags to a table of measured statistics; it does not discover windows. The pre-refactor flags are three booleans, so a combined row has all three set; the current side adds an `event_type` column with a single label.
+
+The occurrence reader expects an already classified event set with a single `event_type` and an `event_start` per row. It uses those starts and the coverage calendar to count observed events, rather than labelling them again. By contrast, simulated candidate rows have no observed windows to select: `keep_by_predicate` removes rows with undefined statistics and asks a caller-supplied predicate for one type label per remaining vector. It keeps only the requested type. The candidate API does not implicitly invoke either side of the simulated-type pair or derive the observed thresholds.
 
 The joint-model fit consumes complete-event copula input, not the original selection result. Its missingness census reads the event set with event identifiers and observed statistics, checks that the complete events match the copula table's identifiers in order, and reports what the fit excludes. See [Joint dependence modelling](dependence-modelling.md).
 

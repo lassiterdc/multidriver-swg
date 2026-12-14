@@ -21,6 +21,8 @@ from multidriver_swg.combined_event_identification import (
     independent_events,
     read_configuration,
 )
+from multidriver_swg.combined_event_identification.pairing import COMBINATION_RULES
+from tests.combined_event_identification.test_configuration import COMMENSURABILITY_ROUTES, COMMENSURABILITY_TABLE
 
 PACKAGE_DIRECTORY = Path(package.__file__).parent
 T0 = pd.Timestamp("2020-01-01 00:00")
@@ -43,7 +45,13 @@ def _definition(variable: str = "rain", **changes: Any):
     """The `VariableDefinition` of `variable` read from a complete mapping whose table for it carries `changes`."""
     mapping = {"rain": _table(), "surge": _table()}
     mapping[variable] = _table(**changes)
-    configuration = read_configuration(mapping, rain_methods={}, surge_methods={})
+    configuration = read_configuration(
+        {"combination": {"rule": "time_step_overlap"}, "commensurability": COMMENSURABILITY_TABLE, **mapping},
+        rain_methods={},
+        surge_methods={},
+        combination_rules=COMBINATION_RULES,
+        **COMMENSURABILITY_ROUTES,
+    )
     return getattr(configuration, variable)
 
 
@@ -93,7 +101,13 @@ def test_a_step_exactly_at_the_inactive_level_is_inactive_and_one_above_it_is_ac
 def test_each_variable_follows_its_own_separation_in_one_configuration():
     """Rain at 12 hours and surge at 4 hours read the same series into different numbers of events."""
     mapping = {"rain": _table(separation="12h"), "surge": _table(separation="4h")}
-    configuration = read_configuration(mapping, rain_methods={}, surge_methods={})
+    configuration = read_configuration(
+        {"combination": {"rule": "time_step_overlap"}, "commensurability": COMMENSURABILITY_TABLE, **mapping},
+        rain_methods={},
+        surge_methods={},
+        combination_rules=COMBINATION_RULES,
+        **COMMENSURABILITY_ROUTES,
+    )
     series = _series([1.0] + [0.0] * 6 + [1.0])
 
     assert len(independent_events(series, configuration.rain)) == 1

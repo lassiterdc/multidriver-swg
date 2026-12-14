@@ -25,11 +25,13 @@ import seaborn as sns
 from matplotlib.lines import Line2D
 from scipy.stats import gaussian_kde, kendalltau
 
-from multidriver_swg.combined_event_identification import classification
+from multidriver_swg.combined_event_identification import TypingBasis, event_thresholds
+from multidriver_swg.dispatch import SideSelection, function_for
 from multidriver_swg.generator_validation import figures
 from multidriver_swg.generator_validation.shared_tests import TauTestResult, pairwise_tau_test
 
 ROOT = Path(__file__).resolve().parents[2]
+SIMULATED_TYPE_PAIR = "combined-event-identification.simulated-type"
 STORED = ROOT / "tests/correspondence/extractions/stormy"
 
 
@@ -385,9 +387,10 @@ def test_thresholds_and_labels_equal_the_stored_cells_at_equality_and_with_missi
         }
     )
     surge_threshold, rain_threshold, expected = _legacy_labels(events, surge_events, rain_events)
-    thresholds = classification.event_thresholds(surge_events, rain_events)
+    thresholds = event_thresholds(surge_events, rain_events)
     assert (thresholds.surge_peak_ft, thresholds.rain_depth_mm) == (surge_threshold, rain_threshold)
-    labelled = classification.label_events(events, thresholds)
+    basis = TypingBasis(observed_surge_events=surge_events, observed_rain_events=rain_events)
+    labelled = function_for(SIMULATED_TYPE_PAIR, SideSelection(default_side="pre_refactor"))(events, basis)
     pd.testing.assert_frame_equal(labelled, expected)
     assert list(labelled.columns[-3:]) == ["rain_event", "surge_event", "compound_event"]
     # row 1 sits exactly on the surge and rain thresholds, row 3 has no surge peak, row 6 has neither value
