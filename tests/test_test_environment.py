@@ -38,6 +38,7 @@ parsed as YAML: no YAML library is installed in the jobs that run these checks, 
 
 from __future__ import annotations
 
+import fnmatch
 import re
 import tomllib
 from pathlib import Path
@@ -331,3 +332,41 @@ def test_the_reader_reads_a_diagnostics_table_beside_a_payload_table_and_a_comme
         'digest = "npz-bytes:1:00"\n'
     )
     assert _diagnostics(text) == {"numpy": "2.4.6", "python": "3.11.17"}, _diagnostics(text)
+
+
+def test_the_publication_container_libraries_are_declared_at_runtime_and_pinned_in_the_test_group():
+    """Property: `xarray` and `netCDF4` are runtime dependencies, the test group pins them and `h5netcdf`, and the package's TOML files ship.
+
+    Class: NEW CAPABILITY — the boundary-condition-output package's declarations. Plausible wrong
+    implementations are `xarray` left in the test group alone (the installed wheel then cannot import the
+    container), `netCDF4` missing from the runtime list (xarray's netCDF-4 backend then has no library to
+    write with), `h5netcdf` absent from the group (the second reader the container's tests read a file back
+    through is not installed in the suite's job), and the package's `.toml` registries left out of
+    `package-data` (the wheel then ships a registry loader with no registry).
+
+    Why: each of the four fails only where the suite does not look: a source checkout has the files and the
+    group's libraries, while a built wheel or the lowest-direct install check has what the declarations say.
+
+    Killed by: removing any one of the four declarations. Second correct implementation: other floors or
+    ranges on the two runtime libraries, another `h5netcdf` version, a wider glob such as `boundary_condition_output/*`.
+
+    Not established: that a version here is the one a lock resolves; the lock is a separate artifact.
+    """
+    project = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))
+    runtime = {
+        _distribution(re.split(r"[\[<>=!~;,\s]", requirement)[0]) for requirement in project["project"]["dependencies"]
+    }
+    assert {"xarray", "netcdf4"} <= runtime, sorted(runtime)
+
+    pins = _pins(_members(PYPROJECT.read_text(encoding="utf-8")))
+    for name in ("xarray", "netcdf4", "h5netcdf"):
+        assert len(pins.get(name, ())) == 1, (name, pins.get(name))
+
+    package = REPO_ROOT / "src" / "multidriver_swg" / "boundary_condition_output"
+    shipped = project["tool"]["setuptools"]["package-data"]["multidriver_swg"]
+    for registry in ("attribute_registry.toml", "artifact_table.toml"):
+        assert (package / registry).is_file(), registry
+        assert any(fnmatch.fnmatch(f"boundary_condition_output/{registry}", pattern) for pattern in shipped), (
+            registry,
+            shipped,
+        )

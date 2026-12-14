@@ -1,0 +1,205 @@
+# The attribute registry: every attribute a publication may carry, one row per attribute, keyed by name.
+# `registry.load_attribute_registry` reads this file and refuses a key it does not know.
+#
+# scope:     root (a global attribute of the file) or variable (an attribute of a variable).
+# tier:      minimum, recommended, identity, carried, or registry_only. A registry_only row is a declaration the
+#            registry holds and no file carries: the dtype of each published variable and whether a text column may
+#            hold a missing value.
+# kinds:     the artifact kinds (artifact_table.toml) that carry the attribute. A publication is a generated
+#            series, a statistics table, the occurrence and slot tables, the label tables or a design-storm
+#            catalog; the series contract is the generated series and the design-storm catalog.
+# variables: for a variable row, the variables that carry it; absent means every variable of the artifact.
+# value:     what the attribute holds, or the rule it is declared under.
+# dtype:     the dtype of the attribute's value, as the registry declares it.
+
+[attributes.Conventions]
+scope = "root"
+tier = "minimum"
+kinds = ["generated_series", "statistics_table", "occurrence_and_slot_tables", "label_tables", "design_storm_catalog"]
+value = "CF-1.11, ACDD-1.3"
+dtype = "str"
+
+[attributes.title]
+scope = "root"
+tier = "minimum"
+kinds = ["generated_series", "statistics_table", "occurrence_and_slot_tables", "label_tables", "design_storm_catalog"]
+value = "free text"
+dtype = "str"
+
+[attributes.summary]
+scope = "root"
+tier = "minimum"
+kinds = ["generated_series", "statistics_table", "occurrence_and_slot_tables", "label_tables", "design_storm_catalog"]
+value = "free text"
+dtype = "str"
+
+[attributes.source]
+scope = "root"
+tier = "minimum"
+kinds = ["generated_series", "statistics_table", "occurrence_and_slot_tables", "label_tables", "design_storm_catalog"]
+value = "free text"
+dtype = "str"
+
+[attributes.product_version]
+scope = "root"
+tier = "minimum"
+kinds = ["generated_series", "statistics_table", "occurrence_and_slot_tables", "label_tables", "design_storm_catalog"]
+value = "free text"
+dtype = "str"
+
+[attributes.id]
+scope = "root"
+tier = "identity"
+kinds = ["generated_series", "statistics_table", "occurrence_and_slot_tables", "label_tables", "design_storm_catalog", "observed_event_dataset_identifier"]
+value = "sha256:{64 hex}"
+dtype = "str"
+
+[attributes.naming_authority]
+scope = "root"
+tier = "identity"
+kinds = ["generated_series", "statistics_table", "occurrence_and_slot_tables", "label_tables", "design_storm_catalog", "observed_event_dataset_identifier"]
+value = "free text"
+dtype = "str"
+
+[attributes.id_scheme]
+scope = "root"
+tier = "identity"
+kinds = ["generated_series", "statistics_table", "occurrence_and_slot_tables", "label_tables", "design_storm_catalog", "observed_event_dataset_identifier"]
+value = "multidriver-swg-id:1.0"
+dtype = "str"
+
+[attributes.parent_id]
+scope = "root"
+tier = "identity"
+kinds = ["generated_series"]
+value = "sha256:{64 hex}"
+dtype = "str"
+
+[attributes.n_synthetic_years]
+scope = "root"
+tier = "minimum"
+kinds = ["generated_series", "statistics_table", "occurrence_and_slot_tables", "label_tables", "design_storm_catalog"]
+value = "the occurrence record's count of synthetic years"
+dtype = "int64"
+
+[attributes.scenario_id]
+scope = "root"
+tier = "minimum"
+kinds = ["generated_series", "design_storm_catalog"]
+value = "free text"
+dtype = "str"
+
+[attributes.references]
+scope = "root"
+tier = "recommended"
+kinds = ["generated_series", "statistics_table", "occurrence_and_slot_tables", "label_tables", "design_storm_catalog"]
+value = "free text"
+dtype = "str"
+
+[attributes.license]
+scope = "root"
+tier = "recommended"
+kinds = ["generated_series", "statistics_table", "occurrence_and_slot_tables", "label_tables", "design_storm_catalog"]
+value = "run configuration value"
+dtype = "str"
+
+[attributes.processing_level]
+scope = "root"
+tier = "recommended"
+kinds = ["generated_series", "statistics_table", "occurrence_and_slot_tables", "label_tables", "design_storm_catalog"]
+value = "free text"
+dtype = "str"
+
+[attributes.method_citation_record]
+scope = "root"
+tier = "recommended"
+kinds = ["generated_series", "statistics_table", "occurrence_and_slot_tables", "label_tables", "design_storm_catalog", "citation_record"]
+value = "free text"
+dtype = "str"
+
+[attributes.units]
+scope = "variable"
+tier = "minimum"
+kinds = ["generated_series", "statistics_table", "occurrence_and_slot_tables", "label_tables", "design_storm_catalog"]
+value = "UDUNITS string"
+dtype = "str"
+
+[attributes.long_name]
+scope = "variable"
+tier = "minimum"
+kinds = ["generated_series", "statistics_table", "occurrence_and_slot_tables", "label_tables", "design_storm_catalog"]
+value = "free text"
+dtype = "str"
+
+[attributes.standard_name]
+scope = "variable"
+tier = "minimum"
+kinds = ["generated_series", "statistics_table", "occurrence_and_slot_tables", "label_tables", "design_storm_catalog"]
+value = "CF standard name, for every variable the CF table names"
+dtype = "str"
+
+[attributes.source_units]
+scope = "variable"
+tier = "carried"
+kinds = ["generated_series", "design_storm_catalog"]
+value = "units before conversion, for every converted variable"
+dtype = "str"
+
+[attributes.source_units_factor]
+scope = "variable"
+tier = "carried"
+kinds = ["generated_series", "design_storm_catalog"]
+value = "factor from source units to published units"
+dtype = "float64"
+
+[attributes.calendar]
+scope = "variable"
+tier = "minimum"
+kinds = ["generated_series", "design_storm_catalog"]
+variables = ["timestep"]
+value = "proleptic_gregorian"
+dtype = "str"
+
+[attributes.comment]
+scope = "variable"
+tier = "minimum"
+kinds = ["generated_series", "design_storm_catalog"]
+variables = ["timestep"]
+value = "epoch is arbitrary and carries no event date"
+dtype = "str"
+
+[attributes.vertical_datum]
+scope = "variable"
+tier = "minimum"
+kinds = ["generated_series", "design_storm_catalog"]
+variables = ["water_level", "surge", "tide"]
+value = "free text"
+dtype = "str"
+
+[attributes.tidal_epoch]
+scope = "variable"
+tier = "minimum"
+kinds = ["generated_series", "design_storm_catalog"]
+variables = ["water_level", "surge", "tide"]
+value = "free text"
+dtype = "str"
+
+[attributes.elevation_meaning]
+scope = "variable"
+tier = "minimum"
+kinds = ["generated_series", "design_storm_catalog"]
+variables = ["water_level", "surge", "tide"]
+value = "absolute or scenario_relative"
+dtype = "str"
+
+[attributes.dtype]
+scope = "variable"
+tier = "registry_only"
+kinds = ["generated_series", "statistics_table", "occurrence_and_slot_tables", "label_tables", "design_storm_catalog"]
+value = "declaration, not written: float64 for physical variables; int64 for year and counts; str for text"
+
+[attributes.nullable]
+scope = "variable"
+tier = "registry_only"
+kinds = ["generated_series", "statistics_table", "occurrence_and_slot_tables", "label_tables", "design_storm_catalog"]
+value = "declaration, not written: text columns, false unless declared"
