@@ -5,6 +5,6 @@ and refuses an attribute or an artifact kind either file does not declare. `THIR
 libraries this system's code reaches beyond the standard library, and the repository's third-party census reads it.
 """
 
-THIRD_PARTY_PACKAGES: tuple[str, ...] = ("xarray",)
+THIRD_PARTY_PACKAGES: tuple[str, ...] = ("numpy", "pandas", "xarray")
 
 __all__ = ["THIRD_PARTY_PACKAGES"]
