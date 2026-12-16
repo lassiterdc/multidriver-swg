@@ -63,6 +63,15 @@ statistics table against its series under: one sub-table per registered reconcil
 that names `[timeseries_synthesis]` must carry it, and a pair it omits, a pair the registry does not hold and a pair
 missing either tolerance are each refused when the file is loaded, before any data is read.
 
+`load` also reads the entry form. A file whose `rule` is `run-entry:1` holds three relative pointers —
+`estate`, the estate root relative to the entry; `machine`, the machine file relative to that root; and
+`run`, the run definition relative to the entry — and the loader composes the `main-configuration:1`
+value this module has always produced from the machine file (`machine:1`: `mode`, `[local]`, `[slurm]`
+and the bindings), the run definition (`run-definition:1`: every other value) and the entry's own
+pointers. Every consumer therefore reads the same value, and every refusal of the flat form still
+fires. The composition refuses a run definition whose `project` is not the entry's own project and a
+machine file that binds that project's `project_directory` elsewhere, before any declaration is read.
+
 The refusals are the mechanism, not an error-reporting detail. An operator holding a refused
 configuration has to repair one field of a file they cannot see from inside the toolkit, so every
 refusal names the FIELD in the configuration's own spelling (`slurm.partition`, not `partition`) and
@@ -81,7 +90,8 @@ What the module deliberately does NOT do, because each would be a second source 
 
 - It does not read the binding document the `bindings` field names. Resolving a key is
   `path_resolver`'s act, and reading one now would make the configuration's load depend on an estate
-  the caller may be checking separately.
+  the caller may be checking separately. The one exception is the entry form, which reads the machine
+  file's `project_directory` binding to bind the run to its own project.
 - It does not read `toolkit_revision.toml`. Comparing the declared revision is `revision_gate`'s act.
 - It does not enumerate legal procedure names for `judgement.automatic_selection`, legal partitions,
   legal accounts, or estate domains and projects. Those vocabularies are the estate's, and a
@@ -114,7 +124,14 @@ import multidriver_swg
 from multidriver_swg import pairs
 from multidriver_swg.boundary_condition_output.reconciliation import registered_pair_names
 from multidriver_swg.dispatch import SideSelection
-from multidriver_swg.run_configuration.path_resolver import PathKey, PathResolutionError
+from multidriver_swg.run_configuration.path_resolver import (
+    MACHINE_KEYS,
+    MACHINE_RULE,
+    PathKey,
+    PathResolutionError,
+    load_bindings,
+    resolve,
+)
 from multidriver_swg.run_configuration.selection_artifact import FitSetting, SelectionArtifactError
 
 MAIN_CONFIGURATION_RULE = "main-configuration:1"
@@ -152,6 +169,30 @@ _TOP_LEVEL_KEYS = (
     "combined_event_identification",
     "reconciliation",
 )
+
+# The entry form composes `main-configuration:1` from three files, so each top-level key above is held
+# by exactly one of them and no value is stated twice. A key varies by machine (the machine file
+# holds it) or it does not (the run definition holds it); `rule` is written by the loader, and the
+# entry's own pointers supply the estate root and the machine file's path. The two sets below plus
+# those three keys partition `_TOP_LEVEL_KEYS`, which is why a key added to the form must be assigned
+# to one of them before it loads.
+RUN_ENTRY_RULE = "run-entry:1"
+
+RUN_DEFINITION_RULE = "run-definition:1"
+
+_RUN_ENTRY_KEYS = ("rule", "estate", "machine", "run")
+
+_ENTRY_SUPPLIED_KEYS = ("estate_root", "bindings")
+
+_MACHINE_VALUE_KEYS = tuple(key for key in MACHINE_KEYS if key not in ("rule", "bindings"))
+
+_RUN_VALUE_KEYS = tuple(
+    key for key in _TOP_LEVEL_KEYS if key not in ("rule", *_ENTRY_SUPPLIED_KEYS, *_MACHINE_VALUE_KEYS)
+)
+
+_RUN_DEFINITION_KEYS = ("rule", *_RUN_VALUE_KEYS)
+
+_MACHINES_DIRECTORY = "machines"
 
 _JUDGEMENT_KEYS = ("automatic_selection",)
 
@@ -1545,6 +1586,8 @@ class MainConfiguration:
             ) from error
 
         try:
+            if document.get("rule") == RUN_ENTRY_RULE:
+                document = _composed_run_entry(document, document_path)
             return cls._from_document(document)
         except MainConfigurationError as error:
             raise MainConfigurationError(f"main configuration {document_path}: {error}") from error
@@ -1583,6 +1626,168 @@ class MainConfiguration:
                 f"({list(registered_pair_names())}) and has no default"
             )
         return configuration
+
+
+def _composed_run_entry(entry: Mapping[str, object], entry_path: Path) -> dict[str, object]:
+    """The `main-configuration:1` mapping a `run-entry:1` document composes, refused if its files disagree.
+
+    The entry holds only three relative pointers: `estate`, the estate root relative to the entry's own
+    directory, `machine`, the machine file relative to the estate root, and `run`, the run definition
+    relative to the entry's directory. Each is refused when empty or absolute, so no entry holds a
+    machine value and no tracked file holds an absolute estate path. The two pointed-at files are read
+    here and each is held to its own closed key set: a key one holds that belongs to the other is
+    refused naming the file that holds it, so a value is never stated in both.
+
+    The composition binds the run to the entry's own project BEFORE any declaration is read. The
+    entry's directory is `{domain}/{project}/machines`, so the run definition's `project` must be
+    `{domain}.{project}`, and the machine file's binding of that project's `project_directory` must be
+    the entry's project directory. The revision gate reads `toolkit_revision.toml` from the bound
+    directory, so without the second check a project with no declaration could read another project's.
+    The root comes from the file the operator named and from nothing ambient.
+    """
+    for key in entry:
+        if key not in _RUN_ENTRY_KEYS:
+            raise MainConfigurationError(
+                f"run entry carries the key {key!r}: a run entry is exactly "
+                f"{', '.join(repr(name) for name in _RUN_ENTRY_KEYS)}, so a key this form does not name "
+                "is a value its writer believes is live while nothing reads it, and a machine value "
+                "belongs in the machine file"
+            )
+    estate = _entry_pointer(entry, "estate")
+    machine = _entry_pointer(entry, "machine")
+    run = _entry_pointer(entry, "run")
+
+    entry_directory = entry_path.resolve().parent
+    if entry_directory.name != _MACHINES_DIRECTORY:
+        raise MainConfigurationError(
+            f"a run entry lives in its project's '{_MACHINES_DIRECTORY}' directory, so the project it "
+            f"belongs to is that directory's parent; this entry's directory is named {entry_directory.name!r}"
+        )
+    project_directory = entry_directory.parent
+    estate_root = (entry_directory / estate).resolve()
+    machine_path = estate_root / machine
+    run_path = (entry_directory / run).resolve()
+
+    machine_document = _pointed_document(machine_path, "machine file")
+    run_document = _pointed_document(run_path, "run definition")
+    _refuse_foreign_keys(
+        machine_document,
+        (MACHINE_RULE, MACHINE_KEYS, _RUN_DEFINITION_KEYS),
+        machine_path,
+        ("machine file", "run definition"),
+    )
+    _refuse_foreign_keys(
+        run_document,
+        (RUN_DEFINITION_RULE, _RUN_DEFINITION_KEYS, _MACHINE_VALUE_KEYS),
+        run_path,
+        ("run definition", "machine file"),
+    )
+
+    project = run_document.get("project")
+    if not isinstance(project, str):
+        raise MainConfigurationError(
+            f"run definition {run_path}: field 'project' is {project!r}, and a run definition names its "
+            "project as text '{domain}.{project}'"
+        )
+    try:
+        entry_project: str | None = ".".join(project_directory.relative_to(estate_root).parts)
+    except ValueError:
+        entry_project = None
+    if entry_project != project:
+        where = (
+            f"the estate's {entry_project!r}"
+            if entry_project is not None
+            else f"not beneath the estate root {estate_root}"
+        )
+        raise MainConfigurationError(
+            f"run definition {run_path}: field 'project' is {project!r}, but this entry's project "
+            f"directory {project_directory} is {where}, and an entry may only run its own project's definition"
+        )
+
+    try:
+        bound = resolve(PathKey.parse(f"{project}.project_directory"), load_bindings(machine_path), machine_path)
+    except PathResolutionError as error:
+        raise MainConfigurationError(f"machine file {machine_path}: {error}") from error
+    if bound.resolve() != project_directory:
+        raise MainConfigurationError(
+            f"machine file {machine_path}: its binding of '{project}.project_directory' is {bound}, but "
+            f"this entry's project directory is {project_directory}; a machine file binding another "
+            "project's directory would make the revision gate read that project's declaration"
+        )
+
+    composed: dict[str, object] = {
+        "rule": MAIN_CONFIGURATION_RULE,
+        "estate_root": str(estate_root),
+        "bindings": machine,
+    }
+    composed.update((key, value) for key, value in run_document.items() if key != "rule")
+    composed.update((key, machine_document[key]) for key in _MACHINE_VALUE_KEYS if key in machine_document)
+    return composed
+
+
+def _entry_pointer(entry: Mapping[str, object], key: str) -> str:
+    """The relative pointer the run entry's `key` holds, refused if it is absent, empty or absolute."""
+    value = entry.get(key)
+    if not isinstance(value, str) or not value.strip():
+        raise MainConfigurationError(
+            f"run entry field {key!r} is {value!r}: it must be non-empty text, a path relative to "
+            f"{'the estate root' if key == 'machine' else 'the entry'}"
+        )
+    if PurePath(value).is_absolute():
+        raise MainConfigurationError(
+            f"run entry field {key!r} is {value!r}, which is absolute: the entry holds only relative "
+            "pointers, so that no tracked file holds an absolute path and moving an estate edits nothing"
+        )
+    return value
+
+
+def _pointed_document(path: Path, role: str) -> dict[str, object]:
+    """The TOML document at `path`, refused naming the file if it is absent, not UTF-8 text or not TOML."""
+    if not path.is_file():
+        raise MainConfigurationError(f"{role} {path} does not exist, and the run entry points at it")
+    try:
+        return tomllib.loads(path.read_text(encoding="utf-8"))
+    except UnicodeDecodeError as error:
+        raise MainConfigurationError(
+            f"{role} {path} is not UTF-8 text, so there is nothing to read: {error}"
+        ) from error
+    except tomllib.TOMLDecodeError as error:
+        raise MainConfigurationError(
+            f"{role} {path} is not valid TOML, so there is nothing to read: {error}"
+        ) from error
+
+
+def _refuse_foreign_keys(
+    document: Mapping[str, object],
+    form: tuple[str, tuple[str, ...], tuple[str, ...]],
+    path: Path,
+    roles: tuple[str, str],
+) -> None:
+    """Refuse a pointed-at file whose rule is not its form's or that holds a key outside the form's key set.
+
+    `form` is the file's rule, its own closed key set and the other file's keys; `roles` names the file
+    and the other file. A key the OTHER file owns is refused with that fact stated, because the repair is
+    to move the value rather than delete it; any other key is one the form does not name.
+    """
+    rule, own_keys, other_keys = form
+    role, other_role = roles
+    if document.get("rule") != rule:
+        raise MainConfigurationError(
+            f"{role} {path}: its rule is {document.get('rule')!r}, and a {role} here must declare rule = {rule!r}"
+        )
+    for key in document:
+        if key in own_keys:
+            continue
+        if key in other_keys:
+            raise MainConfigurationError(
+                f"{role} {path} holds the key {key!r}, which belongs to the {other_role}: a value is "
+                "stated in one file only, so move it there"
+            )
+        raise MainConfigurationError(
+            f"{role} {path} carries the key {key!r}: a {role} is exactly "
+            f"{', '.join(repr(name) for name in own_keys)}, so a key this form does not name is a value "
+            "its writer believes is live while nothing reads it"
+        )
 
 
 def _event_frequency_assessment_configuration(

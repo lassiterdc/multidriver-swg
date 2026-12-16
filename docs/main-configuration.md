@@ -300,6 +300,49 @@ The revision declaration refuses the same two shape defects — a file that is n
 `rule` the form does not name — plus a `commit` that is not forty lowercase hexadecimal characters
 and a `tag` that is present but empty.
 
+## The entry form
+
+The file above states every value in one place, so a second machine repeats the values it shares with
+the first. The **entry form** states each value once, in the file that varies with it, and the loader
+composes the file above from three of them. `MainConfiguration.load(path)` reads the form from the file's
+`rule`: `main-configuration:1` is read as described above, and `run-entry:1` is composed.
+
+| File | Form | Holds | Lives at |
+|---|---|---|---|
+| Machine file | `machine:1` | `mode`, `[local]`, `[slurm]` and a `[bindings]` table that is a complete `path-bindings:1` document | one per machine, in the estate |
+| Run definition | `run-definition:1` | every other value the form names, including `project` and `seed` | `{domain}/{project}/run.toml` |
+| Run entry | `run-entry:1` | three relative pointers and nothing else | `{domain}/{project}/machines/{machine}.toml` |
+
+The entry's three keys are `estate`, the estate root relative to the entry's own directory; `machine`,
+the machine file relative to the estate root; and `run`, the run definition relative to the entry's
+directory. Each is refused when empty or absolute, so no tracked file holds an absolute estate path and
+moving an estate edits nothing. The command's one argument is the entry's path, and the root comes from
+that file and from nothing ambient. The machine file holds no estate root: it is refused as carrying a key
+outside its closed set.
+
+A machine's value that is not a binding (`mode`, `[local]`, `[slurm]`) lives in the machine file, and a
+run value lives in the run definition. A key one file holds that belongs to the other is refused naming the
+file that holds it, so a value is never stated twice. The loader reads the machine file's bindings through
+`load_bindings`, which accepts a `machine:1` file as well as a `path-bindings:1` one and passes only the
+`[bindings]` table to the resolver, so every reader of bindings is unchanged.
+
+The composition binds the run to the entry's own project before any declaration is read. It is refused,
+naming the file, when the run definition's `project` is not `{domain}.{project}` of the entry's directory
+relative to the estate root, or when the machine file binds `{project}.project_directory` to any
+directory but the entry's own project directory, or binds it nowhere. The revision gate reads
+`toolkit_revision.toml` from that bound directory, so a project without a declaration cannot read
+another project's.
+
+```toml
+# {domain}/{project}/machines/{machine}.toml
+rule = "run-entry:1"
+estate = "{the estate root, relative to this file}"
+machine = "{the machine file, relative to the estate root}"
+run = "{the run definition, relative to this file}"
+```
+
+A second machine adds its machine file and one entry per project it runs, and copies no value.
+
 ## The operator step
 
 1. **Locate the estate root** on this machine.

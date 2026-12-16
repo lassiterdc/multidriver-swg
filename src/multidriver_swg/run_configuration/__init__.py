@@ -37,7 +37,10 @@ provenance record.
 
 Its fifth component is the main configuration, re-exported from `main_configuration`: one file, held by
 the estate, states this machine's estate root, binding document, project and launch mode, plus the
-values that mode reads. `MainConfiguration.load` is its only reader, and every refusal names both the
+values that mode reads. That value is also composed from three estate files — a run entry of relative
+pointers, a machine file (`machine:1`, whose bindings `load_bindings` reads) and a project's run
+definition — so the machine's values and the project's values are each stated once.
+`MainConfiguration.load` is its only reader, and every refusal names both the
 field and the file, because an operator repairs a file they cannot see from inside the toolkit. The
 three path keys the toolkit fixes for a project are constructed from the configuration's project, so no
 caller respells `domain.project.kind`. The required `[marginal_distribution_fitting]` and

@@ -164,6 +164,13 @@ BINDING_RULE = "path-bindings:1"
 
 _BINDING_KEYS = ("rule", "paths")
 
+# A machine file is one document of every value that varies by machine. This module reads only its
+# `bindings` table; `main_configuration` reads the rest, so the closed key set lives here, beside the
+# loader that refuses a key outside it, and the other module imports it rather than respelling it.
+MACHINE_RULE = "machine:1"
+
+MACHINE_KEYS = ("rule", "mode", "local", "slurm", "bindings")
+
 # `$` and `{` between them refuse every placeholder spelling the document form names — `$`, `{` and
 # `${` — so `${` needs no entry of its own, and a third entry would be a duplicate that could drift
 # from the two that actually decide the refusal.
@@ -330,6 +337,12 @@ def load_bindings(document_path: str | Path) -> PathBindings:
     estate root from the root lookup, and the document named here — and the per-machine filename the
     estate uses is the operator's act on a path this function is handed, never something it derives.
 
+    The document's `rule` selects the form. `path-bindings:1` is read as a document of bindings alone;
+    `machine:1` is a machine file, whose closed top-level key set is `MACHINE_KEYS` and whose
+    `bindings` table is a complete `path-bindings:1` document handed to `PathBindings` unchanged.
+    Any other rule is refused naming both. The mode and compute-shape values of a machine file are
+    read by `main_configuration`, never here.
+
     A document that is not valid TOML is refused here, because the object exists only once parsing
     has succeeded and there is nothing to bind until then. Every other refusal is `PathBindings`'
     own, and it is re-raised with this path attached so an operator holding one document per machine
@@ -355,10 +368,52 @@ def load_bindings(document_path: str | Path) -> PathBindings:
             f"binding document {path} is not valid TOML, so there is nothing to read: {error}"
         ) from error
 
+    rule = document.get("rule")
+    if rule == MACHINE_RULE:
+        return _machine_file_bindings(document, path)
+    if rule != BINDING_RULE:
+        raise PathResolutionError(
+            f"binding document {path}: its rule is {rule!r}, and this loader reads two forms, "
+            f"{BINDING_RULE!r} (a document of bindings alone) and {MACHINE_RULE!r} (a machine file "
+            "whose [bindings] table is such a document); declare one of them"
+        )
+
     try:
         return PathBindings(document)
     except PathResolutionError as error:
         raise PathResolutionError(f"binding document {path}: {error}") from error
+
+
+def _machine_file_bindings(document: Mapping[str, object], path: Path) -> PathBindings:
+    """The bindings a `machine:1` document's `[bindings]` table holds, refused if the file is not that form.
+
+    The closed top-level key set is checked here because the one reader every consumer shares is the
+    only place a machine file is read for its bindings, so a key the form does not name (an
+    `estate_root`, which no tracked file holds) is refused before the table is handed on. The table
+    goes to `PathBindings` unchanged, so a machine file binds exactly as a `path-bindings:1` file does,
+    and its refusals are re-raised with the machine file's path attached.
+    """
+    for key in document:
+        if key not in MACHINE_KEYS:
+            raise PathResolutionError(
+                f"machine file {path} carries the top-level key {key!r}: a machine file is exactly "
+                f"{', '.join(repr(name) for name in MACHINE_KEYS)}, so a key this form does not name is "
+                "a value its writer believes is live while nothing reads it (the estate root is stated "
+                "by each project's run entry, never by a machine file)"
+            )
+
+    declared = document.get("bindings")
+    if not isinstance(declared, dict):
+        raise PathResolutionError(
+            f"machine file {path}: its 'bindings' is {declared!r}, and it must be a table holding "
+            f"rule = {BINDING_RULE!r} and a [bindings.paths] table, because without it the file "
+            "binds no path key"
+        )
+
+    try:
+        return PathBindings(declared)
+    except PathResolutionError as error:
+        raise PathResolutionError(f"machine file {path}: {error}") from error
 
 
 # The estate-root half and the lookup start here, after the document half because the two compose:
