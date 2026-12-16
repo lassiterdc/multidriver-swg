@@ -5,8 +5,10 @@ description: How per-rule identity and seed origins become cumulative run proven
 tags: [provenance, randomness, workflow, reporting]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-12T05:48:51.299Z
+    at: 2026-12-16T05:45:49.739Z
 sources:
+  - id: openwiki-source-032771d5644a544086219fbf
+    resource: repo://src/multidriver_swg/boundary_condition_output/identity.py
   - id: openwiki-source-d3d1000fc9a1ee02f232a7ee
     resource: repo://src/multidriver_swg/dependence_modelling/cvm.py
   - id: openwiki-source-776546cd08e327c5d67b2c65
@@ -19,6 +21,10 @@ sources:
     resource: repo://src/multidriver_swg/dependence_modelling/seed.py
   - id: openwiki-source-311eb5e8577b5019287e5d89
     resource: repo://src/multidriver_swg/dependence_modelling/selection_procedure.py
+  - id: openwiki-source-fe24b01cf79121f927abed14
+    resource: repo://src/multidriver_swg/event_frequency_assessment/artifact.py
+  - id: openwiki-source-1d1a67c887dbbd4b9eb92913
+    resource: repo://src/multidriver_swg/event_frequency_assessment/fit.py
   - id: openwiki-source-3c408f5f548517cb55b2580a
     resource: repo://src/multidriver_swg/event_occurrence_modelling/candidate_supply.py
   - id: openwiki-source-f790ff775c8d4ccbf13b5c9a
@@ -33,6 +39,8 @@ sources:
     resource: repo://src/multidriver_swg/workflow/end_of_run.py
   - id: openwiki-source-9239874f5ebb25aa0025708c
     resource: repo://src/multidriver_swg/workflow/exercised_set.py
+  - id: openwiki-source-5e9410740dc9e2cc20ec239e
+    resource: repo://src/multidriver_swg/workflow/fingerprint.py
   - id: openwiki-source-b27a2f93c215033e37aa355a
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-f0ef694cda92c207cdb31d2a
@@ -43,20 +51,16 @@ sources:
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
   - id: openwiki-source-4502e3299f4e21e60492892a
     resource: repo://src/multidriver_swg/workflow/rule_runner.py
-  - id: openwiki-source-e6732b5e2c894519d2f82693
-    resource: repo://src/multidriver_swg/workflow/run_start.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
-  - id: openwiki-source-de9274ba9e42deec3d3631b9
-    resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-12T05:48:51.299Z" }
+generated: { by: "omp", at: "2026-12-16T05:45:49.739Z" }
 ---
 
 # Producer identity, run provenance, reports, and seed contracts
 
 ## Identity is declared by producers
 
-`ImplementationIdentity` names a system, implementation, code version, and declared package versions. `run_rule()` takes the system from the graph row, the implementation from the body, and the code version from the running checkout. After the body returns, the runner writes method entries and then `implementation_identity.json`; it persists the body's returned `SeedOrigin` or explicit null. A raised exception or invalid return prevents these writes for that attempt. Shipped bodies record no seed origin or third-party versions; attribution names `use-resolution` rather than `stub`.
+`ImplementationIdentity` names a system, implementation, code version, and declared package versions. `run_rule()` takes the system from the graph row, the implementation from the body, and the code version from the running checkout. After the body returns, the runner writes method entries and then `implementation_identity.json`; it persists the body's returned `SeedOrigin` or explicit null. A raised exception or invalid return prevents these writes for that attempt. The runner uses no third-party package versions. Attribution stamps `use-resolution`, frequency fitting stamps `exceedance-fit`, and placeholders stamp `stub`.
 
 `resolve_package_versions()` resolves declared distribution names against the running environment and refuses absent distributions. It is not a census of installed packages: the shipped runner passes an empty tuple directly.
 
@@ -78,7 +82,13 @@ Run preparation records the resolved occurrence count route in `run_start.json` 
 
 This producer set is **cumulative**: outputs reused from previous invocations still retain their producers. `invocation_rules()` is a separate informational list, in graph order, based on metadata `endtime >=` the run-start file's modification time. A missing/non-numeric end time is refused. Direct engine reuse of an old run-start record broadens that time window; it is not a fresh-invocation detector independent of run preparation.
 
-Version stacking compares identities within each owning system, including package versions but excluding seed origins. Unequal identities refuse completion by default. With `[version_stacking].allow_mixed_versions = true`, the record lists mixed systems and retains every producer's identity; the summary identity for a mixed system comes from its latest producing rule in graph order, not its latest invocation by time.
+Version stacking compares producer identities within each system, including package versions but excluding seed origins. When a real body is present, stubs are compared using that body's implementation and package versions but retain their own code version. Unequal effective identities refuse completion by default. With `[version_stacking].allow_mixed_versions = true`, the record lists mixed systems and retains every producer's original identity; the system summary takes the effective identity of the graph-last producer, not the most recently invoked one.
+
+## Content IDs and rerun fingerprints
+
+An implementation identity describes a producer, not its data. For frequency assessment the record ID hashes the assembled record bytes, and a fit ID hashes that record ID plus the statistic and method settings, not measured scores. Boundary-condition `identify()` instead hashes the stored-value projection and binds it to a parent ID if present, rather than hashing the file bytes.
+
+`row_fingerprint()` is a separate `row-fingerprint:1` hash of non-file inputs: row name, the run-start seed, the row's own table, declared foreign fields, and any declared optional foreign tables (including their absence). The Snakefile binds it into `params` for both checkpoint and ordinary rows so the engine can rerun when those settings change. Candidate floors reach the fit through `observed_record.json`, a tracked file input, not through a duplicate fingerprint field.
 
 ## Completion persistence and report ownership
 
@@ -100,6 +110,8 @@ Stochastic functions take a caller-owned `numpy.random.Generator` named `rng`, w
 
 `SeedOrigin` records `run_seed`, `spawn_key`, `wildcards`, `bit_generator`, and `extensions` (identifier/digest pairs in construction order). It records how to reconstruct a stream, not a generator's state after draws. `seeded_generator()` returns the job generator and an origin with no object extensions; a body using object streams snapshots its keyring after creating them and returns that origin to the runner.
 
+`event_frequency_fit` keys a bootstrap stream on each fit identifier. It returns its keyring's origin when it produces fits; if the frequency-assessment table is absent, it writes a no-fit artifact and returns `None`. An empty result likewise returns `None`, so neither case adds a fit seed to cumulative provenance.
+
 ## Dependence-specific random streams
 
 `vine_seeds()` turns the caller's NumPy generator into a one-element integer seed list in the inclusive range 0 to 2³¹−1. Each seeded library call consumes one integer regardless of the requested sample size. `class_generator()` derives a stream keyed by the `event_class` wildcard from the run seed and rule name. Fitting, sampling, exceedance queries and calibrated CDF evaluations fix library thread counts at one.
@@ -114,5 +126,7 @@ The automatic `lowest-bic-calibrated` selection procedure uses a separate genera
 
 - [System boundaries](../architecture/system-boundaries.md)
 - [Legacy correspondence](legacy-correspondence.md)
+- [Event frequency assessment](event-frequency-assessment.md)
+- [Method attribution](method-attribution.md)
 - [Model selection](../configuration/model-selection.md)
 - [Run lifecycle](../workflows/run-lifecycle.md)

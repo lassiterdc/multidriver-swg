@@ -5,7 +5,7 @@ description: External TOML ownership, logical estate-path resolution, launch-mod
 tags: [configuration, estate, paths, reproducibility]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-14T05:34:46.151Z
+    at: 2026-12-16T05:45:49.739Z
 sources:
   - id: openwiki-source-133836d39d09110782d86224
     resource: repo://docs/estate-bindings.md
@@ -13,6 +13,8 @@ sources:
     resource: repo://docs/main-configuration.md
   - id: openwiki-source-311eb5e8577b5019287e5d89
     resource: repo://src/multidriver_swg/dependence_modelling/selection_procedure.py
+  - id: openwiki-source-537855d51c8182373b454e4d
+    resource: repo://src/multidriver_swg/event_frequency_assessment/checkpoint.py
   - id: openwiki-source-5ecb7f1965f3f4ae30c4ac49
     resource: repo://src/multidriver_swg/event_occurrence_modelling/count_routes.py
   - id: openwiki-source-7030645839129425893ea6ad
@@ -35,11 +37,13 @@ sources:
     resource: repo://src/multidriver_swg/workflow/modes.py
   - id: openwiki-source-f0ef694cda92c207cdb31d2a
     resource: repo://src/multidriver_swg/workflow/pre_run.py
+  - id: openwiki-source-7e6fcbe79be386d124a4a73d
+    resource: repo://src/multidriver_swg/workflow/rule_bodies.py
   - id: openwiki-source-e6732b5e2c894519d2f82693
     resource: repo://src/multidriver_swg/workflow/run_start.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
-generated: { by: "omp", at: "2026-12-14T05:34:46.151Z" }
+generated: { by: "omp", at: "2026-12-16T05:45:49.739Z" }
 ---
 
 # Estate paths, launch configuration, and revision gates
@@ -59,7 +63,7 @@ Here `{project}` in the three keys means the entire two-segment configuration va
 
 ## Strict main configuration
 
-The exact version literal is `main-configuration:1`. Top-level keys are limited to `rule`, `estate_root`, `bindings`, `project`, `mode`, `seed`, `marginal_distribution_fitting`, `event_occurrence_modelling`, `pre_refactor_method`, `pre_refactor_pairs`, `judgement`, `local`, `slurm`, `version_stacking`, `dependence_modelling`, and `timeseries_synthesis`. The loader refuses unknown settings and does not parse or migrate version headers.
+The exact version literal is `main-configuration:1`. Top-level keys are limited to `rule`, `estate_root`, `bindings`, `project`, `mode`, `seed`, `marginal_distribution_fitting`, `event_occurrence_modelling`, `pre_refactor_method`, `pre_refactor_pairs`, `judgement`, `local`, `slurm`, `version_stacking`, `dependence_modelling`, `timeseries_synthesis`, `event_frequency_assessment`, and `combined_event_identification`. The loader refuses unknown settings and does not parse or migrate version headers.
 
 Required scalars include the rule, an absolute estate root, a non-empty relative bindings path, a two-segment project, a mode, and an explicit non-negative integer `seed` (zero allowed; no default or booleans). Project segments use the logical-key grammar; `shared` is forbidden as the project segment. These checks establish syntax, not that the estate or project exists. Checking that `bindings` is relative does not establish canonical containment under the estate root.
 
@@ -83,6 +87,10 @@ Preparation resolves an omitted `count_route` to `resample_record_years`. It rec
 
 `[dependence_modelling]` optionally defines an ordered `candidate_grid` for pre-selection diagnostics, defaulting to the 48-setting legacy grid. Each entry names `selection_criterion`, `parametric_method`, `tree_criterion`, `select_trunc_lvl`, and optionally an ordered `conditioning_set`. Empty grids, duplicate settings and malformed entries are refused. Class-specific admissibility is checked when the settings are used, not at configuration load. Final fitting reads the selected setting, not the grid.
 
+`[event_frequency_assessment]` is optional. If present it must declare `members`, `methods`, `plotting_convention`, and `min_valid_replicate_share`; the loader resolves defaults for other fit settings. Omitting it does not choose a default fit: the fit row writes `exceedance_fits.json` with no fits. If any member is enabled, the row requires `[combined_event_identification]` for the variable's separation and inactive level.
+
+`[combined_event_identification]` is optional at load time, where it is accepted as a table. Preparation validates a supplied table through the event-definition reader, using the selection-method and route registries and the fit schedule's modelled durations. The same reader is shared with the fit body and checkpoint. Supplying it is not equivalent to enabling a fit.
+
 `[timeseries_synthesis]` is optional at load time. The loader checks the shape of decision entries and the ordered `lag_supply.methods` list; it does not resolve route names. The accepted design-storm decision tables are `pattern_resampling`, `huff_derivation`, `surge_shape_derivation`, and `surge_source`. Each takes a `route` and an optional `parameters` table.
 
 The synthesis library's preflight requires `[timeseries_synthesis]` when called, resolves selections for the reached form and arm against the decision registry, and checks decisions explicitly named even if the arm does not reach them. A rainfall-pattern input reaches `pattern_resampling`; an NTR-pattern input reaches `surge_source`; a catalog declaring a `huff_derived` pattern reaches `huff_derivation`; and the `derived_ntr_pattern` source reaches `surge_shape_derivation`. For a reached NTR pattern, preflight checks the basis declared by the selected catalog source (`surge_event_set` or `supplied_ntr_shape`) against the form's required basis. A missing or mismatched declaration is refused, not converted.
@@ -93,7 +101,7 @@ The catalog reader separately validates the JSON catalog, including its pattern 
 
 `[version_stacking]` defaults to no `rerun_rules` and `allow_mixed_versions = false`. Preparation validates rerun names and refuses checkpoint-crossing lists that would leave stale outputs; the launcher passes accepted names to Snakemake via `--forcerun`. The mixed-version switch controls completion, not which rules run. See [run provenance](../concepts/provenance-and-randomness.md).
 
-`run-start:4` snapshots the compute-system tables (required marginal fitting and occurrence, optional synthesis when present), seed, side selection and mixed-version switch, but not the rerun list. Closing provenance copies the compute-system tables from the snapshot rather than rereading TOML. The run-start reader accepts an omitted `known_issues` field as an empty report.
+`run-start:4` snapshots the compute-system tables (required marginal fitting and occurrence, plus synthesis, frequency assessment and combined event identification when present), seed, side selection and mixed-version switch, but not the rerun list. Closing provenance copies the compute-system tables from the snapshot rather than rereading TOML. The run-start reader accepts an omitted `known_issues` field as an empty report.
 
 ## Binding document and logical keys
 

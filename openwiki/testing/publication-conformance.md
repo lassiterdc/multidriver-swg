@@ -5,10 +5,12 @@ description: The independent conformance vocabulary, authored nine-class diagnos
 tags: [conformance, mathematics, diagnosis, testing]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-08T05:16:33.290Z
+    at: 2026-12-16T05:45:49.739Z
 sources:
   - id: openwiki-source-05ccef8d4cf1698187f20464
     resource: repo://pyproject.toml
+  - id: openwiki-source-441890e193539e52f6103ae1
+    resource: repo://src/multidriver_swg/boundary_condition_output/writer.py
   - id: openwiki-source-777dd677da0d7e04e1d4042a
     resource: repo://src/multidriver_swg/conformance/status.py
   - id: openwiki-source-fc587e523cfacf97fdfbe1ab
@@ -17,11 +19,13 @@ sources:
     resource: repo://src/multidriver_swg/dependence_modelling/cvm.py
   - id: openwiki-source-feb27ee9f523cd178ff6f60d
     resource: repo://src/multidriver_swg/dependence_modelling/manuscript_cvm_rule.py
+  - id: openwiki-source-a1639dcb27b826450899f7a9
+    resource: repo://src/multidriver_swg/event_frequency_assessment/empirical.py
   - id: openwiki-source-3a10c8a620aceddcc9ceacf7
     resource: repo://src/multidriver_swg/method_attribution/resolution.py
   - id: openwiki-source-b68308bd6c2a1cf8f56e1fff
     resource: repo://src/multidriver_swg/method_attribution/status_table.py
-generated: { by: "omp", at: "2026-12-08T05:16:33.290Z" }
+generated: { by: "omp", at: "2026-12-16T05:45:49.739Z" }
 ---
 
 # Publication-math status and divergence diagnosis
@@ -80,11 +84,15 @@ The project registers a `conformance(unit, system, part)` pytest marker. The mar
 
 The checkout contains the conformance vocabulary but no equation-check modules or register files under `tests/conformance/`. Do not infer a populated equation register or a successful publication-math suite from the marker alone.
 
+Publication-math status is not a netCDF publication check. `boundary_condition_output.write_file` writes the projected root dataset and grouped tables through a container; it does not derive equation status or decide conformance.
+
 ## Dependence: manuscript rule versus current calibration
 
 The dependence package provides an explicit pre-refactor/current pair for the manuscript's E-13/E-14 Cramér-von Mises rule. Both sides use squared empirical-versus-fitted joint CDF distances, but the manuscript side scores simulated tables against the same fit without refitting, computes the lower-tail empirical probability, and rejects below the critical value. Its optional fixed seeds are reused across draws, so a seeded null is not a set of independent draws.
 
 The current `cvm_test` instead refits the vine for each rank-route bootstrap replicate, computing the upper-tail probability `(1 + count(null >= observed)) / (B + 1)`. It returns failed calibration without a probability or verdict if any replicate fails; fitted-marginal replicates are currently refused because the necessary single-sample marginal fitting interface is unavailable. A numerical comparison between these rules is not a test of their equivalence.
+
+Before each rank-route refit, the bootstrap draw is reranked column by column with `empirical_cdf(column, 0.0, 0.0, "average")`: rank divided by `n + 1`, with tied values sharing the midrank position. This marginal reranking is distinct from the joint empirical CDF used to score the replicate.
 
 - Implementation: [manuscript rule](../../src/multidriver_swg/dependence_modelling/manuscript_cvm_rule.py), [current calibration](../../src/multidriver_swg/dependence_modelling/cvm.py).
 

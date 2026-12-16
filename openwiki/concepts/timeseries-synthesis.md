@@ -5,8 +5,10 @@ description: How synthesis forms and route choices govern input admission, donor
 tags: [time-series, synthesis, rainfall, water-level]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-14T05:34:46.151Z
+    at: 2026-12-16T05:45:49.739Z
 sources:
+  - id: openwiki-source-39ccdd774090cab494a239ef
+    resource: repo://src/multidriver_swg/combined_event_identification/pairing.py
   - id: openwiki-source-57635c94b7662644faa5b8e2
     resource: repo://src/multidriver_swg/timeseries_synthesis/admission.py
   - id: openwiki-source-b12ff028fa21a97b8064128d
@@ -15,6 +17,8 @@ sources:
     resource: repo://src/multidriver_swg/timeseries_synthesis/design_storms.py
   - id: openwiki-source-7d9750255daf6297dc6ddd89
     resource: repo://src/multidriver_swg/timeseries_synthesis/donors.py
+  - id: openwiki-source-4592172af6525e062d715f14
+    resource: repo://src/multidriver_swg/timeseries_synthesis/event_buffer.py
   - id: openwiki-source-3fe2f859068fe76932872458
     resource: repo://src/multidriver_swg/timeseries_synthesis/forms.py
   - id: openwiki-source-a8091da1afc65481208a955f
@@ -33,12 +37,12 @@ sources:
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
-generated: { by: "omp", at: "2026-12-14T05:34:46.151Z" }
+generated: { by: "omp", at: "2026-12-16T05:45:49.739Z" }
 ---
 
 # Time-series synthesis, donor routes, and composition
 
-The library transforms event statistics and observed donor series into forcing components. [Event occurrence](event-occurrence.md) supplies slots and candidate vectors. The workflow graph declares a `timeseries_synthesis` row that reads the joint model, slots, candidate pools and observed record, and declares `synthetic_forcing.json` for downstream frequency labelling and boundary-condition output. It still runs a stub: declaration of the row does not invoke these library routines.
+The library transforms event statistics and observed donor series into forcing components. [Event occurrence](event-occurrence.md) supplies slots and candidate vectors. The workflow graph declares a `timeseries_synthesis` row that reads the joint model, slots, candidate pools and observed record, and declares `synthetic_forcing.json` for downstream frequency labelling and [boundary-condition publication](../workflows/boundary-condition-publication.md). The row still runs a stub: neither the synthesis library nor the publication storage layer is exercised by declaring those outputs.
 
 ## Choose the form and admit inputs before drawing
 
@@ -62,6 +66,10 @@ A route is selected explicitly for each reached decision; lookup checks its regi
 - `legacy_two_search` ranks rain and NTR donors separately. It tries donors in inverse-rank-weighted order without replacement and can pair passing donors from different positions in their orders. A donor marked inapplicable is skipped, not charged as an attempt. `one_event_both_drivers` instead uses the same observed event for both drivers, ordering by standardized distance over the carried statistics with pool order breaking ties.
 - Rain's `multiplier_time_stretch` alternates intensity multiplication and time-axis changes to attain depth and moving-mean intensity within tolerances; `single_multiplier` targets one role without stretching time. `rescale_unit` reports nonconvergence without returning a series in that outcome.
 - NTR's `additive_offset` shifts all samples by the peak difference; `peak_ratio` scales them by the ratio of target to donor peak. Neither converts between raw and separated NTR. A nonpositive donor peak is inapplicable to `peak_ratio`; `apply_unscaled` for a nonpositive target preserves the donor and marks the target as not attained, rather than recording a successful match.
+
+## Shared legacy event buffer
+
+The pre-refactor combined-statistics routine in [event selection](event-selection.md) calls `legacy_event_buffer`, owned by synthesis. It extends the event index around the surge peak and rainfall bounds (before the first rain and after the last significant rain block); reindexing adds missing rows, not observations, and can shift the extended index to a requested start. Current combined statistics read record windows instead; this helper is not a current synthesis route or a publication time axis.
 
 ## Place peaks and compose the water level
 

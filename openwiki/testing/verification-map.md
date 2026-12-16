@@ -5,7 +5,7 @@ description: Configured CI checks, pinned test environments, generated documenta
 tags: [testing, ci, environments, evidence]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-14T05:34:46.151Z
+    at: 2026-12-16T05:45:49.739Z
 sources:
   - id: openwiki-source-4cd1f7cdaad0608a7dcfb6b8
     resource: repo://.github/workflows/anonymization-guard.yml
@@ -39,7 +39,7 @@ sources:
     resource: repo://src/multidriver_swg/timeseries_synthesis/patterns.py
   - id: openwiki-source-55aaf3a62e93b2869707d9b5
     resource: repo://src/multidriver_swg/timeseries_synthesis/replay.py
-generated: { by: "omp", at: "2026-12-14T05:34:46.151Z" }
+generated: { by: "omp", at: "2026-12-16T05:45:49.739Z" }
 ---
 
 # Verification environments and available evidence
@@ -65,9 +65,24 @@ Current source provides independent evidence for these boundaries: the catalog c
 
 The whole-suite workflow names `tests/correspondence/record.py` as the recorder for `--result-record`. Both that recorder and the committed `tests/conftest.py` that calls its option registration are absent here. The top-level `conftest.py` only bootstraps imports; it does not register the option. The pre-commit divergence hook likewise names a test-tree module (`tests.correspondence.divergence`) absent from this checkout.
 
+## Fit, pairing, and publication verification routes
+
+These are focused checks to select in a checkout containing the committed suite, not results from this working tree.
+
+| Concern | Committed test intent |
+|---|---|
+| Univariate fit and checkpoint | Start with `tests/event_frequency_assessment/test_fit.py` and `test_checkpoint.py`. The checkpoint cases distinguish a wrong family from a wrong estimator and require a method when both estimators fit a statistic; fitted statistics unused by configured readers do not hold the checkpoint. |
+| Fit row invalidation | Use `tests/workflow/test_row_fingerprint.py` to distinguish changed own-table or declared upstream settings from unrelated settings, which should not invalidate the row. |
+| Pairing and typing | Use `tests/combined_event_identification/test_pairing.py` for touching spans and routes that disagree when the surge peak lies outside the rain span. Use `test_predicates.py` for incomplete statistic vectors, criterion-based promotion and parity between observed and simulated labels given the same flags. |
+| Boundary-condition publication | Use `tests/boundary_condition_output/test_container.py` for root and group layout, replacement, and two-engine readback. Use `test_drift_gate.py` separately for downstream schema and census drift at a committed upstream revision, not for netCDF round trips. |
+
+The test group pins `h5netcdf` as the second netCDF reader for publication readback checks.
+
+See [event-frequency assessment](../concepts/event-frequency-assessment.md), [event selection](../concepts/event-selection.md), and [boundary-condition publication](../workflows/boundary-condition-publication.md) for the contracts those checks target.
+
 ## Environment declaration
 
-Python support starts at 3.11. Runtime dependencies are Matplotlib, NumPy, pandas, pyvinecopulib, scikit-learn, SciPy and Snakemake; the optional HPC extra pins the SLURM executor plugin. The separate `test` group pins the scientific stack (including scikit-learn 1.9.1), the runner, build and documentation tools. These pins describe a reproduction environment, not verification results.
+Python support starts at 3.11. Runtime dependencies include `lmoments3` for univariate fitting and `xarray`/`netCDF4` for boundary-condition output alongside the scientific, plotting and workflow stack. The optional HPC extra pins the SLURM executor plugin. The separate `test` group pins the scientific stack (including scikit-learn 1.9.1), the runner, build and documentation tools. These pins describe a reproduction environment, not verification results.
 
 The whole-suite job installs hashed `requirements.txt`, installs the project editable without dependency resolution, then installs the test group. State check installs editable source with the test group directly. They share declarations but not identical installation procedures. Lock generation and release-byte checks are described in [release verification](../operations/release-verification.md).
 

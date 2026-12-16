@@ -1,16 +1,18 @@
 ---
 type: concept
 title: Observed inputs, coverage, and time alignment
-description: How the observed-record library declares delivered rainfall and water-level inputs, normalizes units and timestamps, counts coverage, and aligns time steps.
+description: How delivered rainfall and water-level inputs are normalized, aligned and counted for coverage, and what the frequency-fit reader expects from an assembled record.
 tags: [observed-record, rainfall, water-level, time-series]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-12T05:48:51.299Z
+    at: 2026-12-16T05:45:49.739Z
 sources:
   - id: openwiki-source-58d270f56db6b6279ab1d325
     resource: repo://_old_code_to_refactor/README.md
   - id: openwiki-source-ea9543ad3f08971dd655a07b
     resource: repo://src/multidriver_swg/divergence_ledger.toml
+  - id: openwiki-source-fe24b01cf79121f927abed14
+    resource: repo://src/multidriver_swg/event_frequency_assessment/artifact.py
   - id: openwiki-source-7683214778233e593b6aa362
     resource: repo://src/multidriver_swg/event_occurrence_modelling/observed_occurrence.py
   - id: openwiki-source-499e980284684fb25ff57c00
@@ -27,7 +29,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
-generated: { by: "omp", at: "2026-12-12T05:48:51.299Z" }
+generated: { by: "omp", at: "2026-12-16T05:45:49.739Z" }
 ---
 
 # Observed inputs, coverage, and time alignment
@@ -75,5 +77,11 @@ Observed-record assembly defines whether a day has readings; it does not decide 
 | `A-6` | Five-minute radar rain to hourly means; event-indexed inputs are resampled separately per event. |
 
 For correspondence comparisons, pass the registered legacy callable where the API accepts a gauge marker handler, water-level fill, gauge end handler, or nearest matcher. These are explicit choices: the defaults do not silently fall back to zero markers, unbounded carry, an extra zero at the end, or unlimited-distance matches. The two product-calendar sides are also independently callable.
+
+## What the frequency-fit row reads
+
+The graph routes `observed_record.json` from `observed_record_assembly` into the registered `event_frequency_fit` checkpoint. When fitting is configured, the reader expects `covered_day_calendar`, a nonempty list of unique joint-coverage dates in `YYYY-MM-DD` form, and `assembled_candidates`, with a group for each requested variable. Each group carries its selection floor (or `null`) and candidate events with identifiers, start/end times and statistic vectors. An absent group is an error, not a declaration of zero candidates.
+
+The assembly stub does not create that scientific record. An invocation without the frequency-assessment table can write a no-fit artifact by hashing the input bytes without reading these fields; that does not validate the input as an assembled record. See [Event frequency assessment](event-frequency-assessment.md) for fitting and checkpoint decisions.
 
 See [Legacy correspondence](legacy-correspondence.md), [System boundaries](../architecture/system-boundaries.md), and the [Worked example](../workflows/worked-example.md).

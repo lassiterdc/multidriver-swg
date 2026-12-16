@@ -5,7 +5,7 @@ description: How local and SLURM launches bind resources, classify completion, r
 tags: [execution, slurm, recovery]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-14T05:34:46.151Z
+    at: 2026-12-16T05:45:49.739Z
 sources:
   - id: openwiki-source-642add6b4a8bd8436dd0bc71
     resource: repo://docs/usage.md
@@ -23,6 +23,8 @@ sources:
     resource: repo://src/multidriver_swg/workflow/end_of_run.py
   - id: openwiki-source-9239874f5ebb25aa0025708c
     resource: repo://src/multidriver_swg/workflow/exercised_set.py
+  - id: openwiki-source-5e9410740dc9e2cc20ec239e
+    resource: repo://src/multidriver_swg/workflow/fingerprint.py
   - id: openwiki-source-b27a2f93c215033e37aa355a
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-dddaeeacffc9b17104ad6989
@@ -31,7 +33,11 @@ sources:
     resource: repo://src/multidriver_swg/workflow/pre_run.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
-generated: { by: "omp", at: "2026-12-14T05:34:46.151Z" }
+  - id: openwiki-source-685829dfcc70e72379d29f44
+    resource: repo://src/multidriver_swg/workflow/ruling_stop.py
+  - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
+    resource: repo://src/multidriver_swg/workflow/Snakefile
+generated: { by: "omp", at: "2026-12-16T05:45:49.739Z" }
 ---
 
 # Local and SLURM execution, exits, and recovery
@@ -93,17 +99,27 @@ python -m snakemake --snakefile <installed-Snakefile> --directory <run-output> \
 
 Unlock is an explicit operator action; it is not cancellation or evidence that a writer has stopped.
 
+## Resume after a checkpoint
+
+A checkpoint that reports missing rulings cuts its downstream targets without failing the invocation. Attribution and the closing record still describe the retained work. Supply the missing [pooling rulings or frequency choices](../configuration/model-selection.md), then invoke the same configuration again. Preparation rereads the selection and recomputes the initial targets; the engine reevaluates the checkpoint against the updated choices. Do not unlock for a ruling stop or force completed rows merely to supply a choice.
+
+An unreadable checkpoint artifact is different: the reader raises instead of returning missing entries. Diagnose the failed producer or repair its input before resuming.
+
 ## Selective rebuilds and mixed versions
 
 A newly declared checkout revision does not itself invalidate existing rule outputs; a change only to Python called by a rule may leave the outputs untouched. Set `[version_stacking].rerun_rules` to the graph names to rebuild. Direct launches and the allocation script both pass these names as `--forcerun`; an empty list adds no option.
 
+Changed settings can trigger reruns without `--forcerun`. Every rendered row exposes a fingerprint in Snakemake `params`, computed from the prepared run's seed and that row's declared compute settings. For `event_frequency_fit` this includes its own fit table, occurrence year settings and the optional combined-event table (including its absence). Candidate floors are already in the declared `observed_record.json` input and are tracked as file changes.
+
 Preparation refuses unknown names and checks rebuild reach over the **initial target set**. Snakemake replans after rebuilt checkpoints, so a producer rebuilt above a checkpoint may not trigger a targeted consumer below it. Preparation computes the stranded rows, including attribution when affected, and reports the exact additions in graph order. Add those names and reissue the command; the preflight does not add them silently or require rebuilding rows outside the target set.
 
-Reused outputs keep their producer identities. If producers of one system disagree on implementation, code version, or package versions, completion refuses by default. Rebuild the affected rules at one version, or explicitly set `allow_mixed_versions = true` to retain per-rule evidence and name the mixed systems. This switch does not expand the rebuild or waive checkpoint preflight.
+Reused outputs keep their producer identities. Completion refuses mixed versions by default, including package-only differences between real producers of one system. When comparing a stub alongside a real body, the comparison uses the real body's implementation and packages but preserves the stub's code version; a same-version stub alone is not a mix. Rebuild the affected rules at one version, or explicitly set `allow_mixed_versions = true` to retain per-rule evidence and name the mixed systems. This switch does not expand the rebuild or waive checkpoint preflight.
 
 ## Related pages
 
 - [Estate configuration and revision](../configuration/estate-and-revision.md)
 - [Run lifecycle](../workflows/run-lifecycle.md)
+- [Model selection and ruling gates](../configuration/model-selection.md)
+- [Provenance and randomness](../concepts/provenance-and-randomness.md)
 - [Verification map](../testing/verification-map.md)
 - [Quickstart](../quickstart.md)

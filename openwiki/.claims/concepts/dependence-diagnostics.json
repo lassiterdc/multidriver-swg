@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:1f77aefbc6e657c6488540390fba2daf7e2f488a48b5fb4d5352138670b01262",
+  "pageVersion": "sha256:11ca3d9cbf329dfd9dc98463d523ce3fbddc7c451092dbf93b998fa3259b76e1",
   "claims": [
     {
       "id": "claim_323bec1e6eed470e9fd53a96ad1fad2b",
@@ -21,8 +21,8 @@
       "statement": "Current CvM uses an upper-tail refitting bootstrap with rank pseudo-observations, and any failed replicate suppresses the p-value and verdict; fitted-marginal calibration is unavailable.",
       "evidence": [
         {
-          "resource": "repo://src/multidriver_swg/dependence_modelling/cvm.py#L125-L237",
-          "version": "repo-lines-v1:sha256:45ff32aa23c18a478b9dc015b32ddafc9ceb14ed80fb9c40f70dbd1ed5122ca6:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEzLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJkZWI0ZmY2YjVkYzgyODE0ZTRiMWIyMjk0ODMzMWM0MWVjZTY1OGUzYmNiYjUwNjhlMTY1MTcwMGI3YjQ4YWU5IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIzMGMxZjE4OGYxNDJlZDdhODI0NjgwYjIwNzE3MmM1NTE5YmM2MTRhNDhmZGE3Y2YxNjdlZGI4ZGRmNzk5NTZjIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJmM2QwZWE4YmIzZjU2MjI0ZjcxZDhhYWRkYWE0MWFiN2QwYzk4YjA0NTk5OWFlNzg0OTJmYjE3YmE5MzhhMzc3IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJjYWQ0MTkzM2IxMDg5YmRmZDMzMzA1ZmNhNGMzZWM3NzY3NjE3ODJiNDhhNDU5OGRjODBkYzM1ZTRiMzk2NDJiIn0"
+          "resource": "repo://src/multidriver_swg/dependence_modelling/cvm.py#L174-L242",
+          "version": "repo-lines-v1:sha256:de82009355b663c62c09a8ebd40109c5db65a836b3ef7edda48e9f41db368ee2:eyJzZWxlY3RlZExpbmVDb3VudCI6NjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY1M2E3YzhmYzdiMWU3ZDg2YjZmYWE3ZThlNGQyYWM0NGUxOGEyZjVkOTk5OGFhMTRmZWI2YzMwZjg5YTE0ZDkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhjYzRhN2QxY2M3OTZhYmEzZTQ2NzIzMzI3ZjUxN2U5ZjgxMTk4MmQyNTBmMDcwMjk4NmU0YjU3NjRhZDk1ODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNhZDQxOTMzYjEwODliZGZkMzMzMDVmY2E0YzNlYzc3Njc2MTc4MmI0OGE0NTk4ZGM4MGRjMzVlNGIzOTY0MmIifQ"
         }
       ]
     },
@@ -31,7 +31,7 @@
       "statement": "The marginal screen calibrates rejection rates against simulated null rates and is not applicable to rank pseudo-observations.",
       "evidence": [
         {
-          "resource": "repo://src/multidriver_swg/dependence_modelling/cvm.py#L240-L294",
+          "resource": "repo://src/multidriver_swg/dependence_modelling/cvm.py#L245-L299",
           "version": "repo-lines-v1:sha256:2a26b097801487cc53e7756234ab60efcd1f16d4ed241d3c841afbe8cd9075c7:eyJzZWxlY3RlZExpbmVDb3VudCI6NTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdkNjczMDk3YTMyMmI1ODY4NWRiNzgxN2Q1OWZmYzFlYjJkYzUyMWUzMGVkYzliODU4OTc3OTEzM2Q3M2Y2Y2UiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA5YzI3ZWQ4Zjk0YWE4ZGI0Nzc0MzNlYjczYjcxODYzM2I0NWYyOTc0MjFiZDE1NzM2MmQyOThkOGE2NThiYzkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhjYzRhN2QxY2M3OTZhYmEzZTQ2NzIzMzI3ZjUxN2U5ZjgxMTk4MmQyNTBmMDcwMjk4NmU0YjU3NjRhZDk1ODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNiMjM2N2JkMGRmMGE2MmRmYzNkMTIxOTkxYjI5OGZlNGU5YzNkMzI2NzUyZTY5ODU1OTQzYjZjZjRiMjQ4M2QifQ"
         }
       ]
@@ -91,10 +91,32 @@
           "version": "repo-lines-v1:sha256:52d9718668e588fbd6747156c9200a644feaf4d44271b6f5972e6512228406b2:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIxMzMzZDVmNGI1ZmE1YTc0MWVhNWNhOWI5YjFiNmRjMzNiZjYyNTg4NTc2ZjNlNGNmYTU4NzcyZTljMTgxN2EiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwZTRmYjRkNDIzZWMzZTYwYTFkMDNkYjA4OGU1N2U4YjM1MjIxZDkxMzg0OTM2YTg4ZmQ5Mzg5NzllZDlkOTYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ4NjM5OWViNjk2ZTFiOWU2ODk1YmMzZmQ5NWYzMzExMTdiZmE3ZmRhMjJmNTRjNjYzYjQwNzgxNDg4NzZhOWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNiMjM2N2JkMGRmMGE2MmRmYzNkMTIxOTkxYjI5OGZlNGU5YzNkMzI2NzUyZTY5ODU1OTQzYjZjZjRiMjQ4M2QifQ"
         }
       ]
+    },
+    {
+      "id": "claim_251a496c88b341489d1c96ce75ab3085",
+      "statement": "CvM reranks each simulated column using the vendored univariate empirical CDF with Weibull positions and midrank ties; the separate joint empirical CDF counts rows dominated in all columns.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/dependence_modelling/cvm.py#L125-L129",
+          "version": "repo-lines-v1:sha256:a6c3f88b8b5dd373e0233ca3899b6cf4e2c81e26eacb75eeee2da01e6c88fa1b:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZGViNGZmNmI1ZGM4MjgxNGU0YjFiMjI5NDgzMzFjNDFlY2U2NThlM2JjYmI1MDY4ZTE2NTE3MDBiN2I0OGFlOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmZlNzZkYzc5NDNlZGViZWVhODhiMGViNjQ1YmNiMzhiMDcwNmZhZTBlZDMzZGEyZTU1YmZjZDJlM2U5NzE1NSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjNkMGVhOGJiM2Y1NjIyNGY3MWQ4YWFkZGFhNDFhYjdkMGM5OGIwNDU5OTlhZTc4NDkyZmIxN2JhOTM4YTM3NyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNWExYjQ1ZGJkMmNjNjczOTJhZDE3ZmFkY2JmODg5Nzc2MGFmZjczODNkNjNhZDkxZDcwNDY2YmVhMThlYmVlOCJ9"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/dependence_modelling/cvm.py#L174-L192",
+          "version": "repo-lines-v1:sha256:5efe6e1d5eab83821cbb2382899e8124f0da9ef3305fbffc1db9ef07f39b342c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY1M2E3YzhmYzdiMWU3ZDg2YjZmYWE3ZThlNGQyYWM0NGUxOGEyZjVkOTk5OGFhMTRmZWI2YzMwZjg5YTE0ZDkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNhNGZkZjgzZGM4OTcyNjFhNWI5MjRhMjcwNWNmM2E0ZTgzZWEyZWUxMzkxZjAyOWYxNmZlN2Q2NjdjZmNkMzEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhjYzRhN2QxY2M3OTZhYmEzZTQ2NzIzMzI3ZjUxN2U5ZjgxMTk4MmQyNTBmMDcwMjk4NmU0YjU3NjRhZDk1ODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ3ZjI3MjIzNTkyODA1NGRjNmFlNzIwZWNlNzhkNzJkZTUxMWFjNjA2OTI4MDAzNmI3ZjdjOTA1MTVlMDQ1OGYifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/event_frequency_assessment/empirical.py#L78-L101",
+          "version": "repo-lines-v1:sha256:dab2c41359b9f7716634dac1c7a900e88169f5c2c39ef847eccfa1d017a05173:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZlN2ZhYTA4ZDkxMzhkZjVlYzdjMDJjZmE5YWI1NWJhYTdlNmM2NzMxOTkyOGZlNDRkZjQ3Njg2NDI2YmJkZmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMzZmVmMDY4NGEyZDRkNGFhZTMwYzk5N2M2M2E3NGE5OGY5OGFlZmZmOWI1YWNmMzBjYjU1ZjQ1NGRkMjIyYmQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk2M2I5MjQ1YzRhZmEzYzRkMTg5YTA5MzM1MGJiNzdlYTBiM2JiNDg4NzkwMDUyNTc1ZmU0MzRlYzk5N2MyZjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/event_frequency_assessment/empirical.py#L8-L15",
+          "version": "repo-lines-v1:sha256:d4d6510222d2204e037d7d7a76922c70e4977e0283bd6f97bebfb5f9db09520d:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNmEyNDA4MTc1ZWI5MDNhMTBhNmYzYTgxNjk0ODE1YzNmZWY2NmEzNDZkYTQ4NTMxZjJiZDNiYjI4Y2YwMDU2YSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDUwNDJjNDc1M2Q4MDg1OGJkY2Q5ZGU4Y2M2NjNhODYxOTZkYTlmMmVlYWY4Njg4NDAxZTIwYmM5Njg5Zjg5NyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDZjYzQxNTlkMWIyZmMxYWQ0OTdiN2U5NGEzMWZiOGMyYWE2MGNlMmU3OTE5MTkxMTI1ZWM4ZWEzNDY0Zjg5ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDYxNjAzY2RkYTRhMzkyMTYwNzA2OWVkNmU0ZDcxMjVlNTZkNTAzMWI4ZjkwM2I3ZTM0ZWU4ZjM1YzA2ZmU3OSJ9"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-08T05:16:33.290Z"
+    "at": "2026-12-16T05:45:49.739Z"
   }
 }

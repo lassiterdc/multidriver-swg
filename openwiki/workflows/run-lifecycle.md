@@ -5,16 +5,22 @@ description: From command admission and the run-start snapshot through Snakemake
 tags: [workflow, lifecycle, snakemake, provenance]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-12T05:48:51.299Z
+    at: 2026-12-16T05:45:49.739Z
 sources:
   - id: openwiki-source-642add6b4a8bd8436dd0bc71
     resource: repo://docs/usage.md
+  - id: openwiki-source-537855d51c8182373b454e4d
+    resource: repo://src/multidriver_swg/event_frequency_assessment/checkpoint.py
   - id: openwiki-source-60c33f0ac03652c4787f3080
     resource: repo://src/multidriver_swg/run_configuration/routes.py
   - id: openwiki-source-4848d71ba0714fc9991173c8
     resource: repo://src/multidriver_swg/workflow/cli.py
   - id: openwiki-source-0a1a55ae1a1203be303d69b5
     resource: repo://src/multidriver_swg/workflow/end_of_run.py
+  - id: openwiki-source-9239874f5ebb25aa0025708c
+    resource: repo://src/multidriver_swg/workflow/exercised_set.py
+  - id: openwiki-source-5e9410740dc9e2cc20ec239e
+    resource: repo://src/multidriver_swg/workflow/fingerprint.py
   - id: openwiki-source-432e9e79a89827275cf0b537
     resource: repo://src/multidriver_swg/workflow/graph_start.py
   - id: openwiki-source-b27a2f93c215033e37aa355a
@@ -33,21 +39,21 @@ sources:
     resource: repo://src/multidriver_swg/workflow/Snakefile
   - id: openwiki-source-de9274ba9e42deec3d3631b9
     resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-12T05:48:51.299Z" }
+generated: { by: "omp", at: "2026-12-16T05:45:49.739Z" }
 ---
 
 # Run lifecycle and artifact handoffs
 
 ## Run success is not weather-generation capability
 
-Rendered compute rows use stub bodies, not the scientific routines. Ordinary stubs write empty artifacts; checkpoint stubs replace their first output with a requirements document. The shared runner writes method entries and the implementation identity after the body returns. Method attribution has a real body and produces a citation record and section. A successful engine run does not establish that rainfall, surge or tide were computed.
+Most compute rows still use ordinary stubs that write empty artifacts. The licence checkpoint stub replaces its first output with a requirements document. `event_frequency_fit` instead has a real `exceedance-fit` body, and method attribution writes a citation record and section. The shared runner records method entries, implementation identity and any returned seed origin after the body returns. Engine success does not establish that rainfall, surge or tide were computed.
 
 ## 1. Command admission and preparation
 
 The CLI checks Snakemake availability, loads the main configuration, resolves run output and validates the launch plan before calling `prepare_run`. Mode errors therefore occur before preparation writes a new record. Preparation then:
 
 1. Resolves estate bindings for run output, project directory, and selection.
-2. Checks whether the selection document exists, then resolves the automatic-selection and occurrence count routes, refusing unknown names.
+2. Checks whether the selection document exists, resolves the automatic-selection and occurrence count routes, and validates any supplied combined-event-identification table with that system's reader.
 3. Validates configured rerun names and pair overrides, then requires the revision gate against the project's `toolkit_revision.toml`.
 4. Validates the selection document if present, invokes any applicable automatic procedure, and computes targets from the resulting readiness.
 5. Refuses a rerun list that would leave targeted downstream artifacts stale across checkpoint replanning.
@@ -83,9 +89,13 @@ This backstop also applies to a direct Snakemake invocation; no environment swit
 
 The graph names readers on `observed_record_licence` (`licence.json`) and `event_frequency_fit` (`exceedance_fits.json`). Snakemake renders those rows as checkpoints. Its target function starts with the prepared list, loads the selection document if named, and asks each applicable reader after the checkpoint output exists. A nonempty result removes downstream targets, not the checkpoint itself. A checkpoint cut by an earlier reader, or with no kept target downstream, is not queried.
 
-Both shipped checkpoint rows use a stub reader that checks `required_entries` (`event_class.statistic`) against pooling rulings keyed by statistic. A marginal fit is not a pooling ruling. The shipped stub requirements are empty, so the default graph does not exercise a runtime cut. Unmet requirements produce a shorter successful run if retained work closes normally; malformed input or a failed job is not such a stop.
+The licence reader checks `required_entries` (`event_class.statistic`) against pooling rulings keyed by statistic. The shipped licence stub declares no required entries.
 
-To continue after a runtime stop, add the missing rulings and rerun against the same output directory. To extend a preparation-shortened run, supply marginal choices, then a joint setting (or complete the latter through an applicable automatic route). Existing upstream artifacts can be reused if Snakemake still considers them up to date and no explicit rerun forces them.
+The fit row reads `observed_record.json` and the preparation-time settings and seed, not a freshly loaded configuration. Without an assessment table it still writes `exceedance_fits.json`, with the record identity and no fits. With configured members it fits each configured statistic, duration and method, keying bootstrap streams on the fit identifiers. Configured fitting needs a readable assembled record; the assembly row is still a stub and does not supply candidate data by itself.
+
+The fit reader inspects `exceedance_fits.json`, not `required_entries`. It only checks fitted statistics that the configured rain or surge selection methods read. A frequency choice must match a fitted family and must name the method when both annual maxima and peaks over threshold were fitted. A pooling ruling does not satisfy this check. Missing choices can yield a shorter successful run if retained work closes normally; malformed input or a failed fit is not a checkpoint stop.
+
+To continue after a runtime stop, supply the missing pooling rulings or frequency choices and rerun against the same output directory. To extend a preparation-shortened run, supply marginal choices, then a joint setting (or complete the latter through an applicable automatic route). Existing upstream artifacts can be reused if Snakemake still considers them up to date and no explicit rerun forces them.
 
 ## 6. Default target and dependency ownership
 
@@ -93,11 +103,13 @@ To continue after a runtime stop, add the missing rulings and rerun against the 
 
 Normal row inputs are resolved through a producer map from artifact name to `<rule>/<output>`. Method attribution consumes the same post-checkpoint targets, excluding its own outputs and the final record to avoid cycles. It therefore survives either cut without waiting for artifacts the run no longer targets.
 
+File inputs are distinct from config-driven rerun triggers. Both rendering branches bind `row_fingerprint` into Snakemake `params`; it hashes the rule name, prepared seed, own table, declared foreign fields and optional foreign tables. For the fit row this covers the assessment table, the occurrence year start and missing-day limit, and the optional combined-event-identification table in full. Candidate floors instead travel in the assembled record file, so they are tracked as a file input, not a config key.
+
 Rows bind system and rule name into `params` before execution; delayed rule bodies do not accidentally read the final loop iteration. Report items are flags on declared outputs selected by row metadata, not a separate inventory in the Snakefile.
 
 ## 7. Closing record and engine report
 
-`end_of_run` depends on every retained target except its own directory output. The writer takes the working directory, targets, and run-start record together or not at all. It uses the retained producers' identities to write provenance before any divergence text and escaped HTML. Missing identities or unequal identities within a system can refuse closure; `allow_mixed_versions` admits and records mixed systems, not missing identities.
+`end_of_run` depends on every retained target except its own directory output. The writer takes the working directory, targets, and run-start record together or not at all. It uses the retained producers' identities to write provenance before any divergence text and escaped HTML. Missing identities refuse closure. For version comparison, a stub beside a real body in the same system uses the real body's implementation and package tuple but retains its own code version. Remaining mixes require `allow_mixed_versions`; that flag does not admit missing identities.
 
 The final rule resolves registered pair sides from the run-start snapshot. Current is the default; selecting a pre-refactor side adds divergence text and HTML. See [provenance and randomness](../concepts/provenance-and-randomness.md) for identity and seed semantics.
 
@@ -108,5 +120,6 @@ Snakemake builds `report.html` after successful execution from report-flagged ar
 - [System boundaries](../architecture/system-boundaries.md)
 - [Estate and revision](../configuration/estate-and-revision.md)
 - [Model selection](../configuration/model-selection.md)
+- [Event-frequency assessment](../concepts/event-frequency-assessment.md)
 - [Execution and recovery](../operations/execution-and-recovery.md)
 - [Method attribution](../concepts/method-attribution.md)

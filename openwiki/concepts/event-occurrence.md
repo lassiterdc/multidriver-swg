@@ -5,7 +5,7 @@ description: How calendar coverage and classified events become annual counts, s
 tags: [event-occurrence, coverage, simulation, sampling]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-12T05:48:51.299Z
+    at: 2026-12-16T05:45:49.739Z
 sources:
   - id: openwiki-source-b98a31da6c93ba1cdb628ccb
     resource: repo://docs/main-configuration.md
@@ -25,7 +25,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
-generated: { by: "omp", at: "2026-12-12T05:48:51.299Z" }
+generated: { by: "omp", at: "2026-12-16T05:45:49.739Z" }
 ---
 
 # Event occurrence, slots, and candidate supply
@@ -37,6 +37,8 @@ Occurrence modelling separates **how many events to synthesize** from **which st
 `record_years` tiles the calendar span with years starting on the configured `MM-DD`. Missing dates, including dates beyond the calendar at the ends of partial years, count as uncovered. It retains a year only when the number of jointly uncovered days is **strictly less than** `missing_day_limit`; the rainfall and water-level uncovered counts are also carried. `02-29` is not a valid year start.
 
 `observed_record` counts rain, surge, and compound events by their start day, only if the day is jointly covered and the year was retained. A retained year without events still has a zero row. The record keeps the year settings and total jointly covered days across the input calendar. `write_occurrence_record` refuses an observed record with no years and can check a simulated record against the configured year count before writing JSON. `rate` divides each type's total by the record's year count; the separate legacy comparison divides by jointly covered days divided by 365.
+
+The implemented `event_frequency_fit` checkpoint reuses `record_years` with the same `year_start` and `missing_day_limit`. It builds its calendar from the assembled record's covered-day list and uses the retained years as exposure for univariate fits. It does not read the observed occurrence JSON or wait for either occurrence row.
 
 ## Simulated years and slot identity
 
@@ -60,6 +62,8 @@ The graph declares `event_occurrence_counts` to produce observed and simulated o
 
 - [Observed record](observed-record.md)
 - [Event selection](event-selection.md)
+- [Univariate event-frequency assessment](event-frequency-assessment.md)
 - [Joint dependence modelling](dependence-modelling.md)
+- [Time-series synthesis](timeseries-synthesis.md)
 - [System boundaries and scientific workflow graph](../architecture/system-boundaries.md)
 - [Configuration estate and revision](../configuration/estate-and-revision.md)

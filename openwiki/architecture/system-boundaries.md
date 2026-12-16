@@ -1,20 +1,28 @@
 ---
 type: architecture
 title: System boundaries and scientific workflow graph
-description: The scientific library APIs, the installed workflow's artifact and checkpoint graph, and the boundary between stub computation and real run records.
+description: The scientific library APIs, the installed workflow's artifact and checkpoint graph, and which rows compute results versus write placeholders.
 tags: [architecture, workflow, scientific-computing]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-14T05:34:46.151Z
+    at: 2026-12-16T05:45:49.739Z
 sources:
   - id: openwiki-source-58d270f56db6b6279ab1d325
     resource: repo://_old_code_to_refactor/README.md
   - id: openwiki-source-237081be6decbd2758994ca4
     resource: repo://src/multidriver_swg/__init__.py
+  - id: openwiki-source-0d2cddab5b6db90c9948de8c
+    resource: repo://src/multidriver_swg/boundary_condition_output/container.py
+  - id: openwiki-source-a6409b1fc26ce45d9d3b60d5
+    resource: repo://src/multidriver_swg/boundary_condition_output/projection.py
+  - id: openwiki-source-441890e193539e52f6103ae1
+    resource: repo://src/multidriver_swg/boundary_condition_output/writer.py
   - id: openwiki-source-95c00b41692d44a4105ae5b9
     resource: repo://src/multidriver_swg/combined_event_identification/__init__.py
   - id: openwiki-source-eaa7c87e315eeef87b542a2e
     resource: repo://src/multidriver_swg/dependence_modelling/__init__.py
+  - id: openwiki-source-537855d51c8182373b454e4d
+    resource: repo://src/multidriver_swg/event_frequency_assessment/checkpoint.py
   - id: openwiki-source-db27de156f52bb5a141cb99c
     resource: repo://src/multidriver_swg/event_occurrence_modelling/__init__.py
   - id: openwiki-source-3a10c8a620aceddcc9ceacf7
@@ -37,18 +45,20 @@ sources:
     resource: repo://src/multidriver_swg/workflow/Snakefile
   - id: openwiki-source-de9274ba9e42deec3d3631b9
     resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-14T05:34:46.151Z" }
+generated: { by: "omp", at: "2026-12-16T05:45:49.739Z" }
 ---
 
 # System boundaries and scientific workflow graph
 
 ## What is implemented
 
-The package exposes callable scientific APIs even where the installed workflow does not call them. `observed_record_assembly` adapts delivered rainfall and water-level products, builds coverage calendars, and aligns time steps. `combined_event_identification` exposes event independence, statistics, classification, and configurable rain and surge selection. `dependence_modelling` exposes joint-model artifact reading, fitting and refitting, sampling (including conditional sampling), and exceedance queries.
+The package exposes callable scientific APIs even where the installed workflow does not call them. `observed_record_assembly` adapts delivered rainfall and water-level products, builds coverage calendars, and aligns time steps. `combined_event_identification` exposes event independence, statistics, pairing, event-type predicates, and configurable rain and surge selection. `dependence_modelling` exposes joint-model artifact reading, fitting and refitting, sampling (including conditional sampling), and exceedance queries.
 
 `event_occurrence_modelling` exposes observed occurrence records, count simulation, slot construction, and candidate draws and assignment. `timeseries_synthesis` exposes donor and rescaling tools, timing, tide composition, and sea-level scenario decisions. It also exposes `read_design_storm_catalog()` and `compose()`: callers can load a catalog and compose one entry using its form and arm, without invoking Snakemake. The package root also lists `generator_validation`, `method_attribution`, `conformance`, `dispatch`, `divergence_ledger`, `divergence_report`, `pairs`, `run_configuration`, `side_record`, and `workflow`.
 
-The rendered scientific rules still use stubs; their presence is not evidence of a fitted model or generated forcing. `RULE_BODIES` registers the licence checkpoint stub and method attribution's `use-resolution` body. The fit checkpoint uses the checkpoint fallback; the occurrence rows use the ordinary stub. Both `timeseries_synthesis` (`synthetic_forcing.json`) and `monte_carlo_design_storms` (`design_storm_realizations.json`) also use the ordinary stub. Neither calls the library composer.
+`event_frequency_fit` is the registered scientific body (`exceedance-fit`). It writes `exceedance_fits.json` using the assembled-record input and the run-start settings. Without a frequency-assessment table it writes a valid artifact with no fits, still identifying the input. To compute actual fits it needs the assembled calendar and candidates, which the shipped `observed_record_assembly` stub does not produce. The fit reader checks for usable choices only for fitted statistics that configured selection methods read.
+
+The licence checkpoint uses a stub body; method attribution uses the `use-resolution` body. The remaining scientific rows, including `event_frequency_labelling`, `boundary_condition_output`, and the occurrence rows, use the ordinary stub. The boundary-condition library provides container, projection and writer primitives independently of the publication row. Neither `timeseries_synthesis` (`synthetic_forcing.json`) nor `monte_carlo_design_storms` (`design_storm_realizations.json`) calls the library composer.
 
 The workflow separates three owners:
 
@@ -98,7 +108,7 @@ The renderer derives producer paths and report flags from `GRAPH`. Both renderin
 
 ## Stub lifecycle and extension boundary
 
-Ordinary scientific stubs write zero-byte declared outputs. The licence and fit checkpoint stubs replace their first outputs with JSON listing `required_entries`; the shipped list is empty for both. The runner records the bound system, the body implementation (`stub` for these rows), and running revision. It writes method entries and `implementation_identity.json` only after the body returns a valid result. Neither side file is a declared scientific output. A hand-called runner is responsible for supplying the correct rule/owner and artifact paths.
+Ordinary scientific stubs write zero-byte declared outputs in the shipped graph. The licence stub replaces its first output with JSON listing `required_entries`, empty in the shipped mapping. The fit checkpoint instead reads the real fit artifact. The runner records the bound system, the body implementation, and running revision. It writes method entries and `implementation_identity.json` only after the body returns a valid result. Neither side file is a declared scientific output. A hand-called runner is responsible for supplying the correct rule/owner and artifact paths.
 
 To wire in a scientific implementation, register its body in `RULE_BODIES` and update the row if its interfaces or reader change; do not add dependency logic to the shared renderer. `RuleSpec` rejects empty outputs, repeated reads or outputs, self-reads, invalid selection stages, and invalid or duplicate report items. `downstream_of()` follows fixed transitive consumers only, not attribution's run-specific edges.
 
@@ -115,5 +125,7 @@ To wire in a scientific implementation, register its body in `RULE_BODIES` and u
 - [Provenance and randomness](../concepts/provenance-and-randomness.md)
 - [Time-series synthesis](../concepts/timeseries-synthesis.md)
 - [Design-storm composition](../workflows/design-storm-composition.md)
+- [Event-frequency assessment](../concepts/event-frequency-assessment.md)
+- [Boundary-condition publication](../workflows/boundary-condition-publication.md)
 - [Model selection](../configuration/model-selection.md)
 - [Run lifecycle](../workflows/run-lifecycle.md)

@@ -1,14 +1,14 @@
 ---
 type: concept
-title: Event definitions, statistics, and selection
-description: How the rain and surge APIs bound independent events, apply duration or peak criteria, and report missing-data exclusions.
+title: Combined event selection, pairing, and typing
+description: How independent rain and surge candidates become paired, measured and typed events, and how commensurability is checked.
 tags: [event-selection, rainfall, storm-surge, statistics]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-12T05:48:51.299Z
+    at: 2026-12-16T05:45:49.739Z
 sources:
-  - id: openwiki-source-15c072ac4c1007eadcf1cfad
-    resource: repo://src/multidriver_swg/combined_event_identification/predicates.py
+  - id: openwiki-source-e353ba71172ed7296a6cec0f
+    resource: repo://src/multidriver_swg/combined_event_identification/commensurability.py
   - id: openwiki-source-9b81cc7255679ec1905ffd7e
     resource: repo://src/multidriver_swg/combined_event_identification/configuration.py
   - id: openwiki-source-fc5903de3bd215ffb8f65ca4
@@ -17,6 +17,10 @@ sources:
     resource: repo://src/multidriver_swg/combined_event_identification/independence.py
   - id: openwiki-source-afe2269d9e35f560da1161b1
     resource: repo://src/multidriver_swg/combined_event_identification/missing_data.py
+  - id: openwiki-source-39ccdd774090cab494a239ef
+    resource: repo://src/multidriver_swg/combined_event_identification/pairing.py
+  - id: openwiki-source-3cad5b5a455758e0582635bd
+    resource: repo://src/multidriver_swg/combined_event_identification/predicates.py
   - id: openwiki-source-ffd0b59a59a7070e05cf75b0
     resource: repo://src/multidriver_swg/combined_event_identification/rain_selection.py
   - id: openwiki-source-28094a838cd966a4574a59bc
@@ -31,16 +35,20 @@ sources:
     resource: repo://src/multidriver_swg/event_occurrence_modelling/candidate_supply.py
   - id: openwiki-source-7683214778233e593b6aa362
     resource: repo://src/multidriver_swg/event_occurrence_modelling/observed_occurrence.py
+  - id: openwiki-source-4592172af6525e062d715f14
+    resource: repo://src/multidriver_swg/timeseries_synthesis/event_buffer.py
   - id: openwiki-source-b27a2f93c215033e37aa355a
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
-generated: { by: "omp", at: "2026-12-12T05:48:51.299Z" }
+generated: { by: "omp", at: "2026-12-16T05:45:49.739Z" }
 ---
 
-# Event definitions, statistics, and selection
+# Combined event selection, pairing, and typing
 
 `select_rain_events` and `select_surge_events` are library entry points. They take one delivered series with naive UTC timestamps, its product name, an `EventDefinitionConfiguration`, a `SideSelection`, and any inputs declared by the named method. Event-definition configuration supplies the rain and surge definitions, method parameter tables, and optional exclusions. It is not the run's [modelled-selection document](../configuration/model-selection.md). A caller supplies fitted levels to a return-period method; the selection API does not fit them.
+
+Configuration also requires a registered combination rule and registered commensurability routes, with a confidence level strictly between zero and one. A configured selection method cannot request a statistic outside the variable's modelled set; validation does not require running the fit.
 
 ## From readings to threshold evidence
 
@@ -59,11 +67,17 @@ Both selection entry points check that the declared statistic durations are whol
 
 For the multi-duration route the floor is event depth in millimetres for rain and peak level in feet for surge. Rain trailing means remain rates, so the floor check converts a fitted rain rate to depth over its duration; surge thresholds and floor are already in feet. A level at or below the floor is refused. The caller supplies a covered-day calendar and one or more `LevelMap`s. The first refit supplies the selection criterion; the rate record reports that refit's realized rate, the across-refit rate band, the candidate rate, and per-statistic additions relative to the one-step statistic. Covered years are covered days divided by 365.25.
 
+## Pairing and observed-event typing
+
+The current `event-combination` pair dispatches a named rule on one rain product's result and the surge result. `time_step_overlap` connects spans that overlap or touch, including transitive joins, without looking at peak timing. `surge_peak_within` starts a join only if the surge peak step's right edge is after the rain start and at or before the rain end; an undefined peak cannot start a join. Joined spans cover their members and unjoined events remain available as single-driver events. The pre-refactor side instead consumes the legacy time-series and summary frames.
+
+`combined_event_statistics` measures both records on the combined span without adding a buffer. Membership establishes a driver flag; the resolved selection criterion can promote a single-driver event to combined if the other driver qualifies on that span. This is not the legacy statistics route: its pre-refactor side calls the shared `legacy_event_buffer` from timeseries synthesis.
+
 ## Simulated-event typing and dependence input
 
 The pair `combined-event-identification.simulated-type` types a table of simulated events from `(events, basis)`, where the `TypingBasis` carries what each side reads. Its pre-refactor side, `predicates.legacy_simulated_type`, is the legacy re-classification: `event_thresholds` derives two physical thresholds from the observed event tables in the basis (the minimum nonmissing `surge_peak_ft` among surge events and the minimum nonmissing `precip_depth_mm` among rain events; missing columns or a table with no stated value are refused), and `label_events` returns a copy with `rain_event`, `surge_event` and the legacy combined-event column. Equality reaches a threshold; the combined label requires both thresholds to be reached; missing numeric values do not reach a threshold.
 
-Its current side, `predicates.simulated_type`, derives no threshold from any event. It reads the rain and surge resolved criteria the observed events were selected with, through `simulated_typing`, a function of two statistic vectors and the two criteria that returns each variable's verdict (with its unevaluated pairs) and the label `pairing.event_type` gives the two flags: combined before surge before rain, none when neither criterion selects the event. The basis maps each events-table column to the `StatisticKey` it holds. Because the observed labelling and the simulated labelling share `event_type`, an observed event and a simulated event with the same statistics receive the same label.
+Its current side, `predicates.simulated_type`, reads the two resolved criteria through `simulated_typing`. It evaluates the supplied rain and surge vectors and retains both verdicts, including unevaluated pairs. The table adapter maps columns to `StatisticKey`s and writes a single `event_type`: combined if both criteria pass, surge or rain if only one passes, and no type otherwise. The observed side uses the same two-flag mapping but can also set a flag by membership, so identical vectors alone do not guarantee identical observed and simulated labels.
 
 Selection and typing operate on different inputs. Rain and surge selection finds windows on the observed grid and measures their statistics. Typing adds flags to a table of measured statistics; it does not discover windows. The pre-refactor flags are three booleans, so a combined row has all three set; the current side adds an `event_type` column with a single label.
 
@@ -71,7 +85,11 @@ The occurrence reader expects an already classified event set with a single `eve
 
 The joint-model fit consumes complete-event copula input, not the original selection result. Its missingness census reads the event set with event identifiers and observed statistics, checks that the complete events match the copula table's identifiers in order, and reports what the fit excludes. See [Joint dependence modelling](dependence-modelling.md).
 
-In the declared workflow, `combined_event_identification` publishes `event_set.json` to marginal fitting and acceptance, dependence fitting, and both occurrence rows. Occurrence counts also read `observed_record.json`; occurrence candidates additionally need slots, accepted marginals, and the joint model. These are graph dependencies, not a call chain: the installed scientific bodies for those rows are stubs.
+The declared `combined_event_identification` row reads `observed_record.json` and `exceedance_fits.json` and supplies `event_set.json` to later rows, including marginal fitting and acceptance, dependence fitting, and both occurrence rows. The upstream frequency-fit checkpoint has a registered body, but combined identification and those consumers still run stub bodies. The library calls above are not the installed Snakemake execution path.
+
+## Commensurability
+
+`commensurability_test` retypes each observed event with the simulated predicate and tabulates the observed label against the resulting class or `none`. Fully evaluated observed vectors that reach neither criterion raise an invariant error; unevaluated entries are counted separately. The configured interval route estimates each diagonal proportion, leaving empty observed classes without an interval. The configured unmodelled-duration route counts qualifying observed events separately. Actual simulated vectors contribute only the fraction typed as `none`, which is undefined for an empty simulated input.
 
 ## Publication and extension
 
@@ -79,4 +97,4 @@ After method selection, the entry point measures each returned event on the sour
 
 `register_method` declares a parameter type, the statistic keys derived from it, extra input names, and an optional legacy pair. Configuration reads parameter tables through the variable's registry. Duplicate method names are refused at registration, and the entry points reject undeclared caller inputs. Paired methods dispatch the whole result through `SideSelection`; an unpaired current method can resolve a `Pair`, `AnyOf`, or `AllOf` from candidates and vectors, but a pre-refactor request raises `NoPreRefactorSideError`.
 
-See [Observed record](observed-record.md), [Event occurrence and candidate supply](event-occurrence.md), [Legacy correspondence](legacy-correspondence.md), and [System boundaries](../architecture/system-boundaries.md) for the library-to-workflow boundary.
+See [Event frequency assessment](event-frequency-assessment.md), [Observed record](observed-record.md), [Event occurrence and candidate supply](event-occurrence.md), [Legacy correspondence](legacy-correspondence.md), and [System boundaries](../architecture/system-boundaries.md).

@@ -5,8 +5,12 @@ description: Read and admit a design-storm catalog, bind rainfall and coastal in
 tags: [design-storms, rainfall, storm-tide, preflight, replay]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-14T05:34:46.151Z
+    at: 2026-12-16T05:45:49.739Z
 sources:
+  - id: openwiki-source-a8cb4e7d8305f878b0a1a8f4
+    resource: repo://src/multidriver_swg/boundary_condition_output/artifact_table.toml
+  - id: openwiki-source-441890e193539e52f6103ae1
+    resource: repo://src/multidriver_swg/boundary_condition_output/writer.py
   - id: openwiki-source-57635c94b7662644faa5b8e2
     resource: repo://src/multidriver_swg/timeseries_synthesis/admission.py
   - id: openwiki-source-6aa56301a05baa87e38a7e49
@@ -19,7 +23,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
-generated: { by: "omp", at: "2026-12-14T05:34:46.151Z" }
+generated: { by: "omp", at: "2026-12-16T05:45:49.739Z" }
 ---
 
 # Compose and replay a catalog design storm
@@ -62,6 +66,10 @@ For both constant families, `absolute` publishes the given level. `scenario_rela
 
 The result names its form and arm, records fields that are not applicable, and carries forcing on an elapsed-time grid. The composer checks the published columns against the form contract. A tide resolution with no window is a failed `DesignStormComposition`, not a catalog exception: `failure` and the typed tide outcome are retained, and neither forcing frame is populated.
 
+## Hand off to publication
+
+Composition returns an in-memory result, not a netCDF file. The boundary-condition artifact table assigns design-storm catalogs the series contract, but neither the composer nor the Monte Carlo graph stub assembles a `Publication` or calls `write_file`. A Python caller that needs a file must assemble the returned forcing into a publication and invoke the storage library separately; a failed composition has no forcing to hand off.
+
 ## Rebuild from outcomes
 
 Keep `DesignStormComposition.outcomes` with the entry and the caller's bindings. The outcome record exposes the tide offset or failure, lag outcome, mean-sea-level term, and surge-shape digest when present. The design-storm module registers one rebuild function for each of its three forms; `rebuild_handler(form)` looks it up. The handler requires recorded tide for component sums, term for a successful tide resolution or scenario-relative constant, and lag for a combined target. Missing required outcomes are refused before the handler calls `compose`, so replay does not replace them with new draws. A recorded tide failure replays without a term. If a surge digest is present, composition compares it with the shape produced by the current source and refuses a mismatch.
@@ -71,6 +79,7 @@ This is form-level recomposition, not a complete token dispatcher or a substitut
 ## Related pages
 
 - [Time-series synthesis](../concepts/timeseries-synthesis.md)
+- [Boundary-condition publication](boundary-condition-publication.md)
 - [System boundaries](../architecture/system-boundaries.md)
 - [Configuration and revision](../configuration/estate-and-revision.md)
 - [Verification environments and available evidence](../testing/verification-map.md)

@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:e93faa58060f3f17280fa1339d9ead9694f34761dff144d6314595c0ff80b669",
+  "pageVersion": "sha256:4be258026befe0cd39bb6284256ae0b9c8ea642f67b5324b58aa61fbb1308e75",
   "claims": [
     {
       "id": "claim_15c6599efc3d48c2afc8bfd3c58298af",
       "statement": "The graph declares synthesis inputs and synthetic_forcing.json for downstream consumers, but the installed row still runs a stub instead of invoking the synthesis library.",
       "evidence": [
         {
-          "resource": "repo://src/multidriver_swg/workflow/graph.py#L398-L424",
+          "resource": "repo://src/multidriver_swg/workflow/graph.py#L477-L503",
           "version": "repo-lines-v1:sha256:a3192d96e7ac88352c5695805d71e079184182531fe3b331ff31fd4e413f7e94:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhMjgyOGM5ODc5NjcyMTg0NGRhODllNzhjODk0NjAxYWM2NzkyYzcyYmFjYWUzZDQ0NzYwM2UzNDIxNjVlMzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwMmM0MTRiNTRjZjg2ZGZiNGY5MGRmZTdkN2JkYmZhNjY2YjdkZGRkMzJmMTI4NmYyMzBhNWI1MzI0MTgxOGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgwMWFjNzg3NWM0ZTYwZDczNDc5NGMxOGIwMDE3MzVkMzM0YzA1ZDFlMTA0MzE0MGEyMDViMmU1YjBiMDgwYzUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImExZGEwMmE3MGE1YWJjODljZWE1NmM0NTQ0ZTJlNTFmNDllZGRjZTM5MTQxNDYxZDU2N2JhYzNlMGYxMjJlYmYifQ"
         },
         {
-          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L97-L128",
-          "version": "repo-lines-v1:sha256:7b8d3568df81f91ebad659d96632acffcd626c326e34bc32b3939a16789d3291:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI2NjNiZTNhNTg2NzQ3OTllOTY5ZDUxZWEyYzMyMDQwOWQ3OGVhZWU3MWEzM2RmYWZmYjU2NDhlNGEwYTNmM2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZiMGI0NTM5MzNhNmNlM2NkZDEwODAxMDlmODczMThjZWU2YjYwMTM4MWQ0Zjg5MzAyNGJhNmEzMWY5NjYzZGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZlNzA5NTUzYTAwZWM0MGI5MjE2ZDdhMjkwOTdjODJjODk4MjcxMmNhOGU3MjI2ZjU5OWIwMTc5YzE5YWY3MzEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L310-L342",
+          "version": "repo-lines-v1:sha256:eaabaa1cbe51868e6a754ea4828aba3120ee13f88a1937a5b6c2f0976e1ff10e:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI2NjNiZTNhNTg2NzQ3OTllOTY5ZDUxZWEyYzMyMDQwOWQ3OGVhZWU3MWEzM2RmYWZmYjU2NDhlNGEwYTNmM2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZiMGI0NTM5MzNhNmNlM2NkZDEwODAxMDlmODczMThjZWU2YjYwMTM4MWQ0Zjg5MzAyNGJhNmEzMWY5NjYzZGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhjYzRhN2QxY2M3OTZhYmEzZTQ2NzIzMzI3ZjUxN2U5ZjgxMTk4MmQyNTBmMDcwMjk4NmU0YjU3NjRhZDk1ODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         }
       ]
     },
@@ -145,10 +145,28 @@
           "version": "repo-lines-v1:sha256:e4e277d91205ffea9cfa6ed1142b59ab4c934df5656a8fc852544d157439c8cf:eyJzZWxlY3RlZExpbmVDb3VudCI6NDQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkxZWQ5OWIzMzhkMjYzMTYxMDU0NjczNDM1MTliZGI1NzYyMWFiM2Q4ZGIzMjY2OWRkY2ZkMDM2NzQ4MTVkMjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk0MzNkMGVhOWVjZjJmMzljOWE1MDQwNzM5NWVlNDExNzJmZTY4MmM5Yzg4NWEzNTA4Zjc1YmRlZTE1MWVmZmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY4ODEyMTA1MWJjZmZkZWIxYzBkODc4ZmY3NDcyNzJlODdiYTkwNjg1NjdkMzVjMzFiOTkyZjdiZGYzNzg1MWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMzODI0MjFhNjEwMzljMTdjYTNlOGQ3NzFkYzQ1MGJiZWE2ZTBmYmI5MDliNmI4MmIzYzMzNjhlYTUyNzAyNWEifQ"
         }
       ]
+    },
+    {
+      "id": "claim_f34c0a44cc344e6696756112c4893566",
+      "statement": "Synthesis owns the legacy event buffer called by pre-refactor combined statistics; it extends the index around the surge peak and significant rainfall and can shift the extended index, while current combined statistics read record windows instead.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/combined_event_identification/pairing.py#L745-L760",
+          "version": "repo-lines-v1:sha256:651d87f3875234adaddce0fd11bd69028982f2d4c0ad906d71b7d5a829abac75:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ0YjFiZDZiYWFjZDg2OTMwZjVjOWNlYjY4Y2E3MTZjYTMwMmMxMzk0ZDYxNWYxNTIzZWNiOGI5YjgyYzRkNDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjExNWY5NjMyZGQ5ZGZiMjg3NmQ0MjcxZTgzZmFiMWJlMmI1YWVhYzBiZTA0ZDkyNDY3YjczNDVlNzFlNGQxOGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU4Y2YzMzVkODA3NGQ5M2M2Nzc5MGUzYzJjYjZjZGQ1YWJkNjhjYjY1MmMyNjM5ZWI1Nzk1NGE0MTE0OWQ5ZTMifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/event_buffer.py#L1-L14",
+          "version": "repo-lines-v1:sha256:892a241696cc5c8f9472a2676cf45cf00ae4222da7a0ecd10754d000a409943f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUzYzBkYTg4OWM4MGM4ZjUwNjhlZThiNTMxMTBlMDgwMTNjMDA2ZDVhZmQ3MmU5NmUyYWE1NDBhMGI3MGM4N2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkMDNlYWFjMDA5YTBlODU3MDU2MzI4NTAzOGVhNjA3ZjAxMDFjMjllZjhiYjRhMDc2OWY0ZTRmOTczNmI4ODIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFhYWY3NjM3Y2I2ZTdlNWRiODVkNjM0Mjc0NjAxNGRmMDQxY2NkNTU4YTkyMGIyOWViNmFjNzE5ZDdiYWY1YzIifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/event_buffer.py#L34-L98",
+          "version": "repo-lines-v1:sha256:3cec361123316eec07a3ad7bc4319e6755cf277e45b3a5a73e422cf56adea4f5:eyJzZWxlY3RlZExpbmVDb3VudCI6NjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRiOTM4OGYzZDE2M2Q5ODQ5NTlhMzBjNmE2OWJjZjdhY2IyNDY5YTE2NTkwMTljNGY0YTdhMjAxZDBjMWZkNDQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQzNzI3MGFlM2U3OTljMTU4MjEyN2YxMTE4MzY3ZTU5NGI0ZTJmNWM1MjJhZWYwYzFhMzk0NDJlNGM3ZjM4YmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRkOTI0MzkxMTc5YWU2NWIxOTI3YTJjMmMwZmJiMjU0NGY1MDFmMWI2YzYwNmNhNjhkMGVmODY5MTU4ZGIwMmQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-14T05:34:46.151Z"
+    "at": "2026-12-16T05:45:49.739Z"
   }
 }

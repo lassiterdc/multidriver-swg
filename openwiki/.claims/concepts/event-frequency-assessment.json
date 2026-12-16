@@ -1,0 +1,182 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:358ef6361b9113e7fdc428c3e1fa9d45dbb5852bb1e567aba8f07ebd56c292bb",
+  "claims": [
+    {
+      "id": "claim_4bb238e1aa7044c6bf5a30257b85bf34",
+      "statement": "The configured fit row reads captured run-start tables and the assembled record; it fits enabled rainfall or surge trailing means and rejects the two variables sharing a fit duration because the artifact key omits variable.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/run_configuration/main_configuration.py#L773-L861",
+          "version": "repo-lines-v1:sha256:c63b65df792b5a17f9c8c81ec2228c7ea9426d7fb8cef4ab16004d07198a2ad9:eyJzZWxlY3RlZExpbmVDb3VudCI6ODksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUwMDdiY2I4MTA2MTlmODRhMGI2YzBiMmNmMzY0YjMwOGM1ZGI1MDc3MDEwM2MwMmYzNjYzYWViOWFkNjRkNDAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFlYTliNzZkNWI4MGU3ZTc2MjQ4N2Y4YjQyNWFmMjU3MzQ1ZGIwY2MxZDI5NGY1OWYyNGY1NTQ5Nzc1YWJmYTUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjcwY2UzZjI0YWI0N2MyZjVhOWQzMzdmMzc3ZWQ4NTczZmE1NjU4NDA3NjQwMmYxYWYwNTRhM2RlZDYxOTQ2MmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg1NTAwZDZlNTI0OWZjMmJkOGUyOWNiYjU1ZDcyZGY5ZTc1MTI2M2YwMTY4MDk1N2M0OWVjOTdhMWM0OGExMzgifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L124-L219",
+          "version": "repo-lines-v1:sha256:4ed5a604f8d3b47d131936aafd13c06c7fb961031dee2450f3645d450e4cedeb:eyJzZWxlY3RlZExpbmVDb3VudCI6OTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYwMTI4ZWZiNzZmOWE2MjRjM2ZiM2E2M2I0YTBhMmE1ZWQ5NDM4OGJmMGVhMmMxMTFmMGE2MTBmNzc3ODVkMmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM5MWNjZGE5ZGU2MDRkY2E3YmU1YzA5NzZhZGQwNTg2ZDQxMzQwZGNmYjZlYzFlOTUxNzFhMzViYTVlYWY5ZmQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRlYWMzYzViYjgyMmI3YTgwZDY1YWFjNzY0ZTE5ZDk2ZDRjNDYyN2IyMWU4YTY3OThlYmRjZjI4ODZkMDBiZGQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_e4bb139e83c34919b29a518239b3ac0a",
+      "statement": "Fitting keeps record years with uncovered days strictly below the configured limit, drops candidates starting outside those years, and thins each duration's candidates using the event-identification fit separation.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/event_frequency_assessment/sample.py#L202-L226",
+          "version": "repo-lines-v1:sha256:57d4ffd5e3b60a1b325f95b5af4fe52b402c0f471c2f9cd33036259c9c0db150:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFiOTE3MDZhMzI5ZTMwMjk4NmJhYzBjNWQwNmJkNGIxZjEyMjJmMWIyMDg1ZDZkNjFmMTYzYWQ3NzQ1YTM2NTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYyNDJjNzhkZjg2ZWJlMTA2NzllNzcwMzBmNGRkOTIzMWY5MDk4YmY4MDJhZTNlNTY5NmI5ODMyZjRkMWUwNjciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIwZGU1MWI4OWRkMzk4YTM5ZGViMDYwMzIzZWM3ZjRiZmU3NWQ4Mjg0MzMzZWM2ZWU5MzJlMzgzNjcyMWRlNDUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRiMzI2YmE1ZDJmYTkzZmZhMDVhMDNhOTM2YmQ2YmMzNDlhMWMzMGUyM2JhN2ZhZDFkMWJiYzYzMjI4OGU1YmMifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/event_occurrence_modelling/record_years.py#L55-L93",
+          "version": "repo-lines-v1:sha256:c38c0503e526d6f2cb9342145bead487c596f3a04bcf2a50847302cb9e0a046b:eyJzZWxlY3RlZExpbmVDb3VudCI6MzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFiODY2NWZmMmNjYzYzZjUwZTA5MzlmYjU0MDkxYjEzY2I0YmE1MDMxNTViZjg5ODYxODFjM2JkNDgxNjA3ZWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUzNzJlNjcwZTQxMDgwYzZjMThhM2UxZDY2OWUxMTZkNWZjYWQyYWViOWQ1ZjVkNGQ4MTQxZjBkOWU4MGJlN2MiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNjNmZiN2FlOTA2ZDI3MjBiZGM1NTBjN2RiYzFmY2RlNzI3ZDA1YWI5ZDVmZDRmODhkMzkzZmJjNjJlZjk4MzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L177-L240",
+          "version": "repo-lines-v1:sha256:20a176b96ed4ed63b15a936c25a11649617dae7d9ba669378482742b9ec8359c:eyJzZWxlY3RlZExpbmVDb3VudCI6NjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZiMmNhNDU5NTUyMjkyOGQ5YjVjZTVhMzgyYmUyYTM4NTAzZjRjZTBhYzcyZDliMDZiMzEzMDU2MWEwNWRjNDQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUzOTRkMzkzY2ExYThmZjk1NWM2ODhiMDYxMzM4OGRmOGJlODBjMmQ1NWQ4MzkyZWM0MjlkMThlM2M5MjUwYTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjMxYzBkZGM0OGViYTkzMDRlMDIyNDk4YWE5MGM1ODIzNzQyOTA5NGFiMWE0MTRjYWE5MDkyNDRhNTEzNjVlNmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ2MmZkMDExNzExMzkwYjQ0ZTFkNWU2ZTY2ZGZlZWY5YmNkMmM5MDBkMTBmMDVkZTRhNDZhYzc2NmY4ZWM1NzUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_48e20e3d57c247d392fbe67204292a52",
+      "statement": "Annual-maxima samples retain one maximum or an empty value per kept year and derive their censoring level from the candidate floor or inactive level; peaks-over-threshold samples retain strictly positive excesses and include empty years in rate exposure.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/event_frequency_assessment/fit.py#L1-L9",
+          "version": "repo-lines-v1:sha256:f6592c3ff7c91fff01ce4e426a5fd1390153a60d4356b3f87b2eaf5d6ffd3df3:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjI3NzY2NDk2MjlmNTk1NmU0MjllMGYyYTg2MjhmOWViNzNhOTZhMTFlMDljOTlkZTE0OWY5MzFjYjRhMDkzZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDkzYTg1ZDRjZTA0N2E5ZmM5NjgxNWZlMjdhNGE2MWIzMjQwMWM4MDhkZTQ4MDllZTZkZGQ0M2VmYzNjYWZlOCJ9"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/event_frequency_assessment/sample.py#L151-L199",
+          "version": "repo-lines-v1:sha256:70912001e08b682a9caa1798a82826b1ac93c1a8d01e9585947542b0b5a16b19:eyJzZWxlY3RlZExpbmVDb3VudCI6NDksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc2YWYzNTFmNDRmNDlhMzUwN2JlN2U0YmU2ZDdlYzMxMWI5MGE1OGU2NTNiNzBjMmVlMTE5NjRiZGZiY2VmYWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFhZWFhMjcxMzYzMjA1NzAxMDBkYzY2MmU0NDdlMGMyZjczZDVmNmJmNTVkN2VjNDY2ZTE5M2MwY2I0M2IxOWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjlkMzAxYWU3MWVjMDEyMzRjNjk3OGY5YTRjOTYxZjJiYzc2YjZhZjYxMzYwZjc3ODdmMmI4NmY0YWNkZTA4OTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNmNjg3NTEyMzU2MTlhNjMzNWI0NjdkMjcwODM0YzU2NTZiYTlmYzBjY2ZiZTQwNzg2ZGFmNzU4NGE4NzcxNzYifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/event_frequency_assessment/sample.py#L38-L65",
+          "version": "repo-lines-v1:sha256:4d9b075d5659f245d27c45710269b87a8fcc95443afa4b7437940f96f660eb78:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQyNWY1NThlOTI4NTMzNGIyZmUxYWViMGYyNTBlMjQzOTM4NmYzZmZjMzY3MGQ0Njc3MDdjMWQ0MmZkZmFkOGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJlYTU5ZGQ4YzMzY2Q3NzRiYzcwNzU5NTg2MGMxM2UzNTM3MzQwMTcxNjVjYzUyYTI5ZTRkOTYzYzcyOGQyNzAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRiMTcxNTk5YmNiZDA2MzAxMzY3MzA4MTBjODFmMDExNzc4YjU0YmE5YzA5YzEzZWM4YzUwZWJmZThjOWVhODAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_fccf43baaf8543ffb850895ef58e3f5a",
+      "statement": "Censored, mixture, and candidate-maxima annual fits treat empty or below-cutoff years differently; annual-maxima levels use the annual scale and peaks-over-threshold levels use the average-recurrence scale, with periods below the reciprocal rate refused.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/event_frequency_assessment/fit.py#L1-L31",
+          "version": "repo-lines-v1:sha256:1b1f9a7ac83a4d2ea70df275191a5cabbab5e0f22212e366d339b44918705080:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIyNzc2NjQ5NjI5ZjU5NTZlNDI5ZTBmMmE4NjI4ZjllYjczYTk2YTExZTA5Yzk5ZGUxNDlmOTMxY2I0YTA5M2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY3NGZkMjJkNmU3YzU3NzlmODc2MTdlZWZhODlhZTk2ZDdkYWIwNzBlODBiNDllYWQ5MDg5ZGEwNzA4ZDA5NzEifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/event_frequency_assessment/levels.py#L1-L16",
+          "version": "repo-lines-v1:sha256:9f831c9c32fb5721f85b83b151ecdae40aab558ecf3146b99f68d604929f58a8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM4M2I0NTlhNmIwNTU5MGQwNDdhZWNlNzIwNzYwZTIzMDkzMWE0YzI5NWU0OGQxZTcxMGNkMDgyZjk3OWQxNWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRjYmNjYjY2NWFlY2ZkNThhMGU1NTFhMTUzODBiODg5YzEwZDA4NzIxN2JjNDU4OWY3NzkwY2Q1YzI3N2NmODIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFhYWY3NjM3Y2I2ZTdlNWRiODVkNjM0Mjc0NjAxNGRmMDQxY2NkNTU4YTkyMGIyOWViNmFjNzE5ZDdiYWY1YzIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_544de00f87b549be8d28be391761f8fe",
+      "statement": "The checkpoint fits one family per statistic and method; the shipped families are GEV and generalized Pareto. It supports whole-record-year and parametric bootstraps, retaining invalid replicates rather than replacing them.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/event_frequency_assessment/fit.py#L24-L31",
+          "version": "repo-lines-v1:sha256:eb1b2bdc7d61a52184ad8cf739565afb89846d0712ed73b1cf5bc83cba15d7ea:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTgzOWNiNWUwNzBmYThkYjc3NjMzZWQzYTg4N2ViYTNjY2FkY2ZiNjc4ZDNiNzZjMTU1MjdmMjJmZDc1NWQyZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjE4Nzk2OTRlMTg5ZWJlZTM2ZGZlNzEyMGM1ZDExMDJkOTNiY2Y1NjdhNTA5OTVkN2ZmYzQ4YmI2NDAyMWU2YSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjc0ZmQyMmQ2ZTdjNTc3OWY4NzYxN2VlZmE4OWFlOTZkN2RhYjA3MGU4MGI0OWVhZDkwODlkYTA3MDhkMDk3MSJ9"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/event_frequency_assessment/fit.py#L61-L77",
+          "version": "repo-lines-v1:sha256:7a54574a1ee9e5784a48986b0d2ead57e9cec6146cdff3815b9a3536172255ec:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ3MzgyZjRiY2FkYzI5NjcxZWIwYTU4NzEzZTA1ZDdjZTY4ZWY4ZWRkZDAyYjBmODdkMmI2ZGFlNjUyYjExOGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA1MTZiMDU2NzQwNGIzNmM5MGI3ZDA2ZDhhMjI0MzIwNDUwMjQ4YjhhMjUwZTg0YmQ1YjI4N2Q1MmNhYTcwMmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjljNzZkZDhmNWVhZjcwYTkyYTE3MzI2NTliYmI4OThjZGJlNTc0ZjdiYjIzZWQ0Yjk3ZDc3ZjE1N2QxNGY3MDYifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/run_configuration/main_configuration.py#L264-L268",
+          "version": "repo-lines-v1:sha256:48bc6c1efd2c865b1e1bceefd3dde7886fac8fd21962924dff9c245260024b28:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjJjNDFiYWMxNGQzMmJjMDc3MzE5ZmEzYTNmYmU4NjM0NmU3N2RlNzk5ZmU2NTA4Mjk0MTFhZTQyYTUwNWVmZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjJmMmM1ZWNjOWYwZWZjZDk0MmNiMjNjMzE5NjNhMDVmNDYxNTgyOTJiNmYxODcwYzMwYjgwN2ZkYzIwOWRhMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDUwZTA2MDRmZjZjZTUzZWIwNDVhMjNkZDljNDZkNDA2OWU0NDFiMTAxZGUyNmM4ZmJmMjZiZjUzNGMwYmM3ZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMmIyMTUwNzdiNzVkOTNlZWU4YThlMzI5MGI5MzAyMzlkNTg5ZGVjNDgxZWYxODg4ZjE1OTFlZWQ4ODdkNmYyMyJ9"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L267-L308",
+          "version": "repo-lines-v1:sha256:786e8c09421043a197a1e7a625c78023919d96c14f44af6ccb81509f2fdbf1ab:eyJzZWxlY3RlZExpbmVDb3VudCI6NDIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI1MDkyNjYwY2Y3MTFkY2ZkY2Q0NzExZGNkOTI0NDJmNGY1ODcyOTlmY2YwYzhmMjY2YjkwYTJkNTE0YzQxZjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhjYzRhN2QxY2M3OTZhYmEzZTQ2NzIzMzI3ZjUxN2U5ZjgxMTk4MmQyNTBmMDcwMjk4NmU0YjU3NjRhZDk1ODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJlZWJjYzI5OWQ2Nzk5NDFjMWQwYzRmMTM0YjE1MTg3YmNiNTk5OGFjYjMyNDFiYmRjYzdkMmZmNzkwMThiOGEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_e2be496d78934af681562ca5dc8760a5",
+      "statement": "Level maps retain only replicate indices usable at every requested statistic and return the point map alone if the common valid share is too low.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/event_frequency_assessment/levels.py#L81-L151",
+          "version": "repo-lines-v1:sha256:4185d7caf16437d9d8b02e16fd3da31301a738479110bf465b548c11aef5e43e:eyJzZWxlY3RlZExpbmVDb3VudCI6NzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkzNTlmMGJlYzAwMmYyOTExMWJiODJmMzY3YzY4M2ZhYzU2MzMzZjA3YWEzOTI4OWY3ZmFjMWY2YWIyMzc3MTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1NDQyOTVhN2Y2NTIzOTQzY2FhMzg3YjVhZWJmOWUzYWIzNTRlM2M0ZTk5YjA2OTFlM2QxZTcxNzVmYjQyZDEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ3YzkwODUwMzY0NDk4OGY3MGY4ODRkMDRkZDllNWJkNDA1ZDg3OTc0ZGViMGQwMDYzMGZhNjJiMzI2NGQ3OWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlmNmRkMTkxNmE3NDQ3ZDEyMThkYTUzMDA3YzA1OTNjNWVjYzRiZDM3Y2JjZDcyZmZmNTRjMjE2NWZkZTljNzcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1725638dda774ac0ad68a8945881f205",
+      "statement": "The exceedance-fits artifact stores the input bytes' digest and unique statistic-and-method law records with replicate outcomes and counts, not raw observations or diagnostic scores; its reader validates schema, laws, and identifiers.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/event_frequency_assessment/artifact.py#L229-L247",
+          "version": "repo-lines-v1:sha256:ae8a49861db11daaa971e13b2e2712165edd65a72143faeaf6b1ea981689969d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZlZTkwZGFhODBhYWZmNGEwNDZmMjg4YTVhMDdiYWEyMDYwMjJiMzUxYTBjNzY3MzFiYjVlOWY1ZDNmMGQ0MWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjcwY2UzZjI0YWI0N2MyZjVhOWQzMzdmMzc3ZWQ4NTczZmE1NjU4NDA3NjQwMmYxYWYwNTRhM2RlZDYxOTQ2MmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhlNWU3N2Q2NWFmMzQ1YzI4ODdkZWIxMmUwYTYwMjYxMjZiYTAwNzhiNzMxNDlkYzAzY2U1NjY5ZGIzNjU5ZjkifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/event_frequency_assessment/artifact.py#L365-L430",
+          "version": "repo-lines-v1:sha256:343a8df23234e7c912069bcc0702b27253cf4c32747446a9fc2c4efbd479f35b:eyJzZWxlY3RlZExpbmVDb3VudCI6NjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM2YzY5MzhkZGM2NzkyN2IyMjdkODVlMjQ2Y2M2NWY0ZjcxMDI1ZDBjODBiZDlkZTY3NDVlMmI1MWExMTQwMTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVkYTRjNzAwNDdjODAwZjgwMDA3YjJmNDQ4NzY1YWU2NmNjZGZmMWRiOTRiMGU5MjYxMjAwZTM3Mzc3YjgyN2IiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI2OWUxMTVkMDBmOTdlNDZlMTIxOTM4ZGFhMGZkYWY5YmZiZmU4ODI5MGVkY2JmZmZkZWQ3ZjkyZmY3YTQ5MDQifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/event_frequency_assessment/artifact.py#L614-L657",
+          "version": "repo-lines-v1:sha256:354a20c0f7e032e339dcb82d1ec768ee6c556c6d7d6df8f0779d74b2eb0cda45:eyJzZWxlY3RlZExpbmVDb3VudCI6NDQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3ZjQxN2FhYWZkNGYxYWYyNGI4Y2VhZTJlODlhNDAwODgyMGZkZWRjOWRhM2Q3NDAxN2ExMDY3NzA2MDk4NzgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc1M2U3OGM5OWU1YTkzNGZkNDJhMDY0YjY2MmY2NDQ5NmJhYmYzY2ExM2NjZWExMTYxNDM0NjQ1ODY1Y2JiOTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjIyOTFiMWNiZTZiZjRmMTEwNmQxMDE3MzJlM2UyZWUyZTQ2MTAxZGFjNzc5NzAwMDgwNGIzMjdmNTlmMjU3NGEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_15d2728f951042c496d5e17c44881d2e",
+      "statement": "The fit identifier digests the record, statistic, method, family, estimator, interval method, and annual-maxima year rule when applicable. The row uses that identifier as the object key for each fit's bootstrap stream from the run seed.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/event_frequency_assessment/fit.py#L565-L591",
+          "version": "repo-lines-v1:sha256:220727c9cf64d5919b8bb2e980472792693b36795377f3519091cee653df2da7:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjczNTJkNWRhOTFiNWUxOGEyNDNkNDQ4YzAxY2I1MGE0NzZjMTNhY2I4NzlhZDdiNDIxMDhkYzcwMmJlYmJmMzkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNlZWNkNzE0ZTI3ZmU3ZTRjNGY3YjMzODFiNDcxYTUwNTE0NGRjM2NlYjQ3N2U5NzcyYWU2ZTEwZTMwZWQ4MjAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFlZWQ3ODIxYWY2YWMwNjM3MzVlNDdkYzg3Y2Y4MWFkNWQzMjVjMGJlN2Q1ODUyMDAxMDgzYzhjMGU1MzBjZWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAxOGE5ZWY5YzNhMDY3NmE4ZTBiMjU3MWVmOTQ1YWYwNjc1YzNjNDU2MjdkYzY1NDczN2ZlNWM3ODdkYmZkOWQifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L142-L153",
+          "version": "repo-lines-v1:sha256:71506b4cde9278e19a9a62d414b6f2dc46cb25d24b1fa413c086f94e32d79a68:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhNjNiMGZiMzZjNmQ4ZDU3MGNkOTNmY2ZjZjA4Yzc0Mzg0YTExZjc4ODJkY2MyZDkwZjI0ZWQ2NzdkNzM3Y2IiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE3MmIyMDlmNzlhNGYzNzAwNzg1ZDg0NGZmYjdmMzJhY2JlMDQwYWJiMzJiMGVlZThhZTg5NDM0NjY1ZjY1NWUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRjNTg2MTFkYTA5YjgwODFhNWFhYTAwYTg3NjFjNmU2NDQyMDZjMDQ2NGVkNGJmNWU5MGNmZTk2MDE5ZTlkYjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU1ZjA5NTYwOTI3MzQ0YWJhNmU4NzU5NmI0OTZhMTJiNWU5YmU1ZTJkOTkyMWYwNDI3MDlkZTJiMDAwZjI5YmQifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L267-L308",
+          "version": "repo-lines-v1:sha256:786e8c09421043a197a1e7a625c78023919d96c14f44af6ccb81509f2fdbf1ab:eyJzZWxlY3RlZExpbmVDb3VudCI6NDIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI1MDkyNjYwY2Y3MTFkY2ZkY2Q0NzExZGNkOTI0NDJmNGY1ODcyOTlmY2YwYzhmMjY2YjkwYTJkNTE0YzQxZjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhjYzRhN2QxY2M3OTZhYmEzZTQ2NzIzMzI3ZjUxN2U5ZjgxMTk4MmQyNTBmMDcwMjk4NmU0YjU3NjRhZDk1ODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJlZWJjYzI5OWQ2Nzk5NDFjMWQwYzRmMTM0YjE1MTg3YmNiNTk5OGFjYjMyNDFiYmRjYzdkMmZmNzkwMThiOGEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_95c6e3bdaa55423eb60f79fa34e3972b",
+      "statement": "The fit checkpoint checks choices only for fitted statistics read by configured event selection, requiring a matching family and a method when both fitted the statistic. Unusable choices cut downstream targets while leaving the fit output available for resumption.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/event_frequency_assessment/checkpoint.py#L79-L144",
+          "version": "repo-lines-v1:sha256:d075c1843313c8450c05dcde616ecff2e0fe75f318608bcfe63b9fab7c90552a:eyJzZWxlY3RlZExpbmVDb3VudCI6NjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYxMGVlYTU5Y2RkZWE2YWY2MzA2ODI5OGYwYmVmY2NlZDQ4MTllYmFiNmNjNDk5MDBmMzBlNmNkZGMxMjk1YzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE2ZDQ5YTNiNmI5NmViNDZlODc1OTI2MGUyYjhiNjA0YjI3MzU2MTA4YjM5NDhkMDJhMjAzNGU1YjdjYzIxMTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI2ZWI1ODI2NjM3Njk3ZTI2ZTUyNDdiZDFhNDViMjNkM2E2MDgxZjRiOGVhZGQ2YzRlYjkyZDEyNjMyMzUwMTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/workflow/Snakefile#L66-L81",
+          "version": "repo-lines-v1:sha256:e63d80fc7726accd5b332ce38cdfdfe285b0f9b3bc9245f68391b56001530ee7:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZkOTE2NzBlOTUzYjdiNDE5YmY3MjRlYjEwMzgyY2FlMmQzMDE2OTMyZGE4NGRjMTg2MmVjMWEwODMyMWJkNmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBkYjRlMGNhZDZlYTUzNWVhMWNlZjA3ZmI1MGFmYjRkNjk3MWE3NDY0YmRmMzg0ODEwMGQ3YjAxMzYyODk0OWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNkNjkwNGEzMmI3ZmMwY2M2ZGE1ZDdiMzY1NjBjZDAyYzcyZDMyYmFlZWFlYjEwNzMwNWU2ZDczZTA1OTZlYmQifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/workflow/ruling_stop.py#L184-L215",
+          "version": "repo-lines-v1:sha256:6fed0ca7e3c50ebdca23e09bf7fab70c8f5bdfff2f7b6a1b08739421b1e178a0:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdlOTNlZmMwMTZiYWJmZjY0ZDIyZTM1ZGUzMzdjZmQ1N2U5ZjExYjU4MDAwODg5ZTZlMDg3NDBkNWMxMTFlODYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2YWQwNTJjNDRiOTUzZjBkODMyODZhMmRkZGVjMjE4NWU3ZjE4OWRiMGU0ZjUwMmM2ZjA2ZjM0NzU4NDU0YTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjcxODViMjBjZjdkNzQ2ZGI2ZDBkMTQ3N2U1NGQ5YjFhZWVkYWRkYjNiMWQ3MzA3MjlhZGVhMmRjMjQ1NjI4MGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjkyYzYwZTA4M2U2OGY2MDczYTI0NmE2N2FiYzEzYjUzM2U2MjkzM2QyOGFlNjY1YjA0MWUyZGQ1YjAyOTZhZWQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_4903742305b34ee9a656ee8a22cf5e22",
+      "statement": "Without the assessment table the registered fit body writes an empty but input-identified artifact. The shipped assembly stub supplies no structured fit input, and the downstream labelling row is still an ordinary stub.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/workflow/graph.py#L485-L498",
+          "version": "repo-lines-v1:sha256:58965c1455659dec8d313e03268cb0f1df7b471cdd6137cf07ef548daaa1a10a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE4ZGVlYTEyZDFiMzRkZGQ0ZTY2OTE2YWRhZWVlMTMwNmM2ZGJiYmI1NjBjMzM1YzQzMzVlZGU1NzY1NjFlYjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhMjgyOGM5ODc5NjcyMTg0NGRhODllNzhjODk0NjAxYWM2NzkyYzcyYmFjYWUzZDQ0NzYwM2UzNDIxNjVlMzciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImMzYjVjN2Q5YWY4YTQ0NzI5Y2U1ODU1NTVmMzJhMjhkZmY4NTI4YzlhYmNhZDdjOWUxOGU5YWI4MzhjNzhhYmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc3NTQxZTgxZGFlMzM1N2M3NTc0ZjcyMmQyNzNjODdkMzcwMDMyNzRhMGNiMWZhY2E1YjJmMWY3NjVjMTBhYWQifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L124-L156",
+          "version": "repo-lines-v1:sha256:9453c0cccbdfb64ffc1e83ef77348236a0c6ea22f0b4ef5df59cead3c79535d6:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYwMTI4ZWZiNzZmOWE2MjRjM2ZiM2E2M2I0YTBhMmE1ZWQ5NDM4OGJmMGVhMmMxMTFmMGE2MTBmNzc3ODVkMmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM5MWNjZGE5ZGU2MDRkY2E3YmU1YzA5NzZhZGQwNTg2ZDQxMzQwZGNmYjZlYzFlOTUxNzFhMzViYTVlYWY5ZmQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZkNmFlMDUxMTE3ZWY5NTZjMjJjZDE3NDMwNjVjNDBhNzRmMTk2MzA4ZmU2Nzc4NGIyZDlkMGZmNzVjMzg0Y2QifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L314-L338",
+          "version": "repo-lines-v1:sha256:5ee09c0308b6326253e171121f789d3c81d83e73873fc9b7a277d14ec119c579:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY4NDIxOThiMjI0MmEzZmMyYTM1YTQ5ZDFlY2Y5ZGI4MDNkN2I0OGU3ZTMwNmFhNTcxZjNkZjU0OThkM2NjYWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkYTVjNjZlMTdiMTQ1Mzk3ODM0YjhjODU0ZGM0MTkzZTIxMjUxODBhODk5NmExNGMzMTg4MzMyNmIyZWZiY2YiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU4ZjA0ZTkyOWY0ZmNiMjUzOTkzZTMxOTMwYWRlZmQ5MDk5YWNlMWEwZWIwNDI5MDFlYmNjYjNlMWM3YzY5YTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFjMDBiZGNlY2M4NmQwNWU0ZWVmNjZlOThjNzdlMGVmYTQ1ZWJlYTk4MTlkNGVhMDAyYjk1ZDg3NjVkMjZhNTQifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/workflow/stubs.py#L51-L78",
+          "version": "repo-lines-v1:sha256:6849a98c449b9bf73d0845038de1b36a3437688e30c3fd273d853fc37c778077:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc1NTQ4YTAxZTNhYmVjMjQ5Nzg2MjgzNzRkMTE0MWNiMGQ1YjhjNWFlZjcwZjE1NzM5NzA0NWNjMTFjZDA0MTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3MDdmZDc0NTUwMmNjZWY2NTg0Yzc0NTQyYTU0NjEzNzQ1NjA4NWE5ZmM0M2I0OGU0MTUwNmZmOTIwOWEzN2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU2MjkzMGQ4ZGEzMjRjYzg1NDhkYzBlY2RlNWVhNWQyZjkzZDY4ODNlNzNjMjEwZWNmODExZDYwZDRiZTdlYTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNlNjk1ZTMwOTBkODY2MzFiNjE1NWMxMDE3OWZhZTVlYmY3OGQxYzc2NjA3OGM2NzNjYTE0NzZmMmZhODE3OWYifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-16T05:45:49.739Z"
+  }
+}

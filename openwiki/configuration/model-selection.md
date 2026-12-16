@@ -5,10 +5,12 @@ description: The versioned modelling-choice TOML contract, from marginal and joi
 tags: [configuration, selection, marginals, dependence, provenance]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-12T05:48:51.299Z
+    at: 2026-12-16T05:45:49.739Z
 sources:
   - id: openwiki-source-311eb5e8577b5019287e5d89
     resource: repo://src/multidriver_swg/dependence_modelling/selection_procedure.py
+  - id: openwiki-source-537855d51c8182373b454e4d
+    resource: repo://src/multidriver_swg/event_frequency_assessment/checkpoint.py
   - id: openwiki-source-9fe9d3061e612c252889a866
     resource: repo://src/multidriver_swg/run_configuration/seed_propagation.py
   - id: openwiki-source-643c9664231d31231875d321
@@ -23,9 +25,11 @@ sources:
     resource: repo://src/multidriver_swg/workflow/ruling_stop.py
   - id: openwiki-source-e6732b5e2c894519d2f82693
     resource: repo://src/multidriver_swg/workflow/run_start.py
+  - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
+    resource: repo://src/multidriver_swg/workflow/Snakefile
   - id: openwiki-source-de9274ba9e42deec3d3631b9
     resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-12T05:48:51.299Z" }
+generated: { by: "omp", at: "2026-12-16T05:45:49.739Z" }
 ---
 
 # Model selection, frequency choices, and pooling rulings
@@ -74,6 +78,8 @@ In `:4`, a marginal selection also requires `[copula_input]`; the table is refus
 
 `[frequency.<statistic>.<duration>]` records a required `family` and an optional `method` (`annual-maxima` or `peaks-over-threshold`). The statistic, duration and family use the name-segment grammar. Use a nested table, not a quoted flat dotted key. `frequency_selection(statistic, duration)` returns the frozen choice or `None`; `holds_frequency` does not imply marginal readiness.
 
+The [frequency fit checkpoint](../concepts/event-frequency-assessment.md) checks only fitted statistics that the configured rain or surge selection methods read, using the event definitions in `run_start.json`. It splits each fitted statistic key at `@` to look up the statistic and duration. A choice must match the fitted family. It may omit `method` when exactly one method was fitted; otherwise name a fitted method. Missing or mismatched choices are reported as `<statistic>.<duration>` and stop dependent rows. A fitted statistic no configured selection method reads requires no choice. This stop is independent of marginal and joint readiness.
+
 `[pooling.<statistic>]` records a decision and its writer, plus optional justification. It carries no fit or test statistic. Checkpoint requirements can name `event_class.statistic`, but the reader matches the statistic alone. A frequency choice or marginal fit does not meet a missing ruling. An unmet ruling prunes downstream targets, leaving the checkpoint, attribution, and closing record.
 
 ## Provenance stamp
@@ -115,5 +121,6 @@ Catch `SelectionArtifactError` for selection-document refusals. `load_selection(
 
 - [System boundaries](../architecture/system-boundaries.md)
 - [Provenance and randomness](../concepts/provenance-and-randomness.md)
+- [Dependence diagnostics](../concepts/dependence-diagnostics.md)
 - [Estate paths and revision gates](estate-and-revision.md)
 - [Run lifecycle](../workflows/run-lifecycle.md)

@@ -5,7 +5,7 @@ description: Ordered tag and artifact gates, reproducible lock checks, release-s
 tags: [release, packaging, licensing, provenance]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-14T05:34:46.151Z
+    at: 2026-12-16T05:45:49.739Z
 sources:
   - id: openwiki-source-3c099d9af7cba6b30d6eaf07
     resource: repo://.gitattributes
@@ -15,6 +15,8 @@ sources:
     resource: repo://.github/workflows/publish.yml
   - id: openwiki-source-dea36368944d31a97e0bd9c9
     resource: repo://.github/workflows/record-identifiers.yml
+  - id: openwiki-source-a55b1eaa43892421d129f18d
+    resource: repo://.github/workflows/whole-suite.yml
   - id: openwiki-source-41eef8d630cb1b1e04ca943a
     resource: repo://.github/workflows/worked-example-deposit.yml
   - id: openwiki-source-d6a9eb56960e984a3cd0cce3
@@ -47,11 +49,15 @@ sources:
     resource: repo://scripts/record_identifiers.py
   - id: openwiki-source-d52826cef5388d209134146c
     resource: repo://scripts/render_lock.py
+  - id: openwiki-source-0d2cddab5b6db90c9948de8c
+    resource: repo://src/multidriver_swg/boundary_condition_output/container.py
+  - id: openwiki-source-82327c47052b42028bbdf2e8
+    resource: repo://src/multidriver_swg/boundary_condition_output/registry.py
   - id: openwiki-source-fe5a67bab82c8dd4de0e53a3
     resource: repo://src/multidriver_swg/timeseries_synthesis/patterns.py
   - id: openwiki-source-791e0e46b9654521e0ed0c20
     resource: repo://src/multidriver_swg/timeseries_synthesis/patterns/manifest.json
-generated: { by: "omp", at: "2026-12-14T05:34:46.151Z" }
+generated: { by: "omp", at: "2026-12-16T05:45:49.739Z" }
 ---
 
 # Release gates, distribution bytes, licensing, and identifiers
@@ -94,9 +100,9 @@ The `documentation-and-examples` system declares `examples/**` released under `A
 | --- | --- |
 | Git source archive | Committed `.gitattributes` controls `git archive`. It keeps the worked example and excludes `openwiki/`, tests, CI, legacy sources, corpus records, and refactor tools. |
 | sdist | Built from a checkout; `.gitattributes` does not govern it. `MANIFEST.in` includes `pylock.toml` and `requirements.txt` and prunes `tests/`. Check enumeration for actual contents, rather than assuming every source-archive exclusion applies. |
-| Wheel | `pyproject.toml` declares the divergence ledger, method register, Snakefile, and `timeseries_synthesis/patterns/*` as runtime package data. The worked-example installation instructions use a checkout, not the installed wheel. |
+| Wheel | `pyproject.toml` declares the divergence ledger, method register, Snakefile, `timeseries_synthesis/patterns/*`, and `boundary_condition_output/*.toml` as runtime package data. The worked-example installation instructions use a checkout, not the installed wheel. |
 
-The pattern glob covers the four NRCS 24-hour CSVs (Types I, IA, II, and III) and their `manifest.json`. At runtime the pattern loader reads these as package resources and checks a selected CSV's SHA-256 against the manifest before parsing it. The package-data list declares intended inclusion; consult the post-build release enumeration for what a particular wheel actually contains.
+The pattern glob covers the four NRCS 24-hour CSVs (Types I, IA, II, and III) and their `manifest.json`. At runtime the pattern loader reads these as package resources and checks a selected CSV's SHA-256 against the manifest before parsing it. The boundary-condition glob covers the attribute registry, artifact table, drift register and drift pin. These declarations describe intended inclusion; consult the post-build release enumeration for what a particular wheel actually contains.
 
 ## Documentation and worked-example checks
 
@@ -108,7 +114,11 @@ The `Worked example deposit` workflow runs on pushes to `main` and manual dispat
 
 The declared resolution cutoff is `2026-11-16T00:00:00Z`. The renderer resolves universally for Python 3.11, constrains against test-group pins, generates hashes, and produces PEP 751 `pylock.toml` plus `requirements.txt` into fresh temporary targets. `--check` compares bytes rather than rewriting committed locks. Moving the cutoff requires intentional regeneration.
 
-The runtime dependency set now includes `pyvinecopulib==1.0.1` and `scipy==1.17.1` for dependence modelling and `scikit-learn==1.9.1` for timeseries-synthesis donor selection, alongside NumPy, pandas, Matplotlib and Snakemake. All three pins appear in the committed locks and test dependency group. `xarray` remains a test dependency, not a runtime declaration. Python 3.11 is the minimum; a library installation can use the released distribution, but workflow execution requires an editable install from the declared clean checkout.
+The runtime declaration pins `pyvinecopulib==1.0.1` and `scipy==1.17.1` for dependence modelling and `scikit-learn==1.9.1` for synthesis donor selection. It also requires `lmoments3` for the frequency fit's L-moment estimator, and `xarray` and `netCDF4` for the publication container. The test group pins all six and adds `h5netcdf` as a separate read-back engine; `h5netcdf` is not a runtime declaration.
+
+Both committed runtime lock files contain the three exact runtime pins and `lmoments3==1.0.8`, but neither lists `xarray` or `netCDF4` yet. Do not treat them as a complete resolution of the current manifest. Whole-suite CI installs hashed `requirements.txt`, installs the editable package without dependencies, then installs the test group separately. A whole-suite result is therefore not proof that the runtime locks match the manifest; the release performs a separate lock comparison.
+
+Python 3.11 is the minimum. A library installation can use the released distribution, but workflow execution requires an editable install from the declared clean checkout.
 
 Project metadata and citation declare `AGPL-3.0-or-later`. README scopes the MIT legacy corpora in `_old_code_to_refactor/` and `_old_code_to_refactor_flood_frequency/`, as well as MIT-licensed test extractions, separately; do not flatten that into one repository-wide licence. The release licence gate compares artifact `License-Expression`, covering licences, README distribution statements, and citation terms against declared release classes. Source-tree licensing and admissible release contents are distinct questions.
 
@@ -124,4 +134,5 @@ The resulting citation identifiers and `releases/<tag>/release-enumeration.json`
 - [Verification map](../testing/verification-map.md)
 - [Quickstart](../quickstart.md)
 - [Design-storm composition](../workflows/design-storm-composition.md)
+- [Boundary-condition publication](../workflows/boundary-condition-publication.md)
 - [Worked example](../workflows/worked-example.md)

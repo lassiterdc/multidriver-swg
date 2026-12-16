@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:ece94af25d2c0dce9c1023f456203ae127e483f9681fdf5308bd8e4687781042",
+  "pageVersion": "sha256:79e627ec2ebf9754b9717255648c6b6788dcf8eaff7c6412fdacb7842922741c",
   "claims": [
     {
       "id": "claim_f1a27ee09c9e428b89da63c6e773bb2b",
       "statement": "Event-definition configuration parses rain and surge event boundaries, registry-typed method tables, and exclusions; multi-duration selection takes fitted levels as caller inputs instead of fitting them.",
       "evidence": [
         {
-          "resource": "repo://src/multidriver_swg/combined_event_identification/configuration.py#L285-L388",
-          "version": "repo-lines-v1:sha256:d4ff24da33757690057ea76560bedbb3279f37108ce112dd6f7e421cb48625c4:eyJzZWxlY3RlZExpbmVDb3VudCI6MTA0LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIwNGY3ZTk5NTQ0YTQ1NmU5MWM5NGNhZWE0MDY0YWQ3ZGI3MmE4Yzg5ODhiNDk5MTk2Y2E3ZTU3ZTRkOTk0Zjk0IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIxZGY3ZDViYWZkMzZkNDQ1ZDc3MzU5NjQ3Y2UyMWFhMzA0Y2QwOWExYmViN2JhOWZhNjI0NTBlMjQxNTJkNmMyIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJiM2RmMmFjZjA2ZThjM2YwM2M3MTM1YzZlOGFjNWE5Y2E1NDMyYWJlMDZhNzRhY2EwZmRkOWE1M2EwMDhmOTg3IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI2ODEwNTNlZThlNTljMWFjZDQ5ZTdmYjIwOTlkODEyY2I0NDUxNmJkM2U2ZTNiMWFhMjNkMGZiOWI5YzA4NmIwIn0"
+          "resource": "repo://src/multidriver_swg/combined_event_identification/configuration.py#L338-L407",
+          "version": "repo-lines-v1:sha256:03e2decf8c72cd70dae585b123e0e46d715ffbf1d1a3719b357c98801d41a7e2:eyJzZWxlY3RlZExpbmVDb3VudCI6NzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA0ZjdlOTk1NDRhNDU2ZTkxYzk0Y2FlYTQwNjRhZDdkYjcyYThjODk4OGI0OTkxOTZjYTdlNTdlNGQ5OTRmOTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIzZGYyYWNmMDZlOGMzZjAzYzcxMzVjNmU4YWM1YTljYTU0MzJhYmUwNmE3NGFjYTBmZGQ5YTUzYTAwOGY5ODciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ2MzFmYTZkMDVmYzQxNWFmZDZmMTczYjhiMjhhYjJhNjllYmI5MDBiY2EzNTI1NjY4NjMxOTUwZmY1Y2U2MDEifQ"
         },
         {
           "resource": "repo://src/multidriver_swg/combined_event_identification/rain_selection.py#L681-L723",
@@ -21,11 +21,11 @@
       "statement": "Current event boundaries split active runs at the configured inactive separation, with configured missing-step and long-event treatment; duration fit samples instead use the maximum of separation and duration.",
       "evidence": [
         {
-          "resource": "repo://src/multidriver_swg/combined_event_identification/independence.py#L162-L246",
+          "resource": "repo://src/multidriver_swg/combined_event_identification/independence.py#L228-L312",
           "version": "repo-lines-v1:sha256:363b75daad6355f1631672d99a75f5c92f8673fc59f99d737f0469ffac9481f7:eyJzZWxlY3RlZExpbmVDb3VudCI6ODUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY5Mjc1ZTNjNmIzNjA3ODQwMTAwMjg2NjZjNDQyYWFiZWQ3ODYzYTFkZDBlNDNjMTc5MDUzMjI0NGQyYjNmMDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQwODA3YzUwODhhMGViNWNjOGZiN2MwNjM5ZWRlNDczYzczNDRiNjNmZjBmYmQwM2NhMTQxYWIyODgxOTVkYmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY0OGIyMzRkMmFmY2ViY2UyNWU0OTliODIwMDhjMGMzMTBjYzdjMzkzZDRhMjQ5ZWI5OWE1YjZkZTkzODM2ZTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJiNDRlNmQ0ZGI0OTQzYTFlZTAzZDllZmQxOGRmNzU3NTAyMjFlMmJmYTk0ODI5NjE1MWQ2NTQ0ZDg1ZmYzMzMifQ"
         },
         {
-          "resource": "repo://src/multidriver_swg/combined_event_identification/independence.py#L74-L122",
+          "resource": "repo://src/multidriver_swg/combined_event_identification/independence.py#L76-L124",
           "version": "repo-lines-v1:sha256:a48c183c31937ebe0d63dc9d22b4d346821d2c3ac2690123148e941584bd4cc6:eyJzZWxlY3RlZExpbmVDb3VudCI6NDksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBjMDU3ZGQwZjc5ZWI4ZGJmZjBhNzM2MzUwZGFmMDdlNjIzNzYxMDdmNjk3MmYzMjY0MjJhOGI3YzAzNWM2NzkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMyNTY5ZWUxZWFhZjNjMzAyNmUzY2E5ZGQ2MDNhMmQwM2FkNzBhOTI5ZWZmNzE5NzYyMWFjNGYwNjA4ZmU1YWQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjcwY2UzZjI0YWI0N2MyZjVhOWQzMzdmMzc3ZWQ4NTczZmE1NjU4NDA3NjQwMmYxYWYwNTRhM2RlZDYxOTQ2MmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBkZjdkZGMzNWVkMTgxNGM1NzFiMTU1MzhmZWIyY2NiZGJlZTBlYTk2MmRhNWU3NzIwNmRjZTI2YzY1ZTVhZjUifQ"
         }
       ]
@@ -136,11 +136,11 @@
     },
     {
       "id": "claim_f76a8d6997ed406b898673e69dee8f52",
-      "statement": "Classification derives thresholds from minimum observed rain depth and surge peak and labels copied tables inclusively, requiring both thresholds for compound events.",
+      "statement": "The pre-refactor simulated-type side derives thresholds from minimum observed rain depth and surge peak and labels a copied table inclusively, requiring both thresholds for compound events.",
       "evidence": [
         {
-          "resource": "repo://src/multidriver_swg/combined_event_identification/classification.py",
-          "version": "repo-file-v1:sha256:e63bbbde778b5cf30e56922aa351ca4ad7237cfff400f35b2dc84b9ae85d6cf7"
+          "resource": "repo://src/multidriver_swg/combined_event_identification/predicates.py#L126-L180",
+          "version": "repo-lines-v1:sha256:4ac2b7c79a7cb4a5e465fa1485ab7719c8140c0eb229f07f5c93aa4cd2b8bcb8:eyJzZWxlY3RlZExpbmVDb3VudCI6NTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE2M2E5YTcxZjg5ODE1NzkxMDIyODM5Y2MxNmU5MzdkOWUxM2Q4ZWMwNDkwMjY0MzkwYTg5NWE0YTRhZDYxMzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUwYTJlNDYyZmNmNTQwYTllM2NlZmM2YzBjYTM5ZTIyMGVhYzE1YTgyYTQwYjFmOWNjODc0ODFhM2IxOTE5MDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRkNGVkMjdkYTUxZmIzM2RkMmUwOGE5MjBmMTQwYTZkNjRhNDJlNzkxNWE5NTA2NWQ1ZjJiOTU2NGQzYzY5YzAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc2M2YxNTI2NTdiOGY4MWRkOWRlYWY0MGEyZTNlYjQ1ZjQyZTJjZDAxOGFkYjZiNDNiOWRkZTRlOWI0ZWZmODQifQ"
         }
       ]
     },
@@ -160,11 +160,11 @@
     },
     {
       "id": "claim_9fd908f8e94b481c84b99bec7ed97412",
-      "statement": "Threshold classification adds overlapping boolean flags to already measured event vectors; it neither discovers observation windows nor constructs the mutually exclusive event-type column that occurrence counting expects alongside event starts.",
+      "statement": "Pre-refactor threshold typing adds overlapping boolean flags to already measured event vectors; it does not discover windows or construct the mutually exclusive event-type column that occurrence counting requires with event starts.",
       "evidence": [
         {
-          "resource": "repo://src/multidriver_swg/combined_event_identification/classification.py#L46-L78",
-          "version": "repo-lines-v1:sha256:c1c985846598fd800a0754e66d9f836d8643e88e2fa170d51f0a7d6d4ca6df50:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2MDM4YWU2MWU1Y2M2OTJhMjAxOGM0ZDkyNWZlYzY5YjdkOWFiYTQ3OTNjYzM1NGNkZjUwZGJlNDIzNmE2M2UiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlmNmJhYjdlNjdkNThhMTQ3YzYwZWQzMDlhMzViYzljMDBmNWMzZTRiODYxNWExNTkyNWRiNjAwYTliZDhlY2EiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZmMzZhYTBlNzFjNDUzMGIzMjYxNmEzN2YzYWNiMTEzZDU5NjMxNWZmYzNmMjI5YTQ4ZTdmMDAzYjgyZjJlNDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNiMjM2N2JkMGRmMGE2MmRmYzNkMTIxOTkxYjI5OGZlNGU5YzNkMzI2NzUyZTY5ODU1OTQzYjZjZjRiMjQ4M2QifQ"
+          "resource": "repo://src/multidriver_swg/combined_event_identification/predicates.py#L150-L180",
+          "version": "repo-lines-v1:sha256:889a14b5377d3a7b19e87590fa0b9a2f326b39186013fe2590a1edbcd3f4b348:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIwNjc2Y2ZkMWZjMWQ0MGEwYWViYmVmOWE0NmU4MzgzMGFiZDUwM2ZiZTY2N2YxODhmZjhlOWZjODAyNzQ1MTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUwYTJlNDYyZmNmNTQwYTllM2NlZmM2YzBjYTM5ZTIyMGVhYzE1YTgyYTQwYjFmOWNjODc0ODFhM2IxOTE5MDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhjYzRhN2QxY2M3OTZhYmEzZTQ2NzIzMzI3ZjUxN2U5ZjgxMTk4MmQyNTBmMDcwMjk4NmU0YjU3NjRhZDk1ODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc2M2YxNTI2NTdiOGY4MWRkOWRlYWY0MGEyZTNlYjQ1ZjQyZTJjZDAxOGFkYjZiNDNiOWRkZTRlOWI0ZWZmODQifQ"
         },
         {
           "resource": "repo://src/multidriver_swg/event_occurrence_modelling/observed_occurrence.py#L43-L81",
@@ -188,21 +188,69 @@
     },
     {
       "id": "claim_634214dd17c143d88f9fccaff41b8e75",
-      "statement": "The declared event-set artifact feeds marginal fitting and acceptance, dependence fitting, and both occurrence rows, but the installed scientific rule bodies for those handoffs remain stubs.",
+      "statement": "The declared event-set row consumes the assembled record and fits artifact and feeds marginal fitting and acceptance, dependence fitting, and both occurrence rows, but unlike the frequency-fit checkpoint those rows run stub bodies.",
       "evidence": [
         {
-          "resource": "repo://src/multidriver_swg/workflow/graph.py#L335-L397",
-          "version": "repo-lines-v1:sha256:26fec68f175ae883c4c410c77b713699fb1a5a1c732ae7d5127ad8f20bedff96:eyJzZWxlY3RlZExpbmVDb3VudCI6NjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhMjgyOGM5ODc5NjcyMTg0NGRhODllNzhjODk0NjAxYWM2NzkyYzcyYmFjYWUzZDQ0NzYwM2UzNDIxNjVlMzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwMmM0MTRiNTRjZjg2ZGZiNGY5MGRmZTdkN2JkYmZhNjY2YjdkZGRkMzJmMTI4NmYyMzBhNWI1MzI0MTgxOGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRhMTA1Yjc0NjBmNmUwOTNkODk0OGU4ZDg1ZTY2OTY0OGM5NjczZDAxNjBkMDMxNDI1YmM2OGYyMWI1M2E3NTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQxN2RkNWVlZmYyN2Y3MThiYWIzYWM0NDc0ZTlkMjRlZGNhYTliMzVlNGJkY2EzNTE0ZjZlMjRkNmRjYjg3ODMifQ"
+          "resource": "repo://src/multidriver_swg/workflow/graph.py#L400-L481",
+          "version": "repo-lines-v1:sha256:373c305ac1247938aaf9074d6e9e1ca536208edc9e7c5fa1af7b1f027d8ca62e:eyJzZWxlY3RlZExpbmVDb3VudCI6ODIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI4MmUzMTc2NGFjY2VjZmVlZTdiMjRmN2E5ZmE2NTMxMjM4YmRjYTU0NDNmNGM4YzM0YmU3ZjBiYWQ2YmQ2NmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OWFlMWY4MTRjNTA3YjVkMzJlYWRmOTVjMzk5ZDRlODAzMDI3NmIyMDhhYTc0OTZmZjM1MDQxYWNmOWZiNzkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYxMTcyYTE2ZTg3NjQ0MzUwNGM5Mjg4MTM3OGNmMWY2MTJhNGQ3ZWMzOWJlMDU0YjlmY2RkMjdmZDY3YzYzZWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMzYjVjN2Q5YWY4YTQ0NzI5Y2U1ODU1NTVmMzJhMjhkZmY4NTI4YzlhYmNhZDdjOWUxOGU5YWI4MzhjNzhhYmIifQ"
         },
         {
-          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L101-L128",
-          "version": "repo-lines-v1:sha256:40cfc3ac0171e68760620cac9cfc0cb73278eb87bfb09f73f2a151aebf833f18:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY4NDIxOThiMjI0MmEzZmMyYTM1YTQ5ZDFlY2Y5ZGI4MDNkN2I0OGU3ZTMwNmFhNTcxZjNkZjU0OThkM2NjYWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZiMGI0NTM5MzNhNmNlM2NkZDEwODAxMDlmODczMThjZWU2YjYwMTM4MWQ0Zjg5MzAyNGJhNmEzMWY5NjYzZGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU4ZjA0ZTkyOWY0ZmNiMjUzOTkzZTMxOTMwYWRlZmQ5MDk5YWNlMWEwZWIwNDI5MDFlYmNjYjNlMWM3YzY5YTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L310-L342",
+          "version": "repo-lines-v1:sha256:eaabaa1cbe51868e6a754ea4828aba3120ee13f88a1937a5b6c2f0976e1ff10e:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI2NjNiZTNhNTg2NzQ3OTllOTY5ZDUxZWEyYzMyMDQwOWQ3OGVhZWU3MWEzM2RmYWZmYjU2NDhlNGEwYTNmM2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZiMGI0NTM5MzNhNmNlM2NkZDEwODAxMDlmODczMThjZWU2YjYwMTM4MWQ0Zjg5MzAyNGJhNmEzMWY5NjYzZGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhjYzRhN2QxY2M3OTZhYmEzZTQ2NzIzMzI3ZjUxN2U5ZjgxMTk4MmQyNTBmMDcwMjk4NmU0YjU3NjRhZDk1ODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_ffe682e9b04a463984675ac4c03a7eb0",
+      "statement": "Event-definition parsing requires registered combination and commensurability routes and rejects statistics requested by a selection method but absent from that variable's modelled set.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/combined_event_identification/configuration.py#L338-L407",
+          "version": "repo-lines-v1:sha256:03e2decf8c72cd70dae585b123e0e46d715ffbf1d1a3719b357c98801d41a7e2:eyJzZWxlY3RlZExpbmVDb3VudCI6NzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA0ZjdlOTk1NDRhNDU2ZTkxYzk0Y2FlYTQwNjRhZDdkYjcyYThjODk4OGI0OTkxOTZjYTdlNTdlNGQ5OTRmOTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIzZGYyYWNmMDZlOGMzZjAzYzcxMzVjNmU4YWM1YTljYTU0MzJhYmUwNmE3NGFjYTBmZGQ5YTUzYTAwOGY5ODciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ2MzFmYTZkMDVmYzQxNWFmZDZmMTczYjhiMjhhYjJhNjllYmI5MDBiY2EzNTI1NjY4NjMxOTUwZmY1Y2U2MDEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_34d0ff52591d490594c12f2aca9e21cf",
+      "statement": "Current overlap pairing joins overlaps and touching spans without peak timing, whereas peak-within starts a join only with a defined peak-step right edge after rain start and at or before rain end.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/combined_event_identification/pairing.py#L274-L325",
+          "version": "repo-lines-v1:sha256:af7ce9c973dc1b98a71029b515bdeb959197a8686c699c8ab1c68619b7667ce4:eyJzZWxlY3RlZExpbmVDb3VudCI6NTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI0NzEyZTRhODBhODA0NzYzMDU3MzIyZDI0Yjc0ZjM5MzI1MmQ5MWMxY2Q4ODRjNjRjYzFkZDU0MTQwNGM5OTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUwYjQ1ZGQ2YzU3NDUzNjkwZTNmMzliYTE5MGI3NWYzYjJhMzc0NzUyMjUzNGZmODhhMzJiMDMzOTE2OWRhZTUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNjYmFiMzYzNDVjMGRkNTY3MTMzMjcxNDQ2ZDUzZjc4OWE5ODJjNTUyYzlkMmJkNWVmYTkxNDgwNDUxNDY4MTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA3ZjQwNDE3MDYyMzE5ZWU5MjdjZTdjYTYzZWRhY2E3MmQ1MjU2N2U2ZTM1NzI4Y2QwMGNmNmI2MjM0OGQ5NjgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_5cad3bd58f5143f1913854b44cf137b3",
+      "statement": "Current combined statistics measure unbuffered spans and set each driver flag by membership or its resolved criterion; simulated typing uses the same label mapping but flags are based solely on criteria. The legacy combined-statistics side uses a shared synthesis buffer.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/combined_event_identification/pairing.py#L600-L666",
+          "version": "repo-lines-v1:sha256:1109bf7cc49abb6717aa9ffe0f3ad7f119f4b7f2620aa9cf215ac992356380c0:eyJzZWxlY3RlZExpbmVDb3VudCI6NjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdkMGFkM2ZiZGEwYmI4MzRhMTNhOTMzY2NiZDBlOGUzOWE4ZjQzZWI4NGFiYmY0ZTBhY2I4YjFlNDk5NWY0Y2UiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA1ZjExMmJmZGU4MjExOGFlNDg0NGNmYzM1MDU0ODViY2E5YjA0MGI3YjQxYWU1YmY3N2NmOTMyMzJlOWFjY2IiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUxNzU1MzVhMjIwNGVkOGJiZTZiOWMzOTZiNDE1YTYzNWE5ZTI4MzVjMDg1MjdiNzMzMTEyOTBkNjdhNWM0NGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUzMmYzMjg2YmFjNGM2NDZiZDczNjYxZDcxOTQwODc5NWI3OTI0ODgxZGY3MGFjYmYzY2U3ZjQzYmIxMmJkZDkifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/combined_event_identification/predicates.py#L107-L123",
+          "version": "repo-lines-v1:sha256:fc6844d9870504bddf5660dd7632d73f8f1cebf76849e85f8eeb1cf92ae2f898:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM3OWJlZWRmZGZlNjlkZmMxN2FjNDU2YjRiYjI0NzgxNTJhZGVhY2NmYmZmMDMxNTViOGVkNGNhZTc2OGM4NDMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEzMGU5NzJiY2M1YjJiYjliZGVjZGFlNjNiZjExZDAxNWNlNGIxOTA2N2UxYTZlMTQwY2EwZDA3NzljMGFkMmEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdjYmQyZDhhM2U5OWM3ZGZkMTg3NWU2YTUxMDA1YWVjZjA1Y2E2Zjk1ZGZhYTMwNGIxNzIxYmM3OTBjYmEwYWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAxNzc1MjI4NmVmMDk5NDQ5ODEwMTgwMjRlM2U2MjQxYWI4N2NmZGMyYzEwM2QyNTg1N2MwZmQwNDlkNmIwODkifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/event_buffer.py#L1-L14",
+          "version": "repo-lines-v1:sha256:892a241696cc5c8f9472a2676cf45cf00ae4222da7a0ecd10754d000a409943f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUzYzBkYTg4OWM4MGM4ZjUwNjhlZThiNTMxMTBlMDgwMTNjMDA2ZDVhZmQ3MmU5NmUyYWE1NDBhMGI3MGM4N2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkMDNlYWFjMDA5YTBlODU3MDU2MzI4NTAzOGVhNjA3ZjAxMDFjMjllZjhiYjRhMDc2OWY0ZTRmOTczNmI4ODIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFhYWY3NjM3Y2I2ZTdlNWRiODVkNjM0Mjc0NjAxNGRmMDQxY2NkNTU4YTkyMGIyOWViNmFjNzE5ZDdiYWY1YzIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_90cce3c694634cb3bea79e81d9d3c46d",
+      "statement": "Commensurability retypes observed vectors for its matrix, rejects a fully evaluated observed failure, counts undefined and unmodelled outcomes separately, and uses simulated vectors for a separate failure fraction absent on empty input.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/combined_event_identification/commensurability.py#L261-L349",
+          "version": "repo-lines-v1:sha256:a066dd69f80058f6502839a7c2c031f71714f3d235dda173e4c0049388057133:eyJzZWxlY3RlZExpbmVDb3VudCI6ODksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFjOWY0ZmU4YjM0MDI2NGE2YTUyYzA4ZDJiNDhlZmRkMGUzZTI3YjlmNDcyMGNlOWQ3MzQzZWY4Y2YzMmY1NWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFjNzZlN2Q1YjRhODVlZjViNGJkNzM3ZmM2OWQ0MGVkOTRmYjkwMzczNDRjZTFlYzRjY2M2YTdhODdiMGMyMTUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY4MDZlOThkNDQxNjMxMTBjOWY2MzFiNTFiMzNmZmEyMjJmNmRmOGFlY2NkNTJmOTI1MjRmNjYxZTFjMGJmZjgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg2MTJjZTg0MjJiMmRlNjRhMGJiMWMxN2YzMmY1MTk3ZGY5NjJjMmRjODg0MGQwYTg1YWEzOGYyNjFkYWYyYWQifQ"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-12T05:48:51.299Z"
+    "at": "2026-12-16T05:45:49.739Z"
   }
 }

@@ -5,7 +5,7 @@ description: Candidate-grid diagnostics, bootstrap calibration, model selection,
 tags: [dependence, diagnostics, validation, statistics]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-08T05:16:33.290Z
+    at: 2026-12-16T05:45:49.739Z
 sources:
   - id: openwiki-source-d3d1000fc9a1ee02f232a7ee
     resource: repo://src/multidriver_swg/dependence_modelling/cvm.py
@@ -17,11 +17,13 @@ sources:
     resource: repo://src/multidriver_swg/dependence_modelling/selection_procedure.py
   - id: openwiki-source-3264fcba1961a35051258a98
     resource: repo://src/multidriver_swg/dependence_modelling/source_comparison.py
+  - id: openwiki-source-a1639dcb27b826450899f7a9
+    resource: repo://src/multidriver_swg/event_frequency_assessment/empirical.py
   - id: openwiki-source-837763a1bbeb4790003ee4ee
     resource: repo://src/multidriver_swg/generator_validation/figures.py
   - id: openwiki-source-38f344696798e1bcc39198d5
     resource: repo://src/multidriver_swg/generator_validation/shared_tests.py
-generated: { by: "omp", at: "2026-12-08T05:16:33.290Z" }
+generated: { by: "omp", at: "2026-12-16T05:45:49.739Z" }
 ---
 
 # Dependence diagnostics and generator validation
@@ -34,7 +36,9 @@ Each candidate records log likelihood, AIC, BIC, CvM calibration, marginal scree
 
 ## Joint goodness of fit
 
-`cvm.empirical_joint_cdf` counts rows no greater than each evaluation row in every column, dividing by $n+1$. The CvM statistic sums squared gaps from the fitted joint CDF, evaluated with 10,000 integration points. The rank-route parametric bootstrap draws $n$ rows per replicate, ranks each column with average ties divided by $n+1$, refits with the same settings and scores against that refit. The upper-tail p-value is $(1+\#\{T_b\ge T_{obs}\})/(B+1)$, with Monte Carlo standard error $\sqrt{p(1-p)/B}$. A result rejects at $p<\alpha$.
+`cvm.empirical_joint_cdf` counts rows no greater than each evaluation row in every column, dividing by $n+1$. The CvM statistic sums squared gaps from the fitted joint CDF, evaluated with 10,000 integration points.
+
+That joint count is distinct from reranking the simulated sample. The rank-route bootstrap draws $n$ rows per replicate and calls the vendored `event_frequency_assessment.empirical.empirical_cdf` separately for each column with `(alpha, beta) = (0, 0)` and `ties="average"`. This gives midranks divided by $n+1$ in the original row order; it does not replace the values with joint counts. The replicate refits with the same settings and scores its reranked table against that refit. The upper-tail p-value is $(1+\#\{T_b\ge T_{obs}\})/(B+1)$, with Monte Carlo standard error $\sqrt{p(1-p)/B}$. A result rejects at $p<\alpha$.
 
 Any failed or nonfinite replicate suppresses the p-value, standard error and verdict (`failed-calibration`), rather than silently dropping replicates. The fitted-marginal route cannot presently calibrate: the required replicate marginal fitting function is unavailable, and the code refuses to substitute ranks. Even successful calibration is approximate for one setting, not for selection among settings; the diagnostic explicitly notes low power in the joint upper tail.
 
@@ -57,6 +61,7 @@ The legacy fit tests retain the legacy computation and seeding as paired pre-ref
 ## Related pages
 
 - [Dependence modelling](dependence-modelling.md)
+- [Event-frequency assessment](event-frequency-assessment.md)
 - [Legacy correspondence](legacy-correspondence.md)
 - [Model selection](../configuration/model-selection.md)
 - [Publication conformance](../testing/publication-conformance.md)

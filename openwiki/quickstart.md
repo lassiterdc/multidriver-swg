@@ -5,7 +5,7 @@ description: Install the current source, prepare external estate inputs, and fin
 tags: [quickstart, installation, workflow, navigation]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-14T05:34:46.151Z
+    at: 2026-12-16T05:45:49.739Z
 sources:
   - id: openwiki-source-133836d39d09110782d86224
     resource: repo://docs/estate-bindings.md
@@ -23,6 +23,12 @@ sources:
     resource: repo://pyproject.toml
   - id: openwiki-source-23775c3de52f3ab95a13cb8b
     resource: repo://README.md
+  - id: openwiki-source-0d2cddab5b6db90c9948de8c
+    resource: repo://src/multidriver_swg/boundary_condition_output/container.py
+  - id: openwiki-source-441890e193539e52f6103ae1
+    resource: repo://src/multidriver_swg/boundary_condition_output/writer.py
+  - id: openwiki-source-fe24b01cf79121f927abed14
+    resource: repo://src/multidriver_swg/event_frequency_assessment/artifact.py
   - id: openwiki-source-7030645839129425893ea6ad
     resource: repo://src/multidriver_swg/run_configuration/main_configuration.py
   - id: openwiki-source-3c8444a85a2033a86bf58062
@@ -45,16 +51,18 @@ sources:
     resource: repo://src/multidriver_swg/workflow/rule_runner.py
   - id: openwiki-source-de9274ba9e42deec3d3631b9
     resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-14T05:34:46.151Z" }
+generated: { by: "omp", at: "2026-12-16T05:45:49.739Z" }
 ---
 
 # Quickstart and task routing
 
 ## Start with the implementation boundary
 
-**The current workflow does not simulate weather.** Ordinary compute stubs write empty artifacts, and checkpoint stubs write requirements documents. The runner records `implementation = "stub"` and the executing revision. Successful graph execution is not computed rainfall, storm surge, tidal phase, or scientifically usable flood forcing. See [system boundaries](architecture/system-boundaries.md).
+**The current workflow does not generate weather or publish flood forcing end to end.** Ordinary compute stubs write empty artifacts, and the licence checkpoint stub writes a requirements document. The runner records `implementation = "stub"` and the executing revision for those rows. The separate `event_frequency_fit` checkpoint has a real implementation: to fit return periods it needs configured assessment members, combined-event definitions, and a valid `observed_record.json` with candidates and covered days supplied in place of the assembly stub's empty output. See [system boundaries](architecture/system-boundaries.md).
 
 Catalog design-storm composition is available from the editable source as a Python library workflow. Read a catalog with `timeseries_synthesis.read_design_storm_catalog`, bind the selected inputs, and call `compose` for one entry. For admission and replay from recorded outcomes, see [compose and replay a catalog design storm](workflows/design-storm-composition.md). Neither the installed CLI nor the `monte_carlo_design_storms` graph stub calls this composer.
+
+For already assembled boundary-condition data, the Python publication library writes grouped netCDF-4. The CLI's `boundary_condition_output` row still writes a `boundary_conditions.json` stub; it does not call that library.
 
 Use a released library for imports from your own code. The README identifies the older PyPI release as `0.1.0` (MIT); installing it does not give you this source, which declares **`0.2.0.dev0`, AGPL-3.0-or-later**. Both legacy corpora (`_old_code_to_refactor/` and `_old_code_to_refactor_flood_frequency/`) carry separate MIT licences; the first also carries third-party attribution notices.
 
@@ -68,13 +76,15 @@ multidriver-swg --help
 multidriver-swg --version
 ```
 
-For docs tools use `pip install -e ".[docs]"`; for the pinned Slurm executor plugin use `pip install -e ".[hpc]"`. Runtime dependencies include Matplotlib, NumPy, pandas, pyvinecopulib, scikit-learn, SciPy and pinned Snakemake. See [release verification](operations/release-verification.md) for distribution and environment checks.
+For docs tools use `pip install -e ".[docs]"`; for the pinned Slurm executor plugin use `pip install -e ".[hpc]"`. Runtime dependencies include Matplotlib, NumPy, pandas, pyvinecopulib, scikit-learn, SciPy and pinned Snakemake, plus `lmoments3` for L-moment fitting and `xarray` and `netCDF4` for boundary-condition publication. See [release verification](operations/release-verification.md) for distribution and environment checks.
 
 **Installation alone is not run admission.** The imported package must be the source directory of a Git checkout, that checkout must be at the full commit declared by the project, and its working tree must be clean. A copied wheel inside an unrelated clone does not satisfy the source-ownership check. Ignored files do not dirty the gate; tracked edits and non-ignored untracked files do. Reconcile changes without discarding user work. See [estate and revision](configuration/estate-and-revision.md).
 
 ## Run the worked example first
 
 Use the editable checkout to prepare the synthetic fixture in an unused directory outside the clone, then launch the generated configuration. No private estate or selection is needed. [Worked example and input deposit](workflows/worked-example.md) has the two commands, expected records, and the distinction between the bundled fixture and a citable deposit.
+
+The example omits `[event_frequency_assessment]`. Its fit row writes `exceedance_fits.json` with the placeholder record's digest and an empty `fits` array. Use it to check preparation and closure, not to validate a calibration or generated weather.
 
 ## Prepare the external estate first
 
@@ -88,7 +98,7 @@ The toolkit does not supply machine-specific paths or create a default run confi
 
 `[timeseries_synthesis]` is optional in the main configuration, unlike the two required compute tables. The [synthesis API](concepts/timeseries-synthesis.md) has its own preflight, which requires explicit route choices when exercising synthesis; the CLI does not run that preflight or generate forcing.
 
-The selection **binding** is required even when the file is absent. Preparation validates any existing document: rulings or frequency choices alone keep the shorter graph, marginal choices extend it through dependence diagnostics, and a complete joint selection enables full targets. A registered automatic-selection route can complete the joint choice from existing diagnostics after marginal choices have been supplied; unknown routes and unmet preconditions refuse preparation. The scientific workflow bodies remain stubs, so do not assume an initial run produces usable diagnostics. See [model selection](configuration/model-selection.md) and [run lifecycle](workflows/run-lifecycle.md).
+The selection **binding** is required even when the file is absent. Preparation validates any existing document: rulings or frequency choices alone keep the shorter graph, marginal choices extend it through dependence diagnostics, and complete or successfully delegated selection enables full targets. A registered automatic-selection route can complete the joint choice from existing diagnostics after marginal choices have been supplied. With marginal choices but no diagnostic file, preparation keeps the marginal target set; an empty or unreadable diagnostic record cannot be used for delegation. The diagnostics row is still a stub, so do not assume an initial run produces usable diagnostics. See [model selection](configuration/model-selection.md) and [run lifecycle](workflows/run-lifecycle.md).
 
 ## Launch and interpret the result
 
@@ -100,7 +110,7 @@ multidriver-swg /absolute/path/to/run_configuration.toml
 python -m multidriver_swg.workflow /absolute/path/to/run_configuration.toml
 ```
 
-The configuration is the only run argument. `local`, `batch_job`, and `1_job_many_srun_tasks` select launch behavior, not different computation; scheduler settings belong in the configuration. The command uses exit band **0** for completion, **2** for refusal before execution or unaccepted submission, and **3** for execution failure, accepted-job failure, or interruption. Band 0 still means stub-graph success, not generated weather.
+The configuration is the only run argument. `local`, `batch_job`, and `1_job_many_srun_tasks` select launch behavior, not different computation; scheduler settings belong in the configuration. The command uses exit band **0** for completion, **2** for refusal before execution or unaccepted submission, and **3** for execution failure, accepted-job failure, or interruption. Band 0 means the targeted workflow completed, not that it generated weather.
 
 Use [run lifecycle](workflows/run-lifecycle.md) for the handoff from preparation through graph parsing and closing artifacts. Use [execution and recovery](operations/execution-and-recovery.md) for exact mode behavior, thread guards, interruption, submission diagnostics, and explicit lock recovery rather than guessing from a partial output directory.
 
@@ -114,11 +124,13 @@ Use [run lifecycle](workflows/run-lifecycle.md) for the handoff from preparation
 | Supply model choices or understand a selection-absent run | [Model selection](configuration/model-selection.md) |
 | Understand covered days, source alignment, and observed-record inputs | [Observed record assembly](concepts/observed-record.md) |
 | Trace rainfall/surge event selection and independence | [Combined event selection](concepts/event-selection.md) |
+| Configure a univariate fit, read `exceedance_fits.json`, or choose a fitted return level | [Univariate event-frequency assessment](concepts/event-frequency-assessment.md) |
 | Read fit inputs, fit or sample a vine, or estimate joint exceedance | [Joint dependence modelling](concepts/dependence-modelling.md) |
 | Compare candidate settings, interpret calibration, select a joint model or validate draws | [Dependence diagnostics and generator validation](concepts/dependence-diagnostics.md) |
 | Build annual occurrence records, simulate counts, assign slots, or supply candidates | [Event occurrence, slots, and candidate supply](concepts/event-occurrence.md) |
 | Check synthesis inputs, choose donor and lag routes, or compose storm tide | [Time-series synthesis, donor routes, and composition](concepts/timeseries-synthesis.md) |
 | Read a design-storm catalog, compose rainfall and coastal forcing, or replay an entry without new draws | [Compose and replay a catalog design storm](workflows/design-storm-composition.md) |
+| Write or identify grouped netCDF-4 forcing from assembled data, or check compatibility with hhemt | [Boundary-condition publication](workflows/boundary-condition-publication.md) |
 | Trace preparation, target selection, graph gates, and completion | [Run lifecycle](workflows/run-lifecycle.md) |
 | Run locally or under Slurm; recover from interrupts and locks | [Execution and recovery](operations/execution-and-recovery.md) |
 | Understand implementation identities, closing provenance, and seed contracts | [Provenance and randomness](concepts/provenance-and-randomness.md) |

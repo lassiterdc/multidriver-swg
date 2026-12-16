@@ -5,8 +5,10 @@ description: Complete-event copula input, per-class vine fitting and persistence
 tags: [dependence, copula, modelling, sampling]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-12T05:48:51.299Z
+    at: 2026-12-16T05:45:49.739Z
 sources:
+  - id: openwiki-source-eaa7c87e315eeef87b542a2e
+    resource: repo://src/multidriver_swg/dependence_modelling/__init__.py
   - id: openwiki-source-425f6dbe266328f8352fd268
     resource: repo://src/multidriver_swg/dependence_modelling/adapter.py
   - id: openwiki-source-4a8470c526ee25c314b8d6f6
@@ -21,13 +23,17 @@ sources:
     resource: repo://src/multidriver_swg/dependence_modelling/query.py
   - id: openwiki-source-faee293e2efa16283be28693
     resource: repo://src/multidriver_swg/dependence_modelling/sampling.py
+  - id: openwiki-source-fe24b01cf79121f927abed14
+    resource: repo://src/multidriver_swg/event_frequency_assessment/artifact.py
+  - id: openwiki-source-537855d51c8182373b454e4d
+    resource: repo://src/multidriver_swg/event_frequency_assessment/checkpoint.py
   - id: openwiki-source-3c408f5f548517cb55b2580a
     resource: repo://src/multidriver_swg/event_occurrence_modelling/candidate_supply.py
   - id: openwiki-source-b27a2f93c215033e37aa355a
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
-generated: { by: "omp", at: "2026-12-12T05:48:51.299Z" }
+generated: { by: "omp", at: "2026-12-16T05:45:49.739Z" }
 ---
 
 # Joint dependence modelling
@@ -37,6 +43,8 @@ The package implements a vine copula per event class. Its callable APIs are sepa
 ## Fit input and missingness census
 
 `fit_input.read_fit_input` joins `accepted_marginals.json`, `copula_input.json`, the ordered modelled-statistic vocabulary and the selection's dependence entries. It reads only selected classes. The copula input declares `route` (`rank` or `fitted-marginal`), `count`, `columns`, `events` and `rows`; accepted marginal entries identify the fitting method for each statistic. The reader retains producer row order, rearranges columns to vocabulary order and returns read-only numeric tables. It rejects inconsistent counts and statistic sets, duplicate event identifiers, invalid conditioning sets and missing or nonfinite cells before any library call. Extra unrelated producer keys do not break the reader.
+
+Do not substitute `exceedance_fits.json` for either input. The upstream `event_frequency_fit` checkpoint fits univariate laws by statistic and method for return-level choices used in event selection. The dependence rows instead read the outputs of `marginal_acceptance`; the final fit also reads `event_set.json`. A successful frequency checkpoint does not produce an accepted marginal table, copula input, or joint model.
 
 `census.build_census` checks the ordered row identifiers against the complete events in the event set. Per class it reports total and fitted event counts, their ratio (variance inflation factor), missingness counts per statistic and exact two-sample KS comparisons of observed values in the complete and incomplete groups where possible. These comparisons cannot establish ignorability of missing values. Neither the reader nor census imputes, reweights or deletes events from the published input.
 
@@ -73,6 +81,7 @@ The result carries counts, mean probability, standard error across replicates an
 ## Related pages
 
 - [Dependence diagnostics](dependence-diagnostics.md)
+- [Event-frequency assessment](event-frequency-assessment.md)
 - [Provenance and randomness](provenance-and-randomness.md)
 - [Model selection](../configuration/model-selection.md)
 - [System boundaries](../architecture/system-boundaries.md)
