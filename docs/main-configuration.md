@@ -55,6 +55,7 @@ table the form does not name is refused rather than ignored.
         - timeseries_synthesis
         - event_frequency_assessment
         - combined_event_identification
+        - reconciliation
 
 ::: multidriver_swg.run_configuration.main_configuration.MarginalDistributionFittingConfiguration
     options:

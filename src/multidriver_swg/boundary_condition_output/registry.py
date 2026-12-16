@@ -18,8 +18,12 @@ from functools import cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from multidriver_swg.boundary_condition_output.writer import PublicationRefusal
+
 if TYPE_CHECKING:
     import xarray as xr
+
+    from multidriver_swg.boundary_condition_output.writer import GateInputs, Publication
 
 PACKAGE_DIR = Path(__file__).resolve().parent
 ATTRIBUTE_REGISTRY_PATH = PACKAGE_DIR / "attribute_registry.toml"
@@ -235,3 +239,19 @@ def check_attributes(dataset: xr.Dataset, kind: str) -> None:
                 refused.append(f"the attribute {name!r} of variable {variable_name!r} is not declared for {kind!r}")
     if refused:
         raise RegistryError("; ".join(refused))
+
+
+class AttributeRefusal(PublicationRefusal):
+    """A publication carrying an attribute its artifact kind does not declare."""
+
+
+def check_publication_attributes(publication: Publication, inputs: GateInputs) -> None:
+    """The gate's attribute check: `check_attributes` of the publication's root dataset for its `kind`.
+
+    Raises `AttributeRefusal` carrying every refusal `check_attributes` collected, and refuses an unknown kind.
+    """
+    del inputs
+    try:
+        check_attributes(publication.dataset, publication.kind)
+    except RegistryError as error:
+        raise AttributeRefusal(str(error)) from error

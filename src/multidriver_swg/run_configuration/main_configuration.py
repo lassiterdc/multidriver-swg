@@ -57,6 +57,12 @@ The optional table `[dependence_modelling]` carries `candidate_grid`, an array o
 the joint-model diagnostics compare before any selection exists. Absent, it is the legacy grid of 48
 settings; an empty grid and a repeated setting are refused. The final fit never reads it.
 
+The optional table `[reconciliation]` carries the tolerances `boundary-condition-output` reconciles a published
+statistics table against its series under: one sub-table per registered reconciliation pair, each stating `rtol` and
+`atol`. There is no default, because a tolerance nobody stated has no meaning to a reader of the published file. A file
+that names `[timeseries_synthesis]` must carry it, and a pair it omits, a pair the registry does not hold and a pair
+missing either tolerance are each refused when the file is loaded, before any data is read.
+
 The refusals are the mechanism, not an error-reporting detail. An operator holding a refused
 configuration has to repair one field of a file they cannot see from inside the toolkit, so every
 refusal names the FIELD in the configuration's own spelling (`slurm.partition`, not `partition`) and
@@ -106,6 +112,7 @@ from typing import cast
 
 import multidriver_swg
 from multidriver_swg import pairs
+from multidriver_swg.boundary_condition_output.reconciliation import registered_pair_names
 from multidriver_swg.dispatch import SideSelection
 from multidriver_swg.run_configuration.path_resolver import PathKey, PathResolutionError
 from multidriver_swg.run_configuration.selection_artifact import FitSetting, SelectionArtifactError
@@ -143,6 +150,7 @@ _TOP_LEVEL_KEYS = (
     "timeseries_synthesis",
     "event_frequency_assessment",
     "combined_event_identification",
+    "reconciliation",
 )
 
 _JUDGEMENT_KEYS = ("automatic_selection",)
@@ -292,6 +300,7 @@ _OPTIONAL_COMPUTE_SYSTEM_TABLE_KEYS = (
     "timeseries_synthesis",
     "event_frequency_assessment",
     "combined_event_identification",
+    "reconciliation",
 )
 
 # The decisions of `[timeseries_synthesis]` that select one route, and the one decision that selects an ordered
@@ -770,6 +779,81 @@ class TimeseriesSynthesisConfiguration:
 
 
 @dataclass(frozen=True)
+class ReconciliationToleranceConfiguration:
+    """One pair's tolerances of `[reconciliation]`: a table value and a series recomputation agree when
+    `|table - series| <= atol + rtol * |series|`.
+
+    Both are required and carry no default: the tolerance is a statement of how closely two computations of one number
+    must agree, and a run that did not state it has no such statement to publish.
+
+    Not established: that the tolerance suits the statistic; the operator chooses it.
+    """
+
+    rtol: float
+    """The relative tolerance: a finite number at least 0."""
+
+    atol: float
+    """The absolute tolerance, in the table's unit: a finite number at least 0."""
+
+    def __post_init__(self) -> None:
+        """Refuse a tolerance that is not a finite number at least 0, and hold both as floats."""
+        object.__setattr__(self, "rtol", _tolerance_value(self.rtol, "reconciliation.rtol"))
+        object.__setattr__(self, "atol", _tolerance_value(self.atol, "reconciliation.atol"))
+
+    def to_document(self) -> dict[str, object]:
+        """Return the tolerances as the document a record carries."""
+        return {"rtol": self.rtol, "atol": self.atol}
+
+
+@dataclass(frozen=True)
+class ReconciliationConfiguration:
+    """The `[reconciliation]` table: one `ReconciliationToleranceConfiguration` for each registered reconciliation pair.
+
+    The pairs are the ones `boundary_condition_output/reconciliation.toml` registers, so the table names every one of
+    them and no other: a pair left out would be compared under a tolerance nobody chose, and a name the registry does not
+    hold configures a comparison nothing makes.
+
+    Not established: that the pair names are the ones a later registry holds; a pair added to the registry refuses every
+    file that does not yet state it.
+    """
+
+    tolerances: Mapping[str, ReconciliationToleranceConfiguration]
+    """Registered pair name to its tolerances, read-only."""
+
+    def __post_init__(self) -> None:
+        """Refuse a value that is not a table of tolerances, an unregistered pair and a registered pair left out."""
+        if not isinstance(self.tolerances, Mapping):
+            raise MainConfigurationError(
+                f"field 'reconciliation' is {self.tolerances!r}: it is a table mapping each registered pair to its "
+                "tolerances, and a value of another kind states none"
+            )
+        registered = registered_pair_names()
+        unregistered = sorted(set(self.tolerances) - set(registered))
+        if unregistered:
+            raise MainConfigurationError(
+                f"field 'reconciliation' names {unregistered}, which no reconciliation pair is registered under: "
+                f"the registered pairs are {list(registered)}"
+            )
+        missing = [pair for pair in registered if pair not in self.tolerances]
+        if missing:
+            raise MainConfigurationError(
+                f"field 'reconciliation' states no tolerances for {missing}: every registered pair "
+                f"({list(registered)}) needs an rtol and an atol, and there is no default"
+            )
+        for pair, entry in self.tolerances.items():
+            if not isinstance(entry, ReconciliationToleranceConfiguration):
+                raise MainConfigurationError(
+                    f"field 'reconciliation.{pair}' is {entry!r}: each pair's tolerances are a "
+                    "ReconciliationToleranceConfiguration, so a value of another kind states none"
+                )
+        object.__setattr__(self, "tolerances", MappingProxyType({pair: self.tolerances[pair] for pair in registered}))
+
+    def to_document(self) -> dict[str, object]:
+        """Return the table as the document a record carries: one sub-table per pair, in registry order."""
+        return {pair: entry.to_document() for pair, entry in self.tolerances.items()}
+
+
+@dataclass(frozen=True)
 class EventFrequencyAssessmentConfiguration:
     """The `[event_frequency_assessment]` table: the return-period declaration and the fit settings.
 
@@ -918,6 +1002,7 @@ class ComputeSystemTables:
     timeseries_synthesis: TimeseriesSynthesisConfiguration | None = None
     event_frequency_assessment: EventFrequencyAssessmentConfiguration | None = None
     combined_event_identification: Mapping[str, object] | None = None
+    reconciliation: ReconciliationConfiguration | None = None
 
     def to_document(self) -> dict[str, object]:
         """Return the tables as a one-level document mapping each table's name to its own fields.
@@ -935,6 +1020,8 @@ class ComputeSystemTables:
             document["event_frequency_assessment"] = self.event_frequency_assessment.to_document()
         if self.combined_event_identification is not None:
             document["combined_event_identification"] = dict(self.combined_event_identification)
+        if self.reconciliation is not None:
+            document["reconciliation"] = self.reconciliation.to_document()
         return document
 
     @classmethod
@@ -1002,6 +1089,11 @@ class ComputeSystemTables:
                 combined_event_identification=(
                     dict(optional_declared["combined_event_identification"])
                     if "combined_event_identification" in optional_declared
+                    else None
+                ),
+                reconciliation=(
+                    _reconciliation_value(optional_declared["reconciliation"])
+                    if "reconciliation" in optional_declared
                     else None
                 ),
             )
@@ -1169,6 +1261,9 @@ class MainConfiguration:
     combined_event_identification: Mapping[str, object] | None = None
     """The `[combined_event_identification]` table as the mapping the file states, or `None` when the file omits it; the system's own reader checks its keys."""
 
+    reconciliation: ReconciliationConfiguration | None = None
+    """The `[reconciliation]` table, or `None` when the file omits it; a file that names `[timeseries_synthesis]` must carry it."""
+
     def __post_init__(self) -> None:
         """Refuse a value outside the form, then the fields the chosen mode requires but this one omits."""
         if self.rule != MAIN_CONFIGURATION_RULE:
@@ -1273,6 +1368,7 @@ class MainConfiguration:
             timeseries_synthesis=self.timeseries_synthesis,
             event_frequency_assessment=self.event_frequency_assessment,
             combined_event_identification=self.combined_event_identification,
+            reconciliation=self.reconciliation,
         )
 
     def _validated_project(self) -> None:
@@ -1331,6 +1427,11 @@ class MainConfiguration:
                 f"field 'combined_event_identification' is {self.combined_event_identification!r}: the form's "
                 "[combined_event_identification] table is a mapping of the variables' event definitions, so a value "
                 "of another kind carries settings nothing reads"
+            )
+        if self.reconciliation is not None and not isinstance(self.reconciliation, ReconciliationConfiguration):
+            raise MainConfigurationError(
+                f"field 'reconciliation' is {self.reconciliation!r}: the form's [reconciliation] table is a "
+                "ReconciliationConfiguration, so a value of another kind carries settings nothing reads"
             )
         if not isinstance(self.judgement, JudgementConfiguration):
             raise MainConfigurationError(
@@ -1452,7 +1553,7 @@ class MainConfiguration:
     def _from_document(cls, document: Mapping[str, object]) -> MainConfiguration:
         """Build the configuration from a parsed document, refusing the key space this form does not name."""
         _require_named_keys(document, _TOP_LEVEL_KEYS, label="top level")
-        return cls(
+        configuration = cls(
             rule=_required_text(document, "rule", "rule"),
             estate_root=_required_text(document, "estate_root", "estate_root"),
             bindings=_required_text(document, "bindings", "bindings"),
@@ -1471,9 +1572,17 @@ class MainConfiguration:
             combined_event_identification=_table(
                 document, "combined_event_identification", "combined_event_identification"
             ),
+            reconciliation=_reconciliation_configuration(document),
             pre_refactor_method=_optional_boolean(document, "pre_refactor_method", "pre_refactor_method"),
             pre_refactor_pairs=_pre_refactor_pairs(document),
         )
+        if configuration.timeseries_synthesis is not None and configuration.reconciliation is None:
+            raise MainConfigurationError(
+                "field 'reconciliation' is absent: a run that names [timeseries_synthesis] publishes its series "
+                "under the reconciliation gate, which reads one rtol and one atol for each registered pair "
+                f"({list(registered_pair_names())}) and has no default"
+            )
+        return configuration
 
 
 def _event_frequency_assessment_configuration(
@@ -2289,6 +2398,54 @@ def _timeseries_synthesis_value(table: Mapping[str, object]) -> TimeseriesSynthe
             )
         )
     return TimeseriesSynthesisConfiguration(decisions=tuple(decisions), lag_supply_methods=lag_supply_methods)
+
+
+def _tolerance_value(value: object, field_name: str) -> float:
+    """Return `value` as a finite number at least 0, refusing a boolean, text, a negative or a non-finite value."""
+    number = _finite_number_value(value, field_name)
+    if number < 0:
+        raise MainConfigurationError(
+            f"field '{field_name}' is {value!r}: a tolerance is a distance, so it is at least 0"
+        )
+    return number
+
+
+def _reconciliation_configuration(document: Mapping[str, object]) -> ReconciliationConfiguration | None:
+    """Return the `[reconciliation]` table as a configuration, or `None` when the file omits it.
+
+    `MainConfiguration._from_document` refuses a file that names `[timeseries_synthesis]` and omits this table, once
+    every other field has been read.
+    """
+    declared = _table(document, "reconciliation", "reconciliation")
+    return None if declared is None else _reconciliation_value(declared)
+
+
+def _reconciliation_value(table: Mapping[str, object]) -> ReconciliationConfiguration:
+    """Return one `[reconciliation]` table as a configuration, refusing an unregistered pair, a missing pair or tolerance."""
+    registered = registered_pair_names()
+    tolerances: dict[str, ReconciliationToleranceConfiguration] = {}
+    for pair, entry in table.items():
+        if pair not in registered:
+            raise MainConfigurationError(
+                f"field 'reconciliation.{pair}' names no registered reconciliation pair: the registered pairs are "
+                f"{list(registered)}"
+            )
+        if not isinstance(entry, Mapping):
+            raise MainConfigurationError(
+                f"field 'reconciliation.{pair}' is {entry!r}: it is a table stating rtol and atol, and a value of "
+                "another kind states neither"
+            )
+        _require_named_keys(entry, ("rtol", "atol"), label=f"reconciliation.{pair}")
+        for key in ("rtol", "atol"):
+            if key not in entry:
+                raise MainConfigurationError(
+                    f"field 'reconciliation.{pair}.{key}' is absent: each pair states both tolerances and neither has a default"
+                )
+        tolerances[pair] = ReconciliationToleranceConfiguration(
+            rtol=_tolerance_value(entry["rtol"], f"reconciliation.{pair}.rtol"),
+            atol=_tolerance_value(entry["atol"], f"reconciliation.{pair}.atol"),
+        )
+    return ReconciliationConfiguration(tolerances)
 
 
 def _lag_methods_value(value: object, field_name: str) -> tuple[str, ...]:

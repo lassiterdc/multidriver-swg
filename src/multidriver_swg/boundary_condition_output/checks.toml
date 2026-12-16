@@ -1,0 +1,35 @@
+# The check table: for each artifact kind, the check names `gate.publish` requires, and for each check the function it
+# calls. `gate.load_check_table` reads this file and refuses, before any check runs, a kind that is not in
+# artifact_table.toml, a required name with no [checks] row, a function that does not import, and a [checks] row no
+# kind requires. A new check is a row under [checks] plus its name under its kind, never a call added in a caller.
+#
+# [kinds.{kind}]   required = the check names, run in this order.
+# [checks.{name}]  function = "module:attribute", each called as check(publication, inputs) -> None and raising a
+#                  PublicationRefusal subclass when the publication fails.
+
+[kinds.generated_series]
+required = ["count", "year_count", "reconciliation", "identity", "attributes"]
+
+[checks.count]
+function = "multidriver_swg.boundary_condition_output.counts:check_counts"
+
+[checks.year_count]
+function = "multidriver_swg.boundary_condition_output.year_count:check_year_count"
+
+[checks.reconciliation]
+function = "multidriver_swg.boundary_condition_output.reconciliation:check_reconciliation"
+
+[checks.identity]
+function = "multidriver_swg.boundary_condition_output.identity:check_identity"
+
+[checks.attributes]
+function = "multidriver_swg.boundary_condition_output.registry:check_publication_attributes"
+
+[kinds.label_tables]
+required = ["label_keys", "identity", "attributes"]
+
+[checks.label_keys]
+function = "multidriver_swg.boundary_condition_output.label_tables:check_label_keys"
+
+[kinds.design_storm_catalog]
+required = ["year_count", "identity", "attributes"]

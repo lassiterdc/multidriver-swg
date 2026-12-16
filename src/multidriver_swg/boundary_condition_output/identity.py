@@ -35,7 +35,7 @@ import xarray as xr
 from multidriver_swg.boundary_condition_output.container import Container, NetCDF4Container
 from multidriver_swg.boundary_condition_output.projection import project
 from multidriver_swg.boundary_condition_output.tables import Table, group_path, table_dataset
-from multidriver_swg.boundary_condition_output.writer import Publication
+from multidriver_swg.boundary_condition_output.writer import GateInputs, Publication, PublicationRefusal
 
 SCHEME = "multidriver-swg-id:1.0"
 PREFIX = "sha256:"
@@ -50,6 +50,10 @@ _QUIET_NAN = {2: (np.uint16, 0x7E00), 4: (np.uint32, 0x7FC00000), 8: (np.uint64,
 
 class IdentityError(ValueError):
     """A dataset the identifier cannot serialize, or a parent identifier that contradicts the dataset's own."""
+
+
+class IdentityRefusal(PublicationRefusal):
+    """A publication whose carried identifier is absent or differs from the identifier of its content."""
 
 
 def _text(value: str) -> bytes:
@@ -194,4 +198,24 @@ def identify(
     return PREFIX + digest.hexdigest()
 
 
-__all__ = ["PREFIX", "SCHEME", "IdentityError", "identify"]
+ID_ATTRIBUTE = "id"
+
+
+def check_identity(publication: Publication, inputs: GateInputs) -> None:
+    """The gate's identity check: the root attribute `id` the publication carries equals `identify` of the publication.
+
+    Raises `IdentityRefusal` naming both identifiers when they differ, and when the publication carries no `id`.
+    """
+    del inputs
+    carried = publication.dataset.attrs.get(ID_ATTRIBUTE)
+    computed = identify(publication)
+    if carried is None:
+        raise IdentityRefusal(f"the publication carries no {ID_ATTRIBUTE!r}; its identifier is {computed}")
+    carried_text = _attribute_text(carried)
+    if carried_text != computed:
+        raise IdentityRefusal(
+            f"the publication carries {ID_ATTRIBUTE} {carried_text!r}, but its content identifies as {computed}"
+        )
+
+
+__all__ = ["ID_ATTRIBUTE", "PREFIX", "SCHEME", "IdentityError", "IdentityRefusal", "check_identity", "identify"]

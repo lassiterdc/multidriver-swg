@@ -22,9 +22,11 @@ import multidriver_swg.boundary_condition_output as package
 from multidriver_swg.boundary_condition_output.container import Container, NetCDF4Container
 from multidriver_swg.boundary_condition_output.encoding import encoding_for
 from multidriver_swg.boundary_condition_output.tables import Table, read_table
-from multidriver_swg.boundary_condition_output.writer import Publication, write_file
+from multidriver_swg.boundary_condition_output.writer import GateInputs, Publication, write_file
 
 CONTAINER = NetCDF4Container()
+KIND = "generated_series"
+INPUTS = GateInputs(occurrence_record={"n_synthetic_years": 1000}, route_side="current")
 PACKAGE_DIR = Path(package.__file__).resolve().parent
 
 
@@ -60,7 +62,9 @@ def stats_table() -> Table:
 
 
 def publication() -> Publication:
-    return Publication(series_dataset(), {"stats": stats_table(), "bare": pd.DataFrame({"x": [1.0, 2.0]})})
+    return Publication(
+        series_dataset(), {"stats": stats_table(), "bare": pd.DataFrame({"x": [1.0, 2.0]})}, kind=KIND, inputs=INPUTS
+    )
 
 
 def test_netcdf4_container_satisfies_the_container_interface() -> None:
@@ -181,7 +185,12 @@ def test_writing_again_replaces_the_file(tmp_path: Path) -> None:
     """
     path = tmp_path / "publication.nc"
     write_file(publication(), path, CONTAINER)
-    second = Publication(xr.Dataset({"only": (("timestep",), np.array([1.0]))}), {"t": pd.DataFrame({"y": [1.0]})})
+    second = Publication(
+        xr.Dataset({"only": (("timestep",), np.array([1.0]))}),
+        {"t": pd.DataFrame({"y": [1.0]})},
+        kind=KIND,
+        inputs=INPUTS,
+    )
     write_file(second, path, CONTAINER)
 
     with netCDF4.Dataset(path) as raw:
@@ -230,7 +239,11 @@ def test_scalar_and_empty_variables_are_stored_rather_than_refused(tmp_path: Pat
     """
     path = tmp_path / "publication.nc"
     dataset = xr.Dataset({"scalar": ((), 2.0), "empty": (("timestep",), np.array([], dtype="float64"))})
-    write_file(Publication(dataset, {"none": pd.DataFrame({"x": np.array([], dtype="float64")})}), path, CONTAINER)
+    write_file(
+        Publication(dataset, {"none": pd.DataFrame({"x": np.array([], dtype="float64")})}, kind=KIND, inputs=INPUTS),
+        path,
+        CONTAINER,
+    )
 
     with netCDF4.Dataset(path) as raw:
         assert raw.variables["scalar"][()] == 2.0
@@ -245,11 +258,13 @@ def test_a_table_with_a_non_default_index_is_refused(tmp_path: Path) -> None:
     """
     frame = pd.DataFrame({"x": [1.0, 2.0]}, index=[5, 6])
     with pytest.raises(ValueError, match="'t'"):
-        write_file(Publication(xr.Dataset(), {"t": frame}), tmp_path / "publication.nc", CONTAINER)
+        write_file(
+            Publication(xr.Dataset(), {"t": frame}, kind=KIND, inputs=INPUTS), tmp_path / "publication.nc", CONTAINER
+        )
 
 
 def test_no_module_but_the_container_states_an_encoding() -> None:
-    """Only `container.py` names a compression setting, and the legacy zarr compression helper has no counterpart.
+    """Only the two containers, `container.py` and `zarr_store.py`, name an encoding setting, and the legacy zarr compression helper has no counterpart.
 
     Killed by: a second encoding stated in the writer, the projection or the tables module.
     """
@@ -267,5 +282,5 @@ def test_no_module_but_the_container_states_an_encoding() -> None:
             stating.append(source.name)
         if "define_zarr_compression" in text:
             helper_mentions.append(source.name)
-    assert stating == ["container.py"]
+    assert stating == ["container.py", "zarr_store.py"]
     assert helper_mentions == []

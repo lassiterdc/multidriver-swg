@@ -93,7 +93,7 @@ dtype = "str"
 scope = "root"
 tier = "recommended"
 kinds = ["generated_series", "statistics_table", "occurrence_and_slot_tables", "label_tables", "design_storm_catalog"]
-value = "free text"
+value = "the comma-separated source identifiers of the citation record, derived by citations.embed_citations"
 dtype = "str"
 
 [attributes.license]
@@ -114,7 +114,7 @@ dtype = "str"
 scope = "root"
 tier = "recommended"
 kinds = ["generated_series", "statistics_table", "occurrence_and_slot_tables", "label_tables", "design_storm_catalog", "citation_record"]
-value = "free text"
+value = "the citation record by value: one UTF-8 JSON string with sorted keys and compact separators, written by citations.embed_citations"
 dtype = "str"
 
 [attributes.units]

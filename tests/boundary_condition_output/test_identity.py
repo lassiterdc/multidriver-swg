@@ -21,12 +21,21 @@ import xarray as xr
 
 import multidriver_swg.boundary_condition_output as package
 from multidriver_swg.boundary_condition_output.container import NetCDF4Container
-from multidriver_swg.boundary_condition_output.identity import PREFIX, SCHEME, IdentityError, identify
+from multidriver_swg.boundary_condition_output.identity import (
+    PREFIX,
+    SCHEME,
+    IdentityError,
+    IdentityRefusal,
+    check_identity,
+    identify,
+)
 from multidriver_swg.boundary_condition_output.tables import Table
 from multidriver_swg.boundary_condition_output.time_axis import encode_time
-from multidriver_swg.boundary_condition_output.writer import Publication, write_file
+from multidriver_swg.boundary_condition_output.writer import GateInputs, Publication, write_file
 
 PACKAGE_DIR = Path(package.__file__).resolve().parent
+KIND = "generated_series"
+INPUTS = GateInputs(occurrence_record={"n_synthetic_years": 1000}, route_side="current")
 
 
 class UncompressedContainer(NetCDF4Container):
@@ -69,6 +78,8 @@ def publication(**attrs: object) -> Publication:
         root_dataset(**attrs),
         {"labels": Table(labels, {"value": {"units": "m"}}), "plain": pd.DataFrame({"n": np.arange(3)})},
         nullable=("note",),
+        kind=KIND,
+        inputs=INPUTS,
     )
 
 
@@ -120,7 +131,7 @@ def test_a_dataset_alone_equals_its_root_group_read_back(tmp_path: Path) -> None
 
     Killed by: an identifier that includes something only the tree form carries, such as the group name of the root.
     """
-    pub = Publication(root_dataset())
+    pub = Publication(root_dataset(), kind=KIND, inputs=INPUTS)
     tree = written_tree(pub, tmp_path / "root.nc", NetCDF4Container(), "netcdf4")
     try:
         assert identify(tree) == identify(root_dataset()) == identify(pub)
@@ -206,8 +217,8 @@ def test_numeric_dtype_width_is_part_of_the_identifier() -> None:
 
     Killed by: an identifier that serializes values without their dtype token.
     """
-    narrow = Publication(xr.Dataset({"n": (("t",), np.arange(3, dtype="int32"))}))
-    wide = Publication(xr.Dataset({"n": (("t",), np.arange(3, dtype="int64"))}))
+    narrow = Publication(xr.Dataset({"n": (("t",), np.arange(3, dtype="int32"))}), kind=KIND, inputs=INPUTS)
+    wide = Publication(xr.Dataset({"n": (("t",), np.arange(3, dtype="int64"))}), kind=KIND, inputs=INPUTS)
 
     assert identify(narrow) != identify(wide)
 
@@ -243,8 +254,8 @@ def test_text_values_are_length_prefixed_so_a_boundary_moved_changes_the_identif
 
     Killed by: concatenating text values with no length or separator.
     """
-    left = Publication(xr.Dataset(), {"t": pd.DataFrame({"s": ["ab", "c"]})})
-    right = Publication(xr.Dataset(), {"t": pd.DataFrame({"s": ["a", "bc"]})})
+    left = Publication(xr.Dataset(), {"t": pd.DataFrame({"s": ["ab", "c"]})}, kind=KIND, inputs=INPUTS)
+    right = Publication(xr.Dataset(), {"t": pd.DataFrame({"s": ["a", "bc"]})}, kind=KIND, inputs=INPUTS)
 
     assert identify(left) != identify(right)
 
@@ -255,10 +266,14 @@ def test_text_width_and_bytes_do_not_change_the_identifier() -> None:
     Killed by: serializing the numpy text dtype, or the bytes column as a different type.
     """
     values = ["alpha", "b"]
-    wide = Publication(xr.Dataset(), {"t": pd.DataFrame({"s": np.array(values, dtype="<U32")})})
-    objects = Publication(xr.Dataset(), {"t": pd.DataFrame({"s": pd.Series(values, dtype=object)})})
+    wide = Publication(
+        xr.Dataset(), {"t": pd.DataFrame({"s": np.array(values, dtype="<U32")})}, kind=KIND, inputs=INPUTS
+    )
+    objects = Publication(
+        xr.Dataset(), {"t": pd.DataFrame({"s": pd.Series(values, dtype=object)})}, kind=KIND, inputs=INPUTS
+    )
     raw = pd.DataFrame({"s": pd.Series([v.encode() for v in values], dtype=object)})
-    encoded = Publication(xr.Dataset(), {"t": raw})
+    encoded = Publication(xr.Dataset(), {"t": raw}, kind=KIND, inputs=INPUTS)
 
     assert identify(wide) == identify(objects) == identify(encoded)
 
@@ -268,8 +283,8 @@ def test_variable_order_does_not_change_the_identifier() -> None:
 
     Killed by: iterating variables in insertion order.
     """
-    forward = Publication(xr.Dataset({"a": (("t",), [1.0]), "b": (("t",), [2.0])}))
-    backward = Publication(xr.Dataset({"b": (("t",), [2.0]), "a": (("t",), [1.0])}))
+    forward = Publication(xr.Dataset({"a": (("t",), [1.0]), "b": (("t",), [2.0])}), kind=KIND, inputs=INPUTS)
+    backward = Publication(xr.Dataset({"b": (("t",), [2.0]), "a": (("t",), [1.0])}), kind=KIND, inputs=INPUTS)
 
     assert identify(forward) == identify(backward)
 
@@ -320,7 +335,7 @@ def test_a_variable_the_identifier_cannot_serialize_is_refused() -> None:
     Killed by: coercing an unsupported dtype to bytes.
     """
     with pytest.raises(IdentityError, match="'z'"):
-        identify(Publication(xr.Dataset({"z": (("t",), np.array([1 + 2j]))})))
+        identify(Publication(xr.Dataset({"z": (("t",), np.array([1 + 2j]))}), kind=KIND, inputs=INPUTS))
 
 
 def test_the_package_defines_no_function_comparing_two_identifiers() -> None:
@@ -339,3 +354,29 @@ def test_the_package_defines_no_function_comparing_two_identifiers() -> None:
                     offenders.append(f"{source.name}:{node.name}")
 
     assert offenders == []
+
+
+def test_check_identity_passes_a_publication_carrying_the_identifier_of_its_content() -> None:
+    """A publication whose root `id` is the identifier of its content passes the gate check.
+
+    Killed by: a check that refuses every publication, or compares against a different serialization.
+    """
+    pub = publication()
+    carried = with_root_attrs(pub, id=identify(pub))
+
+    check_identity(carried, INPUTS)
+
+
+def test_check_identity_refuses_a_stale_or_absent_identifier() -> None:
+    """A carried `id` that is not the content's identifier, and a publication carrying none, are each refused.
+
+    Killed by: comparing only when an `id` is present, or checking that the text has the identifier's shape.
+    """
+    pub = publication()
+    stale = with_root_attrs(pub, id=identify(pub))
+    changed = replace(stale, tables={**stale.tables, "plain": pd.DataFrame({"n": np.arange(4)})})
+
+    with pytest.raises(IdentityRefusal, match="identifies as"):
+        check_identity(changed, INPUTS)
+    with pytest.raises(IdentityRefusal, match="carries no"):
+        check_identity(pub, INPUTS)

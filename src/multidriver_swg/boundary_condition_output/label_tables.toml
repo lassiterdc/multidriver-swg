@@ -1,0 +1,73 @@
+# The label-table contract: for each of the two label tables `event-frequency-assessment` publishes, its key columns in
+# order, its other columns, and per row class the columns that class does not carry (a column a class does not list is
+# absent from its rows, so it is missing in the long table). `label_tables.load_label_contracts` reads this file and
+# refuses a key it does not know.
+#
+# Source: the event-frequency-assessment system-design master, read at the lines named here.
+#   - labels_univariate key: one row per event, statistic and duration (line 689, "The label table is keyed on event,
+#     statistic and duration"); its row carries the method, the fit identifier, the interval, the year counts and the
+#     selection artifact's identifier (line 689).
+#   - labels_multivariate key: event, statistic subset and kind, AND or OR (line 827).
+#   - row classes and their count columns (line 828, "the one statement of their columns"): a univariate current-side
+#     row of an observed event carries the record-year count and, for POT, the exceedance rate; of a generated event,
+#     those and the synthetic-year count; a multivariate current-side row of an observed event carries the event rate
+#     and the event-rate year count; of a generated event, those and the synthetic-year count; a pre-refactor row,
+#     univariate or multivariate, the synthetic-year count only, with method `empirical`, no fit identifier and no
+#     selection-artifact identifier (line 826).
+#   - the long form is this system's ruling; the key is that master's. The part of those passages that decides which
+#     statistic of a generated event a label carries is still proposed there, so the key is read as line 689 states it.
+#
+# The master names the key components and the count columns by meaning, not by column name; the column names below are
+# this contract's own choice [INFERENCE], and the reader and the gate check read them from here only.
+#
+# key         the columns that identify each row once, in order.
+# columns     every other column of the table, in the order the reader returns them after the key.
+# conditional columns absent from a row of any class on a condition of the row's own value (the exceedance rate is
+#             carried by a peaks-over-threshold fit only).
+# [tables.{name}.row_classes.{class}]  absent = the columns a row of that class does not carry.
+
+[tables.labels_univariate]
+key = ["event", "statistic", "duration"]
+columns = [
+    "method",
+    "fit_id",
+    "return_period",
+    "interval_lower",
+    "interval_upper",
+    "selection_id",
+    "n_record_years",
+    "exceedance_rate",
+    "n_synthetic_years",
+]
+conditional = ["exceedance_rate"]
+
+[tables.labels_univariate.row_classes.current_observed]
+absent = ["n_synthetic_years"]
+
+[tables.labels_univariate.row_classes.current_generated]
+absent = []
+
+[tables.labels_univariate.row_classes.pre_refactor]
+absent = ["fit_id", "selection_id", "n_record_years", "exceedance_rate"]
+
+[tables.labels_multivariate]
+key = ["event", "statistic_subset", "kind"]
+columns = [
+    "method",
+    "return_period",
+    "interval_lower",
+    "interval_upper",
+    "event_rate",
+    "n_event_rate_years",
+    "n_synthetic_years",
+]
+conditional = []
+
+[tables.labels_multivariate.row_classes.current_observed]
+absent = ["n_synthetic_years"]
+
+[tables.labels_multivariate.row_classes.current_generated]
+absent = []
+
+[tables.labels_multivariate.row_classes.pre_refactor]
+absent = ["event_rate", "n_event_rate_years"]

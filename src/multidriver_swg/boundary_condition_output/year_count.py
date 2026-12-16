@@ -18,7 +18,7 @@ import numpy as np
 import pandas as pd
 
 from multidriver_swg.boundary_condition_output.tables import Table, group_path
-from multidriver_swg.boundary_condition_output.writer import Publication
+from multidriver_swg.boundary_condition_output.writer import GateInputs, Publication, PublicationRefusal
 
 YEAR_COUNT = "n_synthetic_years"
 ROOT_ARTIFACT = "root group"
@@ -30,7 +30,7 @@ class OccurrenceRecord(Protocol):
     n_synthetic_years: int
 
 
-class YearCountRefusal(ValueError):  # noqa: N818 -- the name the design gives this refusal
+class YearCountRefusal(PublicationRefusal):  # noqa: N818 -- the name the design gives this refusal
     """A publication whose carried year count differs from the occurrence record's."""
 
 
@@ -72,3 +72,11 @@ def carry_year_count(publication: Publication, record: OccurrenceRecord | Mappin
     dataset = publication.dataset.copy(deep=False)
     dataset.attrs = {**publication.dataset.attrs, YEAR_COUNT: np.int64(count)}
     return replace(publication, dataset=dataset)
+
+
+def check_year_count(publication: Publication, inputs: GateInputs) -> None:
+    """The gate's year-count check: refuse a publication whose carried count differs from the occurrence record's.
+
+    It is `carry_year_count`'s refusal against `inputs.occurrence_record`; the publication is not changed.
+    """
+    carry_year_count(publication, inputs.occurrence_record)

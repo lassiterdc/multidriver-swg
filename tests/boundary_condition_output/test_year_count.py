@@ -17,16 +17,20 @@ import xarray as xr
 
 from multidriver_swg.boundary_condition_output.container import NetCDF4Container
 from multidriver_swg.boundary_condition_output.tables import Table
-from multidriver_swg.boundary_condition_output.writer import Publication, write_file
-from multidriver_swg.boundary_condition_output.year_count import YearCountRefusal, carry_year_count
+from multidriver_swg.boundary_condition_output.writer import GateInputs, Publication, PublicationRefusal, write_file
+from multidriver_swg.boundary_condition_output.year_count import YearCountRefusal, carry_year_count, check_year_count
 
 RECORD = SimpleNamespace(n_synthetic_years=1000)
+KIND = "generated_series"
+INPUTS = GateInputs(occurrence_record=RECORD, route_side="current")
 
 
 def publication(**attrs: object) -> Publication:
     dataset = xr.Dataset({"level": (("timestep",), np.array([0.5, 1.5]), {"units": "m"})}, attrs=attrs)
     labels = pd.DataFrame({"label": ["a", "b"], "n_synthetic_years": np.array([1000, 1000], dtype="int64")})
-    return Publication(dataset, {"labels": Table(labels), "plain": pd.DataFrame({"x": [1.0]})})
+    return Publication(
+        dataset, {"labels": Table(labels), "plain": pd.DataFrame({"x": [1.0]})}, kind=KIND, inputs=INPUTS
+    )
 
 
 def test_count_is_written_as_an_integer_root_attribute(tmp_path: Path) -> None:
@@ -48,7 +52,7 @@ def test_a_mapping_record_is_read_like_an_object_record() -> None:
 
     Killed by: a carrier that only reads an attribute.
     """
-    carried = carry_year_count(Publication(xr.Dataset()), {"n_synthetic_years": 7})
+    carried = carry_year_count(Publication(xr.Dataset(), kind=KIND, inputs=INPUTS), {"n_synthetic_years": 7})
     assert carried.dataset.attrs["n_synthetic_years"] == 7
 
 
@@ -96,7 +100,7 @@ def test_a_table_column_that_differs_is_refused_naming_the_table() -> None:
     Killed by: a check of the root attribute alone, or of only a column's first value.
     """
     wrong = pd.DataFrame({"n_synthetic_years": np.array([1000, 1001], dtype="int64")})
-    pub = Publication(xr.Dataset(), {"labels": wrong})
+    pub = Publication(xr.Dataset(), {"labels": wrong}, kind=KIND, inputs=INPUTS)
 
     with pytest.raises(YearCountRefusal) as refusal:
         carry_year_count(pub, RECORD)
@@ -115,3 +119,13 @@ def test_a_record_count_that_is_not_an_integer_is_refused() -> None:
     for bad in (1000.5, True):
         with pytest.raises(YearCountRefusal):
             carry_year_count(publication(), SimpleNamespace(n_synthetic_years=bad))
+
+
+def test_check_year_count_refuses_a_carried_count_the_inputs_record_contradicts() -> None:
+    """The gate check applies `carry_year_count`'s refusal to the record the publication's inputs carry.
+
+    Killed by: a check that reads a count from anywhere but `inputs.occurrence_record`, or that never refuses.
+    """
+    check_year_count(publication(n_synthetic_years=np.int64(1000)), INPUTS)
+    with pytest.raises(PublicationRefusal, match="1001"):
+        check_year_count(publication(n_synthetic_years=np.int64(1001)), INPUTS)

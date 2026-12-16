@@ -959,7 +959,17 @@ _TIMESERIES_SYNTHESIS_VALUE = TimeseriesSynthesisConfiguration(
 
 
 def _load_with(tmp_path: Path, extra_toml: str, **overrides: object) -> MainConfiguration:
-    """Load a conforming document followed by `extra_toml`, which carries the tables the helper cannot render."""
+    """Load a conforming document followed by `extra_toml`, which carries the tables the helper cannot render.
+
+    A file naming `[timeseries_synthesis]` must also carry `[reconciliation]`, so a case that names the first and not the
+    second is given a complete tolerance table for every registered pair.
+    """
+    from multidriver_swg.boundary_condition_output.reconciliation import registered_pair_names
+
+    if "[timeseries_synthesis" in extra_toml and "[reconciliation" not in extra_toml:
+        extra_toml += "".join(
+            f"\n[reconciliation.{pair}]\nrtol = 0.0\natol = 0.05\n" for pair in registered_pair_names()
+        )
     path = tmp_path / "run_configuration.toml"
     path.write_text(_toml(_document(**overrides)) + extra_toml, encoding="utf-8")
     return MainConfiguration.load(path)

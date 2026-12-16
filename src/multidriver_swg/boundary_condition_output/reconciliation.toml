@@ -1,0 +1,28 @@
+# The reconciliation registry: every (statistics-table column, series recomputation) pair the gate reconciles, one
+# row per pair, keyed by the pair's name. `reconciliation.load_reconciliation_pairs` reads this file and refuses a key
+# it does not know. The pair names are the keys of the run configuration's `[reconciliation]` table, which states one
+# relative and one absolute tolerance for each of them and has no default.
+#
+# table_column:    the column of the publication's `statistics` table holding the statistic.
+# series_variable: the variable of the series dataset, over (event, timestep), the statistic is recomputed from.
+# function:        "module:attribute", a timeseries_synthesis function called as function(series) or, when
+#                  takes_step_hours is true, function(series, step_hours), where `series` is one event's values as a
+#                  pandas Series over the dataset's timestep axis.
+# takes_step_hours: whether the function is given the series' step in hours.
+# conversion:      the unit conversion the table value is compared under: "identity" (the table and the series are in the
+#                  same unit) or "feet_to_metres" (the table holds feet and the series metres). The factor is applied to
+#                  the table value, on the route side the run selected, so the series is never converted twice.
+
+[pairs.rain_depth]
+table_column = "precip_depth_mm"
+series_variable = "rain_intensity"
+function = "multidriver_swg.timeseries_synthesis.event_statistics:event_rain_depth"
+takes_step_hours = true
+conversion = "identity"
+
+[pairs.peak_surge]
+table_column = "surge_peak_ft"
+series_variable = "surge"
+function = "multidriver_swg.timeseries_synthesis.event_statistics:event_peak_surge"
+takes_step_hours = false
+conversion = "feet_to_metres"

@@ -18,9 +18,10 @@ requires-python = ">= 3.11"
 # computed under (the `test` group pins them). The `numpy` constraint is also the floor the install check installs
 # (`--resolution lowest-direct`) and the closing one a major bump would cross; `snakemake` stays pinned to the
 # engine version the workflow command starts. `xarray` and `netCDF4` are declared for the boundary-condition-output
-# package, whose publication container is a netCDF-4 file written through `xarray`; `xarray` is also the test
-# environment's, pinned in the `test` group below.
-dependencies = ["lmoments3>=1.0.8,<2", "matplotlib>=3.11.2,<4", "netCDF4>=1.7.5.1.post1,<2", "numpy>=2,<3", "pandas>=2.3.3,<3", "pyvinecopulib==1.0.1", "scikit-learn==1.9.1", "scipy==1.17.1", "snakemake==9.15.0", "xarray>=2026.9.0,<2027"]
+# package, whose publication container is a netCDF-4 file written through `xarray`; `zarr` is declared for its Zarr
+# container, which `xarray` writes through `zarr` and whose region protocol and metadata consolidation call `zarr`
+# directly. `xarray` is also the test environment's, pinned in the `test` group below.
+dependencies = ["lmoments3>=1.0.8,<2", "matplotlib>=3.11.2,<4", "netCDF4>=1.7.5.1.post1,<2", "numpy>=2,<3", "pandas>=2.3.3,<3", "pyvinecopulib==1.0.1", "scikit-learn==1.9.1", "scipy==1.17.1", "snakemake==9.15.0", "xarray>=2026.9.0,<2027", "zarr>=3.1.5,<4; python_version >= '3.12'"]
 readme = "README.md"
 # NOTE: do NOT add a `License :: ...` trove classifier. With PEP 639
 # `license = "AGPL-3.0-or-later"` + setuptools>=77, a legacy License
@@ -88,6 +89,8 @@ test = [
     # The second netCDF-4 reader the publication container's tests read a written file back through, so a
     # file is held to the format and not to the one library that wrote it.
     "h5netcdf==1.8.3",
+    # The library the Zarr container and its region protocol write and consolidate through.
+    "zarr==3.4.2; python_version >= '3.12'",
 ]
 
 # The divergence ledger, the method register and the workflow file are data the package reads at run time,

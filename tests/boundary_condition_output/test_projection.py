@@ -20,9 +20,11 @@ import xarray as xr
 from multidriver_swg.boundary_condition_output.container import NetCDF4Container
 from multidriver_swg.boundary_condition_output.projection import MASK_SUFFIX, ProjectionError, project
 from multidriver_swg.boundary_condition_output.tables import Table, read_table
-from multidriver_swg.boundary_condition_output.writer import Publication, write_file
+from multidriver_swg.boundary_condition_output.writer import GateInputs, Publication, write_file
 
 CONTAINER = NetCDF4Container()
+KIND = "generated_series"
+INPUTS = GateInputs(occurrence_record={"n_synthetic_years": 1000}, route_side="current")
 
 # The text columns the reviewers measured: a fixed-width unicode column of two widths, an object column and a
 # byte-string column, each with the strings it must project to.
@@ -42,7 +44,7 @@ def token(values: np.ndarray) -> str:
 def table_file(tmp_path: Path, frame: pd.DataFrame, nullable: tuple[str, ...] = ()) -> Path:
     """Write `frame` as the table `t` of a publication whose root is empty and return the file."""
     path = tmp_path / "publication.nc"
-    write_file(Publication(xr.Dataset(), {"t": Table(frame)}, nullable), path, CONTAINER)
+    write_file(Publication(xr.Dataset(), {"t": Table(frame)}, nullable, kind=KIND, inputs=INPUTS), path, CONTAINER)
     return path
 
 

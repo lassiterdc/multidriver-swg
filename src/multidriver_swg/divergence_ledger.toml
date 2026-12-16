@@ -589,3 +589,62 @@ diverges = true
 changed = "The NTR donor is rescaled by multiplying every step by the target peak over the donor peak, where the legacy code added the difference between the target and the donor peak to every step; a donor whose peak is at or below zero is skipped, and a target at or below zero is handled by the configured setting (refused at admission, or the donor applied unscaled with a typed marker). Under the separated basis the donor and the target are separated NTR, where the legacy code read raw NTR."
 why = "A ratio keeps the donor's shape and its quiet level in proportion to the storm, where an offset moves the level before the storm by the same amount as the peak; a donor at or below zero has no positive factor to reach a positive target, and a zero or negative factor would put the donor's largest value away from its peak. Separating the NTR from the mean-sea-level baseline makes the target a storm contribution and not a water level."
 judged_correct_when = "For a donor peaking above zero and a target above zero, the series returned peaks at the target and each step equals the donor step times target over donor peak; a donor peaking at or below zero is returned as inapplicable; under apply_unscaled a target at or below zero returns the donor sample for sample with the marker; and a run that selects the legacy side returns each donor step plus the target minus the donor peak."
+
+[[pair]]
+id = "boundary_condition_output.feet_to_metres"
+pre_refactor = { function = "multidriver_swg.boundary_condition_output.units:feet_to_metres_pre_refactor", combined = "canon-ast:1:d3c7e7fbc434cf488d0b059ccdc147afc837f6133530c0615d3e73427820864b", functions = { "multidriver_swg.boundary_condition_output.units:feet_to_metres_pre_refactor" = "canon-ast:1:356c000b360880c215856d7927a229dc09bac00d773cce758e31c33f682e2d0c" } }
+current = { function = "multidriver_swg.boundary_condition_output.units:feet_to_metres_current", combined = "canon-ast:1:911e513eaaed8be1038aa23f3979ad608d2bab082ed8ad5d0cdc7298b6fcdbb9", functions = { "multidriver_swg.boundary_condition_output.units:feet_to_metres_current" = "canon-ast:1:69f86eada2fe5a5ed855876f3da09d2a71ad269c22fd6806c57ff4adf1507bb1" } }
+diverges = true
+changed = "The current side converts a length in feet to metres by multiplying by 0.3048, the exact length of the international foot; the legacy join cell divided by 3.28084 feet per metre, a rounded value, so the two differ by about three parts in a hundred million (a relative difference of 3.2e-8)."
+why = "The foot is defined as exactly 0.3048 m, so a conversion that multiplies by it is exact and a conversion that divides by a rounded reciprocal carries a relative error that every published surge, tide and water-level value inherits. The published variable records the factor it was converted by, so the choice is visible in the product."
+judged_correct_when = "Every converted value equals the source value times 0.3048 and the recorded source_units_factor is 0.3048, and a run that selects the legacy side divides every value by 3.28084 and records 1 / 3.28084 as a float64 factor."
+
+[[departure]]
+unit = "_b7_generate_time_series_from_event_stats.py:915-969"
+site = 925
+kind = "licensed"
+grounds = { register = { key = "_b7_generate_time_series_from_event_stats.py:915-969", line = 925 } }
+new_code = "The surge and tide columns of the combined statistics table are converted by the registered boundary_condition_output.feet_to_metres pair, whose current side multiplies by 0.3048 and whose pre_refactor side divides by 3.28084."
+why = "The legacy cell divides by 3.28084, a rounded feet-per-metre; the foot is exactly 0.3048 m, so the current side multiplies by that value and the published variable records the factor it used."
+judged_correct_when = "Every converted column equals its source column times 0.3048 on the current route and divided by 3.28084 on the legacy route, and its published attributes record the factor."
+fingerprint = { callable = "tests.registrations.boundary_condition_output:join_cell", combined = "canon-ast:1:5d3e9c0393dd437e388f8d35421a9f687dafb9ae02d03cff5f29c39241ed49bc", functions = { "tests.registrations.boundary_condition_output:join_cell" = "canon-ast:1:eec858738278b1560854fa23b719391aca0933146b5c70662cac1e9872b14994", "multidriver_swg.boundary_condition_output.output_sisters:combine_summaries" = "canon-ast:1:5145ade25a40e646fe7d382c5c888d086059f1b402cb0210c7807768f4711dc7", "multidriver_swg.boundary_condition_output.output_sisters:combine_series" = "canon-ast:1:b5fe046127ae6ff485e697f071bb2294c8035a6ca2661a52918fefd55a62e86e", "multidriver_swg.boundary_condition_output.units:feet_to_metres_pre_refactor" = "canon-ast:1:356c000b360880c215856d7927a229dc09bac00d773cce758e31c33f682e2d0c" } }
+
+[[departure]]
+unit = "_b7_generate_time_series_from_event_stats.py:915-969"
+site = 939
+kind = "licensed"
+grounds = { register = { key = "_b7_generate_time_series_from_event_stats.py:915-969", line = 939 } }
+new_code = "The water-level, surge and tide variables of the combined series (lines 939 to 941) are converted by the registered boundary_condition_output.feet_to_metres pair, whose current side multiplies by 0.3048 and whose pre_refactor side divides by 3.28084."
+why = "The legacy cell divides by 3.28084, a rounded feet-per-metre; the foot is exactly 0.3048 m, so the current side multiplies by that value and the published variable records the factor it used."
+judged_correct_when = "Every converted variable equals its source variable times 0.3048 on the current route and divided by 3.28084 on the legacy route, and its published attributes record the factor."
+fingerprint = { callable = "tests.registrations.boundary_condition_output:join_cell", combined = "canon-ast:1:5d3e9c0393dd437e388f8d35421a9f687dafb9ae02d03cff5f29c39241ed49bc", functions = { "tests.registrations.boundary_condition_output:join_cell" = "canon-ast:1:eec858738278b1560854fa23b719391aca0933146b5c70662cac1e9872b14994", "multidriver_swg.boundary_condition_output.output_sisters:combine_summaries" = "canon-ast:1:5145ade25a40e646fe7d382c5c888d086059f1b402cb0210c7807768f4711dc7", "multidriver_swg.boundary_condition_output.output_sisters:combine_series" = "canon-ast:1:b5fe046127ae6ff485e697f071bb2294c8035a6ca2661a52918fefd55a62e86e", "multidriver_swg.boundary_condition_output.units:feet_to_metres_pre_refactor" = "canon-ast:1:356c000b360880c215856d7927a229dc09bac00d773cce758e31c33f682e2d0c" } }
+
+[[departure]]
+unit = "_b7_generate_time_series_from_event_stats.py:891-914"
+site = 909
+kind = "licensed"
+grounds = { register = { key = "_b7_generate_time_series_from_event_stats.py:891-914", line = 909 } }
+new_code = "The simulated yearly counts are compared with the events held through the cardinality check of event-occurrence-modelling over the event keys of the series and of the statistics table, and a mismatch is refused before the write; the integer comparison of totals is not reproduced on any route."
+why = "The legacy check compares the total of the simulated counts with the length of each table and series, so a table that holds the right number of events under the wrong years or event numbers passes, and the check reads the series length from the rows that are not missing."
+judged_correct_when = "A publication whose event keys differ from the simulated keys in any year or event number is refused with the findings, on both routes, and one whose keys agree is accepted."
+fingerprint = { callable = "tests.registrations.boundary_condition_output:read_back_cell", combined = "canon-ast:1:31fad10c943318d3f2fbb26c354cd5a81d54acd386a65e1a51114d86991c5d63", functions = { "tests.registrations.boundary_condition_output:read_back_cell" = "canon-ast:1:3e816663760ba42cd21649028af9e64f690f7284697c6bc5e840391e079133ed", "multidriver_swg.boundary_condition_output.output_sisters:read_back_in_order" = "canon-ast:1:6af817a9f8819b8d037dcd6e1ef4a8b51a1641f931347f588210f2ac4d11a9a8", "multidriver_swg.boundary_condition_output.output_sisters:gather_summaries" = "canon-ast:1:4f8fc6689c789dca9d76d0a6fa9056db4f2355623ca6e638f397308d1296970b", "multidriver_swg.boundary_condition_output.output_sisters:gather_series" = "canon-ast:1:a824bf9f01f93914b71c3b676f0d8d19e67859f2f424f0886746fd3e2dd324cb" } }
+
+[[departure]]
+unit = "_b7_generate_time_series_from_event_stats.py:915-969"
+site = 957
+kind = "licensed"
+grounds = { register = { key = "_b7_generate_time_series_from_event_stats.py:915-969", line = 957 } }
+new_code = "The rain depth of each event in the series is reconciled with the statistics table under configured tolerances before the write, and a pair outside them is refused naming every failing event; the legacy print-and-continue is not reproduced on any route."
+why = "The legacy check prints a message and goes on, so a table whose rain depths disagree with its series is written and published."
+judged_correct_when = "An event whose table rain depth lies outside the configured tolerances of the depth recomputed from its series refuses the publication, on both routes, and no file is written."
+fingerprint = { callable = "tests.registrations.boundary_condition_output:join_cell", combined = "canon-ast:1:5d3e9c0393dd437e388f8d35421a9f687dafb9ae02d03cff5f29c39241ed49bc", functions = { "tests.registrations.boundary_condition_output:join_cell" = "canon-ast:1:eec858738278b1560854fa23b719391aca0933146b5c70662cac1e9872b14994", "multidriver_swg.boundary_condition_output.output_sisters:combine_summaries" = "canon-ast:1:5145ade25a40e646fe7d382c5c888d086059f1b402cb0210c7807768f4711dc7", "multidriver_swg.boundary_condition_output.output_sisters:combine_series" = "canon-ast:1:b5fe046127ae6ff485e697f071bb2294c8035a6ca2661a52918fefd55a62e86e", "multidriver_swg.boundary_condition_output.units:feet_to_metres_pre_refactor" = "canon-ast:1:356c000b360880c215856d7927a229dc09bac00d773cce758e31c33f682e2d0c" } }
+
+[[departure]]
+unit = "_b7_generate_time_series_from_event_stats.py:915-969"
+site = 969
+kind = "licensed"
+grounds = { register = { key = "_b7_generate_time_series_from_event_stats.py:915-969", line = 969 } }
+new_code = "The peak surge of each event in the series is reconciled with the statistics table under configured tolerances before the write, and a pair outside them is refused naming every failing event; the legacy print-and-continue is not reproduced on any route."
+why = "The legacy check prints a message and goes on, so a table whose peak surges disagree with its series is written and published."
+judged_correct_when = "An event whose table peak surge lies outside the configured tolerances of the peak recomputed from its series refuses the publication, on both routes, and no file is written."
+fingerprint = { callable = "tests.registrations.boundary_condition_output:join_cell", combined = "canon-ast:1:5d3e9c0393dd437e388f8d35421a9f687dafb9ae02d03cff5f29c39241ed49bc", functions = { "tests.registrations.boundary_condition_output:join_cell" = "canon-ast:1:eec858738278b1560854fa23b719391aca0933146b5c70662cac1e9872b14994", "multidriver_swg.boundary_condition_output.output_sisters:combine_summaries" = "canon-ast:1:5145ade25a40e646fe7d382c5c888d086059f1b402cb0210c7807768f4711dc7", "multidriver_swg.boundary_condition_output.output_sisters:combine_series" = "canon-ast:1:b5fe046127ae6ff485e697f071bb2294c8035a6ca2661a52918fefd55a62e86e", "multidriver_swg.boundary_condition_output.units:feet_to_metres_pre_refactor" = "canon-ast:1:356c000b360880c215856d7927a229dc09bac00d773cce758e31c33f682e2d0c" } }
