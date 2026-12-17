@@ -151,7 +151,10 @@ def test_a_record_whose_timeseries_synthesis_is_not_a_table_is_refused_naming_th
         pytest.param({"donor": {"route": "x", "weight": 1}}, id="unnamed-key"),
         pytest.param({"donor": {"route": 3}}, id="route-number"),
         pytest.param({"donor": {"route": "x", "parameters": []}}, id="parameters-list"),
-        pytest.param({"donor": {"route": "x", "parameters": {"a": {"b": 1}}}}, id="nested-parameter"),
+        pytest.param(
+            {"donor": {"route": "x", "parameters": {"a": {"b": {"c": 1}}}}}, id="table-nested-in-parameter-table"
+        ),
+        pytest.param({"donor": {"route": "x", "parameters": {"a": {"b": None}}}}, id="parameter-table-with-null"),
         pytest.param({"donor": {"route": "x", "parameters": {"a": None}}}, id="null-parameter"),
         pytest.param({"donor": "x"}, id="decision-text"),
         pytest.param({"lag_supply": {}}, id="missing-methods"),
@@ -205,7 +208,9 @@ def test_a_hand_built_decision_with_a_bad_name_or_route_is_refused(decision: obj
         pytest.param("a", id="text"),
         pytest.param(None, id="null"),
         pytest.param({"a": None}, id="null-value"),
-        pytest.param({"a": {"b": 1}}, id="table-value"),
+        pytest.param({"a": {"b": {"c": 1}}}, id="table-nested-in-table-value"),
+        pytest.param({"a": {"b": None}}, id="table-value-with-null"),
+        pytest.param({"a": {"b": [1]}}, id="table-value-with-list"),
         pytest.param({"a": float("nan")}, id="nan"),
         pytest.param({"a": float("inf")}, id="infinity"),
         pytest.param({"a": [float("-inf")]}, id="list-with-infinity"),

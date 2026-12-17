@@ -26,6 +26,12 @@ from multidriver_swg.timeseries_synthesis.admission import (
     preflight,
     system_contributions,
 )
+from multidriver_swg.timeseries_synthesis.attempt import (
+    AttemptResult,
+    CompositionOutcomes,
+    CompositionSelections,
+    DesignStormComposition,
+)
 from multidriver_swg.timeseries_synthesis.decisions import (
     DECISIONS,
     Decision,
@@ -36,14 +42,13 @@ from multidriver_swg.timeseries_synthesis.decisions import (
     SelectionPolicy,
 )
 from multidriver_swg.timeseries_synthesis.design_storms import (
-    CompositionOutcomes,
-    CompositionSelections,
     DesignStormCatalog,
-    DesignStormComposition,
     DesignStormEntry,
     DesignStormError,
+    PatternRain,
     PatternRecord,
-    compose,
+    event_grid,
+    pattern_rain,
     read_design_storm_catalog,
 )
 from multidriver_swg.timeseries_synthesis.forms import FORMS, FormError, FormRegistry, FormRow, form, slice
@@ -56,6 +61,19 @@ from multidriver_swg.timeseries_synthesis.lag_supports import (
     read_lag_supports,
 )
 from multidriver_swg.timeseries_synthesis.ntr import NtrDonorInapplicable, NtrError, NtrRescaling
+from multidriver_swg.timeseries_synthesis.orchestrator import (
+    Candidate,
+    CandidateOutcome,
+    FailureRecord,
+    RunInputs,
+    Skipped,
+    SnapshotGuardReached,
+    StochasticType,
+    SynthesisRunFailure,
+    design_storm_candidate,
+    slot_key,
+    synthesize,
+)
 from multidriver_swg.timeseries_synthesis.outcomes import (
     DonorSequence,
     DonorUnitOutcome,
@@ -121,16 +139,30 @@ from multidriver_swg.timeseries_synthesis.timing import (
 THIRD_PARTY_PACKAGES: tuple[str, ...] = ("numpy", "pandas", "scikit-learn", "scipy")
 
 __all__ = [
+    "Candidate",
+    "CandidateOutcome",
+    "FailureRecord",
+    "RunInputs",
+    "SnapshotGuardReached",
+    "Skipped",
+    "StochasticType",
+    "SynthesisRunFailure",
+    "design_storm_candidate",
+    "slot_key",
+    "synthesize",
+    "AttemptResult",
     "CompositionOutcomes",
     "CompositionSelections",
     "DesignStormCatalog",
     "DesignStormComposition",
     "DesignStormEntry",
     "DesignStormError",
+    "PatternRain",
     "PatternRecord",
     "RebuildHandler",
     "ReplayError",
-    "compose",
+    "event_grid",
+    "pattern_rain",
     "read_design_storm_catalog",
     "rebuild_handler",
     "register_rebuild",

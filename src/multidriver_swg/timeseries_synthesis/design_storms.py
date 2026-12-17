@@ -31,12 +31,11 @@ declared above mean sea level or without a scenario; and, for the run, `multipli
 a catalog holding a conventional entry and an NTR shape source the configuration selects and the catalog lacks, or
 declares and the configuration does not select. The basis of a declared shape source is the `ntr_basis` check's.
 
-`compose(entry, selections, outcomes, requested_extent)` is the composition seam: the attempt's step that turns one
-catalog entry into a `DesignStormComposition` (form, arm, the published forcing variables on one uniform grid, the fields
-not applicable, and the replay-token fields). `CompositionSelections` carries the run's selections and bindings and
-`CompositionOutcomes` the recorded tide, lag and mean-sea-level term a rebuild injects. The module registers, with
-`replay.register_rebuild`, a rebuild handler for each of the three forms an entry composes; it refuses a rebuild that lacks
-a recorded outcome, so a rebuild draws nothing.
+`pattern_rain(entry, catalog, huff_selection)` is the deterministic pattern construction: it superposes an entry's placed
+patterns and returns the unscaled composite fractions, the peak and the pattern records. It makes no route call: the
+shared attempt (`attempt.attempt`) is the only caller of a selected route's function, and the module registers, with
+`replay.register_rebuild` (in `attempt.py`), a rebuild handler for each `(form, arm)` pair an entry composes, each recomposing through that
+attempt. A handler refuses a rebuild that lacks a recorded outcome, so a rebuild draws nothing.
 
 Not established: that a catalog's patterns, event sets or constants describe any real storm; the module checks their
 declared shape and consistency, and draws nothing.
@@ -81,7 +80,6 @@ from multidriver_swg.timeseries_synthesis.decisions import (
     RouteSelection,
     RouteSelectionError,
 )
-from multidriver_swg.timeseries_synthesis.outcomes import LagDraw, TideFailure, TideOffset
 from multidriver_swg.timeseries_synthesis.patterns import (
     AXIS_HOURS,
     AXIS_NORMALIZED,
@@ -102,31 +100,7 @@ from multidriver_swg.timeseries_synthesis.patterns import (
     shipped_pattern,
     superpose,
 )
-from multidriver_swg.timeseries_synthesis.rain import MULTIPLIER_TIME_STRETCH, RAIN_COLUMN, SINGLE_MULTIPLIER, RainRoles
-from multidriver_swg.timeseries_synthesis.replay import register_rebuild
-from multidriver_swg.timeseries_synthesis.scenario import (
-    MeanSeaLevelTerm,
-    ScenarioEvent,
-    SeaLevelScenario,
-    msl_term,
-    replay_term,
-)
-from multidriver_swg.timeseries_synthesis.tide import (
-    TideResolution,
-    TideRoute,
-    TideUnit,
-    compose_tide,
-    resolve_window,
-)
-from multidriver_swg.timeseries_synthesis.timing import (
-    LagResult,
-    LagSequence,
-    LagToken,
-    LagUnit,
-    LagVector,
-    lag_outcome,
-    supply_lag,
-)
+from multidriver_swg.timeseries_synthesis.rain import MULTIPLIER_TIME_STRETCH
 
 __all__ = [
     "COMBINED_TARGET",
@@ -137,20 +111,19 @@ __all__ = [
     "RAINFALL_TARGET",
     "SURGE_SOURCE_RECORD",
     "SURGE_TARGET_UNDER_CONSTANT_BOUNDARY",
-    "CompositionOutcomes",
-    "CompositionSelections",
     "ConstantBoundary",
     "DesignStormCatalog",
-    "DesignStormComposition",
     "DesignStormEntry",
     "DesignStormError",
     "NtrSource",
     "PatternDeclaration",
+    "PatternRain",
     "PatternRecord",
     "PlacementDeclaration",
     "build_pattern",
-    "compose",
     "derived_ntr_pattern",
+    "event_grid",
+    "pattern_rain",
     "rain_peak_hours",
     "read_design_storm_catalog",
     "read_supplied_ntr_shape",
@@ -980,53 +953,7 @@ def _design_storm_check(context: PreflightContext) -> list[PreflightRefusal]:
 CONTRIBUTIONS.register(DESIGN_STORM_PLAN, _design_storm_check)
 
 
-# ---- the composition seam ----
-
-TIDE_SIDE_VARIABLES = ("predicted_tide", "separated_ntr", forms.MEAN_SEA_LEVEL_TERM, "storm_tide")
-_RAINFALL = "rainfall"
-_BOUNDARY = "boundary"
-_BASE = "base"
-_ZERO_NTR_ARM = "conventional_rainfall_target"
-
-
-@dataclass(frozen=True)
-class CompositionSelections:
-    """What the run configured and bound for composing entries: every field is the run's own, and a field an entry's form does not read stays None.
-
-    `catalog` holds the pattern declarations. `rainfall` is the run's `rainfall` selection (a conventional entry is scaled in
-    place, so its route is `single_multiplier`), with `rain_roles`, the `rain_role` its statistic is and `rain_target` the
-    vector's value for it. `huff`, `surge_source` and `surge_shape` are the run's selections of those decisions; a
-    combined target also takes `ntr_peak_target` and the `lag_sequence`. `tide_route` is the tide route bound to its record
-    and generator, `scenario` the sea-level scenario, and `reference_time` the study reference time a `component_sum`
-    entry's mean-sea-level term is formed at (a constant entry declares its own).
-    """
-
-    catalog: DesignStormCatalog
-    rainfall: RouteSelection | None = None
-    rain_roles: RainRoles | None = None
-    rain_role: str | None = None
-    rain_target: float | None = None
-    huff: RouteSelection | None = None
-    surge_source: RouteSelection | None = None
-    surge_shape: RouteSelection | None = None
-    ntr_peak_target: float | None = None
-    lag_sequence: LagSequence | None = None
-    tide_route: TideRoute | None = None
-    scenario: SeaLevelScenario | None = None
-    reference_time: float | None = None
-
-
-@dataclass(frozen=True)
-class CompositionOutcomes:
-    """The recorded outcomes a composition replays instead of drawing: the tide outcome, the lag outcome, the mean-sea-level term and the digest of the surge shape.
-
-    A field left None is drawn (tide, lag) or formed (term) afresh; `surge_shape_digest`, when given, must equal the digest of the shape the surge source yields.
-    """
-
-    tide: TideOffset | TideFailure | None = None
-    lag: LagToken | LagDraw | None = None
-    msl_term: MeanSeaLevelTerm | None = None
-    surge_shape_digest: str | None = None
+# ---- the deterministic pattern construction ----
 
 
 @dataclass(frozen=True)
@@ -1045,57 +972,20 @@ class PatternRecord:
 
 
 @dataclass(frozen=True)
-class DesignStormComposition:
-    """One composed design storm: its form and arm, its forcing variables, the fields not applicable to it and the replay-token fields.
+class PatternRain:
+    """The unscaled composite rainfall of one entry: depth fractions per step, the hours of the first greatest step, and the pattern records.
 
-    `forcing` is a frame indexed by elapsed time (a `TimedeltaIndex` named `time`, endpoints included) holding each published
-    variable of the form's arm on the entry's grid. When the window rule's `requested_extent` makes the tide's extent differ
-    from the entry's grid (the zero-NTR arm), the four tide-side variables are on that extent's own grid and are held by
-    `extent_forcing`, not by `forcing`; the window trim is the attempt's. `forcing` and `extent_forcing` are None when the
-    tide resolution failed, and then `failure` holds its reason and `tide_resolution` the failure outcome.
-    `not_applicable` are the fields the form records as metadata. The token fields: `patterns`, `surge_source_route` with
-    `surge_shape_digest`, the tide outcome in `tide_resolution`, the lag (`lag`, with its method and tag, and `lag_token`), the
-    mean-sea-level `scenario_term`, and the scaling of the rain statistic. `outcomes` returns what a rebuild injects.
+    `fractions` holds one fraction of the event's depth for each step of the entry's duration (a length of the duration
+    over the step), so a step's rate is its fraction over the step. The scaling that attains a rain statistic is the
+    attempt's.
     """
 
-    design_event_id: str
-    form: str
-    arm: str
-    month: int | None
-    forcing: pandas.DataFrame | None
-    extent_forcing: pandas.DataFrame | None
-    not_applicable: tuple[str, ...]
-    patterns: tuple[PatternRecord, ...]
-    catalog_sha256: str
-    rain_role: str | None
-    rain_target: float | None
-    surge_source_route: str | None
-    surge_shape_digest: str | None
-    tide_resolution: TideResolution | None
-    lag: LagResult | None
-    lag_token: LagToken | LagDraw | None
-    scenario_term: MeanSeaLevelTerm | None
-    static_datum: str | None
-    failure: str | None = None
-
-    @property
-    def outcomes(self) -> CompositionOutcomes:
-        """The outcomes a rebuild of this composition injects, so it draws nothing."""
-        return CompositionOutcomes(
-            tide=None if self.tide_resolution is None else self.tide_resolution.outcome,
-            lag=self.lag_token,
-            msl_term=self.scenario_term,
-            surge_shape_digest=self.surge_shape_digest,
-        )
+    fractions: numpy.ndarray
+    peak_hours: float
+    records: tuple[PatternRecord, ...]
 
 
-def _need(value, ident: str, field: str, why: str):
-    if value is None:
-        raise DesignStormError(ident, field, why)
-    return value
-
-
-def _grid(length_hours: float, step_hours: float, ident: str) -> pandas.TimedeltaIndex:
+def event_grid(length_hours: float, step_hours: float, ident: str) -> pandas.TimedeltaIndex:
     """The grid of `length_hours` on `step_hours`, both endpoints included, indexed by elapsed time."""
     steps = round(length_hours / step_hours)
     if steps < 1 or not math.isclose(steps * step_hours, length_hours, rel_tol=0, abs_tol=1e-9):
@@ -1106,17 +996,17 @@ def _grid(length_hours: float, step_hours: float, ident: str) -> pandas.Timedelt
     return pandas.to_timedelta(numpy.arange(steps + 1) * step_us, unit="us").rename("time")
 
 
-def _scaled_rain(
-    entry: DesignStormEntry, selections: CompositionSelections, grid: pandas.TimedeltaIndex
-) -> tuple[numpy.ndarray, float, tuple[PatternRecord, ...]]:
-    """The entry's composite rainfall (mm per hour on `grid`) scaled once to the rain statistic, its peak in hours and its pattern records."""
+def pattern_rain(
+    entry: DesignStormEntry, catalog: DesignStormCatalog, huff_selection: RouteSelection | None
+) -> PatternRain:
+    """The entry's composite rainfall before any scaling: its placed patterns superposed on its duration and step, the peak in hours and the pattern records."""
     ident = entry.design_event_id
     assert entry.duration_hours is not None
     placements: list[Placement] = []
     records: list[PatternRecord] = []
     for declared in entry.placements:
-        declaration = selections.catalog.patterns[declared.pattern]
-        pattern = build_pattern(declaration, ident, huff_selection=selections.huff)
+        declaration = catalog.patterns[declared.pattern]
+        pattern = build_pattern(declaration, ident, huff_selection=huff_selection)
         placements.append(Placement(pattern, declared.weight, declared.offset_hours, declared.duration_hours))
         records.append(
             PatternRecord(
@@ -1132,308 +1022,4 @@ def _scaled_rain(
             )
         )
     fractions = superpose(ident, placements, entry.duration_hours, entry.step_hours)
-    peak = rain_peak_hours(fractions, entry.step_hours)
-    intensity = numpy.zeros(len(grid))
-    intensity[: len(fractions)] = fractions / entry.step_hours
-    route = _need(
-        selections.rainfall, ident, RAINFALL_DECISION, "a conventional entry needs the run's rainfall selection"
-    )
-    if route.entry.name != SINGLE_MULTIPLIER:
-        raise DesignStormError(
-            ident,
-            RAINFALL_DECISION,
-            f"a conventional entry is scaled in place by {SINGLE_MULTIPLIER!r}, not {route.entry.name!r}",
-        )
-    roles = _need(selections.rain_roles, ident, "rain_roles", "scaling reads the run's rain roles")
-    role = _need(selections.rain_role, ident, "rain_role", "scaling reads the rain statistic's role")
-    target = _need(selections.rain_target, ident, "rain_target", "scaling reads the vector's rain statistic")
-    frame = pandas.DataFrame({RAIN_COLUMN: intensity}, index=grid)
-    scaled = route.entry.function(frame, target, role=role, roles=roles)
-    return scaled[RAIN_COLUMN].to_numpy(dtype=float), peak, tuple(records)  # pyright: ignore[reportAttributeAccessIssue]
-
-
-def _surge_shape(entry: DesignStormEntry, selections: CompositionSelections, outcomes: CompositionOutcomes):
-    """The unit surge shape the run's `surge_source` selection yields, checked against the recorded digest and the separated basis."""
-    ident = entry.design_event_id
-    source = _need(
-        selections.surge_source,
-        ident,
-        SURGE_SOURCE_DECISION,
-        "a combined target needs the run's surge_source selection",
-    )
-    if source.entry.name == DERIVED_NTR_ROUTE:
-        derivation = _need(
-            selections.surge_shape,
-            ident,
-            "surge_shape",
-            f"route {DERIVED_NTR_ROUTE!r} needs the run's surge_shape_derivation selection",
-        )
-        shape = source.entry.function(selections.catalog, derivation)
-    else:
-        shape = source.entry.function(selections.catalog)
-    if shape.basis != forms.NTR_SEPARATED:
-        raise DesignStormError(
-            ident, "basis", f"the surge shape declares basis {shape.basis!r}, and {forms.NTR_SEPARATED!r} is required"
-        )
-    digest = shape.provenance.output_sha256
-    if outcomes.surge_shape_digest is not None and outcomes.surge_shape_digest != digest:
-        raise DesignStormError(
-            ident,
-            "surge_shape_digest",
-            f"the token records shape digest {outcomes.surge_shape_digest!r} and the surge source yields {digest!r}",
-        )
-    return source.entry.name, shape
-
-
-def _term(
-    entry: DesignStormEntry,
-    selections: CompositionSelections,
-    outcomes: CompositionOutcomes,
-    reference_time: float | None,
-) -> MeanSeaLevelTerm:
-    """The event's mean-sea-level term: formed once at `reference_time`, or recomputed from the recorded one."""
-    scenario = _need(
-        selections.scenario, entry.design_event_id, "scenario", "the entry's arm consumes a mean-sea-level term"
-    )
-    if outcomes.msl_term is not None:
-        return replay_term(scenario, outcomes.msl_term)
-    return msl_term(scenario, ScenarioEvent(reference_time))
-
-
-def _check_published(row: forms.FormRow, arm: str, frames: Iterable[pandas.DataFrame | None], ident: str) -> None:
-    held = {name for frame in frames if frame is not None for name in frame.columns}
-    if held != set(row.published_variables[arm]):
-        raise DesignStormError(
-            ident,
-            "arm",
-            f"the composition holds {sorted(held)} where form {row.name!r} arm {arm!r} publishes {list(row.published_variables[arm])}",
-        )
-
-
-def _compose_sampled(
-    entry: DesignStormEntry,
-    selections: CompositionSelections,
-    outcomes: CompositionOutcomes,
-    requested_extent: pandas.Timedelta | None,
-) -> DesignStormComposition:
-    ident = entry.design_event_id
-    assert entry.duration_hours is not None
-    row = forms.form(forms.SAMPLED_COMPONENTS)
-    step = entry.step_hours
-    grid = _grid(entry.duration_hours, step, ident)
-    rain, peak, records = _scaled_rain(entry, selections, grid)
-    combined = entry.target_family == COMBINED_TARGET
-    route_name, shape, digest = None, None, None
-    lag, lag_token = None, None
-    if combined:
-        route_name, shape = _surge_shape(entry, selections, outcomes)
-        digest = shape.provenance.output_sha256
-        sequence = _need(
-            selections.lag_sequence, ident, "lag_sequence", "a combined target needs the run's lag sequence"
-        )
-        unit = LagUnit(identity=ident, configured_lag=entry.configured_lag_hours)
-        lag = supply_lag(unit, LagVector(places_lag=True), sequence, outcomes.lag)
-        lag_token = lag_outcome(unit, lag, sequence)
-        if lag.lag is None:
-            raise DesignStormError(
-                ident, "lag_sequence", f"lag method {lag.method!r} placed no lag for a combined target"
-            )
-        ntr_peak = peak + lag.lag
-        if not 0 <= ntr_peak <= entry.duration_hours:
-            raise DesignStormError(
-                ident,
-                "configured_lag_hours",
-                f"the rain peak at {peak} h plus the lag {lag.lag} h is {ntr_peak} h, outside [0, {entry.duration_hours}] h",
-            )
-    route = _need(selections.tide_route, ident, "tide_route", "a component_sum entry needs the run's tide route")
-    step_delta = pandas.Timedelta(hours=step).round("us")
-    unit_tide = TideUnit(length=pandas.Timedelta(hours=entry.duration_hours).round("us"), step=step_delta)
-    resolution = resolve_window(unit_tide, route, outcomes.tide, requested_extent, entry.month)
-    rainfall_frame = pandas.DataFrame({_RAINFALL: rain}, index=grid)
-
-    def composed(
-        forcing: pandas.DataFrame | None,
-        extent_forcing: pandas.DataFrame | None,
-        term: MeanSeaLevelTerm | None,
-        failure: str | None = None,
-    ) -> DesignStormComposition:
-        return DesignStormComposition(
-            design_event_id=ident,
-            form=row.name,
-            arm=entry.arm,
-            month=entry.month,
-            forcing=forcing,
-            extent_forcing=extent_forcing,
-            not_applicable=tuple(row.not_applicable[entry.arm]),
-            patterns=records,
-            catalog_sha256=selections.catalog.sha256,
-            rain_role=selections.rain_role,
-            rain_target=selections.rain_target,
-            surge_source_route=route_name,
-            surge_shape_digest=digest,
-            tide_resolution=resolution,
-            lag=lag,
-            lag_token=lag_token,
-            scenario_term=term,
-            static_datum=None,
-            failure=failure,
-        )
-
-    if resolution.window is None:
-        return composed(None, None, None, resolution.reason)
-    term = _term(entry, selections, outcomes, selections.reference_time)
-    window = resolution.window
-    tide_grid = _grid((len(window.rows) - 1) * step, step, ident)
-    if combined:
-        assert shape is not None and lag is not None and lag.lag is not None
-        target = _need(
-            selections.ntr_peak_target, ident, "ntr_peak_target", "a combined target carries its peak NTR target"
-        )
-        if isinstance(target, bool) or not (math.isfinite(target) and target > 0):
-            raise DesignStormError(
-                ident, "ntr_peak_target", f"the NTR peak target {target!r} is a finite positive number"
-            )
-        hours = numpy.arange(len(tide_grid)) * step
-        unit_ntr = numpy.interp(hours - (peak + lag.lag), shape.times_hours, shape.values, left=0.0, right=0.0)
-        ntr = pandas.Series(target * unit_ntr, index=tide_grid, name="separated_ntr")
-    else:
-        ntr = pandas.Series(numpy.zeros(len(tide_grid)), index=tide_grid, name="separated_ntr")
-    storm = compose_tide(window, ntr, term.value)
-    tide_side = pandas.DataFrame(
-        {
-            "predicted_tide": window.tide_on(tide_grid).to_numpy(),
-            "separated_ntr": ntr.to_numpy(),
-            forms.MEAN_SEA_LEVEL_TERM: numpy.full(len(tide_grid), term.value),
-            "storm_tide": storm.series.to_numpy(),
-        },
-        index=tide_grid,
-    )
-    if tide_grid.equals(grid):
-        forcing, extent_forcing = rainfall_frame.join(tide_side), None
-    else:
-        forcing, extent_forcing = rainfall_frame, tide_side
-    _check_published(row, entry.arm, (forcing, extent_forcing), ident)
-    return composed(forcing, extent_forcing, term)
-
-
-def _compose_constant(
-    entry: DesignStormEntry, selections: CompositionSelections, outcomes: CompositionOutcomes
-) -> DesignStormComposition:
-    ident = entry.design_event_id
-    form_name = _need(entry.form_name, ident, "coastal_method", "the entry has no form")
-    row = forms.form(form_name)
-    constant = _need(entry.constant_boundary, ident, "value", "a constant-boundary entry states its level")
-    step = entry.step_hours
-    length = entry.duration_hours if entry.has_rainfall else entry.event_length_hours
-    assert length is not None
-    grid = _grid(length, step, ident)
-    records: tuple[PatternRecord, ...] = ()
-    columns: dict[str, numpy.ndarray] = {}
-    if entry.has_rainfall:
-        rain, _, records = _scaled_rain(entry, selections, grid)
-        columns[_RAINFALL] = rain
-    term = None
-    if entry.arm == SCENARIO_RELATIVE:
-        scenario = _need(selections.scenario, ident, "scenario", "a scenario_relative entry reads the run's scenario")
-        if scenario.datum != constant.static_datum:
-            raise DesignStormError(
-                ident,
-                "static_datum",
-                f"the entry states datum {constant.static_datum!r} and the scenario {scenario.datum!r}",
-            )
-        term = _term(entry, selections, outcomes, constant.reference_time)
-        columns[_BASE] = numpy.full(len(grid), constant.value)
-        columns[forms.MEAN_SEA_LEVEL_TERM] = numpy.full(len(grid), term.value)
-        columns[_BOUNDARY] = numpy.full(len(grid), constant.value + term.value)
-    else:
-        columns[_BOUNDARY] = numpy.full(len(grid), constant.value)
-    forcing = pandas.DataFrame(columns, index=grid)
-    _check_published(row, entry.arm, (forcing,), ident)
-    return DesignStormComposition(
-        design_event_id=ident,
-        form=form_name,
-        arm=entry.arm,
-        month=entry.month,
-        forcing=forcing,
-        extent_forcing=None,
-        not_applicable=tuple(row.not_applicable[entry.arm]),
-        patterns=records,
-        catalog_sha256=selections.catalog.sha256,
-        rain_role=selections.rain_role if entry.has_rainfall else None,
-        rain_target=selections.rain_target if entry.has_rainfall else None,
-        surge_source_route=None,
-        surge_shape_digest=None,
-        tide_resolution=None,
-        lag=None,
-        lag_token=None,
-        scenario_term=term,
-        static_datum=constant.static_datum,
-    )
-
-
-def compose(
-    entry: DesignStormEntry,
-    selections: CompositionSelections,
-    outcomes: CompositionOutcomes | None = None,
-    requested_extent: pandas.Timedelta | None = None,
-) -> DesignStormComposition:
-    """Compose one catalog entry: the attempt's composition step for a return-level pattern unit or configured entry.
-
-    The entry's form and arm select the path. A `component_sum` entry composes its rainfall (the placed patterns, scaled once
-    by the run's `single_multiplier` selection), its NTR (zero for the rainfall-target arm; for a combined target the surge
-    shape scaled to the NTR peak target and placed at the rain peak plus the lag `supply_lag` returns), the tide window
-    `resolve_window` returns for the entry's month, the mean-sea-level term and the storm tide. A `constant_boundary` entry
-    composes its rainfall (when it has any) and its constant boundary, `value` or base plus the term formed once at the
-    entry's reference time. `outcomes` replay a token's recorded tide, lag and term and draw nothing for them. It is the
-    only place a route function is called for a design storm, and it is called only from the attempt.
-
-    `requested_extent` is the window rule's extent for the zero-NTR arm and reaches `resolve_window` unchanged; any other
-    form or arm refuses it. A combined target under `constant_boundary` has no form and is refused as
-    `surge_target_under_constant_boundary`. A tide window that cannot be resolved returns the composition with `failure` set.
-    """
-    ident = entry.design_event_id
-    outcomes = CompositionOutcomes() if outcomes is None else outcomes
-    if entry.form_name is None:
-        raise DesignStormError(
-            ident,
-            "target_family",
-            f"{SURGE_TARGET_UNDER_CONSTANT_BOUNDARY}: the {entry.target_family} family under {CONSTANT_BOUNDARY} has no form",
-        )
-    zero_ntr = entry.form_name == forms.SAMPLED_COMPONENTS and entry.arm == _ZERO_NTR_ARM
-    if requested_extent is not None and not zero_ntr:
-        raise DesignStormError(
-            ident,
-            "requested_extent",
-            f"only the {_ZERO_NTR_ARM!r} arm takes the window rule's extent, and this is arm {entry.arm!r}",
-        )
-    if entry.form_name == forms.SAMPLED_COMPONENTS:
-        return _compose_sampled(entry, selections, outcomes, requested_extent)
-    return _compose_constant(entry, selections, outcomes)
-
-
-def _rebuild(
-    entry: DesignStormEntry,
-    selections: CompositionSelections,
-    outcomes: CompositionOutcomes,
-    requested_extent: pandas.Timedelta | None = None,
-) -> DesignStormComposition:
-    """Rebuild an entry from its token's recorded outcomes: a composition that needs an outcome the token lacks is refused, so nothing is drawn."""
-    needed = []
-    if entry.form_name == forms.SAMPLED_COMPONENTS:
-        needed = [("tide", outcomes.tide)]
-        if not isinstance(outcomes.tide, TideFailure):  # a typed failure is replayed before any term is formed
-            needed.append(("msl_term", outcomes.msl_term))
-        if entry.target_family == COMBINED_TARGET:
-            needed.append(("lag", outcomes.lag))
-    elif entry.arm == SCENARIO_RELATIVE:
-        needed = [("msl_term", outcomes.msl_term)]
-    for field, recorded in needed:
-        if recorded is None:
-            raise DesignStormError(
-                entry.design_event_id, field, f"a rebuild draws nothing, and the token records no {field} outcome"
-            )
-    return compose(entry, selections, outcomes, requested_extent)
-
-
-for _form in (forms.SAMPLED_COMPONENTS, forms.RAINFALL_CONSTANT_BOUNDARY, forms.COASTAL_ONLY_CONSTANT):
-    register_rebuild(_form, _rebuild)
+    return PatternRain(fractions, rain_peak_hours(fractions, entry.step_hours), tuple(records))

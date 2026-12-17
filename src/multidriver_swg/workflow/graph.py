@@ -478,7 +478,7 @@ GRAPH: tuple[RuleSpec, ...] = (
         name="timeseries_synthesis",
         system="timeseries-synthesis",
         reads=("joint_model.json", "event_slots.json", "candidate_pools.json", "observed_record.json"),
-        outputs=("synthetic_forcing.json",),
+        outputs=("synthetic_forcing.json", "synthesis_statistics.json"),
         selection_stage="complete",
     ),
     RuleSpec(

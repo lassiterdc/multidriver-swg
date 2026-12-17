@@ -18,6 +18,12 @@ legacy ranking through scikit-learn and the rank-weighted order of the neighbour
 a fixed seed (the legacy draw was unseeded, and the lift declares it so, so the value holds only what a draw cannot
 change). The draw-law part asks the same side for the orders of many identical simulated rows and returns each as the
 ranks of the neighbours it holds.
+
+The two legacy units of `_utils.py` lines 271-334 and `_b7_generate_time_series_from_event_stats.py` lines 381-890 run
+their pre-refactor sides from `legacy_cells`. The finalising cell takes its helpers as arguments: the fill-and-extend is
+its own pair side, the buffer is the legacy buffer, the tide is the legacy tide draw of this system applied to the cell's
+series, the statistics are the legacy statistics of combined-event-identification, and the files it reads and writes are
+held by a store of the test's own that writes under a folder removed afterwards.
 """
 
 from __future__ import annotations
@@ -32,6 +38,8 @@ import xarray
 from sklearn.neighbors import NearestNeighbors
 from sklearn.preprocessing import StandardScaler
 
+import multidriver_swg.combined_event_identification.statistics  # noqa: F401  (registers the statistics pair)
+import multidriver_swg.timeseries_synthesis.legacy_cells  # noqa: F401  (registers the two legacy-cell pairs)
 from multidriver_swg.dispatch import SideSelection, function_for
 from multidriver_swg.timeseries_synthesis import TideRecord, TideUnit, compose_tide, donors, tide_generator
 from multidriver_swg.timeseries_synthesis.event_buffer import legacy_event_buffer
@@ -42,6 +50,9 @@ INTENSITY_PAIR = "timeseries-synthesis.moving-mean-intensity"
 LOOP_PAIR = "timeseries-synthesis.multiplier_time_stretch"
 ATTEMPT_PAIR = "timeseries-synthesis.attempt-read"
 CELL_PAIR = "timeseries-synthesis.storm_rescaling_cell"
+FILL_PAIR = "timeseries-synthesis.fill_and_extend"
+FINALISING_PAIR = "timeseries-synthesis.finalising_cell"
+STATISTICS_PAIR = "combined-event-identification.event-statistics"
 PRE_REFACTOR = SideSelection(default_side="pre_refactor")  # the equivalence tests compare the pre-refactor run
 
 INTENSITY_STAT = "max_4hr_mean_mm_per_hr"
@@ -447,3 +458,184 @@ def buffered_event_frames(part, inputs):
         data[f"{label}__mm"] = (f"{label}__step", out["mm_per_hr"].to_numpy(dtype=float))
         data[f"{label}__index_name"] = ((), str(out.index.name))
     return xarray.Dataset(data)
+
+
+FILL_OBS_START = pandas.Timestamp("2021-03-01 00:00")  # the observed span's start the fill lift hands in
+FILL_CASES = ("complete", "filled")
+
+
+@registers(unit="_utils.py:271-334")
+def fill_and_extend_function(part, inputs):
+    """The rainfall filled, the surge returned or filled, and the observed window used, through the legacy side of the fill pair.
+
+    Two series are filled against the observed record: a complete surge, returned as it is, and one with gaps, filled from
+    the record. Each outcome packs the filled surge and rainfall, the span's start and end, and the series' name.
+    """
+    fill = function_for(FILL_PAIR, PRE_REFACTOR)
+    observed = xarray.Dataset.from_dataframe(inputs["tss_helper_wlevels"].reset_index().set_index("date_time"))
+    index = pandas.to_timedelta(numpy.arange(5), unit="h")
+    rain = pandas.DataFrame({"mm_per_hr": [0.0, numpy.nan, 5.0, numpy.nan, 0.0]}, index=index)
+    complete = pandas.Series([0.0, 0.2, 1.0, 2.5, 1.0], index=index, name="surge_ft")
+    gappy = pandas.Series([0.0, numpy.nan, 1.0, 2.5, numpy.nan], index=index, name="surge_ft")
+    row = pandas.Series({"surge_peak_ft": 2.5, "obs_surge_peak_ft": 2.5}, name=11)
+    data = {}
+    for label, surge in zip(FILL_CASES, (complete, gappy), strict=True):
+        out_surge, out_rain, obs_start, obs_end = fill(
+            rain.copy(), surge.copy(), observed, row_surge_event=row, obs_start_hardcode=FILL_OBS_START
+        )
+        data[f"{label}__surge"] = (f"{label}__step", out_surge.to_numpy(dtype=float))
+        data[f"{label}__rain"] = (f"{label}__step", out_rain["mm_per_hr"].to_numpy(dtype=float))
+        data[f"{label}__obs_start"] = ((), str(obs_start))
+        data[f"{label}__obs_end"] = ((), str(obs_end))
+        data[f"{label}__name"] = ((), str(out_surge.name))
+    return xarray.Dataset(data)
+
+
+FINALISING_ARRIVAL = pandas.Timestamp("2021-01-01 00:00")  # the arbitrary start date the cell dates its series from
+FINALISING_SETTINGS = {
+    "t_window_h_to_shift_tidal_tseries": 2,
+    "timeseries_buffer_around_peaks_h": 3,
+    "timeseries_buffer_before_first_rain_h": 2,
+    "compound_event_time_window_multiplier": 1.5,
+    "max_strm_len": pandas.Timedelta(48, "hours"),
+    "surge_threshold_to_determine_event_limits": 2.0,
+    "rtol": 0.01,
+    "atol": 0.1,
+}
+FINALISING_TIDE_YEARS = 1  # the number of years the cell's tide draw looks back
+FINALISING_TIDE_COLUMNS = ("obs_wlevel_peak_ft", "obs_tide_shift_hrs")  # the two columns the tide draw sets
+
+
+class _FinalisingStore:
+    """The files the finalising cell reads and writes: the rescaled summaries and series come from fixtures, the results go under a folder."""
+
+    def __init__(self, folder: Path, summaries: pandas.DataFrame, series: xarray.Dataset):
+        self.folder = folder
+        self.summaries = summaries
+        self.series = series
+
+    def rescaled_summaries(self, event_type_key):
+        """The rescaling summaries of the type, a copy of the fixture."""
+        return self.summaries.copy()
+
+    def read_series(self, event_type_key, sim_event_id):
+        """One simulated event's rescaled series, a copy of the fixture's dataset."""
+        return self.series.copy(deep=True)
+
+    def write_summaries(self, event_type_key, summaries):
+        """Write the summary table as the legacy cell wrote it."""
+        self.folder.mkdir(parents=True, exist_ok=True)
+        summaries.to_csv(self.folder / f"{event_type_key}_simulation_summaries.csv")
+
+    def write_series(self, event_type_key, series):
+        """Write the time series to csv and netcdf as the legacy cell wrote them."""
+        self.folder.mkdir(parents=True, exist_ok=True)
+        series.to_csv(self.folder / f"{event_type_key}_simulation_time_series.csv")
+        dataset = series.to_xarray()
+        encoding = {name: {"zlib": True} for name in dataset.data_vars}
+        dataset.to_netcdf(self.folder / f"{event_type_key}_simulation_time_series.nc", encoding=encoding)
+
+
+def _legacy_random_tide(surge, observed, window_hours, obs_start, obs_end):
+    """The tide the legacy draw takes for a simulated surge: a recent year's tide over the observed span, shifted once.
+
+    The legacy draw runs through the legacy side of the tide pair on an unseeded generator, as the legacy draw ran on
+    numpy's global state; it returns the tide on the surge's index, the water level the two make, and the shift.
+    """
+    record = TideRecord(observed["tide_ft"].to_series())
+    step = pandas.Series(surge.index.diff()).mode().iloc[0]
+    unit = TideUnit(length=obs_end - obs_start, step=step, start=obs_start)
+    resolution = function_for(TIDE_PAIR, PRE_REFACTOR)(
+        unit,
+        record,
+        numpy.random.default_rng(),
+        None,
+        recent_years=FINALISING_TIDE_YEARS,
+        shift_window_hours=window_hours,
+    )
+    window = resolution.window
+    if window is None:
+        raise ValueError(
+            "there were no valid tidal time series in the years selected for identifying tidal time series"
+        )
+    tide = window.tide_on(surge.index)
+    water_level = surge + tide
+    water_level.name = "waterlevel_ft"
+    return tide, water_level, window.start - obs_start
+
+
+def _legacy_statistics(
+    frame, lst_time_durations_h_to_analyze, varname, idx_name_time="timestep", agg_stat="mean", idx_event_id="event_id"
+):
+    """The legacy statistics table of a frame: a value column and a time-step column per duration, from the pair's pre-refactor side."""
+    statistics = function_for(STATISTICS_PAIR, PRE_REFACTOR)
+    per_event = len(frame.index.names) > 1
+    series = frame.iloc[:, 0] if per_event else frame
+    variable = "surge" if "surge" in varname else "rain"
+    durations = [pandas.Timedelta(hours, unit="h") for hours in lst_time_durations_h_to_analyze]
+    result = statistics(series, None, durations, variable=variable, aggregation=agg_stat)
+    values = {}
+    steps = {}
+    for key in result.keys:
+        hours = key.duration / pandas.Timedelta(hours=1)
+        shown = int(hours) if hours % 1 == 0 else hours
+        stem = f"max_{shown}hr_{agg_stat}_{varname}"
+        values[stem] = [result.value(event, key) for event in result.events]
+        steps[f"{stem}_tstep"] = [result.step(event, key) for event in result.events]
+    table = pandas.DataFrame({**values, **steps})
+    table.index = pandas.Index(list(result.events), name=idx_event_id if per_event else None)
+    return table
+
+
+@registers(unit="_b7_generate_time_series_from_event_stats.py:381-890")
+def finalising_cell_function(part, inputs):
+    """What the finalising cell writes that its tide draw cannot change, through the legacy side of the cell pair.
+
+    The cell runs over the compound events of the fixtures, writing its series and summary files under a folder of its
+    own that is removed afterwards. The value holds the files written, the final series' columns, index levels, row
+    count and its surge and rainfall values, and the final summary's columns and every column except the two the tide
+    sets.
+    """
+    cell = function_for(FINALISING_PAIR, PRE_REFACTOR)
+    frame = inputs["tss_sim_tseries"].reset_index()
+    simulated = xarray.Dataset.from_dataframe(frame.set_index(["sim_event_id", "rescaling_attempt", "timestep"]))
+    observed = xarray.Dataset.from_dataframe(inputs["tss_wlevels"].reset_index().set_index("date_time"))
+    workdir = Path(tempfile.mkdtemp(prefix="timeseries-synthesis-registration-"))
+    try:
+        runs = cell(
+            event_summaries={"compound_events": inputs["tss_obs_summaries"].copy()},
+            simulations={"compound_events": pandas.DataFrame({"year": [1], "event_id": [1]})},
+            modelled_statistics=_modelled_statistics(inputs["tss_cdf_long_compound"]),
+            event_counts=inputs["tss_event_counts"].copy(),
+            observed_record=observed,
+            store=_FinalisingStore(workdir, inputs["tss_rescaled_summaries"], simulated),
+            fill_and_extend=function_for(FILL_PAIR, PRE_REFACTOR),
+            random_tide=_legacy_random_tide,
+            buffer_frame=lambda *args, **kwargs: legacy_event_buffer(*args, **BUFFER_SETTINGS, **kwargs),
+            event_statistics=_legacy_statistics,
+            skip=[],
+            arbirary_start_date=FINALISING_ARRIVAL,
+            **FINALISING_SETTINGS,
+        )
+        run = runs[-1]
+        written = sorted(str(path.relative_to(workdir)) for path in workdir.rglob("*") if path.is_file())
+        kept = [column for column in run.summaries.columns if column not in FINALISING_TIDE_COLUMNS]
+        return xarray.Dataset(
+            {
+                "written": ("written_path", numpy.asarray(written, dtype=str)),
+                "event_type_key": ((), str(run.event_type_key)),
+                "series_columns": ("series_column", numpy.asarray(run.series.columns, dtype=str)),
+                "series_index_names": ("series_level", numpy.asarray(run.series.index.names, dtype=str)),
+                "n_series_rows": ((), int(len(run.series))),
+                "series_surge_ft": ("series_row", run.series["surge_ft"].to_numpy(dtype=float)),
+                "series_mm_per_hr": ("series_row", run.series["mm_per_hr"].to_numpy(dtype=float)),
+                "summary_columns": ("summary_column", numpy.asarray(run.summaries.columns, dtype=str)),
+                "summary_values": (
+                    ("summary_kept", "summary_row"),
+                    numpy.asarray([[str(run.summaries[column].iloc[0])] for column in kept], dtype=str),
+                ),
+                "summary_kept_columns": ("summary_kept", numpy.asarray(kept, dtype=str)),
+            }
+        )
+    finally:
+        shutil.rmtree(workdir, ignore_errors=True)

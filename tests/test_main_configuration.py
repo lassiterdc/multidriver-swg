@@ -1146,9 +1146,9 @@ def test_a_pre_refactor_pairs_entry_is_admitted_when_the_decision_is_not_named_i
             '\n[timeseries_synthesis.donor]\nroute = ""\n', "timeseries_synthesis.donor.route", id="blank-route"
         ),
         pytest.param(
-            '\n[timeseries_synthesis.donor]\nroute = "x"\n\n[timeseries_synthesis.donor.parameters.nested]\na = 1\n',
-            "timeseries_synthesis.donor.parameters.nested",
-            id="nested-parameter-table",
+            '\n[timeseries_synthesis.donor]\nroute = "x"\n\n[timeseries_synthesis.donor.parameters.nested.deeper]\nb = 1\n',
+            "timeseries_synthesis.donor.parameters.nested.deeper",
+            id="table-nested-in-parameter-table",
         ),
         pytest.param(
             '\n[timeseries_synthesis.donor]\nroute = "x"\n\n[timeseries_synthesis.donor.parameters]\nlimit = nan\n',

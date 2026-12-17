@@ -358,6 +358,8 @@ TIMESERIES_SYNTHESIS_ROUTE_DECISIONS = (
     "huff_derivation",
     "surge_shape_derivation",
     "surge_source",
+    "acceptance_policy",
+    "window",
 )
 
 _TIMESERIES_SYNTHESIS_LAG_SUPPLY = "lag_supply"
@@ -376,6 +378,8 @@ TIMESERIES_SYNTHESIS_LEGACY_ROUTES = MappingProxyType(
         "rainfall": ("multiplier_time_stretch", "timeseries-synthesis.multiplier_time_stretch"),
         "ntr": ("additive_offset", "timeseries-synthesis.additive_offset"),
         "tide": ("legacy_recent_years", "timeseries-synthesis.legacy_recent_years"),
+        "acceptance_policy": ("legacy_attainment_only", "timeseries-synthesis.legacy_attainment_only"),
+        "window": ("legacy_per_type", "timeseries-synthesis.legacy_per_type"),
     }
 )
 
@@ -726,7 +730,7 @@ class TimeseriesSynthesisDecisionConfiguration:
     """The name of the selected route, as non-empty text."""
 
     parameters: Mapping[str, object] = field(default_factory=dict)
-    """The route's parameter table: names to a boolean, number, text or list of those; empty when the route declares none."""
+    """The route's parameter table: names to a boolean, number, text, list of those or a table of text keys to those; empty when none."""
 
     def __post_init__(self) -> None:
         """Refuse a decision outside the closed set, a route that is not text and a parameter that is not a plain value."""
@@ -739,13 +743,20 @@ class TimeseriesSynthesisDecisionConfiguration:
         )
 
     def to_document(self) -> dict[str, object]:
-        """Return this entry as the document a record carries: the route and its parameters, lists written as lists."""
+        """Return this entry as the document a record carries: the route and its parameters, lists written as lists and tables as tables."""
         return {
             "route": self.route,
-            "parameters": {
-                name: list(value) if isinstance(value, tuple) else value for name, value in self.parameters.items()
-            },
+            "parameters": {name: _parameter_document(value) for name, value in self.parameters.items()},
         }
+
+
+def _parameter_document(value: object) -> object:
+    """Return one parameter value as the document form: a list for a tuple, a plain table for a read-only table."""
+    if isinstance(value, tuple):
+        return list(value)
+    if isinstance(value, Mapping):
+        return dict(value)
+    return value
 
 
 @dataclass(frozen=True)
@@ -2673,7 +2684,7 @@ def _lag_methods_value(value: object, field_name: str) -> tuple[str, ...]:
 
 
 def _parameter_table_value(value: object, field_name: str) -> Mapping[str, object]:
-    """Return `value` as a read-only table of parameter names to plain values, refusing anything else under `field_name`."""
+    """Return `value` as a read-only table of parameter names to plain values or one-level tables of them, refusing anything else under `field_name`."""
     if not isinstance(value, Mapping):
         raise MainConfigurationError(
             f"field {field_name!r} is {value!r}: it is a table of the parameters the selected route declares"
@@ -2685,11 +2696,35 @@ def _parameter_table_value(value: object, field_name: str) -> Mapping[str, objec
                 f"field {field_name!r} carries the key {name!r}: a parameter is named by non-empty text"
             )
         label = f"{field_name}.{name}"
-        if isinstance(item, list | tuple):
+        if isinstance(item, Mapping):
+            held[name] = _parameter_subtable(item, label)
+        elif isinstance(item, list | tuple):
             held[name] = tuple(_parameter_scalar(entry, f"{label}[{index}]") for index, entry in enumerate(item))
         else:
             held[name] = _parameter_scalar(item, label)
     return MappingProxyType(held)
+
+
+class _FrozenTable(dict[str, bool | int | float | str]):
+    """A `dict` that refuses every mutation: a held table-valued parameter is immutable yet is a `dict` to a route's declared-type check."""
+
+    def _refuse(self, *args: object, **kwargs: object) -> None:
+        raise TypeError("a held route parameter table is read-only")
+
+    __setitem__ = __delitem__ = __ior__ = _refuse  # type: ignore[assignment]
+    clear = pop = popitem = setdefault = update = _refuse  # type: ignore[assignment]
+
+
+def _parameter_subtable(value: Mapping[object, object], field_name: str) -> Mapping[str, bool | int | float | str]:
+    """Return `value` as a read-only table of non-empty text keys to plain scalars, one level deep, refusing anything else under `field_name`."""
+    held: dict[str, bool | int | float | str] = {}
+    for key, item in value.items():
+        if not isinstance(key, str) or not key.strip():
+            raise MainConfigurationError(
+                f"field {field_name!r} carries the key {key!r}: a table-valued parameter names each entry by non-empty text"
+            )
+        held[key] = _parameter_scalar(item, f"{field_name}.{key}")
+    return _FrozenTable(held)
 
 
 def _parameter_scalar(value: object, field_name: str) -> bool | int | float | str:

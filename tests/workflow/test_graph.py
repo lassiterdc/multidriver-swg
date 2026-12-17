@@ -166,7 +166,7 @@ EXPECTED_ROWS = (
         "timeseries-synthesis",
         ("joint_model.json", "event_slots.json", "candidate_pools.json", "observed_record.json"),
         "complete",
-        ("synthetic_forcing.json",),
+        ("synthetic_forcing.json", "synthesis_statistics.json"),
     ),
     (
         "event_frequency_labelling",
