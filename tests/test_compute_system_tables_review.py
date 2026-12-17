@@ -232,11 +232,13 @@ def test_derivation_adds_only_a_registered_pair_and_keeps_operator_overrides(reg
     assert dict(selection.per_pair) == {"other.pair": "pre_refactor"}
 
 
-def test_real_registry_holds_neither_route_pair_so_side_record_still_builds() -> None:
+def test_real_registry_holds_both_route_pairs_so_the_derived_selection_names_them_and_side_record_builds() -> None:
+    from multidriver_swg.pairs import registered_pairs
     from multidriver_swg.side_record import side_record
 
     selection = _config(_direct()).side_selection()
-    assert FMS not in selection.per_pair and GPC not in selection.per_pair
+    assert {FMS, GPC} <= set(registered_pairs())
+    assert {FMS, GPC} <= set(selection.per_pair)
     side_record(selection)
 
 

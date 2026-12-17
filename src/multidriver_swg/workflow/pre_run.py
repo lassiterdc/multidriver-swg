@@ -71,6 +71,7 @@ from multidriver_swg.dependence_modelling.selection_procedure import (
 )
 from multidriver_swg.event_frequency_assessment.checkpoint import read_event_definitions
 from multidriver_swg.event_occurrence_modelling import count_routes
+from multidriver_swg.marginal_distribution_fitting.chain_maps import ChainMapsError, refuse_rank_on_pre_refactor_side
 from multidriver_swg.run_configuration.main_configuration import (
     PATH_KEY_KINDS,
     MainConfiguration,
@@ -302,7 +303,9 @@ def prepare_run(configuration: MainConfiguration, configuration_path: str | Path
     command reports one band; a `version_stacking.rerun_rules` name the rule table does not hold; a
     `version_stacking.rerun_rules` list whose rebuild would stop at a checkpoint and leave a row the run
     builds, or the method record, holding the previous run's outputs, which the message answers with the rows
-    to add; and an unwritable run output.
+    to add; a selection document that names the `rank` copula-input route in a run that selects the pre-refactor
+    side of the copula-input pair, which the chain-maps check refuses with the value named; and an unwritable run
+    output.
 
     The record names the selection path whenever the document exists, and its judgement state follows the
     document's readiness: `present` for a complete selection, `marginals-selected` for marginal fits without
@@ -377,6 +380,13 @@ def prepare_run(configuration: MainConfiguration, configuration_path: str | Path
         if delegated:
             artifact = _require_selection_form(selection_path, present=True)
             readiness = "none" if artifact is None else artifact.readiness
+    try:
+        refuse_rank_on_pre_refactor_side(
+            side_selection,
+            None if artifact is None or artifact.copula_input is None else artifact.copula_input.copula_input_values,
+        )
+    except ChainMapsError as error:
+        raise PreRunError(str(error)) from error
     targets = compute_targets(readiness, delegated)
 
     rerun_rules = configuration.version_stacking.rerun_rules

@@ -138,7 +138,7 @@ EXPECTED_ROWS = (
         "marginal-distribution-fitting",
         ("candidate_marginals.json", "event_set.json"),
         "marginals",
-        ("accepted_marginals.json", "copula_input.json"),
+        ("accepted_marginals.json", "copula_input.json", "lag_supports.json"),
     ),
     (
         "dependence_diagnostics",
@@ -311,7 +311,7 @@ def test_every_read_is_a_declared_output_of_an_earlier_row() -> None:
     """
     produced: set[str] = set()
     for rule in GRAPH:
-        for read in rule.reads:
+        for read in (*rule.reads, *(reached.artifact for reached in rule.reached_reads)):
             assert read in produced, f"{rule.name} reads {read}, which no earlier row declares"
         produced.update(rule.outputs)
 

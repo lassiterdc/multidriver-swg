@@ -30,6 +30,9 @@ derived from the table rather than restated. `method_attribution` is the one row
 run's post-checkpoint target list instead, minus its own output and minus the end-of-run record: it
 attributes every artifact the run built, a shortened run must not make it wait for one that was never
 built, and waiting on the record would wait on the rule that waits on it.
+
+A read the table marks as REACHED (`RuleSpec.reached_reads`) is an input only when its predicate holds for the
+run-start record's compute-system tables, so a row reads an artifact the run's configuration reaches and no other.
 """
 
 import sys
@@ -51,7 +54,7 @@ from multidriver_swg.workflow.end_of_run import (  # noqa: E402
     run_side_record,
     write_end_of_run_record,
 )
-from multidriver_swg.workflow.graph import GRAPH  # noqa: E402
+from multidriver_swg.workflow.graph import GRAPH, reached_artifacts  # noqa: E402
 from multidriver_swg.workflow.graph_start import require_graph_start  # noqa: E402
 from multidriver_swg.workflow.report_items import DIVERGENCE  # noqa: E402
 from multidriver_swg.workflow.rule_runner import run_rule  # noqa: E402
@@ -102,10 +105,15 @@ def attribution_inputs(spec):
 
 
 def rendered_inputs(spec):
-    """Return the paths `spec` reads: the producing rule's path per declared read, or the input function for the attribution row."""
+    """Return the paths `spec` reads: the producing rule's path per declared read and per reached read the run's configuration reaches, or the input function for the attribution row.
+
+    A reached read is appended only when its predicate holds for the compute-system tables the run-start record
+    carries, so a run that does not reach the artifact has no input for it and the engine does not wait on it.
+    """
     if spec.name == "method_attribution":
         return attribution_inputs(spec)
-    return [PRODUCERS[read] for read in spec.reads]
+    names = (*spec.reads, *reached_artifacts(spec, RUN_START.compute_system_tables, resolve_reader))
+    return [PRODUCERS[name] for name in names]
 
 
 def _flagged(path, heading):

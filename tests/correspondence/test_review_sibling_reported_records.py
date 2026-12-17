@@ -95,7 +95,7 @@ def test_no_entry_of_the_register_repeats_a_key_and_line(register_entries):
 
 
 @pytest.mark.parametrize("key,line,kind,directory,pattern", EXPECTED)
-def test_each_licensed_entry_has_a_departure_marked_new_code_not_yet_written(
+def test_each_licensed_entry_has_a_departure_stating_its_new_code_or_marking_it_not_yet_written(
     departures, key, line, kind, directory, pattern
 ):
     matches = [d for d in departures if d["unit"] == key and d["site"] == line]
@@ -103,7 +103,8 @@ def test_each_licensed_entry_has_a_departure_marked_new_code_not_yet_written(
     departure = matches[0]
     assert departure["kind"] == "licensed"
     assert departure["grounds"] == {"register": {"key": key, "line": line}}
-    assert departure["new_code"] == NOT_YET
+    new_code = departure["new_code"]
+    assert isinstance(new_code, str) and new_code.strip()
 
 
 def test_the_year_count_binding_departure_binds_the_multivariate_pre_refactor_side_and_is_new_code_not_yet_written(

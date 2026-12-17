@@ -62,7 +62,9 @@ the stub. The table states the graph's shape and nothing about what runs behind 
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Any
 
 from multidriver_swg.workflow.report_items import CITATION, OCCURRENCE, ReportItem
 
@@ -93,6 +95,30 @@ class GraphLookupError(Exception):
 # How much of the selection document a row needs, in the order a document grows: nothing, the marginal fits
 # without a joint fit setting, or both. The order is the meaning, so a comparison reads a stage's position.
 SELECTION_STAGES = ("none", "marginals", "complete")
+
+
+@dataclass(frozen=True)
+class ReachedRead:
+    """One conditional read of a row: an artifact it reads only when the predicate holds for the run's configuration.
+
+    `predicate` is the import path `"{module}:{function}"` of a function from the run's compute-system tables to
+    a bool, resolved when the workflow file is rendered and not when the table is read, so this module stays
+    data-only. The path's form is refused here for the reason a checkpoint reader's is.
+    """
+
+    artifact: str
+    predicate: str
+
+    def __post_init__(self) -> None:
+        """Refuse an artifact name that is not non-empty text and a predicate that is not an import path."""
+        if not isinstance(self.artifact, str) or not self.artifact.strip():
+            raise GraphLookupError(f"a reached read names its artifact as non-empty text, not {self.artifact!r}")
+        if not isinstance(self.predicate, str):
+            raise GraphLookupError(
+                f"reached read {self.artifact!r} carries predicate {self.predicate!r}: a predicate is an import path "
+                "'{module}:{function}'"
+            )
+        _reader_path(self.predicate, self.artifact)
 
 
 @dataclass(frozen=True)
@@ -136,6 +162,12 @@ class RuleSpec:
       `None` instead of being refused, because the table is optional in the configuration form and a row
       that reads it still has to build in a run that omits it. The fingerprint digests each named table's
       full mapping, so a change to any field of it rebuilds the row (see `row_fingerprint`).
+    - `reached_reads` — the declared outputs of OTHER rows this rule reads only when the run's configuration
+      reaches them, each a `ReachedRead` pairing the artifact's file name with the import path of a predicate over
+      the run's compute-system tables. A reached read is NOT a member of `reads`, because the workflow file
+      renders every `reads` element as a fixed input and a read the configuration does not reach must be no input at
+      all; the workflow file appends the producer's path of a reached read only when `reached_artifacts` says the
+      predicate holds. Like a read, it names an output of an EARLIER row.
 
     Frozen, so a table a consumer holds cannot be edited into a graph no reader checked. A row with no
     declared output is refused, because a rule that writes nothing cannot be a step another rule reads;
@@ -166,6 +198,7 @@ class RuleSpec:
     configuration_table: str | None = None
     configuration_reads: tuple[str, ...] = ()
     optional_configuration_tables: tuple[str, ...] = ()
+    reached_reads: tuple[ReachedRead, ...] = ()
 
     @property
     def checkpoint(self) -> bool:
@@ -197,6 +230,7 @@ class RuleSpec:
             "optional_configuration_tables",
             _name_tuple(self.optional_configuration_tables, self.name, "optional configuration table"),
         )
+        object.__setattr__(self, "reached_reads", _reached_read_tuple(self.reached_reads, self.name))
         _configuration_table(self.configuration_table, self.name)
         _configuration_reads(self.configuration_reads, self.name)
         for table in self.optional_configuration_tables:
@@ -220,6 +254,16 @@ class RuleSpec:
                 f"rule {self.name!r} reads its own output: a row's `reads` names OTHER rows' outputs, so a "
                 "name in both lists is a cycle no execution order can satisfy"
             )
+        reached = [read.artifact for read in self.reached_reads]
+        if len(set(reached)) != len(reached) or set(reached) & set(self.reads):
+            raise GraphLookupError(
+                f"rule {self.name!r} repeats a reached read: a name is one edge, fixed in `reads` or reached in "
+                "`reached_reads`, never both and never twice"
+            )
+        if set(reached) & set(self.outputs):
+            raise GraphLookupError(
+                f"rule {self.name!r} reaches its own output: a reached read names another row's output"
+            )
         for item in self.report_items:
             if item.output not in self.outputs:
                 raise GraphLookupError(
@@ -233,6 +277,23 @@ class RuleSpec:
                 f"rule {self.name!r} reports one output under two headings: an artifact appears in the report "
                 "once, so a second item for it is a second statement of where it appears"
             )
+
+
+def _reached_read_tuple(value: object, rule: str) -> tuple[ReachedRead, ...]:
+    """Return `value` as the tuple of reached reads a row stores, refusing a kind or an entry that is not one."""
+    if isinstance(value, ReachedRead):
+        entries: tuple[object, ...] = (value,)
+    elif isinstance(value, list | tuple):
+        entries = tuple(value)
+    else:
+        raise GraphLookupError(
+            f"rule {rule!r} carries reached reads of type {type(value).__name__}: a collection is a tuple, a list or "
+            "a bare `ReachedRead`"
+        )
+    for entry in entries:
+        if not isinstance(entry, ReachedRead):
+            raise GraphLookupError(f"rule {rule!r} carries the reached read {entry!r}, which is not a `ReachedRead`")
+    return tuple(entries)
 
 
 def _report_item_tuple(value: object, rule: str) -> tuple[ReportItem, ...]:
@@ -448,7 +509,7 @@ GRAPH: tuple[RuleSpec, ...] = (
         name="marginal_acceptance",
         system="marginal-distribution-fitting",
         reads=("candidate_marginals.json", "event_set.json"),
-        outputs=("accepted_marginals.json", "copula_input.json"),
+        outputs=("accepted_marginals.json", "copula_input.json", "lag_supports.json"),
         selection_stage="marginals",
     ),
     # The pre-selection diagnostics: they read the accepted input and need no chosen fit setting, so a
@@ -480,6 +541,9 @@ GRAPH: tuple[RuleSpec, ...] = (
         reads=("joint_model.json", "event_slots.json", "candidate_pools.json", "observed_record.json"),
         outputs=("synthetic_forcing.json", "synthesis_statistics.json"),
         selection_stage="complete",
+        reached_reads=(
+            ReachedRead("lag_supports.json", "multidriver_swg.timeseries_synthesis.timing:lag_supports_reached"),
+        ),
     ),
     RuleSpec(
         name="event_frequency_labelling",
@@ -590,6 +654,19 @@ def downstream_of(name: str, *, table: tuple[RuleSpec, ...] | None = None) -> tu
                 changed = True
 
     return tuple(rule for rule in rows if rule.name in consumers)
+
+
+def reached_artifacts(
+    spec: RuleSpec, configuration: object, resolve: Callable[[str], Callable[[Any], bool]]
+) -> tuple[str, ...]:
+    """Return the names of `spec`'s reached reads whose predicate holds for `configuration`, in the row's order.
+
+    `resolve` turns a predicate's import path into the function it names (the workflow file passes
+    `ruling_stop.resolve_reader`), injected so this module stays data-only. The workflow file appends the producer's
+    path of each returned name to the row's fixed inputs, so a read the configuration does not reach is no input of
+    the run.
+    """
+    return tuple(read.artifact for read in spec.reached_reads if resolve(read.predicate)(configuration))
 
 
 def judgement_rules() -> tuple[RuleSpec, ...]:

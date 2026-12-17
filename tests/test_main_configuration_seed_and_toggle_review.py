@@ -79,6 +79,11 @@ def _direct(**values: object) -> MainConfiguration:
     return MainConfiguration(**fields)  # type: ignore[arg-type]
 
 
+def _route_derived_sides() -> dict[str, str]:
+    """The sides the registered route pairs take with no operator override, as the conforming document states them."""
+    return dict(_direct().side_selection().per_pair)
+
+
 @pytest.mark.parametrize(
     "seed_line",
     ["seed = true\n", "seed = false\n", "seed = 1.0\n", 'seed = "7"\n', "seed = -3\n", "seed = [1]\n"],
@@ -279,7 +284,7 @@ def test_a_pair_identifier_with_dots_and_hyphens_survives_the_load_unchanged(tmp
 
     selection = MainConfiguration.load(path).side_selection()
 
-    assert dict(selection.per_pair) == {identifier: pairs.PRE_REFACTOR}
+    assert dict(selection.per_pair) == {**_route_derived_sides(), identifier: pairs.PRE_REFACTOR}
 
 
 def test_an_unquoted_dotted_override_key_is_a_nested_table_and_is_refused_not_dropped(tmp_path: Path) -> None:
@@ -318,7 +323,7 @@ def test_a_later_edit_of_the_dict_a_caller_passed_does_not_reach_the_configurati
     overrides["q"] = "pre_refactor"
 
     assert dict(configuration.pre_refactor_pairs) == {"p": "current"}
-    assert dict(first.per_pair) == {"p": "current"}
+    assert dict(first.per_pair) == {**_route_derived_sides(), "p": "current"}
     with pytest.raises(TypeError):
         configuration.pre_refactor_pairs["p"] = "pre_refactor"  # type: ignore[index]
     with pytest.raises(TypeError):

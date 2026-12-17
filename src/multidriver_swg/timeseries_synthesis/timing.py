@@ -37,7 +37,7 @@ import math
 import numbers
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import NamedTuple
+from typing import TYPE_CHECKING, NamedTuple
 
 import numpy
 
@@ -70,6 +70,9 @@ from multidriver_swg.timeseries_synthesis.outcomes import (
     ensure_outcome,
 )
 
+if TYPE_CHECKING:
+    from multidriver_swg.run_configuration.main_configuration import ComputeSystemTables
+
 __all__ = [
     "CARRIED_DELAY",
     "LAG_MEASUREMENT_DECISION",
@@ -95,6 +98,7 @@ __all__ = [
     "lag_known_issue_report",
     "lag_of_carried_delay",
     "lag_outcome",
+    "lag_supports_reached",
     "measured_lag",
     "peak_definition_label",
     "peak_time",
@@ -758,6 +762,22 @@ def reached_support_kinds(methods: Sequence[str], truncation_route: str) -> tupl
     fitted = FITTED_LAG_DRAW in methods
     empirical = EMPIRICAL_LAG_DRAW in methods
     return empirical or (fitted and truncation_route == OBSERVED_SUPPORT_TRUNCATION), fitted
+
+
+def lag_supports_reached(tables: ComputeSystemTables) -> bool:
+    """Whether the run's configuration reaches either kind of lag-support entry: the predicate of the `timeseries_synthesis` row's reached read of `lag_supports.json`.
+
+    True when either kind of entry is reached (`reached_support_kinds`) under the `lag_supply` methods and the
+    `lag_truncation` route the `timeseries_synthesis` table names; false when the run carries no such table or the
+    table names no `lag_supply`, so a `configured_lag`-only run reads no lag-support file. A run that names a
+    drawing method and no truncation route reads the file whichever route would be chosen, because each drawing
+    method reaches an entry under every route.
+    """
+    configuration = tables.timeseries_synthesis
+    if configuration is None or configuration.lag_supply_methods is None:
+        return False
+    route = next((entry.route for entry in configuration.decisions if entry.decision == LAG_TRUNCATION_DECISION), None)
+    return any(reached_support_kinds(configuration.lag_supply_methods, route or ""))
 
 
 def lag_known_issue_report(methods: Sequence[str], peak_route: str, truncation_route: str) -> KnownIssueReport:

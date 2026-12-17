@@ -49,7 +49,12 @@ GENERATOR_VALIDATION_ANCESTORS = {
 
 # The rows whose body is not the stub, stated here as the expected names rather than read from the table: a
 # test that asked the table what the table holds would agree with a missing or misnamed entry.
-EXPECTED_IMPLEMENTATIONS = {"method_attribution": "use-resolution", "event_frequency_fit": "exceedance-fit"}
+EXPECTED_IMPLEMENTATIONS = {
+    "method_attribution": "use-resolution",
+    "event_frequency_fit": "exceedance-fit",
+    "marginal_distribution_fitting": "candidate-fit",
+    "marginal_acceptance": "marginal-acceptance",
+}
 
 UNBUILT_BY_THAT_RUN = {
     "event_frequency_labelling",

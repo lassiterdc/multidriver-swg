@@ -136,12 +136,14 @@ from multidriver_swg.run_configuration.selection_artifact import (
     FitIdentifier,
     FitSetting,
     FrequencySelection,
+    LagSupportRequest,
     PoolingRuling,
     SelectionArtifact,
     SelectionArtifactError,
     UnstampedSelectionError,
     UnsupportedSelectionVersionError,
     load_selection,
+    render_lag_supports,
 )
 
 __all__ = [
@@ -158,6 +160,7 @@ __all__ = [
     "ImplementationIdentity",
     "KnownIssueReport",
     "JudgementConfiguration",
+    "LagSupportRequest",
     "LocalConfiguration",
     "MainConfiguration",
     "MainConfigurationError",
@@ -191,6 +194,7 @@ __all__ = [
     "known_issue_report",
     "persist_identity",
     "read_identity",
+    "render_lag_supports",
     "require_clean_checkout",
     "require_complete",
     "require_declared_revision",

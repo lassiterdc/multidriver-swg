@@ -25,21 +25,26 @@ import multidriver_swg.workflow.graph as graph
 
 SOURCE = Path(graph.__file__).resolve()
 
-# The module's public surface: the record, the table, the identity-file and entry-file names, the lookup
-# refusal, and the four functions the approved graph states. Any other public name is a surface no shape row
+# The module's public surface: the record, the conditional-read record, the table, the identity-file and entry-file
+# names, the lookup refusal, and the functions the approved graph states. Any other public name is a surface no shape row
 # governs.
 EXPECTED_PUBLIC_NAMES = {
     "ENTRY_FILE",
     "GRAPH",
     "GraphLookupError",
     "IDENTITY_FILE",
+    "ReachedRead",
     "RuleSpec",
     "SELECTION_STAGES",
     "downstream_of",
     "judgement_rules",
     "output_classes",
+    "reached_artifacts",
     "rule_named",
 }
+
+# The public names the workflow file reads from the module itself and the package does not re-export: the two constants.
+MODULE_ONLY_NAMES = {"IDENTITY_FILE", "ENTRY_FILE"}
 
 # The names a table module must never reach: file and stream access, a path library, and an output call.
 # The first three are how a table stops being data and starts being a step; the last is how it starts
@@ -73,7 +78,7 @@ def _public_names(tree: ast.Module) -> set[str]:
 
 
 def test_the_module_presents_exactly_the_public_names_the_table_is_made_of() -> None:
-    """Property: the module's public names are exactly the table, its record, its identity-file and entry-file constants, its refusal and the four functions.
+    """Property: the module's public names are exactly the table, its records, its identity-file and entry-file constants, its refusal and its functions.
 
     Class: every module-level public definition in the source.
     Why it is required: the module is the graph's whole surface, and a name added here is a name the
@@ -89,7 +94,7 @@ def test_the_module_presents_exactly_the_public_names_the_table_is_made_of() -> 
 
 
 def test_the_module_is_data_only_importing_only_the_standard_library_and_calling_no_io() -> None:
-    """Property: the graph imports only its report-item conventions and the two standard-library modules; the conventions import only those standard-library modules, and neither module calls I/O.
+    """Property: the graph imports only its report-item conventions and standard-library modules; the conventions import only those standard-library modules, and neither module calls I/O.
 
     Class: every import and call node in the graph and its report-item conventions.
     Why it is required: the table is read at workflow parse time and before any step runs, so its
@@ -103,7 +108,7 @@ def test_the_module_is_data_only_importing_only_the_standard_library_and_calling
     trees = (
         (
             _module_tree(),
-            {"__future__", "dataclasses", "multidriver_swg.workflow.report_items"},
+            {"__future__", "collections.abc", "dataclasses", "typing", "multidriver_swg.workflow.report_items"},
         ),
         (
             ast.parse(SOURCE.with_name("report_items.py").read_text(encoding="utf-8")),
@@ -190,11 +195,11 @@ def test_the_package_reexports_exactly_the_governed_names() -> None:
     Second correct implementation: an explicit import list in the package checked by identity; the same
     seven names and the same absence hold.
     """
-    assert set(workflow.__all__) == EXPECTED_PUBLIC_NAMES - {"IDENTITY_FILE", "ENTRY_FILE"}
+    assert set(workflow.__all__) == EXPECTED_PUBLIC_NAMES - MODULE_ONLY_NAMES
     for name in workflow.__all__:
         assert getattr(workflow, name) is getattr(graph, name)
-    assert not hasattr(workflow, "IDENTITY_FILE")
-    assert not hasattr(workflow, "ENTRY_FILE")
+    for name in MODULE_ONLY_NAMES:
+        assert not hasattr(workflow, name), name
 
 
 @pytest.mark.parametrize(

@@ -23,7 +23,15 @@ from tests.workflow.test_ruling_stop import (
     _built,
     _prepare,
     _requiring,
+    stubbed_bodies,
 )
+
+
+@pytest.fixture
+def toolkit_copy(toolkit_copy: ToolkitCopy) -> ToolkitCopy:
+    """The committed copy with the marginal rows' registered bodies removed, so the whole graph runs over stubs."""
+    return stubbed_bodies(toolkit_copy)
+
 
 REQUIREMENTS = {"observed_record_licence": ("compound.rainfall_depth",)}
 UP_TO_LICENCE = ("observed_record_pre_selection", "per_source_event_selection", "observed_record_licence")

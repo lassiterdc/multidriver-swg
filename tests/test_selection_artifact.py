@@ -1020,6 +1020,7 @@ def test_the_artifact_carries_its_values_and_keeps_no_copy_of_the_document():
         "readiness",
         "copula_input",
         "frequency",
+        "lag_supports",
         "holds_frequency",
     ]
 
@@ -1619,12 +1620,14 @@ _SELECTION_EXPORTS = (
     "FitIdentifier",
     "FitSetting",
     "FrequencySelection",
+    "LagSupportRequest",
     "PoolingRuling",
     "SelectionArtifact",
     "SelectionArtifactError",
     "UnsupportedSelectionVersionError",
     "UnstampedSelectionError",
     "load_selection",
+    "render_lag_supports",
 )
 _WITHHELD_FROM_THE_PACKAGE = ("SELECTION_RULE", "IDENTIFIER_COMPONENTS")
 

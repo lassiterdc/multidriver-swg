@@ -21,12 +21,14 @@ from tests.workflow.conftest import PROJECT, Estate, ToolkitCopy
 from tests.workflow.test_run_values_end_to_end import (
     _COMPUTE_SYSTEM_TABLES,
     DRAWING_RULE,
+    LEGACY_ROUTE_SIDES,
     SWITCHED,
     _append_configuration,
     _bind_estate,
     _drawing_copy,
     _prepare,
     _provenance,
+    _use_current_routes,
 )
 
 # A seed neither the record's in-memory default nor the estate's configuration holds.
@@ -64,7 +66,7 @@ def test_a_run_wide_switch_with_one_pair_put_back_survives_the_record_file(
     assert from_file == prepared
     assert from_file.seed == DISTINCT_SEED
     assert from_file.side_selection.default_side == pairs.PRE_REFACTOR
-    assert dict(from_file.side_selection.per_pair) == {SWITCHED: pairs.CURRENT}
+    assert dict(from_file.side_selection.per_pair) == {**LEGACY_ROUTE_SIDES, SWITCHED: pairs.CURRENT}
 
     side = run_side_record(from_file).as_mapping()
     assert len(side) == pairs.EXPECTED_PAIR_COUNT
@@ -120,6 +122,7 @@ def test_the_records_values_govern_a_run_whose_configuration_is_edited_after_pre
     """
     _bind_estate(estate)
     _set_top_level(estate, "seed = 12345\n", f"seed = {DISTINCT_SEED}\n")
+    _use_current_routes(estate)
     _append_configuration(estate, f'\n[pre_refactor_pairs]\n"{SWITCHED}" = "pre_refactor"\n')
     drawing = _drawing_copy(toolkit_copy, estate)
     _prepare(monkeypatch, drawing, estate)

@@ -73,9 +73,9 @@ identity. `parse` is the one place a dotted spelling becomes an identifier, so n
 of its own, and `__str__` renders the spelling `parse` accepts, so every identifier round-trips through
 text.
 
-The DOCUMENT's contract is versioned by an exact literal. `modelled-selection:4` names seven
-top-level keys: `rule`, `pooling`, `selection`, `dependence`, `stamp`, `copula_input` and `frequency`.
-An unnamed key is refused rather than silently ignored. The older `:3` form names the same seven keys and
+The DOCUMENT's contract is versioned by an exact literal. `modelled-selection:4` names eight
+top-level keys: `rule`, `pooling`, `selection`, `dependence`, `stamp`, `copula_input`, `frequency` and
+`lag_supports`. An unnamed key is refused rather than silently ignored. The older `:3` form names the same keys and
 five-key seed origins, and is admitted only with neither a `selection` nor a `dependence` block, because its
 dependence entries named `structure` and `copula_families`, from which no `fit_setting` is inferred. The
 older `:2` form names only the first five keys and is admitted only without a marginal selection; its stamp
@@ -152,6 +152,7 @@ exists. This module checks the form of a selection and nothing about its substan
 
 from __future__ import annotations
 
+import json
 import re
 import tomllib
 from collections.abc import Iterable, Mapping
@@ -388,7 +389,7 @@ _FOUR_KEY_SELECTION_RULE = "modelled-selection:2"
 # is chosen. Whether it is present, and what it holds, is a content question its own helper answers; only
 # its NAME is a key-set question.
 _DOCUMENT_KEYS = ("rule", "pooling", "selection", "dependence", "stamp")
-_CURRENT_DOCUMENT_KEYS = (*_DOCUMENT_KEYS, "copula_input", "frequency")
+_CURRENT_DOCUMENT_KEYS = (*_DOCUMENT_KEYS, "copula_input", "frequency", "lag_supports")
 
 # The stamp's three sections, and the four fields an identity carries. Both are closed sets in the
 # document's form, so both are stated once here and read by the refusal that names them. The identity's
@@ -421,6 +422,8 @@ _COPULA_INPUT_FIELDS = ("copula_input_values", "m_out_bound_per_n")
 _COPULA_INPUT_VALUES = ("fitted-marginal", "rank")
 _FREQUENCY_FIELDS = ("family", "method")
 _FREQUENCY_METHODS = ("annual-maxima", "peaks-over-threshold")
+_LAG_SUPPORT_REQUIRED_FIELDS = ("key", "class", "statistic")
+_LAG_SUPPORT_FIELDS = (*_LAG_SUPPORT_REQUIRED_FIELDS, "fit_identifier")
 
 
 def _require_named_keys(document: Mapping[str, object]) -> None:
@@ -949,6 +952,150 @@ def _parse_frequency(document: Mapping[str, object]) -> dict[tuple[str, str], Fr
     return result
 
 
+def _is_text(value: object) -> bool:
+    """Whether `value` is text with a non-blank character, which is what a lag key part must be."""
+    return isinstance(value, str) and bool(value.strip())
+
+
+@dataclass(frozen=True)
+class LagSupportRequest:
+    """One entry of the `lag_supports` table: the lag key, the sample it names, and an optional fit to request.
+
+    `key` keeps the form the document gave it: a `str` is a scalar lag key and a `tuple` of `str` is a tuple
+    lag key, and the two never compare equal, so `"rain"` and `("rain",)` are two keys exactly as the lag
+    reader keeps them apart. `event_class` and `statistic` name the one class whose events supply the
+    sample and the statistic measured on them. `fit_identifier` is present only to request a fit.
+
+    Deliberately NOT checking that the class, the statistic or the fit exists: that is the acceptance
+    rule's refusal, which names the key.
+    """
+
+    key: str | tuple[str, ...]
+    event_class: str
+    statistic: str
+    fit_identifier: FitIdentifier | None = None
+
+
+def _parse_lag_supports(document: Mapping[str, object]) -> tuple[LagSupportRequest, ...]:
+    """Read the optional `lag_supports` array of tables; an absent table requests no support."""
+    if "lag_supports" not in document:
+        return ()
+    declared = document["lag_supports"]
+    if not isinstance(declared, list):
+        raise SelectionArtifactError(
+            f"selection document's 'lag_supports' is {declared!r}: the table is an array of tables, one per lag key"
+        )
+    requests: list[LagSupportRequest] = []
+    seen: set[str | tuple[str, ...]] = set()
+    for index, entry in enumerate(declared):
+        where = f"selection document's 'lag_supports' entry {index}"
+        if not isinstance(entry, dict):
+            raise SelectionArtifactError(
+                f"{where} is {entry!r}: every entry is a table of {', '.join(_LAG_SUPPORT_REQUIRED_FIELDS)} "
+                "and optionally fit_identifier"
+            )
+        for field_name in entry:
+            if field_name not in _LAG_SUPPORT_FIELDS:
+                raise SelectionArtifactError(
+                    f"{where} carries the field {field_name!r}: an entry is exactly "
+                    f"{', '.join(_LAG_SUPPORT_FIELDS)}, and a field this form does not name is one its "
+                    "writer believes is live while nothing reads it"
+                )
+        for field_name in _LAG_SUPPORT_REQUIRED_FIELDS:
+            if field_name not in entry:
+                raise SelectionArtifactError(f"{where} omits the field {field_name!r}, which every entry carries")
+
+        raw_key = entry["key"]
+        key: str | tuple[str, ...]
+        if isinstance(raw_key, str) and raw_key.strip():
+            key = raw_key
+        elif isinstance(raw_key, list) and raw_key and all(_is_text(part) for part in raw_key):
+            key = tuple(raw_key)
+        else:
+            raise SelectionArtifactError(
+                f"{where} field 'key' is {raw_key!r}: a lag key is one non-empty string (a scalar key) or "
+                "a non-empty array of non-empty strings (a tuple key)"
+            )
+        for field_name in ("class", "statistic"):
+            if not _is_text(entry[field_name]):
+                raise SelectionArtifactError(
+                    f"{where} field {field_name!r} is {entry[field_name]!r}: it is a non-empty string"
+                )
+        if key in seen:
+            raise SelectionArtifactError(
+                f"{where} repeats the key {key!r}: one lag key names one support, and a scalar key and a "
+                "one-element array key are two keys, so write a repeat only if the other is that form"
+            )
+        seen.add(key)
+
+        fit_identifier: FitIdentifier | None = None
+        if "fit_identifier" in entry:
+            spelling = entry["fit_identifier"]
+            if not isinstance(spelling, str):
+                raise SelectionArtifactError(
+                    f"{where} field 'fit_identifier' is {spelling!r}, which is not a fit-identifier "
+                    "spelling: write the dotted name of the fit as a string"
+                )
+            try:
+                fit_identifier = FitIdentifier.parse(spelling)
+            except SelectionArtifactError as error:
+                raise SelectionArtifactError(
+                    f"{where} field 'fit_identifier' is {spelling!r}, which is not a fit identifier: {error}"
+                ) from error
+            for field_name, component in (
+                ("class", fit_identifier.event_class),
+                ("statistic", fit_identifier.statistic),
+            ):
+                if component != entry[field_name]:
+                    raise SelectionArtifactError(
+                        f"{where} field 'fit_identifier' {spelling!r} has the {field_name} component "
+                        f"{component!r} but the entry's {field_name} is {entry[field_name]!r}: a requested fit "
+                        "is a fit of the entry's own sample, so write the entry's own class and statistic"
+                    )
+        requests.append(
+            LagSupportRequest(
+                key=key,
+                event_class=entry["class"],
+                statistic=entry["statistic"],
+                fit_identifier=fit_identifier,
+            )
+        )
+    return tuple(requests)
+
+
+def _toml_text(value: str) -> str:
+    """Return `value` as a TOML basic string; JSON's string escapes are a subset TOML reads back unchanged."""
+    return json.dumps(value, ensure_ascii=False)
+
+
+def render_lag_supports(requests: Iterable[LagSupportRequest]) -> str:
+    """Return the `[[lag_supports]]` tables for `requests` as TOML text the loader reads back.
+
+    Each key is written in the form it holds: a `str` as a string and a `tuple` as an array, so `"rain"` and
+    `("rain",)` stay two keys through a write and a read. The text is read back through the loader's own
+    parser before it is returned, so a request the loader would refuse (an empty key, a repeated key, a
+    fit identifier of another class or statistic) is refused here, naming the entry, and the writer cannot
+    emit a table its own reader rejects. An empty `requests` renders the empty string: an absent table
+    requests no support.
+    """
+    blocks: list[str] = []
+    for request in requests:
+        key = request.key
+        key_text = _toml_text(key) if isinstance(key, str) else "[" + ", ".join(_toml_text(part) for part in key) + "]"
+        lines = [
+            "[[lag_supports]]",
+            f"key = {key_text}",
+            f"class = {_toml_text(request.event_class)}",
+            f"statistic = {_toml_text(request.statistic)}",
+        ]
+        if request.fit_identifier is not None:
+            lines.append(f"fit_identifier = {_toml_text(str(request.fit_identifier))}")
+        blocks.append("\n".join(lines))
+    text = "\n\n".join(blocks) + ("\n" if blocks else "")
+    _parse_lag_supports(tomllib.loads(text))
+    return text
+
+
 def _freeze(value: object) -> object:
     """Return `value` with every table frozen to a read-only proxy and every array frozen to a tuple.
 
@@ -1013,6 +1160,7 @@ class SelectionArtifact:
     readiness: str
     copula_input: CopulaInput | None
     frequency: Mapping[tuple[str, str], FrequencySelection]
+    lag_supports: tuple[LagSupportRequest, ...]
     holds_frequency: bool
 
     def __init__(self, document: Mapping[str, object]) -> None:
@@ -1025,6 +1173,7 @@ class SelectionArtifact:
         fits = _parse_selection(_require_selection(document))
         pooling = _parse_pooling(document)
         frequency = _parse_frequency(document)
+        lag_supports = _parse_lag_supports(document)
 
         # The stamp's rows. Presence and shape first, then content, then the record itself — because a
         # record assembled from a table that failed either of the first two would carry values nothing
@@ -1234,6 +1383,7 @@ class SelectionArtifact:
         object.__setattr__(self, "copula_input", copula_input)
         object.__setattr__(self, "frequency", MappingProxyType(frequency))
         object.__setattr__(self, "holds_frequency", bool(frequency))
+        object.__setattr__(self, "lag_supports", lag_supports)
 
     def frequency_selection(self, statistic: str, duration: str) -> FrequencySelection | None:
         """Return the choice for this statistic and duration, or None when no choice is recorded."""

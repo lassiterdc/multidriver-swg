@@ -30,6 +30,7 @@ from multidriver_swg.workflow.end_of_run import END_OF_RUN_RECORD
 from multidriver_swg.workflow.exercised_set import PROVENANCE_FILE, read_provenance
 from multidriver_swg.workflow.graph import GRAPH, IDENTITY_FILE, RuleSpec, downstream_of
 from multidriver_swg.workflow.pre_run import prepare_run
+from multidriver_swg.workflow.rule_bodies import RULE_BODIES
 from multidriver_swg.workflow.ruling_stop import (
     LICENCE_FILE,
     REQUIRED_ENTRIES_KEY,
@@ -41,6 +42,40 @@ from multidriver_swg.workflow.ruling_stop import (
 from tests.workflow.conftest import Estate, ToolkitCopy, run_engine
 
 CHECKPOINT = next(rule for rule in GRAPH if rule.checkpoint)
+
+# The rows of the marginal-distribution-fitting system that run a registered body. Their bodies fit and accept the
+# marginals of a real event set, and these checks run the graph over stubs that write empty files, so a run of the whole
+# graph reaches them with no event set to fit and refuses. They are read from the registry, so a row that gains a body
+# is covered without an edit here.
+BODY_ROWS = tuple(
+    rule.name for rule in GRAPH if rule.system == "marginal-distribution-fitting" and rule.name in RULE_BODIES
+)
+
+
+def drop_registered_bodies(package: Path) -> None:
+    """Append to the copy's `rule_bodies.py` the lines that remove the registered bodies of `BODY_ROWS`, so those rows run the stub.
+
+    The copy's own text is extended instead of matched against, so a change to how the table is written cannot leave
+    the removal silently unapplied: a row the registry does not hold raises `KeyError` when the copy's engine imports it.
+    """
+    assert BODY_ROWS
+    bodies = package / "workflow" / "rule_bodies.py"
+    bodies.write_text(
+        bodies.read_text(encoding="utf-8") + f"\n\nfor _row in {BODY_ROWS!r}:\n    del RULE_BODIES[_row]\n",
+        encoding="utf-8",
+    )
+
+
+def stubbed_bodies(toolkit: ToolkitCopy) -> ToolkitCopy:
+    """Return `toolkit` after a commit that makes the rows of `BODY_ROWS` run the stub, for an estate built from it."""
+    drop_registered_bodies(toolkit.package)
+    return replace(toolkit, commit=_commit(toolkit.root, "run the stub for the registered marginal rows"))
+
+
+@pytest.fixture
+def toolkit_copy(toolkit_copy: ToolkitCopy) -> ToolkitCopy:
+    """The committed copy with the marginal rows' registered bodies removed, so the whole graph runs over stubs."""
+    return stubbed_bodies(toolkit_copy)
 
 
 def _lacking(*names: str) -> Callable[[RuleSpec], tuple[str, ...]]:

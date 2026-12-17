@@ -58,6 +58,14 @@ from tests.workflow.conftest import (
     write_record,
     write_version_stacking,
 )
+from tests.workflow.test_ruling_stop import stubbed_bodies
+
+
+@pytest.fixture
+def toolkit_copy(toolkit_copy: ToolkitCopy) -> ToolkitCopy:
+    """The committed copy with the marginal rows' registered bodies removed: these checks run the whole graph over stubs, and those bodies refuse a run that has no event set to fit."""
+    return stubbed_bodies(toolkit_copy)
+
 
 ALL_TARGETS = tuple(f"{rule.name}/{output}" for rule in GRAPH for output in rule.outputs)
 

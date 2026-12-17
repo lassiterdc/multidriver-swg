@@ -76,6 +76,18 @@ def _document(**overrides: object) -> dict[str, object]:
     return document
 
 
+def _route_derived_sides() -> dict[str, str]:
+    """The side each registered route pair takes from the conforming document's route values."""
+    routes = _document()["marginal_distribution_fitting"]
+    assert isinstance(routes, dict)
+    registered = pairs.registered_pairs()
+    return {
+        pair: main_configuration.ROUTE_SIDES[routes[field]]
+        for field, pair in main_configuration.ROUTE_PAIRS.items()
+        if pair in registered
+    }
+
+
 def _toml_scalar(value: object) -> str:
     """Render one value as a TOML scalar, or an array of scalars for a list or tuple.
 
@@ -193,7 +205,7 @@ def test_the_absent_toggle_runs_the_current_side_of_every_pair(tmp_path: Path) -
     selection = configuration.side_selection()
 
     assert selection.default_side == pairs.CURRENT
-    assert dict(selection.per_pair) == {}
+    assert dict(selection.per_pair) == _route_derived_sides()
 
 
 def test_the_run_wide_toggle_selects_the_legacy_side_of_every_pair(tmp_path: Path) -> None:
@@ -210,7 +222,7 @@ def test_the_run_wide_toggle_selects_the_legacy_side_of_every_pair(tmp_path: Pat
     selection = configuration.side_selection()
 
     assert selection.default_side == pairs.PRE_REFACTOR
-    assert dict(selection.per_pair) == {}
+    assert dict(selection.per_pair) == _route_derived_sides()
 
 
 def test_a_pair_entry_overrides_the_run_wide_side(tmp_path: Path) -> None:
@@ -231,9 +243,9 @@ def test_a_pair_entry_overrides_the_run_wide_side(tmp_path: Path) -> None:
     narrow = MainConfiguration.load(_written(tmp_path, _document(pre_refactor_pairs={"p": pairs.PRE_REFACTOR})))
 
     assert wide.side_selection().default_side == pairs.PRE_REFACTOR
-    assert dict(wide.side_selection().per_pair) == {"p": pairs.CURRENT}
+    assert dict(wide.side_selection().per_pair) == {**_route_derived_sides(), "p": pairs.CURRENT}
     assert narrow.side_selection().default_side == pairs.CURRENT
-    assert dict(narrow.side_selection().per_pair) == {"p": pairs.PRE_REFACTOR}
+    assert dict(narrow.side_selection().per_pair) == {**_route_derived_sides(), "p": pairs.PRE_REFACTOR}
 
 
 @pytest.mark.parametrize(
@@ -339,7 +351,7 @@ def test_an_override_naming_a_registered_pair_is_accepted_and_one_naming_no_pair
     )
     require_registered_pairs(admitted.side_selection())
 
-    assert dict(admitted.side_selection().per_pair) == {A_REGISTERED_PAIR: pairs.PRE_REFACTOR}
+    assert dict(admitted.side_selection().per_pair) == {**_route_derived_sides(), A_REGISTERED_PAIR: pairs.PRE_REFACTOR}
 
     misspelt = f"{A_REGISTERED_PAIR}s"
     refused = MainConfiguration.load(_written(tmp_path, _document(pre_refactor_pairs={misspelt: pairs.PRE_REFACTOR})))

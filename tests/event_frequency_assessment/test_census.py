@@ -62,6 +62,11 @@ CALIBRATION = ("marginal_distribution_fitting/gof_calibration.py", "calibrated_p
 # reported rather than silently excused.
 P_VALUE_DIVISIONS = (("dependence_modelling/cvm.py", 233), ("dependence_modelling/cvm.py", 297))
 
+# Legacy helpers that carry no `pair_side` decorator of their own: the function that holds the legacy fit's Gringorten
+# plotting positions is the body a registered pre-refactor function wraps, so the exemption is keyed by the module path
+# and qualified name, covers that function's own body and nothing else, and is a finding when it names no function.
+LEGACY_HELPERS = (("marginal_distribution_fitting/candidate_fitting.py", "legacy_fit_row"),)
+
 
 @dataclass(frozen=True)
 class Site:
@@ -274,6 +279,7 @@ def census(
     vendored: str = VENDORED_RELATIVE,
     calibration: tuple[str, str] = CALIBRATION,
     exceptions: tuple[tuple[str, int], ...] = (),
+    legacy_helpers: tuple[tuple[str, str], ...] = (),
 ) -> Census:
     """Run `T-13` over the modules under `root`: the plotting-position call arm and the denominator arm."""
     run = Census()
@@ -284,12 +290,16 @@ def census(
         return run
     calibration_module, calibration_function = calibration
     matched: set[tuple[str, int]] = set()
+    matched_helpers: set[tuple[str, str]] = set()
     for relative, path in modules:
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
         bound = _imports(tree, _module_name(relative))
         functions = _functions(tree)
         pre = {name for name, node in functions.items() if any(_is_pre_refactor(d) for d in node.decorator_list)}
-        run.exempt.extend(f"{relative}:{name}" for name in sorted(pre))
+        helpers = {name for module, name in legacy_helpers if module == relative and name in functions}
+        matched_helpers.update((relative, name) for name in helpers)
+        run.exempt.extend(f"{relative}:{name}" for name in sorted(pre | helpers))
+        pre |= helpers
         excepted_function = relative == calibration_module and calibration_function in functions
         if excepted_function:
             run.exempt.append(f"{relative}:{calibration_function}")
@@ -314,6 +324,11 @@ def census(
         f"{relative}:{line}: a recorded exception matches no division, so the exception is stale"
         for relative, line in exceptions
         if (relative, line) not in matched
+    )
+    run.findings.extend(
+        f"{relative}:{name}: a recorded legacy helper matches no function, so the exception is stale"
+        for relative, name in legacy_helpers
+        if (relative, name) not in matched_helpers
     )
     return run
 
@@ -619,6 +634,29 @@ def test_a_recorded_exception_that_matches_no_division_is_refused(tmp_path: Path
     assert used.findings == [] and [site.line for site in used.excepted] == [2]
 
 
+def test_a_recorded_legacy_helper_covers_its_own_body_and_a_stale_one_is_refused(tmp_path: Path) -> None:
+    """Property: a plotting-position call and a denominator inside a recorded legacy helper are excused, the same forms in its neighbour are not, and a helper naming no function is a finding.
+
+    Class: one module holding the helper and a neighbour, then the same module with the helper recorded under a name it does not hold. Why: the helper carries no decorator, so the exemption is the record's alone, and a record keyed on the module would excuse a new call beside it while a record left behind by a rename would excuse nothing and read green. Kills: an exemption keyed on the module, one that spread to the next function, and a record that was never matched against the code.
+    Second implementation: more neighbours; the helper's own two forms and the neighbour's two are all pinned.
+    """
+    source = (
+        "from scipy.stats.mstats import plotting_positions\n\n\n"
+        "def helper(x, n):\n    return plotting_positions(x, 0.44, 0.44), x / (n + 1)\n\n\n"
+        "def neighbour(x, n):\n    return plotting_positions(x, 0.44, 0.44), x / (n + 1)\n"
+    )
+    relative = "snippet.py"
+    root = _written(tmp_path, {relative: source})
+    covered = census(root, legacy_helpers=((relative, "helper"),))
+    assert [site.owner for site in covered.calls] == ["helper", "neighbour"]
+    assert covered.exempt == [f"{relative}:helper"]
+    assert len(covered.findings) == 2 and all("neighbour" in finding for finding in covered.findings)
+    stale = census(root, legacy_helpers=((relative, "renamed"),))
+    assert (
+        f"{relative}:renamed: a recorded legacy helper matches no function, so the exception is stale" in stale.findings
+    )
+
+
 def test_an_empty_tree_is_refused(tmp_path: Path) -> None:
     """Property: a run over no module is a finding, on both arms, so a zero result cannot stand for an empty scan.
 
@@ -712,9 +750,12 @@ def test_the_tree_holds_no_plotting_position_call_and_no_denominator_outside_the
     resolver that stops reading an import, and a recorded exception left behind by a shift.
     Second implementation: the exceptions are the ones `P_VALUE_DIVISIONS` states, so a repaired tree states them once.
     """
-    run = census(PACKAGE, exceptions=P_VALUE_DIVISIONS)
+    run = census(PACKAGE, exceptions=P_VALUE_DIVISIONS, legacy_helpers=LEGACY_HELPERS)
     assert run.findings == [], run.line() + "; " + "; ".join(run.findings)
-    assert [(site.module, site.owner) for site in run.calls] == [(VENDORED_RELATIVE, "calculate_positions")]
+    assert [(site.module, site.owner) for site in run.calls] == [
+        (VENDORED_RELATIVE, "calculate_positions"),
+        *LEGACY_HELPERS,
+    ]
     assert [(site.module, site.line) for site in run.excepted] == list(P_VALUE_DIVISIONS)
     assert [site.owner for site in run.excepted] == ["cvm_test", "margin_screen"]
     assert "dependence_modelling/legacy_fit_tests.py:empirical_multivariate_cdf" in run.exempt

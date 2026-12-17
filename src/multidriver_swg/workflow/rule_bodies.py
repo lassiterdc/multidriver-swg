@@ -6,12 +6,14 @@ the runner (DR-10). This module is the seam: `RULE_BODIES` is the one place a ru
 that implements it, `body_for` answers a name or the stub, and `RuleContext` is the value a body receives.
 
 The table holds the licence row, whose body writes the stub outputs and then the licence document the run's
-stop reads, the attribution row, and the fit row, whose body fits the run's member statistics and writes
-`exceedance_fits.json`. Every other row falls back to `STUB_BODY` — except a row the GRAPH
-marks as a checkpoint, whose body writes its stub document too, because the reader it names is handed the
-file that body leaves. That rule is derived from the row rather than listed here, so a second checkpoint
-needs no second entry. A compute system's later plan replaces a stub by adding one entry here, and no other
-module changes. `RuleBody.implementation` is the name the rule's identity records, which is why the stub's is
+stop reads, the attribution row, the fit row, whose body fits the run's member statistics and writes
+`exceedance_fits.json`, the candidate-fitting row, whose body fits every candidate to every statistic of the event
+set and writes `candidate_marginals.json`, and the acceptance row, whose body accepts one fit per modelled statistic
+of the run's selection and writes `accepted_marginals.json`, `copula_input.json` and `lag_supports.json`. Every other row falls back to
+`STUB_BODY` — except a row the GRAPH marks as a checkpoint, whose body writes its stub document too, because the
+reader it names is handed the file that body leaves. That rule is derived from the row rather than listed here, so a
+second checkpoint needs no second entry. A compute system's later plan replaces a stub by adding one entry here, and
+no other module changes. `RuleBody.implementation` is the name the rule's identity records, which is why the stub's is
 the literal `stub` and the licence's is too: a run of the graph says of every artifact that no compute system
 produced it.
 
@@ -53,6 +55,8 @@ from multidriver_swg.event_frequency_assessment.sample import (
     peaks_over_threshold_sample,
 )
 from multidriver_swg.event_occurrence_modelling.record_years import CALENDAR_COLUMNS, FIRST_DAY, LAST_DAY, record_years
+from multidriver_swg.marginal_distribution_fitting.acceptance import run_acceptance
+from multidriver_swg.marginal_distribution_fitting.candidate_fitting import fit_candidates, write_candidate_record
 from multidriver_swg.method_attribution.resolution import attribute_run
 from multidriver_swg.run_configuration.main_configuration import (
     ComputeSystemTables,
@@ -67,6 +71,8 @@ from multidriver_swg.workflow.stubs import write_checkpoint_stub, write_stub_out
 LICENCE_RULE = "observed_record_licence"
 ATTRIBUTION_RULE = "method_attribution"
 FIT_RULE = "event_frequency_fit"
+CANDIDATE_FITTING_RULE = "marginal_distribution_fitting"
+ACCEPTANCE_RULE = "marginal_acceptance"
 
 
 @dataclass(frozen=True)
@@ -307,6 +313,40 @@ def _fit(
     )
 
 
+def candidate_fitting_body(context: RuleContext) -> SeedOrigin | None:
+    """Fit every candidate of the grid to every statistic of the event set, and write `candidate_marginals.json`.
+
+    The body reads the event set its one input is, the run-start record the engine's working directory holds, and the
+    run's seed, and no selection: the table is the `[marginal_distribution_fitting]` table the run was prepared with and
+    the sides are the run-start record's side selection. Each candidate's replicates are drawn from the stream the run's
+    seed keys on that candidate's fit identifier. Returns the seed origin those streams were built from, or `None` when
+    no candidate was calibrated by a draw (an empty event set, or the legacy screen).
+    """
+    (event_set,) = context.inputs
+    (output,) = context.outputs
+    run = read_run_start(output.parent.parent / RUN_START_FILE)
+    keyring = seed_keyring(run.seed, context.rule_name, {})
+    document = fit_candidates(
+        event_set, run.compute_system_tables.marginal_distribution_fitting, run.side_selection, keyring
+    )
+    write_candidate_record(output, document)
+    return keyring.origin() if keyring.origin().extensions else None
+
+
+def marginal_acceptance_body(context: RuleContext) -> None:
+    """Accept one fit per modelled statistic of the run's selection, and write `accepted_marginals.json`, `copula_input.json` and `lag_supports.json`.
+
+    The body reads the candidate fit record and the event set it declares as inputs, the run-start record the engine's
+    working directory holds, and through it the run's recorded selection and side selection. It draws no random number,
+    so it returns no seed origin. A run whose selection leaves a modelled statistic without exactly one passing fit, or
+    names a lag support it cannot write, is refused naming every gap, and no output is written.
+    """
+    candidate_record, event_set = context.inputs
+    accepted, copula_input, lag_supports = context.outputs
+    run = read_run_start(accepted.parent.parent / RUN_START_FILE)
+    run_acceptance(candidate_record, event_set, run.selection, run.side_selection, accepted, copula_input, lag_supports)
+
+
 #: The rules whose body is not the stub. The licence row writes its document, and the attribution row renders
 #: the run's citation record and section; a compute system's plan adds its own when it replaces its stub, and
 #: `body_for` needs no edit for that. The attribution body is given the toolkit's own version here because the
@@ -318,6 +358,8 @@ RULE_BODIES: dict[str, RuleBody] = {
         functools.partial(attribute_run, entry_file=ENTRY_FILE, toolkit_version=multidriver_swg.__version__),
     ),
     FIT_RULE: RuleBody("exceedance-fit", event_frequency_fit_body),
+    CANDIDATE_FITTING_RULE: RuleBody("candidate-fit", candidate_fitting_body),
+    ACCEPTANCE_RULE: RuleBody("marginal-acceptance", marginal_acceptance_body),
 }
 
 

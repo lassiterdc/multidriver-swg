@@ -22,6 +22,8 @@ import multidriver_swg.workflow.pre_run as pre_run
 from multidriver_swg import pairs
 from multidriver_swg.dispatch import SideSelection
 from multidriver_swg.run_configuration.main_configuration import (
+    ROUTE_PAIRS,
+    ROUTE_SIDES,
     ComputeSystemTables,
     EventOccurrenceModellingConfiguration,
     MainConfiguration,
@@ -109,6 +111,32 @@ def _append_configuration(estate: Estate, text: str) -> None:
     estate.configuration.write_text(
         estate.configuration.read_text(encoding="utf-8").rstrip("\n") + "\n" + text, encoding="utf-8"
     )
+
+
+# The sides the two route pairs take under the estate fixture's own route values, which name the legacy side of
+# both, derived from the route maps so a run that adds no operator override still records them.
+LEGACY_ROUTE_SIDES = {
+    ROUTE_PAIRS["fit_metric_set"]: ROUTE_SIDES["legacy-scales"],
+    ROUTE_PAIRS["gof_pvalue_calibration"]: ROUTE_SIDES["legacy-screen"],
+}
+
+# The route values that name the current side of each route pair, in place of the fixture's legacy ones, and the
+# sides the two route pairs then take.
+_CURRENT_ROUTES = {"legacy-scales": "real-space-likelihood", "legacy-screen": "parametric-bootstrap"}
+CURRENT_ROUTE_SIDES = {
+    ROUTE_PAIRS["fit_metric_set"]: ROUTE_SIDES["real-space-likelihood"],
+    ROUTE_PAIRS["gof_pvalue_calibration"]: ROUTE_SIDES["parametric-bootstrap"],
+}
+
+
+def _use_current_routes(estate: Estate) -> None:
+    """Rewrite the estate's configuration so both route pairs run their current side, as a run that asks for no legacy code does."""
+    text = estate.configuration.read_text(encoding="utf-8")
+    for legacy, current in _CURRENT_ROUTES.items():
+        assert text.count(f'"{legacy}"') == 1, text
+        assert ROUTE_SIDES[legacy] == pairs.PRE_REFACTOR and ROUTE_SIDES[current] == pairs.CURRENT
+        text = text.replace(f'"{legacy}"', f'"{current}"')
+    estate.configuration.write_text(text, encoding="utf-8")
 
 
 def _prepare(monkeypatch: pytest.MonkeyPatch, toolkit: ToolkitCopy, estate: Estate) -> RunStart:
@@ -240,10 +268,11 @@ def test_a_pre_refactor_selection_reaches_the_side_record_and_the_divergence_rep
     the same six entries and the same two files result.
     """
     _bind_estate(estate)
+    _use_current_routes(estate)
     _append_configuration(estate, f'\n[pre_refactor_pairs]\n"{SWITCHED}" = "pre_refactor"\n')
     record = _prepare(monkeypatch, toolkit_copy, estate)
     assert record.side_selection.default_side == pairs.CURRENT
-    assert dict(record.side_selection.per_pair) == {SWITCHED: pairs.PRE_REFACTOR}
+    assert dict(record.side_selection.per_pair) == {**CURRENT_ROUTE_SIDES, SWITCHED: pairs.PRE_REFACTOR}
 
     completed = engine(toolkit_copy, estate)
 
@@ -273,8 +302,9 @@ def test_a_run_with_no_toggle_records_every_pair_on_its_current_side_and_writes_
     same six entries, all current, and the same absent files result.
     """
     _bind_estate(estate)
+    _use_current_routes(estate)
     record = _prepare(monkeypatch, toolkit_copy, estate)
-    assert dict(record.side_selection.per_pair) == {}
+    assert dict(record.side_selection.per_pair) == CURRENT_ROUTE_SIDES
 
     completed = engine(toolkit_copy, estate)
 

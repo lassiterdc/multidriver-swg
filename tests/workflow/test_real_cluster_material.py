@@ -36,6 +36,7 @@ from multidriver_swg.workflow.exercised_set import PROVENANCE_FILE, write_proven
 from multidriver_swg.workflow.run_start import RUN_START_FILE, RunStart
 from tests.workflow.conftest import REPO_ROOT, ToolkitCopy, _git
 from tests.workflow.real_cluster import collect_measurement, launch_probe
+from tests.workflow.test_ruling_stop import drop_registered_bodies
 
 PROJECT = "smoke.run"
 
@@ -118,6 +119,7 @@ def _copy_with_material(destination: Path) -> ToolkitCopy:
     shutil.copytree(REPO_ROOT / "src" / "multidriver_swg", package, ignore=ignore)
     shutil.copytree(MATERIAL, destination / "tests" / "workflow" / "real_cluster", ignore=ignore)
     shutil.copyfile(REPO_ROOT / ".gitignore", destination / ".gitignore")
+    drop_registered_bodies(package)
     _git(destination, "init", "-q")
     _git(destination, "add", "-A")
     _git(destination, "commit", "-q", "-m", "toolkit copy")
