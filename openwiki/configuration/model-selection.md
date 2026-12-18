@@ -5,12 +5,16 @@ description: The versioned modelling-choice TOML contract, from marginal and joi
 tags: [configuration, selection, marginals, dependence, provenance]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T05:45:49.739Z
+    at: 2026-12-18T05:22:14.098Z
 sources:
   - id: openwiki-source-311eb5e8577b5019287e5d89
     resource: repo://src/multidriver_swg/dependence_modelling/selection_procedure.py
   - id: openwiki-source-537855d51c8182373b454e4d
     resource: repo://src/multidriver_swg/event_frequency_assessment/checkpoint.py
+  - id: openwiki-source-a88c847960ca511076de24d3
+    resource: repo://src/multidriver_swg/marginal_distribution_fitting/acceptance.py
+  - id: openwiki-source-62154a2ba3ebe2a0e0084cb7
+    resource: repo://src/multidriver_swg/marginal_distribution_fitting/chain_maps.py
   - id: openwiki-source-9fe9d3061e612c252889a866
     resource: repo://src/multidriver_swg/run_configuration/seed_propagation.py
   - id: openwiki-source-643c9664231d31231875d321
@@ -29,7 +33,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/Snakefile
   - id: openwiki-source-de9274ba9e42deec3d3631b9
     resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-16T05:45:49.739Z" }
+generated: { by: "omp", at: "2026-12-18T05:22:14.098Z" }
 ---
 
 # Model selection, frequency choices, and pooling rulings
@@ -38,7 +42,7 @@ generated: { by: "omp", at: "2026-12-16T05:45:49.739Z" }
 
 `run_configuration/selection_artifact.py` validates recorded choices; it does not fit distributions, write the document, or implement the interactive emission surface. Passing validation does not establish scientific validity or consumer adoption.
 
-`load_selection(path)` reads the explicit TOML file named by `{project}.selection`. The current `modelled-selection:4` allows only `rule`, `pooling`, `selection`, `dependence`, `stamp`, `copula_input`, and `frequency`. Older `:3` and `:2` documents are accepted only without marginal or dependence selection; `:2` permits only the first five keys and uses four-key seed origins. Rewrite marginal choices under `:4`, and reselect old joint entries rather than inferring settings from their structures and families. `:1` is refused.
+`load_selection(path)` reads the explicit TOML file named by `{project}.selection`. The current `modelled-selection:4` allows only `rule`, `pooling`, `selection`, `dependence`, `stamp`, `copula_input`, `frequency`, and `lag_supports`. Older `:3` and `:2` documents are accepted only without marginal or dependence selection; `:2` permits only the first five keys and uses four-key seed origins. Rewrite marginal choices under `:4`, and reselect old joint entries rather than inferring settings from their structures and families. `:1` is refused.
 
 ## Marginal identifiers: four axes
 
@@ -74,6 +78,8 @@ The artifact checks that every marginal reference exists in `selection` and belo
 
 In `:4`, a marginal selection also requires `[copula_input]`; the table is refused without marginal selection. Set `copula_input_values` to `fitted-marginal` or `rank` (no default route). The positive `m_out_bound_per_n` defaults to `0.5`; `m_out_bound(n)` divides it by the positive integer sample size.
 
+Run preparation refuses `rank` when the run selects the pre-refactor side of the copula-input pair, which offers only `fitted-marginal`. A document can therefore be structurally valid yet incompatible with the run's side selection.
+
 ## Frequency choices and pooling rulings
 
 `[frequency.<statistic>.<duration>]` records a required `family` and an optional `method` (`annual-maxima` or `peaks-over-threshold`). The statistic, duration and family use the name-segment grammar. Use a nested table, not a quoted flat dotted key. `frequency_selection(statistic, duration)` returns the frozen choice or `None`; `holds_frequency` does not imply marginal readiness.
@@ -81,6 +87,10 @@ In `:4`, a marginal selection also requires `[copula_input]`; the table is refus
 The [frequency fit checkpoint](../concepts/event-frequency-assessment.md) checks only fitted statistics that the configured rain or surge selection methods read, using the event definitions in `run_start.json`. It splits each fitted statistic key at `@` to look up the statistic and duration. A choice must match the fitted family. It may omit `method` when exactly one method was fitted; otherwise name a fitted method. Missing or mismatched choices are reported as `<statistic>.<duration>` and stop dependent rows. A fitted statistic no configured selection method reads requires no choice. This stop is independent of marginal and joint readiness.
 
 `[pooling.<statistic>]` records a decision and its writer, plus optional justification. It carries no fit or test statistic. Checkpoint requirements can name `event_class.statistic`, but the reader matches the statistic alone. A frequency choice or marginal fit does not meet a missing ruling. An unmet ruling prunes downstream targets, leaving the checkpoint, attribution, and closing record.
+
+## Lag support requests
+
+Optional `[[lag_supports]]` entries name a `key`, `class`, and `statistic`, plus an optional `fit_identifier`. A scalar string key and a one-element array key are distinct; duplicates of the same typed key are refused. A requested fit must name the entry's own class and statistic. The parser does not check that the sample or fit exists. Marginal acceptance resolves the request against the event set and candidate record and writes `lag_supports.json`, with a fit only when requested and representable in the consumer's distribution form.
 
 ## Provenance stamp
 
@@ -107,6 +117,8 @@ Before `capture()`, nested TOML input tables and arrays become read-only proxies
 
 Marginal readiness allows marginal acceptance, dependence diagnostics, and occurrence counts once their input producers are admitted. Occurrence candidate supply needs the joint model and complete selection or successful delegation. Complete readiness targets the full graph. Attribution and the final record remain in all initial lists. Checkpoints may cut the list further.
 
+Readiness schedules the rule; it does not accept any fit. The registered `marginal_acceptance` body reads the recorded selection, candidate fit record, and event set. For each class named by the selection it requires exactly one passing fit per modelled statistic, matching class and statistic components rather than substrings. A passing fit needs a calibrated p-value at or above the candidate record's lower threshold and `m_out` within the selection's bound. Coverage, fit, and lag-support refusals are collected before writing `accepted_marginals.json`, `copula_input.json`, or `lag_supports.json`. The rule does not refit or substitute candidates.
+
 The default `interactive` route preserves the person's choices. `judgement.automatic_selection = "lowest-bic-calibrated"` chooses only the joint fit setting, not the marginals. It refuses readiness `none`; with marginal readiness but no diagnostic file yet, it leaves the document unchanged so diagnostics can be produced. On subsequent preparation with diagnostics it reads accepted marginals and copula input, ranks settings by BIC and chooses the first whose recomputed calibration passes. It atomically replaces the document with the completed selection and updated stamp, then targets the full graph with judgement `delegated`. An already complete selection is left unchanged.
 
 The shipped `dependence_diagnostics` row writes an empty stub artifact. Its presence is not evidence that diagnostics are available: delegation refuses a file that is not valid JSON or does not contain a nonempty class mapping.
@@ -122,5 +134,6 @@ Catch `SelectionArtifactError` for selection-document refusals. `load_selection(
 - [System boundaries](../architecture/system-boundaries.md)
 - [Provenance and randomness](../concepts/provenance-and-randomness.md)
 - [Dependence diagnostics](../concepts/dependence-diagnostics.md)
+- [Marginal distribution fitting](../concepts/marginal-distribution-fitting.md)
 - [Estate paths and revision gates](estate-and-revision.md)
 - [Run lifecycle](../workflows/run-lifecycle.md)

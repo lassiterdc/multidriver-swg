@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:79e627ec2ebf9754b9717255648c6b6788dcf8eaff7c6412fdacb7842922741c",
+  "pageVersion": "sha256:0c151dd0e98bc65635b9e16ec223c1a059f7e5a5e4ea931044fffae22330fc25",
   "claims": [
     {
       "id": "claim_f1a27ee09c9e428b89da63c6e773bb2b",
@@ -188,15 +188,19 @@
     },
     {
       "id": "claim_634214dd17c143d88f9fccaff41b8e75",
-      "statement": "The declared event-set row consumes the assembled record and fits artifact and feeds marginal fitting and acceptance, dependence fitting, and both occurrence rows, but unlike the frequency-fit checkpoint those rows run stub bodies.",
+      "statement": "The declared combined-identification row consumes the assembled record and the frequency fits, and feeds marginal fitting and acceptance, dependence fitting, and both occurrence rows through event_set.json. The frequency-fit checkpoint and the two marginal rows run registered compute bodies, while combined identification, dependence fitting, and both occurrence rows still run stubs.",
       "evidence": [
         {
-          "resource": "repo://src/multidriver_swg/workflow/graph.py#L400-L481",
-          "version": "repo-lines-v1:sha256:373c305ac1247938aaf9074d6e9e1ca536208edc9e7c5fa1af7b1f027d8ca62e:eyJzZWxlY3RlZExpbmVDb3VudCI6ODIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI4MmUzMTc2NGFjY2VjZmVlZTdiMjRmN2E5ZmE2NTMxMjM4YmRjYTU0NDNmNGM4YzM0YmU3ZjBiYWQ2YmQ2NmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OWFlMWY4MTRjNTA3YjVkMzJlYWRmOTVjMzk5ZDRlODAzMDI3NmIyMDhhYTc0OTZmZjM1MDQxYWNmOWZiNzkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYxMTcyYTE2ZTg3NjQ0MzUwNGM5Mjg4MTM3OGNmMWY2MTJhNGQ3ZWMzOWJlMDU0YjlmY2RkMjdmZDY3YzYzZWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMzYjVjN2Q5YWY4YTQ0NzI5Y2U1ODU1NTVmMzJhMjhkZmY4NTI4YzlhYmNhZDdjOWUxOGU5YWI4MzhjNzhhYmIifQ"
+          "resource": "repo://src/multidriver_swg/workflow/graph.py#L462-L501",
+          "version": "repo-lines-v1:sha256:423f0f382fda1c47e1cc761e8fd8a294ed8c258b6c68b3ca6c58214a6edc4950:eyJzZWxlY3RlZExpbmVDb3VudCI6NDAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhMjgyOGM5ODc5NjcyMTg0NGRhODllNzhjODk0NjAxYWM2NzkyYzcyYmFjYWUzZDQ0NzYwM2UzNDIxNjVlMzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwMmM0MTRiNTRjZjg2ZGZiNGY5MGRmZTdkN2JkYmZhNjY2YjdkZGRkMzJmMTI4NmYyMzBhNWI1MzI0MTgxOGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNiYzI2ZTRjNzg1OGZmZGQ4ODFhY2ZiNTM5ZDhlZDIyZGY4NDUwYjc3NjBjNWEwN2JiNmNlY2ZiMjQzMjcxOTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc0ZDE3M2I1YWI1M2JkMTRjZWNlMWE1YjM4NmYwMGVmNjljZGQ5MzQ5ZWNiODlkYTQxYmViMzc1Y2NlNDI3ZjUifQ"
         },
         {
-          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L310-L342",
-          "version": "repo-lines-v1:sha256:eaabaa1cbe51868e6a754ea4828aba3120ee13f88a1937a5b6c2f0976e1ff10e:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI2NjNiZTNhNTg2NzQ3OTllOTY5ZDUxZWEyYzMyMDQwOWQ3OGVhZWU3MWEzM2RmYWZmYjU2NDhlNGEwYTNmM2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZiMGI0NTM5MzNhNmNlM2NkZDEwODAxMDlmODczMThjZWU2YjYwMTM4MWQ0Zjg5MzAyNGJhNmEzMWY5NjYzZGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhjYzRhN2QxY2M3OTZhYmEzZTQ2NzIzMzI3ZjUxN2U5ZjgxMTk4MmQyNTBmMDcwMjk4NmU0YjU3NjRhZDk1ODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+          "resource": "repo://src/multidriver_swg/workflow/graph.py#L508-L537",
+          "version": "repo-lines-v1:sha256:ba4ac374b58111d0651b9dffcc182c88434f43eba4c40aeb4b121370186c1d75:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhMjgyOGM5ODc5NjcyMTg0NGRhODllNzhjODk0NjAxYWM2NzkyYzcyYmFjYWUzZDQ0NzYwM2UzNDIxNjVlMzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwMmM0MTRiNTRjZjg2ZGZiNGY5MGRmZTdkN2JkYmZhNjY2YjdkZGRkMzJmMTI4NmYyMzBhNWI1MzI0MTgxOGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAxM2Q5ZDlkNTdjZWQyYjNjYWZiOWU5ZjY4NzUyMDQwNTQ0MDRiZjg3NDdhOTllNzM3OGRjNGI0MmE0ZGUwYTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQxN2RkNWVlZmYyN2Y3MThiYWIzYWM0NDc0ZTlkMjRlZGNhYTliMzVlNGJkY2EzNTE0ZjZlMjRkNmRjYjg3ODMifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L350-L384",
+          "version": "repo-lines-v1:sha256:f36fb7d57aa19ec4f08258a4d45859d51cdee04f0ef0039f52568550f9422552:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI2NjNiZTNhNTg2NzQ3OTllOTY5ZDUxZWEyYzMyMDQwOWQ3OGVhZWU3MWEzM2RmYWZmYjU2NDhlNGEwYTNmM2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZiMGI0NTM5MzNhNmNlM2NkZDEwODAxMDlmODczMThjZWU2YjYwMTM4MWQ0Zjg5MzAyNGJhNmEzMWY5NjYzZGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNmNWExMGYwMGE0NDI4NWUyMGViZGJmMzMxMDZiNGU2MzMzZGI2MTM0MGM2MDg4YWM2OTBmYWFlNTk4ZmRjMGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         }
       ]
     },
@@ -251,6 +255,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-16T05:45:49.739Z"
+    "at": "2026-12-18T05:22:14.098Z"
   }
 }

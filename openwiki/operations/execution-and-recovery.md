@@ -5,18 +5,26 @@ description: How local and SLURM launches bind resources, classify completion, r
 tags: [execution, slurm, recovery]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T05:45:49.739Z
+    at: 2026-12-18T05:22:14.098Z
 sources:
   - id: openwiki-source-642add6b4a8bd8436dd0bc71
     resource: repo://docs/usage.md
+  - id: openwiki-source-17ab622b7c689af5a5c73d28
+    resource: repo://src/multidriver_swg/boundary_condition_output/gate.py
+  - id: openwiki-source-24b0845566d5fdd0475e171a
+    resource: repo://src/multidriver_swg/boundary_condition_output/zarr_store.py
   - id: openwiki-source-5ecb7f1965f3f4ae30c4ac49
     resource: repo://src/multidriver_swg/event_occurrence_modelling/count_routes.py
+  - id: openwiki-source-7030645839129425893ea6ad
+    resource: repo://src/multidriver_swg/run_configuration/main_configuration.py
   - id: openwiki-source-60c33f0ac03652c4787f3080
     resource: repo://src/multidriver_swg/run_configuration/routes.py
   - id: openwiki-source-57635c94b7662644faa5b8e2
     resource: repo://src/multidriver_swg/timeseries_synthesis/admission.py
-  - id: openwiki-source-6aa56301a05baa87e38a7e49
-    resource: repo://src/multidriver_swg/timeseries_synthesis/design_storms.py
+  - id: openwiki-source-4dc20ed7a6f2a2905d3d3aad
+    resource: repo://src/multidriver_swg/timeseries_synthesis/attempt.py
+  - id: openwiki-source-62fcd54400593fae524757b0
+    resource: repo://src/multidriver_swg/timeseries_synthesis/orchestrator.py
   - id: openwiki-source-4848d71ba0714fc9991173c8
     resource: repo://src/multidriver_swg/workflow/cli.py
   - id: openwiki-source-0a1a55ae1a1203be303d69b5
@@ -37,7 +45,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/ruling_stop.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
-generated: { by: "omp", at: "2026-12-16T05:45:49.739Z" }
+generated: { by: "omp", at: "2026-12-18T05:22:14.098Z" }
 ---
 
 # Local and SLURM execution, exits, and recovery
@@ -45,6 +53,8 @@ generated: { by: "omp", at: "2026-12-16T05:45:49.739Z" }
 ## Launch ownership
 
 Run `multidriver-swg CONFIG` (or `python -m multidriver_swg.workflow CONFIG`). The CLI checks engine availability, loads configuration, resolves run output, builds a launch plan, and performs pre-run checks before launching. `launch_plan` owns the mode decision; the CLI executes either an engine plan or a submission plan.
+
+`CONFIG` is either a flat `main-configuration:1` file or the project's `run-entry:1` file, not the `machine:1` or `run-definition:1` file it points to. For a layered run, configuration loading checks the project directory against the machine binding before the revision gate reads the declaration. A pointer, key-ownership, or project-binding refusal is a configuration error (band `2`); fix the named layer and rerun the same command. See [Estate forms and revision admission](../configuration/estate-and-revision.md).
 
 | Mode | Execution and resources |
 |---|---|
@@ -82,7 +92,7 @@ An unregistered `[event_occurrence_modelling].count_route` is a preparation refu
 
 The CLI calls workflow preparation, not the time-series synthesis preflight. A successful launch or exit `0` does not certify synthesis inputs or forcing: the synthesis and Monte Carlo design-storm rules still run stubs.
 
-When calling the design-storm library directly, handle `PreflightError`, catalog or composition errors, and a composition result carrying a tide-window failure at that call site. They are not CLI exit bands. See [Design-storm composition](../workflows/design-storm-composition.md) for the input checks and their failure modes.
+Direct library callers handle `PreflightError` before any draw. A catalog attempt may raise a composition error, return a failed composition (for example, no complete tide window), or return a rejection from the final-series gate. The run orchestrator raises `SynthesisRunFailure` on a candidate shortfall or a reached legacy snapshot guard, with a failure record and no returned publication. Diagnose the named candidate outcomes or guard rather than invoking Snakemake unlock. See [Time-series synthesis](../concepts/timeseries-synthesis.md) and [Design-storm composition](../workflows/design-storm-composition.md).
 
 ## Interrupts and locks
 
@@ -98,6 +108,12 @@ python -m snakemake --snakefile <installed-Snakefile> --directory <run-output> \
 ```
 
 Unlock is an explicit operator action; it is not cancellation or evidence that a writer has stopped.
+
+## Publication locks and staging are separate
+
+The [boundary-condition publication gate](../workflows/boundary-condition-publication.md) refuses an existing destination or its sibling `<destination>.lock`. Snakemake `--unlock` does not release this lock; verify the publisher has stopped before treating it as stale. The gate does not overwrite an existing publication.
+
+For parallel Zarr, a commit timeout waiting for active writers leaves the private staging store and its finalizing marker in place. Newly arriving writers are refused; a paused admitted writer can still finish. Retry the commit after the admitted writers finish rather than deleting staging while they may still write. If commit reaches quiescence but finds a missing region completion record or another publication failure, it removes staging; rebuild the staged publication rather than expecting `--rerun-incomplete` to certify its regions.
 
 ## Resume after a checkpoint
 

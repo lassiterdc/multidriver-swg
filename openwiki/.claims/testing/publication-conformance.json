@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:0cbc6142feffcb8226bff54f19e0209527851ba3d98b3ddb11c975291b73c502",
+  "pageVersion": "sha256:cfe4c3678bc28bc10bd43f51f096c1a4008285d1ca6c7b28b09b81cb5ee5e4b2",
   "claims": [
     {
       "id": "claim_6dbe67f7ce6a43a6b889651c6617e97d",
@@ -61,7 +61,7 @@
       "statement": "The pytest configuration declares a publication-math conformance marker but that declaration alone is not numerical equation coverage.",
       "evidence": [
         {
-          "resource": "repo://pyproject.toml#L121-L129",
+          "resource": "repo://pyproject.toml#L124-L132",
           "version": "repo-lines-v1:sha256:e89b129afe2bc1242d202b27b9a1b65d0b0911b66bb6c5c070e3c580719b1e1b:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODY3NmU2NDE0NjVhNjU1MWU5ZTljZmZkN2ZhYTFlNmE0MmY5YjcyNDgwOTgxM2M5MDNkN2VkY2I1MmYzMDA2ZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMGI0MzZmYzIxNmNjNjA0YmI3YjAwMjZkYWY5OTk5YWZlOGUxZjg4ZDY3MTAzNzE2Y2Q1Y2JjNTQ3OWY4Y2Y4MCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDU4YTAwMWM3MjEwNGJhMDdmOGE3NjEzMGI0OWE3MjM2ZTdkOTM3MjNiMDQyZDNkN2E5YzVmMzdlMTc0OTcyNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
         }
       ]
@@ -146,17 +146,43 @@
     },
     {
       "id": "claim_f1aedc5581fa49bbbc058adcafd0cba3",
-      "statement": "The netCDF publication writer stores the projected root and grouped tables through a container without deriving equation conformance status.",
+      "statement": "The publication writer stores the projected root and grouped tables through the selected container without deriving equation conformance status.",
       "evidence": [
         {
-          "resource": "repo://src/multidriver_swg/boundary_condition_output/writer.py#L38-L47",
-          "version": "repo-lines-v1:sha256:5ace623f9fd948a8b15154c199a1c87d8b667a135ed2feda6c6d6ff6c1eacc81:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI4MWUxNDE1OWE5NTZlODc3MWM4OWE5YWU3N2ZiNGMzMmM3N2ZmMmFmMjY3ZDg4YjViZDNhZjk5YzFlMzc1MDkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MDlhNTNhNjE4ZDAyOGUxZDMwMDBjMGE3YWJjZWVjYmU1ZmIzN2Y0ZTUxMWVmZTQ2NjQzZmFkNmU2Njg3MmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAyNjM5NmUyMTk0YWE2NzkyMjg1MmZkYmI4Y2UyYjM2YTUzMjBiOTM5YjllZGIzNTg3NDk0ZjgyNjEwODcwMzciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+          "resource": "repo://src/multidriver_swg/boundary_condition_output/writer.py#L1-L10",
+          "version": "repo-lines-v1:sha256:5a5e37e7516252f0eda5f402c5d2cea9bdfb175b77f4404e0965e27760cfbeec:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkzYjZkMjNmYTQ4M2EyNTZhNDQ5ZTQxMGZiMTBkMTJmMWNkMWQ3Y2I0NzU1NTA5ZWVhYTc4NzlmOGM4MDBmYmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZmNmM2ODNjMDUxMzJlYjI3Nzc1ZTg3NTQxY2RiMTM1MzdiNWRjZmVjM2NhN2YyYjc4YTNiMzViNzdlNGZiNGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFhYWY3NjM3Y2I2ZTdlNWRiODVkNjM0Mjc0NjAxNGRmMDQxY2NkNTU4YTkyMGIyOWViNmFjNzE5ZDdiYWY1YzIifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/boundary_condition_output/writer.py#L71-L80",
+          "version": "repo-lines-v1:sha256:5ace623f9fd948a8b15154c199a1c87d8b667a135ed2feda6c6d6ff6c1eacc81:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI4MWUxNDE1OWE5NTZlODc3MWM4OWE5YWU3N2ZiNGMzMmM3N2ZmMmFmMjY3ZDg4YjViZDNhZjk5YzFlMzc1MDkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MDlhNTNhNjE4ZDAyOGUxZDMwMDBjMGE3YWJjZWVjYmU1ZmIzN2Y0ZTUxMWVmZTQ2NjQzZmFkNmU2Njg3MmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRkNWQxMDE3OTAxNDExZjE1YWNiMWM4ZmU0MjhlZjgyMTM4NTA4Mjg5N2NjNGM2OTkwYmIyNmQzMjRkMmJkOWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_30946ad9c6ea446d938493c3cebb5677",
+      "statement": "The boundary-condition gate runs ordered checks selected by artifact kind before staging and committing the artifact. The checks enforce artifact contracts, not manuscript equation coverage or citation eligibility.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/boundary_condition_output/checks.toml#L10-L35",
+          "version": "repo-lines-v1:sha256:b15cb4a327a3caf574e697602b992650261b1fb448c3425d0ec743e38d76e86e:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU0YzJhN2EzY2M2NmQ4ZjliNTM5MWJjY2ZhNDI1OWM3YzA2MTA5Y2VjNGViNWQ4ZDVlZWFmMjc4MWE4MTY5MTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBjNjUzM2VjZTRiNTRmNDYyMzAwMjBlMWVkNmM1OGYwYWU4YmUyYzFhYmRjMzgwYmIxNzY4YTcxNjBhYWE0MGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjViYzZmMDI3MzZiNjA1MWIxODI1YWJmMWZlYzU2ZmYzYjBmMzdiZDk0YWZjYmNkMjgyMzI0NDg3ZDNlODYxM2MiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/boundary_condition_output/gate.py#L141-L150",
+          "version": "repo-lines-v1:sha256:d5e2bb537fb6cea9399b1c5c738881562e90df5ef819ddd4399439e907cf3ad8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFkYWIxZjY2YWIxODIzMWI3YjM3MWUwNDk2ZWNhNDJlN2M0OTk2YzVlYzMxOWI4NzYxMjg5MTM5ZTgxZjVjNDgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBlOTg0OWU1N2I0ZjcxYmFjMDY4ZjhhNzExOTIzOGI4NWJmYjJiYWU3ZGM0NTA5NjUwZGU1M2NkMzM5MTk0MGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIzYzNjMjQ1NDE2YzZjYzlmMjZmMzVlMTZmMGE2NjY5Y2JmMTIxZGNlMmNjNDI4YWQzOGM1NzAzZjFlYTM1YjQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE0NjllZTM5ZDg4MDg5YWZmYzAxNmVkY2E2Yjk4YWQxNDVjMjczYzMzMTNlODU4NTNmYWFlYjQ4Y2M2YmRiY2EifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/boundary_condition_output/gate.py#L193-L209",
+          "version": "repo-lines-v1:sha256:3347dcdfaca17a9d3d283b5cf81c75e8d68a66673b48b5061a78c34a1b6e44dc:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJiZDRiYTE2NTNhOWEyYzIzMWVhZmViOWNiZTdlMWFiYjFkNTIyYjZjODQ4ZTg1YmNjMmYwZGMyY2E1NzQxMzkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEzYjIyMzQzZTljNzU1OTIzM2RjNDZkY2VhNTg5OTY1OGY2Yzg2YTczMTRmYTQ2MjA5OGYyOTI4YWY2YWQzZjUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI2Njg5YjYxNzg5YzA5NTk3N2JjNDNhMmM3YmNlMTM4ZTU2ZWQyY2JlNDU2MTU5YmY5MmViZTk4OWM1YThlMjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNiMjM2N2JkMGRmMGE2MmRmYzNkMTIxOTkxYjI5OGZlNGU5YzNkMzI2NzUyZTY5ODU1OTQzYjZjZjRiMjQ4M2QifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/method_attribution/resolution.py#L210-L229",
+          "version": "repo-lines-v1:sha256:34d8a1fc91018a6982d46a58a2c5ab2ad4deaece43f552ccc595d81299edcb8a:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVmYzE5NDFhODQzM2Y4NDJlNjUwNjNkZWUwYWNiNjE1YWEzNTZlZjgxZTQ1ZDY4YTBhNGFlYmNjODViYjMwMzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhjYzRhN2QxY2M3OTZhYmEzZTQ2NzIzMzI3ZjUxN2U5ZjgxMTk4MmQyNTBmMDcwMjk4NmU0YjU3NjRhZDk1ODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY4YjYxNzZhNTgzYmNmNTFhMGYyOTgzMTRlODI2YTdhMThjMjc0OTBiZWJlY2IzYTMxMWQxZmMzZDQwZGMwNjEifQ"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-16T05:45:49.739Z"
+    "at": "2026-12-18T05:22:14.098Z"
   }
 }

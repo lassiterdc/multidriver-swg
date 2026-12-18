@@ -5,7 +5,7 @@ description: Prepare the local synthetic example, read its closing artifacts, an
 tags: [workflow, example, fixtures, reproducibility]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T05:45:49.739Z
+    at: 2026-12-18T05:22:14.098Z
 sources:
   - id: openwiki-source-41eef8d630cb1b1e04ca943a
     resource: repo://.github/workflows/worked-example-deposit.yml
@@ -33,7 +33,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
   - id: openwiki-source-de9274ba9e42deec3d3631b9
     resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-16T05:45:49.739Z" }
+generated: { by: "omp", at: "2026-12-18T05:22:14.098Z" }
 ---
 
 # Worked example and input deposit
@@ -51,9 +51,9 @@ The setup command checks the destination for shell/template placeholder characte
 
 | Prepared path | Role |
 |---|---|
-| `config/paths.toml` | Binds the project directory, run output and selection path for `example.tutorial`. |
+| `config/paths.toml` | Uses `path-bindings:1` to bind the project directory, run output and selection path for `example.tutorial`. |
 | `projects/example/toolkit_revision.toml` | Declares the executing package's commit for the revision gate. |
-| `config/run.toml` | Selects local execution, one core and seed `1`; names the generated bindings. |
+| `config/run.toml` | Uses `main-configuration:1`, not a layered run entry. Selects local execution, one core and seed `1`, and names the generated bindings. |
 | `projects/example/fixture/` | Copy of the bundled fixture. |
 | `run/` | Existing output directory required by preparation and used as Snakemake's working directory. |
 
@@ -67,7 +67,7 @@ The fresh example has readiness `none` (`judgement = "kept-absent"` in the run-s
 
 The workflow writes `run/run_start.json` during preparation. The generated configuration has no `[event_frequency_assessment]` table; the marginal-fit settings are a separate table. The registered `event_frequency_fit` body hashes the bytes of the upstream `observed_record.json` placeholder and writes `run/event_frequency_fit/exceedance_fits.json` with that record digest and `"fits": []`. It does not parse candidate data or fit a return period, and its checkpoint has no fitted statistic to request a frequency choice for.
 
-On successful closure, read `run/end_of_run/record/provenance.json` for the producing systems and identities and the rules executed in this invocation. Snakemake generates `run/report.html` from the retained report items, including method attribution. The example exercises the run lifecycle and the no-fit artifact path, not numerical fitting or simulation: the upstream assembly and event-selection rows are stubs, and the downstream occurrence and synthesis rows are not targeted. The tutorial's annotated commands and counts describe expected checks, not results verified by this wiki update.
+On successful closure, read `run/end_of_run/record/provenance.json` for the producing systems and identities and the rules executed in this invocation. Snakemake generates `run/report.html` from the retained report items, including method attribution. The example exercises the run lifecycle and the no-fit artifact path, not numerical fitting or simulation: the upstream assembly and event-selection rows are stubs. The new candidate marginal fitting and marginal acceptance bodies are distinct from the frequency-fit checkpoint and are not targeted by this configuration. Neither are the downstream occurrence and synthesis rows. The tutorial's annotated commands and counts describe expected checks, not results verified by this wiki update.
 
 ## Optional versioned deposit
 

@@ -1,0 +1,190 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:348a71c34524b63363a62e5f04b1eaab8a59fa6f4c959b8dfb8b5728d018639b",
+  "claims": [
+    {
+      "id": "claim_b6d9106308904b2b96e9d7d3b1ccb750",
+      "statement": "The registered marginal candidate row reads the event set without consulting selection; deterministic acceptance reads candidates, the event set, and the recorded selection to produce accepted marginals, copula input, and lag supports. The event-set producer still runs a stub and the candidate reader treats its zero-byte output as empty.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/marginal_distribution_fitting/candidate_fitting.py#L447-L493",
+          "version": "repo-lines-v1:sha256:9d2767c5aab22fba42c9336c0df0fa5e8d2e0cee147fbf0129ae8574ab4601ce:eyJzZWxlY3RlZExpbmVDb3VudCI6NDcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQwOWM4OGE2MjBiYjc3MjNmZGIxYjI1YWVkMWFlOWQwNWY4YmE3YmI3OGMyMTcyN2E3MGFhMDcxYzc5MmQzMjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjllNjBkNzE3NDI4ODdhOGE2ZWUxM2ZiNTMwNDU3YjU4YmY4ZDlhYjE0NDg3YjAyZDZhMTlhZmUyN2ViZGJjNTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjIxYzdlMzQ5MDRiNmM3ZjZkYTZiOWI1MDRiOTc1ZjAxMWE1ZjU3ZmRlNWNkZjVhNjBmYTE5ZDgxNDkwMzE3YWQifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/workflow/graph.py#L475-L487",
+          "version": "repo-lines-v1:sha256:4fd052c3953f56fbda67bcba04532fec062cbd11226b0e38f21b4671f7ab6ca5:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhMjgyOGM5ODc5NjcyMTg0NGRhODllNzhjODk0NjAxYWM2NzkyYzcyYmFjYWUzZDQ0NzYwM2UzNDIxNjVlMzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwMmM0MTRiNTRjZjg2ZGZiNGY5MGRmZTdkN2JkYmZhNjY2YjdkZGRkMzJmMTI4NmYyMzBhNWI1MzI0MTgxOGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZlYTk5MmZhMTdjYzMxMTc3Y2UyY2I5ZWY5MDhiZjhlMWU5NjFjYTg3ZmE5YTBkZGE1MTUzNGJhYTJjMGFlNjEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRjZWRhMjIyZmUyNThhNjA4ODBhMGIyMGYxNmRmZTZmZTM1NWI4MWZkZDIxMzJiNTQ3M2U2NDBiNDc0OTE4ZTUifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/workflow/graph.py#L508-L514",
+          "version": "repo-lines-v1:sha256:efc6ff16f862f5eedf9b24509afcf86254096c08d63956c1b1932a597cb89f45:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmEyODI4Yzk4Nzk2NzIxODQ0ZGE4OWU3OGM4OTQ2MDFhYzY3OTJjNzJiYWNhZTNkNDQ3NjAzZTM0MjE2NWUzNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzAyYzQxNGI1NGNmODZkZmI0ZjkwZGZlN2Q3YmRiZmE2NjZiN2RkZGQzMmYxMjg2ZjIzMGE1YjUzMjQxODE4YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDEzZDlkOWQ1N2NlZDJiM2NhZmI5ZTlmNjg3NTIwNDA1NDQwNGJmODc0N2E5OWU3Mzc4ZGM0YjQyYTRkZTBhOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzJhMzgxZjgxY2Y5MjdlMjBhZmY4ZTFkYTE0Y2Q1NmYwMWJjYjM3MmNjZDllZGYwMjkyNTcwMDgzMjU0MWQwOCJ9"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L316-L384",
+          "version": "repo-lines-v1:sha256:9b806bf996b1463c42d2ab1daae390d046665c79041fd383eaab260a88f76320:eyJzZWxlY3RlZExpbmVDb3VudCI6NjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY0ZTEyZWQwZTQzNGNhZjI2M2Y1NDg4MmYzMmQyODAwNmEzZjU0MGY3YTY4M2FjYjc5YjNhOWM0Y2U1ZGNiNTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZiMGI0NTM5MzNhNmNlM2NkZDEwODAxMDlmODczMThjZWU2YjYwMTM4MWQ0Zjg5MzAyNGJhNmEzMWY5NjYzZGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhjYzRhN2QxY2M3OTZhYmEzZTQ2NzIzMzI3ZjUxN2U5ZjgxMTk4MmQyNTBmMDcwMjk4NmU0YjU3NjRhZDk1ODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_fc99ac4d064d4da8a9791465134cba67",
+      "statement": "Dependence diagnostics and fitting consume accepted marginals and copula input, with the joint fit also reading the event set; synthesis declares a reached read of lag supports.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/workflow/graph.py#L515-L547",
+          "version": "repo-lines-v1:sha256:3ddf8c8e8fe51221bffe11e986058005619c36b82bfe5a6aa3e3c662f112f16b:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlhMzllYmM1YWI1MmZlOWNkMzE2NThkMTI0ZmE2NjMxYWQzODBmYmU5NjgzYzlmNjhkMWJlYTAzZTA2ODgwYWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwMmM0MTRiNTRjZjg2ZGZiNGY5MGRmZTdkN2JkYmZhNjY2YjdkZGRkMzJmMTI4NmYyMzBhNWI1MzI0MTgxOGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdmN2JiMGMzMTQzZGU1YTQ2NDU1ZjY5Nzc2M2E0YjI2MTJkZjIwYThlMzVmNTA5YmRmMTUyMTViNGEzYmRkYmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBmNjk3YWI0ZjRhNGZhOGNlZGMwMzY2ZGRlMmNlYWM5MWRiMDUzYmZmOTQzOWY0M2ZlZmMwNzkzMDhiMDg5ZTEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_a7c1484329af4ba182e7b99434b805f5",
+      "statement": "Candidate fitting uses each class-statistic sample and builds fit identifiers from class, statistic, family and chain. Current bound-dependent chains require the event-set guarantee; the legacy side uses the sample minimum as a lower bound only. Refused chains and failed fits remain distinct from successful candidates.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/marginal_distribution_fitting/candidate_fitting.py#L327-L376",
+          "version": "repo-lines-v1:sha256:8e6e172388ab34198c1d1a27aaeec9d495535a0b07c430d93451f8e388925290:eyJzZWxlY3RlZExpbmVDb3VudCI6NTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgzNWUxNGY4MGU5NWU4NzhmMDE3OWYxYjgzZjYyOWVjNDQ2Y2I3OTcwNGRjOTRkZDcwODYwMjcxNWVjMTFmYzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg5N2U3Y2I1N2Y5Mzc5ZTRmY2QwOWNjMjM3MmZjNjY1M2U4OGQ0MjAzOTZjZDAwZGE1NGI1ZTQ4ZTk1OTE5NDkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc2MTA2MGRiMDk3MWUzYjQ0NDFkOTgzMDAxYTZhMTU5NDY0MDg4NWRjN2Y1MzZlOWI1MDAwYTNjNDc0MDUzNGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNjYTE0MmM4ZGRmOTc3NDk2ZmNkODZmNDlkNGMyOTk3MWYzNDgxZDkzMDAyMmJjNDU2M2I0OTNkYTI2NjFkZmMifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/marginal_distribution_fitting/candidate_fitting.py#L447-L493",
+          "version": "repo-lines-v1:sha256:9d2767c5aab22fba42c9336c0df0fa5e8d2e0cee147fbf0129ae8574ab4601ce:eyJzZWxlY3RlZExpbmVDb3VudCI6NDcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQwOWM4OGE2MjBiYjc3MjNmZGIxYjI1YWVkMWFlOWQwNWY4YmE3YmI3OGMyMTcyN2E3MGFhMDcxYzc5MmQzMjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjllNjBkNzE3NDI4ODdhOGE2ZWUxM2ZiNTMwNDU3YjU4YmY4ZDlhYjE0NDg3YjAyZDZhMTlhZmUyN2ViZGJjNTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjIxYzdlMzQ5MDRiNmM3ZjZkYTZiOWI1MDRiOTc1ZjAxMWE1ZjU3ZmRlNWNkZjVhNjBmYTE5ZDgxNDkwMzE3YWQifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/marginal_distribution_fitting/candidate_fitting.py#L567-L616",
+          "version": "repo-lines-v1:sha256:033517d60dbf5b9b7387953bfdb41a811efec835ee641ee4b7dd969eecf0baf0:eyJzZWxlY3RlZExpbmVDb3VudCI6NTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA0ZTA2OTFhNmYxMmQ5ZDVkZWMxMDk0ODkwMjllOWMxNTgzMTBkZmUyYjk5ZmZmZWY0OTJhZWQyZTYzNTUyNmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI0OTU5MTg0NjA4NjcyMmJmZGI5MjQ5NWQzMDE3ODUyOTA0M2I0MDE1MDJmYjk0OWEyM2U4OTg4NWZhNmQ3ZDYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVlNjc0ODExYTMxOTU3NmE2OTViYWU1NjRmNWY4MGYyOWM2MWU2ZmZhZTE0ZTc2NTJlYzZiNDliYzFkNDBmYWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVlYzZkNzZiZDQzMTQ0NmRkMTQyMmQ5NWEwYmIxYTY1NDUxYTQxZTUzYTkyNTljYTE4NjExNTMwYzg1NDJlYTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_ea409fbbabd74db7bf5493e3134a40e9",
+      "statement": "Current fit metrics add the chain log-Jacobian to real-space likelihood and count fitted chain constants in the information criterion; calibration covers all fitted candidates or a configured number of finalists ranked by real-space BIC, with undefined BIC last.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/divergence_ledger.toml#L694-L701",
+          "version": "repo-lines-v1:sha256:de28ad26e73f213c4e5ffb13957a48c2f9b883a0119bfb0dc02d43d0144df9e2:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWIxOGM1MWVjNzMyODY5NzJlOWY3ZmU2YWJhNGNlYWQwOTI3ZWYzZTVlNjhhNWQ5OTcwNDdmMjNkOGYzZTcyMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2UyZmIyNGFhMmNjNjg4NzhkMjU5MDczODljMjQyMTc2ZjBhOTFjZTFmN2IxM2I1YTVjNjkzNDJjMmU2OGI4MCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjUxYmE0ODJkMThlNWZhOWI0NTFjZjU5NGYyYTExYzkyNjdiNGRkMGEzMjI5Y2QyNzRiMDRhYjY3MzEyMDk1MiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWMwM2Y2ODgzYzcxOWIwMjFlMjEyZDJlM2EyN2EyNGJhN2Q5NzZhMDliZjY0Mjg5ZDQzZjI3NmI0OTk4NDVkOCJ9"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/marginal_distribution_fitting/candidate_fitting.py#L598-L616",
+          "version": "repo-lines-v1:sha256:282e828e165789f8cf89e1b8edc2f16210bc3276d0ebb390908772144e4cb029:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRlMjU3ZGY0Y2Y3MDBlODdiMzFjNjA4NjU0MGYwYmNjOGNhNzgxZWUzZWM4N2Y1MjVhMTllMzM1OTk3ZjYzNDgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI0OTU5MTg0NjA4NjcyMmJmZGI5MjQ5NWQzMDE3ODUyOTA0M2I0MDE1MDJmYjk0OWEyM2U4OTg4NWZhNmQ3ZDYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI0ODNiZjk5NWQ1OTVjZjAyMWRlMmRhZTcwZTQ1MjZhNGI3NTlhN2QxZDg0OWI0YjUyMWQwOWI3YWNlN2ZjYTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVlYzZkNzZiZDQzMTQ0NmRkMTQyMmQ5NWEwYmIxYTY1NDUxYTQxZTUzYTkyNTljYTE4NjExNTMwYzg1NDJlYTUifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/marginal_distribution_fitting/candidate_fitting.py#L715-L756",
+          "version": "repo-lines-v1:sha256:96b42463b4a1971b3ae424af58e53a4b2cc13913731f8013fbd8be434d746110:eyJzZWxlY3RlZExpbmVDb3VudCI6NDIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI1M2I4YTc5ZDExOGUyNTcyODM5ZmM4NzliMDI5ZTdjMGVlYzExZmI0YmJiNDEzYzdiMjhiNTZhMTAyZmViNWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdjNTQ0ZWYwNGY0YjkyNTFhMGU5MDUyMDY4MGNmNmQzOWI3NDNiM2ZlMzU4OTY1NTdkMDQxMWM4NjA1NWZjY2UiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM1N2M0Y2JjZjJkMjY0NGQ1YjlmYTZkOGI1MDljMjllZmQyYTEzOWNhNWFkMDgyZmM5MDJmNTU0YzQ4ODRkNWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU2MTRiNTk0OTE1NzQ1OGVmYzM1MTU0MGQ5MDI0NDk5NTFkZGJjMzczNGQwODZiZGIwNDQ3YTk1MzRmOGEwODgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_53efbb066be34639b807d476190c8c91",
+      "statement": "Bootstrap calibration uses a fit-identifier keyed stream, draws from the truncated fit, applies the declared quantizer when present and refits the whole model per replicate; failed refits count as exceedances. The record reports the seed, replicate and failure counts, standard error and resolution, while legacy screen p-values do not populate the calibrated p-value field.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/marginal_distribution_fitting/candidate_fitting.py#L619-L648",
+          "version": "repo-lines-v1:sha256:954a1049fd883b3cd3a1e5e7af201ae6d00960e06409f79eb1f0a32d947487ae:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU1NDIyMDczYWVhNzYwM2ZmNjc4M2JjMzM0M2QzNjY5ZTQwYmUxM2VlYWUxMTkyZDFhMDRiZGM0YjljZGFiMzAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk2OGRmNzJkNGUwNzg2ZmYzNzY3NGYyNWMxNTI3ZTU2MTBiYjk2MDA3OTVhMGFiODQ4YTM4OGMyM2YwYWU5N2MiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUxYmM1MGJiOTc4NTJlODIwY2U2Y2ExYzY3ZGU4MzMyOTUxNjcwM2E2NDdhNjU0ZGU0NzhjZmQyNDgyN2ZiNDMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjgyMjdiNzdkY2Y4NGJlMzIxZjRkZjhhZTliM2M2MjcwNTBiMGFkZGQ3YmRjYjMwNjkwMTFiNzYyMzU0ZDhmNjIifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/marginal_distribution_fitting/gof_calibration.py#L195-L252",
+          "version": "repo-lines-v1:sha256:4b7162f9a5e3d1d1822ea5d8c6c713a218ba4ddbfe3406c0386024850b406043:eyJzZWxlY3RlZExpbmVDb3VudCI6NTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNlZWY0MjEyYzRhNzA0YzhjYjJlZGIxNDdhODVkNzE0ODg2ZTI1MjBlZTNlMzRmYWQxZGU4N2FhYWNkYzgxM2IiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI0NTg2NjQ0ZjExZTQzNWYxYjBhNjg3ODI2ZjUzODAyOTFiNDQzN2YxZDZlYzBkY2QyZjIyZWRmMjk2YWVlMGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE3MGE4NzFiNGNhYjFiYzAzYjY1MTc3NTZiNjNjMDFiZTM1Yzg3MWQ5NGI4OGU1MDc3MTYxMjUxMjZmZGQyNGQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_cd670141103f41828853c8ac7e85041b",
+      "statement": "Acceptance requires exactly one selected fit by exact class and statistic components for every statistic in each selected class; it rejects unknown or unavailable fits and does not automatically select candidates when no classes are named.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/marginal_distribution_fitting/acceptance.py#L274-L303",
+          "version": "repo-lines-v1:sha256:f81e79dfbe2199bed85bf5ea678d60aaba7da2cb488f7a3d990782663322bc3d:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVmZDNmOTkwMGI0ZGE2MjdiMjljNzhhOWNlMDhjMDk4NWM3MDFiYTJhNzhkMTQwMDk3ODc2ZmE3NjRmMjVmMjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA4ZjNiZjM5MTE1NTk3NDUzNTU5YTg1MmUwNzE5NTFlMjExY2JhZDg1YjI4ZjMxNDk2NWFiZGQzYzNiYTljMDUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdjZTIxMzZkZTZiYzcwOTVlYjA5ZmZlZTRlODMyZmNlNjU4MTNjYzZjMzA2NzYxOWVhNjAyMTY1NzFlMDZlY2MiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY1MmMzODIwNmFkNjJhYWVkM2RmZmVhODFiNTliMDllZmE4NTc4OWM3YmU1YjM2MDFlM2UwMmMzMTQ0ZDc3YTQifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/marginal_distribution_fitting/acceptance.py#L339-L373",
+          "version": "repo-lines-v1:sha256:6d5724955cd6c0d64ee5e7455bfefa0a9b687abc1b884348b41d6fa93185ff1a:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUyNDNhNTBkYmQ1NDZkY2U2NDVkMDNiM2Q4NmI4ZmE4MjIyMGQ4NDZlNmJhNmMwZWIwNDMxMWJiM2VhNDk5MmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEwM2NkMTZkYjM3MTVmM2FjMTQxODNiZDYzMWNkMGVkMWQxMzE1MzNjN2ZkNjM2ZjNmZTFmNGViYzdkYjdlNGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI0OTRjN2U3ZTI3ZGEyY2JmOTU4Mjk2YTBlYmJhZGYwYzBiYjEyNDZjMThiYTlmMTEwNGY2MDhiYzRlYzY5ZTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk5MmJlNmRkMWMzNWU5OGZkNGVlYWVhNjhkNTM4ZjVlYjQ1ODQwOWI0YTlkMWVhNjVkMTgzMmY2Y2Q5ZDlmYzMifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/marginal_distribution_fitting/acceptance.py#L490-L521",
+          "version": "repo-lines-v1:sha256:3d2e3bd6d883f66c19ec8dc405cc267e20bd64087ebe16253dcb337be9cf69ba:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJmMjlhMTI2ZTMwODBkZjczMTAwMTQzNDJkZDk4MzY3MTRmZjEzYjU4OTA1NWQ0NThhMmQ5YzA1YzVjNzI5N2IiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA1ZGZmZTc0ZDQ5MWFiNjk5MzM5YmU0M2Q3ODk5MzU1NGU3Zjc5YjFhMTdlZTFjYjdmOGYxZTc2NTRkODk3NzYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdjZTIxMzZkZTZiYzcwOTVlYjA5ZmZlZTRlODMyZmNlNjU4MTNjYzZjMzA2NzYxOWVhNjAyMTY1NzFlMDZlY2MiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM5M2YyMzllYzJmZjg1ZjRkNjYxNDE0NGRkOTM0MThjYjI3MWJlZWY0MGZjOTY1ZTVkZTM0MDU1ODUxNGU3OGQifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/marginal_distribution_fitting/acceptance.py#L693-L719",
+          "version": "repo-lines-v1:sha256:d03c505f11bebe295816d56c445d157185227245c7678a3489a9ad91708a6141:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRiM2MyNjg5MDhmZTI4MWI3ZTFiODUwYmY5NTQ4MTJkYzk0YWJkMmRmOWIyZWNjZDUxM2I3NGZiNDQwZDY2M2IiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU4MDQzMjNkM2E0YjU3YTQ2ZGY0ODMyNmU1NGNjNTFhYWQ5MDU5YjA0NDY5YjdhOGU1Yjg2MDI1MGE0MzQwZmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRmYmQwMDkzMTRiYzI3MDg0MTY3MzRhMDJhZTVmZjM5YTFlNDhhMDUwYmU5MWY0M2IyZmFhOTIwMDJjNjJiZmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM1NzgxZDk4ODg4ZjdkODY2ZmEwNWNmNWFmZGUxMmVjNTJkMzEzYzVhZmUwZTVhNjk5MTJlZGQ1YWE5ZWFhMzAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_e9925380a8cb4d08bb52828e75883aab",
+      "statement": "Current chain maps condition the fitted family on the chain interval and preserve real-value probability order under reflection. Acceptance checks the reconstructed out-of-domain mass against the record and the per-sample-size bound, requires a calibrated p-value at least as high as the lower recorded threshold, and writes tail quantiles as evidence rather than judging them.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/marginal_distribution_fitting/acceptance.py#L361-L416",
+          "version": "repo-lines-v1:sha256:46f259cf1031798c34141fb9d3f74d81a8863ed7e5f588610cdd56b18be382cf:eyJzZWxlY3RlZExpbmVDb3VudCI6NTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMzZDkxZWY3Nzk2NjY3MGQzMTcwOTM4ZGU0NTUyMTI3YWYzZTU0MjlhY2NiMTQyMDkwZGIyMDc5ZDk0MTg3Y2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJhOWUxOWU3MTJiNGY5MWNmNmYyNjI5MjlkYTlkNTJjZmYzZTgxMjZlZTcwMWExZDhiOTNhNDkwYzNiOGIwZDMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjMyZmMzZDZiYjljMzIzOTk2MWVjNDRjNWRiMGU5NzgxNjU2NzBiODYzNWZiZjYwMDgyODA2ZWVkM2U4OTZmNTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImExYjRjMDBmMWNkMzAzNWRlY2NmZmMxNjg0Y2E3ZmFhNDE3ZWU4NDVlNDdjY2EyNTgzODI2ZGVjMjhmYzljN2UifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/marginal_distribution_fitting/acceptance.py#L731-L746",
+          "version": "repo-lines-v1:sha256:00c7590604ef14ed2a7414b10fe4d705d2543aa588b94fd9c8084fb160b810f9:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ3NTgwN2Q3Yzk2YzNjYWUyODYzNGJiMTZlNjBjMzZmNzZlNTBmMDhhYTZhODE4ODc0YjdjZWFhODhiMjVhMGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFlNjczYWJkNDU3YTk3ZWVhMTdhNjAwNjJlYjBmYWVhNmJkZjA5NDg2OGNjNmI4ZjhjMGViZGEyZjYxZWQ0MmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUwZjg3MzE0MDI5MmRiMWU0MTQ2OWNmZjMyMjMwNjFiZWFmMTBjODM4MDg3ZTA5MDZhMzk4MzgxOThjMDJlOTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRhOGQxYjY3NmYxMjM0ZTAyYTIzNmFkMTFlYWY3MDZjMzMyZjdjZmUwZDRiMjY0YjQxZTQzYzU2ZmVhZmUyZjAifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/marginal_distribution_fitting/chain_maps.py#L308-L384",
+          "version": "repo-lines-v1:sha256:f63c57f73a552edf4d95de6f5735a803344cc5c22e226d950d8eb72f3f67eb1e:eyJzZWxlY3RlZExpbmVDb3VudCI6NzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJmZTQ3NzMwMTdjZTIzMzI5YmVmZmFjY2NmMGY5ZGFjZWE1NmE2YmYwNmYxNmIyNzdmNGJkZjE1NzNiOGMxYjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZmN2EzMzI3YTFlZjI1NWIwZTIwMzM1NDc0NmYzMGJlYTMyNmFmOTY0YTUxNjgwMmE3Mzk1NDA3NDRjYzBlOWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjEyY2MyNjlkY2U5ZjE2NjRiM2Y4MDE5YjgwYjBiMjBjZGYxZjQ4YzdkMjZkNGE0YmRkMmZjNzcyNjM2OWM1Y2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBiNGQ1NjBhMDIwZWIyMWExNWY3YTFlOGY0ZjljYWE4YWU3YjExYzU4ODM0YzNhMDVhZTdhMDNjYjYyNjMzOTIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_22c4cde5ff5c40e89d2330ab16518436",
+      "statement": "Copula input retains complete events in event-set order and rejects a class without them. Current routes clip fitted CDF values by complete-event count or use average ranks over n+1; the pre-refactor side accepts only unclipped fitted CDFs, not rank.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/marginal_distribution_fitting/acceptance.py#L524-L539",
+          "version": "repo-lines-v1:sha256:0076acd0c1502725387cefa750ff7f4582e2cae1a56efc0ac69d4675e7cd2991:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNiZmMwOTc1ZmRkNjZiODc2Mjc5ZTBhZmE3YzQ1N2M0Njg2YzFlMTc3MzdjZTc2MzQwYTQzN2VjY2UzYTg0NjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFlMjk2MTk4MDE5MjU3YjBkMTVhYjU3YThhYmMyMmJiMjIxNGJlNDQ2MDc3YTI2OTU1YzhkMGU2MWNhYTM4ODgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY1MzQxYjUzOGU1OWQ3YTgyZjBiNzRkMTNkMWJkNTUzZjk3ZTk1YjljZWIwNGViYmE0YmMxZTIzNTAwMDJhOWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM5MTBkNDhmMjEzZDk3NTY4ODk1ZTI0OWI3NDI1YjJlYmZlNjdlMDM1YWNhODQzY2Y1MzU3MGVkNTg2N2FjMjgifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/marginal_distribution_fitting/copula_input.py#L133-L148",
+          "version": "repo-lines-v1:sha256:cb400565769aeaebf4ae02727d5880b26365e8ea2031f6146d8077ba3d7c41f0:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc5NmI1MWE2YjEzODQyMGNjNTMxZjMzYTFjZTRmMWFkNDM4NWQwZTkxMGFlZjlhMGFkZTIxNmVkNjE1MzU1ZTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkwM2IyZDM3MjJjMTdmZDFkNjJmNTY2MTk4ZjViY2JjYTJkNDhjOGM3YTExYTNjZTFmMDZmOTI5NDA5ZTkzZjQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdjZGEwMmRkM2M0OTM3NTUxMGE2YjBjNzY3ZjE2ZTMxZjZkOGY2MTFiNDNlYTU1N2UyYTg5MjQ0NGUzMjE5YzAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU0ODllZTE4YjkyZTVlMTgyYmQ5MjY2YzQwNWI4OWEzMmJiODk5ZjkwZjJlMzg5YWFkOGZjYTZjZTg1OGZmZTAifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/marginal_distribution_fitting/copula_input.py#L235-L278",
+          "version": "repo-lines-v1:sha256:20fbbe7f0a00888e0e3c5594690fdec0f60f8ac63b10bc7f4a5adba04e70abe1:eyJzZWxlY3RlZExpbmVDb3VudCI6NDQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY0MmY0MjM4ZGFjOTU3NTgxZDkxZWMyZmFhNGNlNWY1OTE1ZDg3MTRiZGQxOGNmOWZiNmI5ZjdhYjZiOTQ3M2EiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJlZTNiN2I0Y2NlZWUzN2FmMzY3YTA0NzY4ZWI4NDkyNGZjZGVjMWE1NzFjNmU4ZDkwNjBmMmJmOGM4YTdiODciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhjYzRhN2QxY2M3OTZhYmEzZTQ2NzIzMzI3ZjUxN2U5ZjgxMTk4MmQyNTBmMDcwMjk4NmU0YjU3NjRhZDk1ODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFhMjE1YWQyZGU3OThiYTZmOWQxMzhkMGEwMDI2OWJjOGU5ODFmNTlhMjc3YWU4OTcyODYzMzIxNjEzNmFkNjkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_84f2a18603e845c997e088b0a4a67604",
+      "statement": "Lag supports require declared lag semantics and hash ordered defined event values into the sample identity. They can publish a sample alone or a named fit; a fit shared with the modelled marginals must match that selection, have the same sample count, and be expressible as a real-space family with checked support and CDF.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/marginal_distribution_fitting/acceptance.py#L550-L653",
+          "version": "repo-lines-v1:sha256:cb91eeef58395aa04f1f1c5476ec8107eb3b0b231ffdd10ccd3e0398241c2af4:eyJzZWxlY3RlZExpbmVDb3VudCI6MTA0LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJiNjY0NmFkZTI2ZDU3ZGVhMzViOGE4YmIzYTdkMWJlZTA2ZjUyMTQwNmRlZDdiZmJjZDgxM2NiOWRmYjg1NmVjIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0ZmQxYzE0ZTAxNWFhOWUzNDdlNTNhYTljMWRiODg4MTMzOTg2ZDE3ZTUwZTRiY2FkOWExOThlNDA3MGY3NWM4IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI4NmEwODZmYWM1MmZkMDVmOTFiOWIxNDI2NWU1MzNhZDM3ZTRiMzdjYTM4ZDIyMjVhY2QzM2Q2OTcyMTBkYzc4IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI4YTkyYThlYWJhODBiODhjZjYxMDA2MDUyZWI1ZWJiMzI4NWFkNzRhNzhjMzYwNzZmYzgxNGRlZWQyOThiM2I1In0"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/marginal_distribution_fitting/lag_supports.py#L133-L151",
+          "version": "repo-lines-v1:sha256:3c798cb203fc64f5f08cf7eceddb8e893c060451a43acd168d330c5ac978a6c0:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlhM2I5ZjI2NGM1ZDM1YTM0MGFiOTNiM2QyY2QwYWU4M2U5Y2M5NThmMDI1MGY3MWJkZGY3ZmRkOGU4ZjI4NmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBkY2VlMmU5MDgwOGU0ZGY5NWY5YjM1Mjc0NjQ1YWNmNTNjYjk4NmY2MjQxM2UyYzg2YTA4MWE4N2IwNDYxNmEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM5YWI2MjU4YThkYjdhODRmNTUwMTUxMGRmY2I5MjMxMDI5MTcwMjg5YzRjZDcxYWU2YTE4NTkwNTJkN2MyMWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVmOTI5NDBmNzY2Njg4OTU5NDI3OTEwZGU4Yzk5YmI2ODhjZDQ2ZGE5ODVkNDI0ZDBhNmQxYTc1NjU1NTJkMWYifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/marginal_distribution_fitting/lag_supports.py#L187-L220",
+          "version": "repo-lines-v1:sha256:1e46230def14cd3e7dc001dedd5288dabc4fddff25a8fd8a8ad133772a73be74:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImExZDM2ZTI2NTRlYzRhZTI3ZmUxOGQ5YzkzNzkxODBkYmU3NmIyZGExZWNmNWRlYzIxZDZjNTcyMTZmODAxYzAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM2Mzg4YWE0YTc3NTVjZjA1YzEyZjZhNGVjNmZhNmNmZTgwY2U2N2ZmOWZiYjY0YWMxM2JkNDIzODljMThiMDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJmMjYyNjg0N2I5NjVkMTU5YzI3MTE2NzdkNjU4MmU1OTU0ZDBjMWFhMzNlZDc2YWIzZDViNTgxNjIzZTA1ZGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjgzYzNmYWNjODg4MzNjYmNjNGVlZTk3ZTRiOTQ4OWVjODYzYmFhYzQ0ZTZmM2ZlNjk1M2Y2NGFhOGUxMGQ5ZTAifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/marginal_distribution_fitting/lag_supports.py#L243-L280",
+          "version": "repo-lines-v1:sha256:57fd2a5bfbb40d6fb0b5fa11c174e1cb3eff9e6593b9c2549ff2eb18aa48e066:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhhM2MxZWEyOTVlMTM2ZTQxOTNmNjRjNDUyNDViOTE2NmYzMzA2NTU3ZWFiOGQxYzI1NjBmZWU4ODVhZGYxODQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MDlhNTNhNjE4ZDAyOGUxZDMwMDBjMGE3YWJjZWVjYmU1ZmIzN2Y0ZTUxMWVmZTQ2NjQzZmFkNmU2Njg3MmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVlNGI2ODE0NzZjNTI1Zjc2MjU2YWI1M2UwODVkMTBjZjhmMGQxMzlhMzJlMGU0N2NjMTBiNTNjZDE1ZWU2MTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/marginal_distribution_fitting/lag_supports.py#L63-L66",
+          "version": "repo-lines-v1:sha256:9e92708758c5c6087269c9beb38086a1db89768e21639dfcac3def658690c597:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDQyYmJjMjY2NjY5M2I4ZTkxNDVjNTRhN2IxNmQ3Y2QwODhkZjc4MmNjYzUxOWE1ZmU0Yzc5MTgzMDgyZmRmYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiN2IzNDNlMThiYWY5ZTA0YjY1ZGVjMDY1MmRlZGRlZDI4ZTg2YmQ4ODM4ZTdkMzM4NWExYjU3OTllMmRhNjljMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjRiNGViMDMxNzc4ZGJjZjUzMWUzMTM1ZTJiMDFlMjMyYzMwNjFmM2MyNWUzNDAwN2NlYmIxZjExZGE4MTMyMCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzM3OTg4ODMwYTVjYjQzMmU1YWRjNTBjNTc4NzUzN2MzNDFhMzI3ZTdiODFkNzE3NjNhM2I1M2Q0MzdkNjllMyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_2c1614bc44fe464081a1c4c5cf668814",
+      "statement": "Class and lag refusals are collected before copula tables are built; acceptance refusals occur before all three writes, while successful output files are written sequentially.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/marginal_distribution_fitting/acceptance.py#L702-L730",
+          "version": "repo-lines-v1:sha256:ce3776854938c977c49efb370c8f4b2c114f5ad0b3682d3a84fab713b2d094be:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc0MzE4MDI3YWZiNGU4N2JkNDRlYTc4MjM2NWVjZmY0NDQyM2FhNzljN2I1ODBiNDYzYjNlZTdlNzVlYWM3YTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MDlhNTNhNjE4ZDAyOGUxZDMwMDBjMGE3YWJjZWVjYmU1ZmIzN2Y0ZTUxMWVmZTQ2NjQzZmFkNmU2Njg3MmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU4ZDNkYzVmMzQ0MjZiY2Q3NDU4MjViZGQ3YjYxZWRlZWRkOTNjYjdiOGUxYzE3YzNjMDJiZWVjMzc5ODQ2YWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg0MGZlNzVkNTM1OGMwZTg5NTViMzQ1NzhjNjA3M2EwMDZhN2JlNzIzZDBjNjZiZTM1ZGI1MWM2ODM5NGM3ODgifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/marginal_distribution_fitting/acceptance.py#L766-L807",
+          "version": "repo-lines-v1:sha256:a31eb30d2d05960328d9b7c5754f6eff04e11f4771b0d970c2e76695326a614f:eyJzZWxlY3RlZExpbmVDb3VudCI6NDIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE2YTdhNTcyMjRmYTc5ZmMyMmNmYTExMTc2MGVmNGFiM2JmNTEwYTU3YmYyNDY0NzQyYjBjMjBlNjAzYTk2YTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg3ZGRiNmJhMzhiY2I0OWQ2NTgxYjM1NjliYjRmN2ZkMDlmM2FkNzhjZTkwYzU3YjExNWFlZGUxNWVhYWM3ZWUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI5ZWUxOTMyODRlODJmYjc2YWY0ZjRmNTgzZTQzZjA1MDdiNWYxMzJiMTY0ZTZkMzUyM2JhZmI5NGMwYzdiMWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-18T05:22:14.098Z"
+  }
+}

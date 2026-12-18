@@ -5,7 +5,7 @@ description: How delivered rainfall and water-level inputs are normalized, align
 tags: [observed-record, rainfall, water-level, time-series]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T05:45:49.739Z
+    at: 2026-12-18T05:22:14.098Z
 sources:
   - id: openwiki-source-58d270f56db6b6279ab1d325
     resource: repo://_old_code_to_refactor/README.md
@@ -29,12 +29,12 @@ sources:
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
-generated: { by: "omp", at: "2026-12-16T05:45:49.739Z" }
+generated: { by: "omp", at: "2026-12-18T05:22:14.098Z" }
 ---
 
 # Observed inputs, coverage, and time alignment
 
-`observed_record_assembly` starts with delivered products. Acquisition and upstream processing belong to `hydro-fetch`; the library does not download observations. The library APIs below are callable, but the installed workflow's observed-record rows are still stubs, not a pipeline that invokes those APIs.
+`observed_record_assembly` starts with delivered products. Acquisition and upstream processing belong to `hydro-fetch`; the library does not download observations. The installed workflow declares pre-selection, per-source selection, the licence checkpoint, and final assembly in that order, but none of those rows invokes the library APIs below. The licence row writes a checkpoint stub document; the other three rows write stub outputs.
 
 ## Declare and normalize the delivered table
 

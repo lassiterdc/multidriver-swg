@@ -5,12 +5,16 @@ description: How runtime method tags, producer records, and equation status dete
 tags: [method-attribution, citations, conformance, workflow]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T05:45:49.739Z
+    at: 2026-12-18T05:22:14.098Z
 sources:
   - id: openwiki-source-858f8095aec9f647d9896eb7
     resource: repo://docs/method-register.md
   - id: openwiki-source-2ad8d46f963d4ae256e63884
     resource: repo://mkdocs_hooks.py
+  - id: openwiki-source-fe66beec6e350b4238a60393
+    resource: repo://src/multidriver_swg/boundary_condition_output/citations.py
+  - id: openwiki-source-032771d5644a544086219fbf
+    resource: repo://src/multidriver_swg/boundary_condition_output/identity.py
   - id: openwiki-source-7b976f4402c3b747094314c9
     resource: repo://src/multidriver_swg/method_attribution/citation_record.py
   - id: openwiki-source-6ec5e282b157afe177414415
@@ -33,7 +37,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/rule_runner.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
-generated: { by: "omp", at: "2026-12-16T05:45:49.739Z" }
+generated: { by: "omp", at: "2026-12-18T05:22:14.098Z" }
 ---
 
 # Method attribution and citation artifacts
@@ -44,7 +48,7 @@ The packaged `method_register.toml` defines stable work IDs, bibliographic metad
 
 `@implements_method("entry-id")` wraps a function without changing its return value. A call records the ID only after it returns successfully and only while a recording scope is open. One process-wide scope admits calls from job threads, rejects nested scopes, and closes to a sorted, deduplicated snapshot. The shared rule runner opens that scope around the body and writes `<rule>/method_entries.json` after the body returns a valid result. An empty file in the sense of an empty entries list means the job recorded no tags; a missing file is not equivalent.
 
-The runner writes implementation identity separately from the method entries. For example, `event_frequency_fit` has the registered implementation `exceedance-fit`; that identity does not name a published work or qualify the row for an `on-exercise` citation. The fit's producer entry file, not its implementation name or its checkpoint status, supplies attribution evidence.
+The runner writes implementation identity separately from the method entries. For example, `event_frequency_fit`, `marginal_distribution_fitting`, and `marginal_acceptance` register the implementation names `exceedance-fit`, `candidate-fit`, and `marginal-acceptance`. Those names do not identify published works or qualify a row for an `on-exercise` citation. The producer entry file supplies attribution evidence.
 
 The AST scanner counts source tags and parsed modules without importing the scanned modules. It can expose tag placement, nonliteral arguments, function kinds, and renamed imports for precision checks. It does not see arbitrary dynamic decoration or definitions nested in function bodies. Neither these counts nor the citation section proves that all published methods have entries, every implementation is tagged, or the recorded relation is true.
 
@@ -60,5 +64,11 @@ The AST scanner counts source tags and parsed modules without importing the scan
 `method_attribution/method_citations.json` carries the register schema and content revision, toolkit and code versions, scan counts, status-table availability, and the resolved entries with producer and equation evidence. `method_attribution/citation_section.html` renders that same record under the report's **Citation** heading. Sorted data and the absence of timestamps, hosts and job names make both artifacts deterministic for the same code and inputs. The MkDocs method-register page instead renders the shipped register (or an empty-state message); it has no run producer or equation-disposition data.
 
 **Citation** is the category for `citation_section.html`, not a list of everything the report can render. The graph also declares occurrence figures under **Occurrence**, and the Snakefile separately flags the closing record's HTML under **Divergence**. Published categories depend on which targets the run reaches.
+
+## Embedding in boundary-condition output
+
+The publication library's `embed_citations` takes the citation record by value. It stores compact, key-sorted JSON as the root `method_citation_record` attribute and derives `references` by joining entry IDs in record order, rather than reading another citation list or reparsing the report HTML. It refuses an unserializable record or malformed entry identifiers. Neither attribute enters the dataset binding identifier, so a citation-only correction does not change that identifier.
+
+This is a [publication library](../workflows/boundary-condition-publication.md) operation, not a dependency of the installed boundary-output row. That row declares `synthetic_forcing.json` as its input; `method_attribution` is scheduled from the surviving targets, not as an upstream citation input to the row.
 
 See [Run lifecycle](../workflows/run-lifecycle.md) for target cuts and closing, [Provenance and randomness](provenance-and-randomness.md) for producer identity, and [Publication conformance](../testing/publication-conformance.md) for the equation status vocabulary.

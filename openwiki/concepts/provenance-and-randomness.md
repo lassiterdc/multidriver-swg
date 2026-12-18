@@ -5,7 +5,7 @@ description: How per-rule identity and seed origins become cumulative run proven
 tags: [provenance, randomness, workflow, reporting]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T05:45:49.739Z
+    at: 2026-12-18T05:22:14.098Z
 sources:
   - id: openwiki-source-032771d5644a544086219fbf
     resource: repo://src/multidriver_swg/boundary_condition_output/identity.py
@@ -35,6 +35,8 @@ sources:
     resource: repo://src/multidriver_swg/run_configuration/seed_contract.py
   - id: openwiki-source-9fe9d3061e612c252889a866
     resource: repo://src/multidriver_swg/run_configuration/seed_propagation.py
+  - id: openwiki-source-a6056021dbfde44d7025a772
+    resource: repo://src/multidriver_swg/timeseries_synthesis/replay_driver.py
   - id: openwiki-source-0a1a55ae1a1203be303d69b5
     resource: repo://src/multidriver_swg/workflow/end_of_run.py
   - id: openwiki-source-9239874f5ebb25aa0025708c
@@ -53,7 +55,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/rule_runner.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
-generated: { by: "omp", at: "2026-12-16T05:45:49.739Z" }
+generated: { by: "omp", at: "2026-12-18T05:22:14.098Z" }
 ---
 
 # Producer identity, run provenance, reports, and seed contracts
@@ -112,6 +114,8 @@ Stochastic functions take a caller-owned `numpy.random.Generator` named `rng`, w
 
 `event_frequency_fit` keys a bootstrap stream on each fit identifier. It returns its keyring's origin when it produces fits; if the frequency-assessment table is absent, it writes a no-fit artifact and returns `None`. An empty result likewise returns `None`, so neither case adds a fit seed to cumulative provenance.
 
+`marginal_distribution_fitting` uses the same per-object pattern: calibrated candidates draw from streams keyed by their fit identifiers. The rule writes `candidate_marginals.json` and reports an origin only when the keyring has object extensions, so an empty event set or the legacy screen adds no seed entry. The separate marginal-acceptance body draws nothing.
+
 ## Dependence-specific random streams
 
 `vine_seeds()` turns the caller's NumPy generator into a one-element integer seed list in the inclusive range 0 to 2³¹−1. Each seeded library call consumes one integer regardless of the requested sample size. `class_generator()` derives a stream keyed by the `event_class` wildcard from the run seed and rule name. Fitting, sampling, exceedance queries and calibrated CDF evaluations fix library thread counts at one.
@@ -121,6 +125,10 @@ The automatic `lowest-bic-calibrated` selection procedure uses a separate genera
 ## Occurrence candidate streams
 
 `supply_candidates()` takes a caller-owned `SeedKeyring` and requests one object stream per model type, named `candidates:{type}`. Changing one type's reserve does not advance another type's stream. The library returns pools, not a persisted seed origin. A workflow body that uses these streams must return the keyring's origin after constructing them for the runner to record it; the shipped candidate row has no such body.
+
+## Replay is not seed restoration
+
+The synthesis replay driver starts from a published statistics row and independently bound inputs, not generator state. A row without a token returns its published admission reason without executing anything. With a token, the driver validates the recorded counters and donor choices against the applicable policy and support, then uses the recorded outcomes to dispatch the terminal rebuild. The driver does not prove the full attempt history or check that the caller's bound recomposition and rescaling functions are draw-free.
 
 ## Related pages
 

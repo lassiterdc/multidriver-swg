@@ -1,26 +1,42 @@
 ---
 type: workflow
 title: Publish and inspect boundary-condition artifacts
-description: Write and read grouped netCDF-4 publications, compute stored-content identity, and assess drift against the pinned hhemt input contract.
+description: Assemble and publish checked netCDF-4 or Zarr artifacts, compute stored-content identity, and assess drift against the pinned hhemt input contract.
 tags: [boundary-conditions, netcdf, identity, hhemt]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T05:45:49.739Z
+    at: 2026-12-18T05:22:14.098Z
 sources:
   - id: openwiki-source-a8cb4e7d8305f878b0a1a8f4
     resource: repo://src/multidriver_swg/boundary_condition_output/artifact_table.toml
+  - id: openwiki-source-dbbb2739a85a74fcee6454a2
+    resource: repo://src/multidriver_swg/boundary_condition_output/assembly.py
+  - id: openwiki-source-6c4154aa2df032b30d5f9a2f
+    resource: repo://src/multidriver_swg/boundary_condition_output/catalog.py
+  - id: openwiki-source-6360d56876b4b5e5230474e3
+    resource: repo://src/multidriver_swg/boundary_condition_output/checks.toml
+  - id: openwiki-source-fe66beec6e350b4238a60393
+    resource: repo://src/multidriver_swg/boundary_condition_output/citations.py
   - id: openwiki-source-0d2cddab5b6db90c9948de8c
     resource: repo://src/multidriver_swg/boundary_condition_output/container.py
+  - id: openwiki-source-3f8b939c6c47fb055088ad65
+    resource: repo://src/multidriver_swg/boundary_condition_output/counts.py
   - id: openwiki-source-b629fd922349c6b83d608be9
     resource: repo://src/multidriver_swg/boundary_condition_output/drift_pin.toml
   - id: openwiki-source-64e1a906b8491b7c4105a5f3
     resource: repo://src/multidriver_swg/boundary_condition_output/drift_register.toml
   - id: openwiki-source-63b52b9e1a3aa31dd9fd7622
     resource: repo://src/multidriver_swg/boundary_condition_output/drift_report.py
+  - id: openwiki-source-17ab622b7c689af5a5c73d28
+    resource: repo://src/multidriver_swg/boundary_condition_output/gate.py
   - id: openwiki-source-032771d5644a544086219fbf
     resource: repo://src/multidriver_swg/boundary_condition_output/identity.py
+  - id: openwiki-source-d6233d5c021bd8062c3c3cc4
+    resource: repo://src/multidriver_swg/boundary_condition_output/label_tables.py
   - id: openwiki-source-a6409b1fc26ce45d9d3b60d5
     resource: repo://src/multidriver_swg/boundary_condition_output/projection.py
+  - id: openwiki-source-71d880f82ecc03278b00eda2
+    resource: repo://src/multidriver_swg/boundary_condition_output/reconciliation.py
   - id: openwiki-source-82327c47052b42028bbdf2e8
     resource: repo://src/multidriver_swg/boundary_condition_output/registry.py
   - id: openwiki-source-9c1f069564fda787ba0efaef
@@ -33,11 +49,13 @@ sources:
     resource: repo://src/multidriver_swg/boundary_condition_output/writer.py
   - id: openwiki-source-1f0e6350284393662b2d8414
     resource: repo://src/multidriver_swg/boundary_condition_output/year_count.py
+  - id: openwiki-source-24b0845566d5fdd0475e171a
+    resource: repo://src/multidriver_swg/boundary_condition_output/zarr_store.py
   - id: openwiki-source-b27a2f93c215033e37aa355a
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
-generated: { by: "omp", at: "2026-12-16T05:45:49.739Z" }
+generated: { by: "omp", at: "2026-12-18T05:22:14.098Z" }
 ---
 
 # Publish and inspect boundary-condition artifacts
@@ -50,20 +68,46 @@ generated: { by: "omp", at: "2026-12-16T05:45:49.739Z" }
 
 The artifact table describes the roles: generated series and design-storm catalogs use the series contract; statistics, occurrence, slots and univariate/multivariate labels have named groups under `tables/`; the citation record is a root attribute. The observed-event dataset identifier is an `identify()` call, not a separate file the writer creates. The hhemt event-selection and window CSVs are explicitly not produced.
 
-- Use `to_published_units` on source data that requires conversion. It multiplies present `water_level`, `surge`, and `tide` variables by the caller's factor, sets units to `m`, records the incoming units and factor, and refuses an already-converted variable. Numeric casts must preserve values; year and count names use `int64`, other numeric fields use `float64`, and a narrower float is refused rather than widened.
+- Use `to_published_units` with the registered conversion callable selected for the run. The current side multiplies feet by `0.3048`; the pre-refactor side divides by `3.28084`. For present `water_level`, `surge`, and `tide`, the helper sets units to `m` and records the source units and the conversion of one source unit. It refuses missing source units, repeat conversion, narrower floats, and casts that change values. Year and count names use `int64`; other numeric variables use `float64`.
 - Use `encode_time` for the `timestep` coordinate. It selects the coarsest exact unit among hours, minutes and seconds from the arbitrary epoch `2025-08-31`, with `int64` offsets and the proleptic Gregorian calendar. A missing datetime or subsecond offset is refused. An existing `year` gets units `1`.
 - Use `carry_year_count(publication, record)` to copy the occurrence record's `n_synthetic_years` to the root. A conflicting root value or table column is refused before the publication is changed; the count is not recomputed from the series.
 - The attribute registry declares allowed root and variable metadata by artifact kind. `check_attributes` collects undeclared, registry-only, and wall-clock/coverage attributes if present; it is an explicit check, not a pass that populates or completes metadata. `write_file` does not call the registry, conversion, time, or count helpers for the caller.
 
-## Write and read a single file
+`series_publication` wraps a dataset and tables as `generated_series`. `gate_inputs` binds the occurrence record, the selected conversion side and any configured reconciliation tolerances. `catalog_publication` wraps a producer-owned dataset as `design_storm_catalog` without adding columns or attributes. `GateInputs` are for checks, not stored content. Use `embed_citations` to attach the citation record by value as compact sorted-key JSON in `method_citation_record`, with comma-separated entry identifiers in `references`.
 
-Pass `Publication(dataset, tables, nullable)` and a `NetCDF4Container` to `write_file`. The root write replaces the file and the writer appends each table to `tables/<name>`; it does not derive metadata. A table is a DataFrame or a `Table` with column attributes. Columns become variables on `row`; a non-default DataFrame index is refused rather than silently discarded. Because the writer replaces the root before appending groups, a later table error is not an atomic publication failure.
+## Check and commit to a final path
+
+Use `gate.publish(publication, destination, container)`, not the unchecked `write_file`. The gate resolves the kind's checks from `checks.toml`, runs them in order and stops at the first refusal:
+
+| Artifact kind | Ordered checks |
+|---|---|
+| `generated_series` | Count, year count, reconciliation, identity, attributes |
+| `label_tables` | Label keys, identity, attributes |
+| `design_storm_catalog` | Year count, identity, attributes |
+
+Count checks that the series event keys and statistics rows each fill exactly the carried `tables/slots`. Reconciliation joins by event key and compares registered statistics recomputed from the series with the table values after the selected unit conversion. The run must supply a relative and absolute tolerance for each registered pair. The identity check requires a carried `id` that equals the computed identifier. Label checks require at least one declared label table and reject missing columns, null key values and repeated keys; `read_label_table` returns declared key columns first but does not rerun uniqueness checks.
+
+The gate writes to a private sibling, then takes an exclusive `<destination>.lock`, checks again that the destination is absent and renames the staging path. It never replaces an existing destination; an existing lock also refuses, including one left by a crashed publisher. A failed write or commit removes staging and releases only the lock this call acquired.
+
+## Read a single netCDF-4 file
+
+The low-level `write_file` projects the root and each table. With `NetCDF4Container` the root write replaces the file and the writer appends each table to `tables/<name>`; a failure during append can leave a partial file if called directly. A table is a DataFrame or a `Table` with column attributes. Columns become variables on `row`; a non-default DataFrame index is refused rather than silently discarded.
 
 The container uses xarray's `netcdf4` engine with `NETCDF4` format. Nonempty, nonscalar data variables use zlib level 5, shuffle, and one chunk of the variable's shape; floating data variables carry a NaN fill value. `project` applies CF encoding and normalizes text to one-dimensional strings. Missing text is refused unless its variable is declared nullable. For nullable text it writes empty text at masked positions plus a `uint8` `<column>_is_missing` variable; `read_table` consumes that mask and restores `None`, preserving real empty strings.
+
+## Fill and commit a Zarr store by region
+
+`ZarrContainer` uses Zarr format 2 and the same root/group layout. For parallel writers, `allocate(template, staging, regions)` creates a private store at final shape. The template owns coordinates, tables and attributes; the declared region boxes do not overlap, and chunks align with their boundaries.
+
+`write_region` admits one active writer per named region. It writes data variables only, removes an old completion record before rewriting, and certifies completion only after the new write succeeds. A failed retry therefore cannot leave a stale completion certificate. Writers refuse once finalization starts.
+
+`commit_regions` marks the store finalizing and waits for active writers. A timeout leaves staging intact because an admitted writer may still be writing. Once quiescent, every declared region must have a completion record; allocated fill does not qualify. The commit checks the assembled publication, consolidates metadata and uses the same locked no-clobber rename. Failure after quiescence removes staging.
 
 ## Identify the stored content
 
 `identify` applies the same projection as `write_file`. Compute it over the assembled `Publication`, or over the stored groups opened with `xarray.open_datatree(path, decode_times=False)`. A bare dataset includes only the root. This is a `sha256:` digest under `multidriver-swg-id:1.0`, not a checksum of the netCDF file bytes. Groups and variables are serialized in name order; canonical numeric values are little-endian with normalized signed zero and NaNs. The digest includes dimensions, shapes, values, and selected semantic attributes (`units`, `calendar`, `vertical_datum`, `tidal_epoch`, `elevation_meaning`), plus root scenario ID, synthetic-year count and parent binding. An explicit `bound_to` cannot contradict a carried nonempty `parent_id`.
+
+Equivalent stored content has the same identifier in Zarr and netCDF-4: container bytes, chunking and compression are not the content identity. A matching digest does not establish that a consumer can read the container or understands its schema.
 
 ## Check the hhemt contract separately
 
@@ -82,3 +126,5 @@ The report distinguishes `conforms`, `departs`, and `declared-not-read`; it does
 - [Provenance and randomness](../concepts/provenance-and-randomness.md)
 - [Run lifecycle](run-lifecycle.md)
 - [Verification map](../testing/verification-map.md)
+- [Release verification](../operations/release-verification.md)
+- [Design-storm composition](design-storm-composition.md)

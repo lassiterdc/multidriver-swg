@@ -5,10 +5,14 @@ description: The independent conformance vocabulary, authored nine-class diagnos
 tags: [conformance, mathematics, diagnosis, testing]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T05:45:49.739Z
+    at: 2026-12-18T05:22:14.098Z
 sources:
   - id: openwiki-source-05ccef8d4cf1698187f20464
     resource: repo://pyproject.toml
+  - id: openwiki-source-6360d56876b4b5e5230474e3
+    resource: repo://src/multidriver_swg/boundary_condition_output/checks.toml
+  - id: openwiki-source-17ab622b7c689af5a5c73d28
+    resource: repo://src/multidriver_swg/boundary_condition_output/gate.py
   - id: openwiki-source-441890e193539e52f6103ae1
     resource: repo://src/multidriver_swg/boundary_condition_output/writer.py
   - id: openwiki-source-777dd677da0d7e04e1d4042a
@@ -25,7 +29,7 @@ sources:
     resource: repo://src/multidriver_swg/method_attribution/resolution.py
   - id: openwiki-source-b68308bd6c2a1cf8f56e1fff
     resource: repo://src/multidriver_swg/method_attribution/status_table.py
-generated: { by: "omp", at: "2026-12-16T05:45:49.739Z" }
+generated: { by: "omp", at: "2026-12-18T05:22:14.098Z" }
 ---
 
 # Publication-math status and divergence diagnosis
@@ -84,7 +88,7 @@ The project registers a `conformance(unit, system, part)` pytest marker. The mar
 
 The checkout contains the conformance vocabulary but no equation-check modules or register files under `tests/conformance/`. Do not infer a populated equation register or a successful publication-math suite from the marker alone.
 
-Publication-math status is not a netCDF publication check. `boundary_condition_output.write_file` writes the projected root dataset and grouped tables through a container; it does not derive equation status or decide conformance.
+The boundary-condition publication gate checks artifact contracts, not manuscript equations. Its ordered checks depend on artifact kind: generated series check counts, year count, reconciliation, identity and attributes; label tables check keys, identity and attributes; design-storm catalogs check year count, identity and attributes. The gate runs these checks before writing to a private path and committing the result. The writer itself projects and stores the root dataset and grouped tables through the selected container without deriving equation status. Passing the artifact gate is not evidence of numerical equation coverage or of a nonblocking citation disposition.
 
 ## Dependence: manuscript rule versus current calibration
 
@@ -102,3 +106,4 @@ Before each rank-route refit, the bootstrap draw is reranked column by column wi
 - [Legacy correspondence](../concepts/legacy-correspondence.md)
 - [Method attribution](../concepts/method-attribution.md)
 - [Verification map](verification-map.md)
+- [Boundary-condition publication](../workflows/boundary-condition-publication.md)

@@ -5,10 +5,16 @@ description: How calendar coverage and classified events become annual counts, s
 tags: [event-occurrence, coverage, simulation, sampling]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T05:45:49.739Z
+    at: 2026-12-18T05:22:14.098Z
 sources:
   - id: openwiki-source-b98a31da6c93ba1cdb628ccb
     resource: repo://docs/main-configuration.md
+  - id: openwiki-source-6360d56876b4b5e5230474e3
+    resource: repo://src/multidriver_swg/boundary_condition_output/checks.toml
+  - id: openwiki-source-3f8b939c6c47fb055088ad65
+    resource: repo://src/multidriver_swg/boundary_condition_output/counts.py
+  - id: openwiki-source-1f0e6350284393662b2d8414
+    resource: repo://src/multidriver_swg/boundary_condition_output/year_count.py
   - id: openwiki-source-3c408f5f548517cb55b2580a
     resource: repo://src/multidriver_swg/event_occurrence_modelling/candidate_supply.py
   - id: openwiki-source-5ecb7f1965f3f4ae30c4ac49
@@ -21,11 +27,13 @@ sources:
     resource: repo://src/multidriver_swg/event_occurrence_modelling/occurrence_record.py
   - id: openwiki-source-499e980284684fb25ff57c00
     resource: repo://src/multidriver_swg/event_occurrence_modelling/record_years.py
+  - id: openwiki-source-62fcd54400593fae524757b0
+    resource: repo://src/multidriver_swg/timeseries_synthesis/orchestrator.py
   - id: openwiki-source-b27a2f93c215033e37aa355a
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
-generated: { by: "omp", at: "2026-12-16T05:45:49.739Z" }
+generated: { by: "omp", at: "2026-12-18T05:22:14.098Z" }
 ---
 
 # Event occurrence, slots, and candidate supply
@@ -52,6 +60,10 @@ The implemented `event_frequency_fit` checkpoint reuses `record_years` with the 
 
 Pool order is draw order. `assign` uses a caller-supplied acceptance mask to give the k-th accepted candidate to the k-th slot of that type, ordered by year and event number. It raises `CandidateShortfall` if there are too few accepted candidates; it does not reuse a vector or silently reduce the slot count.
 
+The callable stochastic `synthesize()` path supplies that mask from composition results, preserves the pool order, and emits forcing only for candidates assigned a slot. The candidate table distinguishes rejected, assigned, and admissible-but-unassigned candidates; an assignment shortfall raises `SynthesisRunFailure` before publication.
+
+For a generated-series boundary-condition publication, the gate checks both the series and its statistics table against the declared slot keys. It separately checks `n_synthetic_years` against the occurrence record: matching event keys does not establish the number of simulated years, since a year can have no slots.
+
 ## Configuration and workflow status
 
 `[event_occurrence_modelling]` records the year start, missing-day limit, synthetic year count, candidate reserve and draw limit, and optional count route. Omitting the route selects the default; run preparation rejects unregistered route names.
@@ -65,5 +77,6 @@ The graph declares `event_occurrence_counts` to produce observed and simulated o
 - [Univariate event-frequency assessment](event-frequency-assessment.md)
 - [Joint dependence modelling](dependence-modelling.md)
 - [Time-series synthesis](timeseries-synthesis.md)
+- [Boundary-condition publication](../workflows/boundary-condition-publication.md)
 - [System boundaries and scientific workflow graph](../architecture/system-boundaries.md)
 - [Configuration estate and revision](../configuration/estate-and-revision.md)

@@ -5,7 +5,7 @@ description: Configured CI checks, pinned test environments, generated documenta
 tags: [testing, ci, environments, evidence]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T05:45:49.739Z
+    at: 2026-12-18T05:22:14.098Z
 sources:
   - id: openwiki-source-4cd1f7cdaad0608a7dcfb6b8
     resource: repo://.github/workflows/anonymization-guard.yml
@@ -23,6 +23,8 @@ sources:
     resource: repo://conftest.py
   - id: openwiki-source-23cd1cf8023e48f0924158e7
     resource: repo://docs/generated_surfaces.toml
+  - id: openwiki-source-b98a31da6c93ba1cdb628ccb
+    resource: repo://docs/main-configuration.md
   - id: openwiki-source-761a518861295b5cd766aab7
     resource: repo://docs/tutorial.md
   - id: openwiki-source-2ad8d46f963d4ae256e63884
@@ -33,13 +35,23 @@ sources:
     resource: repo://pyproject.toml
   - id: openwiki-source-7e5fb20040f8993f9cc07e0c
     resource: repo://scripts/check_release_tag.py
+  - id: openwiki-source-24b0845566d5fdd0475e171a
+    resource: repo://src/multidriver_swg/boundary_condition_output/zarr_store.py
+  - id: openwiki-source-4dc20ed7a6f2a2905d3d3aad
+    resource: repo://src/multidriver_swg/timeseries_synthesis/attempt.py
   - id: openwiki-source-6aa56301a05baa87e38a7e49
     resource: repo://src/multidriver_swg/timeseries_synthesis/design_storms.py
+  - id: openwiki-source-62fcd54400593fae524757b0
+    resource: repo://src/multidriver_swg/timeseries_synthesis/orchestrator.py
   - id: openwiki-source-fe5a67bab82c8dd4de0e53a3
     resource: repo://src/multidriver_swg/timeseries_synthesis/patterns.py
   - id: openwiki-source-55aaf3a62e93b2869707d9b5
     resource: repo://src/multidriver_swg/timeseries_synthesis/replay.py
-generated: { by: "omp", at: "2026-12-16T05:45:49.739Z" }
+  - id: openwiki-source-f0ef694cda92c207cdb31d2a
+    resource: repo://src/multidriver_swg/workflow/pre_run.py
+  - id: openwiki-source-7e6fcbe79be386d124a4a73d
+    resource: repo://src/multidriver_swg/workflow/rule_bodies.py
+generated: { by: "omp", at: "2026-12-18T05:22:14.098Z" }
 ---
 
 # Verification environments and available evidence
@@ -61,7 +73,7 @@ The following files under `tests/timeseries_synthesis/` are readable from `HEAD`
 | Composition | `test_design_storm_composition.py` checks the rain-only, combined-target, rainfall-with-constant-boundary, and coastal-only paths. The cases distinguish zero NTR from a lagged NTR peak and distinguish a fixed boundary from a scenario-relative one. |
 | Replay | `test_design_storm_composition.py` checks rebuilds against recorded outcomes, including missing outcomes, a changed surge shape, and a recorded tide failure. `test_replay.py` checks that duplicate registrations and unregistered lookups are refused. |
 
-Current source provides independent evidence for these boundaries: the catalog contribution accumulates route and entry refusals before composition; the installed NRCS loader verifies file bytes against the packaged manifest; and the design-storm rebuild rejects missing required outcomes rather than replacing them with new draws. The replay table only maps forms to handlers—it does not dispatch or reconstruct whole attempt tokens.
+Current source provides independent evidence for these boundaries: the catalog contribution accumulates route and entry refusals before composition; the installed NRCS loader verifies file bytes against the packaged manifest; and the design-storm rebuild in `attempt.py` rejects missing required outcomes rather than replacing them with new draws. The replay table maps `(form, arm)` pairs to handlers, so a conventional and a stochastic unit may share a form without sharing a handler. Whole-token parsing and dispatch live outside that table.
 
 The whole-suite workflow names `tests/correspondence/record.py` as the recorder for `--result-record`. Both that recorder and the committed `tests/conftest.py` that calls its option registration are absent here. The top-level `conftest.py` only bootstraps imports; it does not register the option. The pre-commit divergence hook likewise names a test-tree module (`tests.correspondence.divergence`) absent from this checkout.
 
@@ -80,9 +92,18 @@ The test group pins `h5netcdf` as the second netCDF reader for publication readb
 
 See [event-frequency assessment](../concepts/event-frequency-assessment.md), [event selection](../concepts/event-selection.md), and [boundary-condition publication](../workflows/boundary-condition-publication.md) for the contracts those checks target.
 
+### Current source contracts to check
+
+| Area | Success and refusal boundaries |
+|---|---|
+| Run entry | Load the project-matched `run-entry:1` and compare it with an entry whose run definition or machine binding points at a different project. Composition refuses the mismatch before the revision declaration is read; the revision gate reads the declaration only from the bound project. |
+| Marginal fitting | `candidate_fitting_body` writes `candidate_marginals.json` before selection. `marginal_acceptance_body` uses the recorded selection and writes accepted marginals, copula input and lag supports; a missing or ambiguous passing fit or an unwritable selected lag support refuses all three outputs. |
+| Synthesis acceptance | The linear candidate walk records skips without charging them against the attempt budget. It stops at the first passing composition or the budget limit, so a pass on the last allowed attempt differs from exhaustion. |
+| Zarr publication | After admitted writers finish, region commit requires completion records for every declared region, runs the artifact checks, consolidates metadata and commits without clobbering. A missing completion record refuses; a timeout waiting for an active writer leaves staging intact. |
+
 ## Environment declaration
 
-Python support starts at 3.11. Runtime dependencies include `lmoments3` for univariate fitting and `xarray`/`netCDF4` for boundary-condition output alongside the scientific, plotting and workflow stack. The optional HPC extra pins the SLURM executor plugin. The separate `test` group pins the scientific stack (including scikit-learn 1.9.1), the runner, build and documentation tools. These pins describe a reproduction environment, not verification results.
+Python support starts at 3.11. Runtime dependencies include `lmoments3` for univariate fitting, `xarray`/`netCDF4` for netCDF-4 publication, and Zarr for Zarr publication on Python 3.12 and later. The optional HPC extra pins the SLURM executor plugin. The separate `test` group pins the scientific stack (including scikit-learn 1.9.1 and Zarr 3.4.2 under the same Python marker), the runner, build and documentation tools. These pins describe a reproduction environment, not verification results.
 
 The whole-suite job installs hashed `requirements.txt`, installs the project editable without dependency resolution, then installs the test group. State check installs editable source with the test group directly. They share declarations but not identical installation procedures. Lock generation and release-byte checks are described in [release verification](../operations/release-verification.md).
 

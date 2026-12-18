@@ -5,7 +5,7 @@ description: How frozen stormy source relates to import-time implementation pair
 tags: [legacy, correspondence, provenance, divergence]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T05:45:49.739Z
+    at: 2026-12-18T05:22:14.098Z
 sources:
   - id: openwiki-source-3bd4cb6c4bcb18e7402fe74b
     resource: repo://_old_code_to_refactor/LICENSE
@@ -39,7 +39,7 @@ sources:
     resource: repo://src/multidriver_swg/side_record.py
   - id: openwiki-source-0a1a55ae1a1203be303d69b5
     resource: repo://src/multidriver_swg/workflow/end_of_run.py
-generated: { by: "omp", at: "2026-12-16T05:45:49.739Z" }
+generated: { by: "omp", at: "2026-12-18T05:22:14.098Z" }
 ---
 
 # Legacy corpus, paired implementations, and deliberate divergence
@@ -52,7 +52,7 @@ A second corpus section pins `_old_code_to_refactor_flood_frequency/` to `lassit
 
 The test-tree correspondence ledger gives the late flood-frequency section 75 unit dispositions across its three scripts: 14 scoped into event-frequency assessment and 61 discarded. The 14 scoped units have stored extracts and one `refactor_reminder` test each. Those reminders deliberately fail when selected and describe the replacement checks still needed; they are not passing comparisons, registered replacement callables, or evidence that the original scripts run. This scope ledger is distinct from the installed divergence ledger below.
 
-At the committed revision, `tests/correspondence/test_review_late_section_rulings.py` and `tests/correspondence/test_review_late_section_tests.py` check those dispositions and reminders. The comparison material is committed, but `tests/correspondence/` is missing from the working tree used for this update; committed files are not evidence of a local passing run. The State check workflow excludes both `refactor_reminder` and `equivalence` tests.
+The committed tests `tests/correspondence/test_review_late_section_rulings.py` and `tests/correspondence/test_review_late_section_tests.py` check those dispositions and reminders. The checkout used for this update contains the correspondence directory structure but not those test files; committed files are not evidence of a local passing run. The State check workflow excludes both `refactor_reminder` and `equivalence` tests.
 
 The corpus is not a claim that all scripts execute. The record marks the water-level acquisition, NCEI, and abandoned water-level-generator scripts `DOES-NOT-RUN`, while other files are generally `UNESTABLISHED`, not certified runnable. Stop-site entries distinguish unconditional exits from exits inside functions or loops that require those paths to execute. The README assigns acquisition and preprocessing work to `hydro-fetch` rather than this toolkit.
 
@@ -62,7 +62,7 @@ Licenses have separate scopes: the corpus `LICENSE` is MIT, while `pyproject.tom
 
 A stable pair identifier associates a `pre_refactor` function with its `current` replacement. `@pair_side(pair="...", side="...")` registers at module import and returns the original callable unchanged. Registration does not discover or import every implementation automatically. A second registration for the same pair/side raises `DuplicatePairRegistration`; invalid side names are refused. Literal decorator arguments support the source-scanning contract documented by the module.
 
-`EXPECTED_PAIR_COUNT` is **34**: six observed-record pairs, six combined-event-identification, two generator-validation, eight dependence-modelling, four event-occurrence, and eight timeseries-synthesis. The combined-event pairs include event combination, combined statistics, and simulated typing. Event-occurrence pairs cover rates, simulated counts, numbering, and candidate filtering. Synthesis pairs include donor search, rainfall rescaling, residual scaling, and tide-window selection. Both sides are declared in source; the live registry contains only what has been imported. The count is a coverage expectation, not an equivalence result.
+`EXPECTED_PAIR_COUNT` is **44**: six observed-record pairs, six combined-event-identification, two generator-validation, eight dependence-modelling, four event-occurrence, ten timeseries-synthesis, one boundary-condition-output, and seven marginal-distribution-fitting. The expected count is a coverage check, not an equivalence result. Both sides are declared in source; the live registry contains only what has been imported.
 
 `SideSelection` defaults to `current`, with per-pair overrides copied into an immutable mapping. Side spellings are validated at construction; registry membership is checked later because imports populate the registry. `side_for()` only resolves policy. `function_for()` consults the live registry and returns the selected callable. Unknown requested pairs or overrides raise `UnknownPairError`; a missing selected side raises `UnregisteredSideError`. **There is no fallback to the other implementation.** `selected_sides()` validates every registered pair and returns choices sorted by identifier.
 
@@ -81,9 +81,11 @@ The packaged `divergence_ledger.toml` distinguishes:
 - **Pair entries:** both implementations' callable/fingerprint descriptions, plus `diverges`. A true flag requires `changed`, `why`, and `judged_correct_when`; a false flag forbids those reason fields, making agreement explicit.
 - **Unpaired departure entries:** legacy unit/site, allowed kind (`licensed`, `finding-3`, or `finding-4`), register or triage grounds, replacement status, reason, and correctness criterion. Fingerprints may be added when replacement code is registered. `finding-4` requires a `future_pair`; other kinds cannot carry one.
 
-The packaged ledger has 34 pair entries and 30 top-level departure entries. Five pairs mark agreement (`diverges = false`): joint calendar, two-sample tests, empirical joint probability, CvM distance, and synthesis attempt reading. The other 29 mark intentional changes. For example, the current gauge adapter keeps a marked missing hour missing rather than replacing it with zero, and nearest surge alignment refuses a reading outside half the target step rather than matching at any distance.
+The packaged ledger has 44 pair entries and 35 top-level departure entries. Five pairs mark agreement (`diverges = false`): joint calendar, two-sample tests, empirical joint probability, CvM distance, and synthesis attempt reading. The other 39 mark intentional changes. For example, the current gauge adapter keeps a marked missing hour missing rather than replacing it with zero, and nearest surge alignment refuses a reading outside half the target step rather than matching at any distance.
 
-Departure records still mark corrections such as density-product underflow, duration-based reclassification, and partial-overlap merging as `new_code = "not yet written"`. Other entries describe upper-tail refitting CvM calibration, seeded copula sampling, and the occurrence candidate filter and seed changes. Some entries, such as the tide shift and tide year, retain the placeholder even with a fingerprint. Neither the status text nor a fingerprint alone establishes that a correction runs in the workflow.
+Departure records still mark duration-based reclassification and partial-overlap merging as `new_code = "not yet written"`. Density-product underflow is no longer a placeholder: the ledger now records summing log densities and the chain's log-derivative instead of multiplying densities. Other recorded changes include upper-tail refitting CvM, seeded copula sampling, and occurrence candidate filtering and seed isolation. Some entries, such as tide shift and tide year, retain the placeholder even with a fingerprint. Neither the status text nor a fingerprint alone establishes that a correction runs in the workflow.
+
+The later entries make three boundaries explicit: marginal acceptance matches identifier components and refuses incomplete or duplicate coverage instead of relying on substring matches and warnings; synthesis finalises per attempt and publishes only events that pass the gate rather than finalising and writing all events of a type in one pass; boundary-condition output uses the exact international-foot factor `0.3048` on the current side and the rounded reciprocal on the pre-refactor side. See [Marginal distribution fitting](marginal-distribution-fitting.md), [Timeseries synthesis](timeseries-synthesis.md), and [Boundary-condition publication](../workflows/boundary-condition-publication.md).
 
 Read `new_code` as the status recorded for that legacy site, not as a census of callable library behavior. For example, the simulated reclassification departure still says `not yet written`, while the `simulated-type` pair already documents and implements current typing by the two resolved criteria.
 

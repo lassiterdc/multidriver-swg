@@ -5,7 +5,7 @@ description: From command admission and the run-start snapshot through Snakemake
 tags: [workflow, lifecycle, snakemake, provenance]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T05:45:49.739Z
+    at: 2026-12-18T05:22:14.098Z
 sources:
   - id: openwiki-source-642add6b4a8bd8436dd0bc71
     resource: repo://docs/usage.md
@@ -13,6 +13,8 @@ sources:
     resource: repo://src/multidriver_swg/event_frequency_assessment/checkpoint.py
   - id: openwiki-source-60c33f0ac03652c4787f3080
     resource: repo://src/multidriver_swg/run_configuration/routes.py
+  - id: openwiki-source-104db43f5abe7c4d0ddc8ce2
+    resource: repo://src/multidriver_swg/timeseries_synthesis/timing.py
   - id: openwiki-source-4848d71ba0714fc9991173c8
     resource: repo://src/multidriver_swg/workflow/cli.py
   - id: openwiki-source-0a1a55ae1a1203be303d69b5
@@ -39,14 +41,14 @@ sources:
     resource: repo://src/multidriver_swg/workflow/Snakefile
   - id: openwiki-source-de9274ba9e42deec3d3631b9
     resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-16T05:45:49.739Z" }
+generated: { by: "omp", at: "2026-12-18T05:22:14.098Z" }
 ---
 
 # Run lifecycle and artifact handoffs
 
 ## Run success is not weather-generation capability
 
-Most compute rows still use ordinary stubs that write empty artifacts. The licence checkpoint stub replaces its first output with a requirements document. `event_frequency_fit` instead has a real `exceedance-fit` body, and method attribution writes a citation record and section. The shared runner records method entries, implementation identity and any returned seed origin after the body returns. Engine success does not establish that rainfall, surge or tide were computed.
+The body registry runs frequency fitting (`exceedance-fit`), candidate marginal fitting (`candidate-fit`), marginal acceptance (`marginal-acceptance`), and method attribution (`use-resolution`). The licence checkpoint writes a requirements document; ordinary unregistered rows write empty files. In particular, the time-series synthesis, boundary-condition output, and Monte Carlo design storm rows do not call their scientific libraries. The shared runner writes method entries and the implementation identity with any returned seed origin after the body returns. Engine success does not establish that rainfall, surge or tide were computed.
 
 ## 1. Command admission and preparation
 
@@ -55,7 +57,7 @@ The CLI checks Snakemake availability, loads the main configuration, resolves ru
 1. Resolves estate bindings for run output, project directory, and selection.
 2. Checks whether the selection document exists, resolves the automatic-selection and occurrence count routes, and validates any supplied combined-event-identification table with that system's reader.
 3. Validates configured rerun names and pair overrides, then requires the revision gate against the project's `toolkit_revision.toml`.
-4. Validates the selection document if present, invokes any applicable automatic procedure, and computes targets from the resulting readiness.
+4. Validates the selection document if present, invokes any applicable automatic procedure, then refuses rank copula input on the pre-refactor side before computing targets from the resulting readiness.
 5. Refuses a rerun list that would leave targeted downstream artifacts stale across checkpoint replanning.
 6. Builds the selected count route's known-issue report and writes `run_start.json` into the existing run-output directory.
 
@@ -66,7 +68,7 @@ Binding, revision, selection, or write failures become pre-run refusals. Prepara
 The graph declares ordered selection stages `none`, `marginals`, and `complete`. A row is included only when its stage is at or below readiness and its producers have been included. Method attribution is retained and `end_of_run/record` is appended last.
 
 - `none`: absent, rulings-only or frequency-only selection. The graph targets `observed_record_pre_selection`, `per_source_event_selection`, `observed_record_licence`, `observed_record_assembly`, and `event_frequency_fit`, plus attribution and the final record. An existing selection document remains named by path. The stage gate excludes `combined_event_identification`; producer closure also excludes its consumers.
-- `marginals`: accepted marginal choices without a joint setting. Adds combined event identification, candidate marginal fitting, occurrence counts and slots, decision support, marginal acceptance (`accepted_marginals.json`, `copula_input.json`), and dependence diagnostics (`dependence_diagnostics.json`). Neither joint modelling nor occurrence candidate pools are targeted.
+- `marginals`: accepted marginal choices without a joint setting. Adds combined event identification, candidate marginal fitting, occurrence counts and slots, decision support, marginal acceptance (`accepted_marginals.json`, `copula_input.json`, `lag_supports.json`), and dependence diagnostics (`dependence_diagnostics.json`). Neither joint modelling nor occurrence candidate pools are targeted.
 - `complete`: adds joint modelling, occurrence candidates, time-series synthesis, frequency labelling, boundary-condition output, generator validation, and Monte Carlo design storms. Boundary-condition output and design storms require complete readiness through their producers even though neither row declares that stage itself.
 
 Automatic selection chooses only the joint fit setting. It refuses readiness `none`, leaves a complete document unchanged, and leaves a marginal-only document unchanged if diagnostics have not yet been produced. If the diagnostic file exists but is empty or invalid, preparation refuses. Otherwise it passes the diagnostics, accepted marginal and copula input paths, and run seed to the registered procedure, writes the completed selection, reloads it, and targets the full graph as delegated. The current workflow bodies still do not provide actual scientific diagnostics.
@@ -102,6 +104,10 @@ To continue after a runtime stop, supply the missing pooling rulings or frequenc
 `all` is the first rule, so a launch with no explicit target builds the prepared targets as filtered at runtime. Both `all` and `end_of_run` are local rules.
 
 Normal row inputs are resolved through a producer map from artifact name to `<rule>/<output>`. Method attribution consumes the same post-checkpoint targets, excluding its own outputs and the final record to avoid cycles. It therefore survives either cut without waiting for artifacts the run no longer targets.
+
+Candidate marginal fitting consumes `event_set.json` and writes `candidate_marginals.json` without reading the selection. Its calibration streams are keyed by fit identifier. Marginal acceptance consumes both files and uses the recorded selection and pair sides to publish the three acceptance artifacts without drawing random numbers. Because the event-set producer is still a stub, scheduling candidate fitting does not supply it with a valid event set.
+
+Synthesis has fixed inputs from joint modelling, occurrence slots and candidate pools, and observed record assembly. Its `lag_supports.json` input from marginal acceptance is a *reached read*: the renderer adds the producer path only when the saved synthesis configuration requests an empirical or fitted lag draw, not for configured lags alone or an absent method list. That conditional edge orders file production; it does not register a synthesis body.
 
 File inputs are distinct from config-driven rerun triggers. Both rendering branches bind `row_fingerprint` into Snakemake `params`; it hashes the rule name, prepared seed, own table, declared foreign fields and optional foreign tables. For the fit row this covers the assessment table, the occurrence year start and missing-day limit, and the optional combined-event-identification table in full. Candidate floors instead travel in the assembled record file, so they are tracked as a file input, not a config key.
 

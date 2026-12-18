@@ -5,7 +5,7 @@ description: Record-year exposure, annual maxima and threshold exceedances, pers
 tags: [frequency-analysis, return-levels, bootstrap, workflow]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T05:45:49.739Z
+    at: 2026-12-18T05:22:14.098Z
 sources:
   - id: openwiki-source-fe24b01cf79121f927abed14
     resource: repo://src/multidriver_swg/event_frequency_assessment/artifact.py
@@ -31,7 +31,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/Snakefile
   - id: openwiki-source-de9274ba9e42deec3d3631b9
     resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-16T05:45:49.739Z" }
+generated: { by: "omp", at: "2026-12-18T05:22:14.098Z" }
 ---
 
 # Univariate event-frequency assessment
@@ -63,9 +63,13 @@ The checkpoint reader asks only about the fitted statistics that the configured 
 
 A run without the assessment table writes a valid empty `fits` list and still hashes the input file. This is not a successful calibration. The shipped assembly stub does not write the candidate/calendar document needed by a configured fit; a real fit needs that input. The separate `event_frequency_labelling` row, which declares univariate and multivariate labels downstream of synthesis, still dispatches to the ordinary stub.
 
+The later `marginal_distribution_fitting` rule fits candidate distributions to modelled statistics in `event_set.json`, not the assembled record's duration-specific exceedance candidates. `marginal_acceptance` then applies the recorded marginal choices and publishes accepted fits, copula input and lag supports. A usable frequency choice can clear the earlier checkpoint but does not choose or accept a marginal fit.
+
 ## Related pages
 
 - [Event selection](event-selection.md)
+- [Marginal distribution fitting](marginal-distribution-fitting.md)
+- [Observed record](observed-record.md)
 - [Event occurrence](event-occurrence.md)
 - [Joint dependence modelling](dependence-modelling.md)
 - [Model selection](../configuration/model-selection.md)

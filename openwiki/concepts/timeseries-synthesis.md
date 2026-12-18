@@ -1,30 +1,36 @@
 ---
 type: concept
-title: Time-series synthesis, donor routes, and composition
-description: How synthesis forms and route choices govern input admission, donor transformation, lag placement, and storm-tide composition.
+title: Time-series synthesis, acceptance, and outputs
+description: How the synthesis library admits candidates, composes and gates forcing, assigns slots, and returns series and statistics.
 tags: [time-series, synthesis, rainfall, water-level]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T05:45:49.739Z
+    at: 2026-12-18T05:22:14.098Z
 sources:
   - id: openwiki-source-39ccdd774090cab494a239ef
     resource: repo://src/multidriver_swg/combined_event_identification/pairing.py
   - id: openwiki-source-57635c94b7662644faa5b8e2
     resource: repo://src/multidriver_swg/timeseries_synthesis/admission.py
+  - id: openwiki-source-4dc20ed7a6f2a2905d3d3aad
+    resource: repo://src/multidriver_swg/timeseries_synthesis/attempt.py
   - id: openwiki-source-b12ff028fa21a97b8064128d
     resource: repo://src/multidriver_swg/timeseries_synthesis/decisions.py
-  - id: openwiki-source-6aa56301a05baa87e38a7e49
-    resource: repo://src/multidriver_swg/timeseries_synthesis/design_storms.py
   - id: openwiki-source-7d9750255daf6297dc6ddd89
     resource: repo://src/multidriver_swg/timeseries_synthesis/donors.py
   - id: openwiki-source-4592172af6525e062d715f14
     resource: repo://src/multidriver_swg/timeseries_synthesis/event_buffer.py
   - id: openwiki-source-3fe2f859068fe76932872458
     resource: repo://src/multidriver_swg/timeseries_synthesis/forms.py
+  - id: openwiki-source-3287272293985079158fe655
+    resource: repo://src/multidriver_swg/timeseries_synthesis/gate.py
   - id: openwiki-source-a8091da1afc65481208a955f
     resource: repo://src/multidriver_swg/timeseries_synthesis/lag_supports.py
   - id: openwiki-source-4276f21b6d50629ecbdbedc4
     resource: repo://src/multidriver_swg/timeseries_synthesis/ntr.py
+  - id: openwiki-source-62fcd54400593fae524757b0
+    resource: repo://src/multidriver_swg/timeseries_synthesis/orchestrator.py
+  - id: openwiki-source-538dfb3c36c7e23f47303ae6
+    resource: repo://src/multidriver_swg/timeseries_synthesis/publisher.py
   - id: openwiki-source-92af499739139887f9f42129
     resource: repo://src/multidriver_swg/timeseries_synthesis/rain.py
   - id: openwiki-source-bddea63abda01a8b5bd9d2c3
@@ -33,16 +39,20 @@ sources:
     resource: repo://src/multidriver_swg/timeseries_synthesis/tide.py
   - id: openwiki-source-104db43f5abe7c4d0ddc8ce2
     resource: repo://src/multidriver_swg/timeseries_synthesis/timing.py
+  - id: openwiki-source-34ac2fd9c1cf72934381bf96
+    resource: repo://src/multidriver_swg/timeseries_synthesis/window.py
   - id: openwiki-source-b27a2f93c215033e37aa355a
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
-generated: { by: "omp", at: "2026-12-16T05:45:49.739Z" }
+  - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
+    resource: repo://src/multidriver_swg/workflow/Snakefile
+generated: { by: "omp", at: "2026-12-18T05:22:14.098Z" }
 ---
 
-# Time-series synthesis, donor routes, and composition
+# Time-series synthesis, acceptance, and outputs
 
-The library transforms event statistics and observed donor series into forcing components. [Event occurrence](event-occurrence.md) supplies slots and candidate vectors. The workflow graph declares a `timeseries_synthesis` row that reads the joint model, slots, candidate pools and observed record, and declares `synthetic_forcing.json` for downstream frequency labelling and [boundary-condition publication](../workflows/boundary-condition-publication.md). The row still runs a stub: neither the synthesis library nor the publication storage layer is exercised by declaring those outputs.
+The library transforms event statistics and observed donor series into forcing components. [Event occurrence](event-occurrence.md) supplies slots and candidate vectors. The `timeseries_synthesis` graph row reads the joint model, slots, candidate pools and observed record. It adds `lag_supports.json` only when the configured lag methods and truncation route reach a support entry; a `configured_lag`-only run does not need the file. The row declares `synthetic_forcing.json` and `synthesis_statistics.json`; frequency labelling and [boundary-condition publication](../workflows/boundary-condition-publication.md) read the forcing path. The row still runs a stub, not the synthesis library.
 
 ## Choose the form and admit inputs before drawing
 
@@ -78,5 +88,15 @@ A carried delay goes straight to the shift calculation in the artifact's declare
 Tide routes use a recent-year donor date with a shift, match the month across all years, or read a donor-date window with both tide and separated NTR. A tide segment must cover every requested step with a reading; a pool with no complete segment yields `tide_pool_empty`. The decomposed route supplies its own residual window and refuses a second residual series at composition.
 
 Current tide composition sums predicted tide, separated NTR and a finite mean-sea-level term. The legacy route sums tide and raw NTR and refuses a separate term. The scalar scenario term is the declared observed baseline, that baseline plus a configured rise, or a supplied projection at the event's reference time. An absolute projection is used directly; a relative projection is added once to the matching baseline. Replay recomputes from the recorded route, settings and reference time and rejects a changed input digest.
+
+## Evaluate candidates and emit forcing
+
+`synthesize()` preflights every supplied form and arm before evaluating any candidate. Per-candidate admission refusals have no executed attempt or replay token. An admitted candidate walks the supplied units until the first pass, exhaustion, or the configured attempt limit. Skips do not count as attempts. The split donor route counts compositions against that limit separately from driver rescalings and uses the gate's attribution to decide which search advances; the legacy policy does not use that attribution.
+
+For catalog entries, `attempt()` composes the selected form, applies the window rule, then checks the final series. A composition failure returns no series and bypasses the gate. The configured rainfall window uses on-grid buffers and extends over positive rainfall and, where applicable, the NTR peak. The legacy per-type route uses legacy buffers and is refused for conventional design storms. The gate always checks series integrity and returns one primary failure; the legacy policy then checks only attainment, while the current policy also checks feasibility, duration, and any applicable enabled optional checks.
+
+Stochastic mode evaluates the whole pool for each event type before assigning passing candidates to slots. The statistics table distinguishes rejected, assigned, and admissible-but-unassigned candidates; only assigned candidates emit series. Return-level mode emits each passing catalog entry under its design-event ID with no slot assignment. A candidate shortfall raises `SynthesisRunFailure` with the event type and candidate outcomes; a reached legacy snapshot guard raises the same exception with the guard identifier. Neither failure returns published outputs.
+
+The publisher returns an in-memory xarray dataset, a candidate statistics frame with column attributes, and an optional attempt diagnostic frame. Each emitted event has its own `time__<key>` axis and `<key>__<variable>` names; non-applicable fields are metadata, not fabricated series. Event keys and form/arm must match the emitting statistics rows. This boundary does not write the downstream boundary-condition store.
 
 See [System boundaries](../architecture/system-boundaries.md) for graph ownership and [Estate and revision](../configuration/estate-and-revision.md) for configuration and run preparation.

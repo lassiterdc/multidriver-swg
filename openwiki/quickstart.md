@@ -5,7 +5,7 @@ description: Install the current source, prepare external estate inputs, and fin
 tags: [quickstart, installation, workflow, navigation]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T05:45:49.739Z
+    at: 2026-12-18T05:22:14.098Z
 sources:
   - id: openwiki-source-133836d39d09110782d86224
     resource: repo://docs/estate-bindings.md
@@ -25,8 +25,12 @@ sources:
     resource: repo://README.md
   - id: openwiki-source-0d2cddab5b6db90c9948de8c
     resource: repo://src/multidriver_swg/boundary_condition_output/container.py
+  - id: openwiki-source-17ab622b7c689af5a5c73d28
+    resource: repo://src/multidriver_swg/boundary_condition_output/gate.py
   - id: openwiki-source-441890e193539e52f6103ae1
     resource: repo://src/multidriver_swg/boundary_condition_output/writer.py
+  - id: openwiki-source-24b0845566d5fdd0475e171a
+    resource: repo://src/multidriver_swg/boundary_condition_output/zarr_store.py
   - id: openwiki-source-fe24b01cf79121f927abed14
     resource: repo://src/multidriver_swg/event_frequency_assessment/artifact.py
   - id: openwiki-source-7030645839129425893ea6ad
@@ -37,6 +41,8 @@ sources:
     resource: repo://src/multidriver_swg/timeseries_synthesis/__init__.py
   - id: openwiki-source-57635c94b7662644faa5b8e2
     resource: repo://src/multidriver_swg/timeseries_synthesis/admission.py
+  - id: openwiki-source-4dc20ed7a6f2a2905d3d3aad
+    resource: repo://src/multidriver_swg/timeseries_synthesis/attempt.py
   - id: openwiki-source-6aa56301a05baa87e38a7e49
     resource: repo://src/multidriver_swg/timeseries_synthesis/design_storms.py
   - id: openwiki-source-4848d71ba0714fc9991173c8
@@ -51,7 +57,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/rule_runner.py
   - id: openwiki-source-de9274ba9e42deec3d3631b9
     resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-16T05:45:49.739Z" }
+generated: { by: "omp", at: "2026-12-18T05:22:14.098Z" }
 ---
 
 # Quickstart and task routing
@@ -60,9 +66,11 @@ generated: { by: "omp", at: "2026-12-16T05:45:49.739Z" }
 
 **The current workflow does not generate weather or publish flood forcing end to end.** Ordinary compute stubs write empty artifacts, and the licence checkpoint stub writes a requirements document. The runner records `implementation = "stub"` and the executing revision for those rows. The separate `event_frequency_fit` checkpoint has a real implementation: to fit return periods it needs configured assessment members, combined-event definitions, and a valid `observed_record.json` with candidates and covered days supplied in place of the assembly stub's empty output. See [system boundaries](architecture/system-boundaries.md).
 
-Catalog design-storm composition is available from the editable source as a Python library workflow. Read a catalog with `timeseries_synthesis.read_design_storm_catalog`, bind the selected inputs, and call `compose` for one entry. For admission and replay from recorded outcomes, see [compose and replay a catalog design storm](workflows/design-storm-composition.md). Neither the installed CLI nor the `monte_carlo_design_storms` graph stub calls this composer.
+Candidate marginal fitting and marginal acceptance also have registered bodies. They need the event set that the combined-event row does not yet produce; acceptance also needs the recorded marginal choices. See [marginal distribution fitting](concepts/marginal-distribution-fitting.md) for candidate fits, copula input and lag supports.
 
-For already assembled boundary-condition data, the Python publication library writes grouped netCDF-4. The CLI's `boundary_condition_output` row still writes a `boundary_conditions.json` stub; it does not call that library.
+Catalog design-storm composition is available from the editable source as a Python library workflow. Read a catalog with `timeseries_synthesis.read_design_storm_catalog`, bind the selected inputs, and call `timeseries_synthesis.attempt.attempt` for one entry. For admission, synthesis and replay from recorded outcomes, see [compose and replay a catalog design storm](workflows/design-storm-composition.md). The `monte_carlo_design_storms` graph row does not call the composer.
+
+For already assembled boundary-condition data, the Python library can publish grouped netCDF-4 or a Zarr store. Use `gate.publish` for a complete payload; use the Zarr region protocol when separate workers fill the store before final checks and commit. The CLI's `boundary_condition_output` row still writes a `boundary_conditions.json` stub; it does not call that library.
 
 Use a released library for imports from your own code. The README identifies the older PyPI release as `0.1.0` (MIT); installing it does not give you this source, which declares **`0.2.0.dev0`, AGPL-3.0-or-later**. Both legacy corpora (`_old_code_to_refactor/` and `_old_code_to_refactor_flood_frequency/`) carry separate MIT licences; the first also carries third-party attribution notices.
 
@@ -77,6 +85,8 @@ multidriver-swg --version
 ```
 
 For docs tools use `pip install -e ".[docs]"`; for the pinned Slurm executor plugin use `pip install -e ".[hpc]"`. Runtime dependencies include Matplotlib, NumPy, pandas, pyvinecopulib, scikit-learn, SciPy and pinned Snakemake, plus `lmoments3` for L-moment fitting and `xarray` and `netCDF4` for boundary-condition publication. See [release verification](operations/release-verification.md) for distribution and environment checks.
+
+The Zarr dependency is declared only on Python 3.12 or newer. Use that interpreter range for the Zarr publication path; Python 3.11 remains supported for the base installation.
 
 **Installation alone is not run admission.** The imported package must be the source directory of a Git checkout, that checkout must be at the full commit declared by the project, and its working tree must be clean. A copied wheel inside an unrelated clone does not satisfy the source-ownership check. Ignored files do not dirty the gate; tracked edits and non-ignored untracked files do. Reconcile changes without discarding user work. See [estate and revision](configuration/estate-and-revision.md).
 
@@ -96,7 +106,9 @@ The toolkit does not supply machine-specific paths or create a default run confi
 4. In the project directory, provide `toolkit_revision.toml` with `rule = "toolkit-revision:1"` and `commit` equal to the intended forty-character lowercase Git commit. An optional `tag` is descriptive, not revision authority.
 5. Ensure the bound run-output directory already exists and is writable: preparation writes `run_start.json` there rather than creating the directory.
 
-`[timeseries_synthesis]` is optional in the main configuration, unlike the two required compute tables. The [synthesis API](concepts/timeseries-synthesis.md) has its own preflight, which requires explicit route choices when exercising synthesis; the CLI does not run that preflight or generate forcing.
+For a layered estate, pass a `run-entry:1` file in the project's `machines/` directory instead. Its relative `estate`, `machine`, and `run` pointers locate the estate root, a `machine:1` file with bindings and launch resources, and a `run-definition:1` file with the project's scientific settings. The loader checks that both the definition's project key and the machine binding's project directory agree with the entry's location before revision validation. See [estate and revision](configuration/estate-and-revision.md) for both forms.
+
+`[timeseries_synthesis]` is optional in the main configuration, unlike the two required compute tables. If supplied, it also requires `[reconciliation]`. The [synthesis API](concepts/timeseries-synthesis.md) has its own preflight, which requires explicit route choices when exercising synthesis; the CLI does not run that preflight or generate forcing.
 
 The selection **binding** is required even when the file is absent. Preparation validates any existing document: rulings or frequency choices alone keep the shorter graph, marginal choices extend it through dependence diagnostics, and complete or successfully delegated selection enables full targets. A registered automatic-selection route can complete the joint choice from existing diagnostics after marginal choices have been supplied. With marginal choices but no diagnostic file, preparation keeps the marginal target set; an empty or unreadable diagnostic record cannot be used for delegation. The diagnostics row is still a stub, so do not assume an initial run produces usable diagnostics. See [model selection](configuration/model-selection.md) and [run lifecycle](workflows/run-lifecycle.md).
 
@@ -125,12 +137,13 @@ Use [run lifecycle](workflows/run-lifecycle.md) for the handoff from preparation
 | Understand covered days, source alignment, and observed-record inputs | [Observed record assembly](concepts/observed-record.md) |
 | Trace rainfall/surge event selection and independence | [Combined event selection](concepts/event-selection.md) |
 | Configure a univariate fit, read `exceedance_fits.json`, or choose a fitted return level | [Univariate event-frequency assessment](concepts/event-frequency-assessment.md) |
+| Fit or accept event-statistic marginals, or prepare copula input and lag supports | [Marginal distribution fitting](concepts/marginal-distribution-fitting.md) |
 | Read fit inputs, fit or sample a vine, or estimate joint exceedance | [Joint dependence modelling](concepts/dependence-modelling.md) |
 | Compare candidate settings, interpret calibration, select a joint model or validate draws | [Dependence diagnostics and generator validation](concepts/dependence-diagnostics.md) |
 | Build annual occurrence records, simulate counts, assign slots, or supply candidates | [Event occurrence, slots, and candidate supply](concepts/event-occurrence.md) |
 | Check synthesis inputs, choose donor and lag routes, or compose storm tide | [Time-series synthesis, donor routes, and composition](concepts/timeseries-synthesis.md) |
 | Read a design-storm catalog, compose rainfall and coastal forcing, or replay an entry without new draws | [Compose and replay a catalog design storm](workflows/design-storm-composition.md) |
-| Write or identify grouped netCDF-4 forcing from assembled data, or check compatibility with hhemt | [Boundary-condition publication](workflows/boundary-condition-publication.md) |
+| Publish prepared forcing as grouped netCDF-4 or Zarr, or check compatibility with hhemt | [Boundary-condition publication](workflows/boundary-condition-publication.md) |
 | Trace preparation, target selection, graph gates, and completion | [Run lifecycle](workflows/run-lifecycle.md) |
 | Run locally or under Slurm; recover from interrupts and locks | [Execution and recovery](operations/execution-and-recovery.md) |
 | Understand implementation identities, closing provenance, and seed contracts | [Provenance and randomness](concepts/provenance-and-randomness.md) |

@@ -1,14 +1,12 @@
 ---
 type: configuration
-title: Estate paths, launch configuration, and revision gates
-description: External TOML ownership, logical estate-path resolution, launch-mode requirements, and checkout revision enforcement before preparation and engine parsing.
+title: Estate forms, project binding, and revision admission
+description: Flat and layered TOML, pointer bases, machine and project ownership, and the checkout gates before launch and engine parsing.
 tags: [configuration, estate, paths, reproducibility]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T05:45:49.739Z
+    at: 2026-12-18T05:22:14.098Z
 sources:
-  - id: openwiki-source-133836d39d09110782d86224
-    resource: repo://docs/estate-bindings.md
   - id: openwiki-source-b98a31da6c93ba1cdb628ccb
     resource: repo://docs/main-configuration.md
   - id: openwiki-source-311eb5e8577b5019287e5d89
@@ -43,14 +41,14 @@ sources:
     resource: repo://src/multidriver_swg/workflow/run_start.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
-generated: { by: "omp", at: "2026-12-16T05:45:49.739Z" }
+generated: { by: "omp", at: "2026-12-18T05:22:14.098Z" }
 ---
 
-# Estate paths, launch configuration, and revision gates
+# Estate forms, project binding, and revision admission
 
 ## Ownership and resolution chain
 
-Machine-specific configuration belongs to the external estate, not tracked toolkit defaults. The operator supplies a run-configuration path to `MainConfiguration.load(path)`; the toolkit neither creates that file nor chooses a default location. The estate documentation prescribes one configuration per machine/project and a binding file at `config/paths_{machine}.toml`. Those are estate conventions: the loaders accept supplied paths, do not derive a machine name, and do not check hostname-to-filename correspondence.
+Machine-specific configuration belongs to the external estate, not tracked toolkit defaults. The operator supplies a path to `MainConfiguration.load(path)`; the toolkit neither creates the configuration nor chooses its location. A per-machine/project configuration and a flat binding file such as `config/paths_{machine}.toml` are estate conventions. The loaders never discover a hostname or check it against a filename.
 
 The normal resolution chain is:
 
@@ -61,9 +59,23 @@ The normal resolution chain is:
 
 Here `{project}` in the three keys means the entire two-segment configuration value. Braced expressions are explanatory placeholders, not deployable path values. No actual machine paths are supplied by this page.
 
-## Strict main configuration
+### Layered run entry
 
-The exact version literal is `main-configuration:1`. Top-level keys are limited to `rule`, `estate_root`, `bindings`, `project`, `mode`, `seed`, `marginal_distribution_fitting`, `event_occurrence_modelling`, `pre_refactor_method`, `pre_refactor_pairs`, `judgement`, `local`, `slurm`, `version_stacking`, `dependence_modelling`, `timeseries_synthesis`, `event_frequency_assessment`, and `combined_event_identification`. The loader refuses unknown settings and does not parse or migrate version headers.
+Instead of passing a flat file, pass a `run-entry:1` file under the project's `machines` directory. Its closed key set is `rule`, `estate`, `machine`, and `run`. The three pointers must be non-empty relative text:
+
+| Pointer | Base directory | Target |
+| --- | --- | --- |
+| `estate` | The resolved entry's directory | Estate root |
+| `machine` | Estate root | `machine:1` TOML |
+| `run` | The resolved entry's directory | `run-definition:1` TOML |
+
+The machine file owns `mode`, `[local]`, `[slurm]`, and `[bindings]`. The run definition owns `project`, `seed`, compute and judgement settings, pair selection, and version stacking. Both require their own exact `rule` and reject foreign or unknown keys instead of overriding one another. The loader composes these values into the same validated `main-configuration:1` object, using the resolved estate root and the machine pointer for `estate_root` and `bindings`.
+
+Before revision lookup, the loader checks that the entry's project directory lies beneath the resolved estate root and corresponds to the run definition's `domain.project`. It also resolves the machine's `<domain>.<project>.project_directory` binding and requires it to resolve to that same directory. A layered entry cannot borrow another project's revision declaration by pointing either layer at it.
+
+## Flat main configuration and shared validation
+
+The flat file's exact version literal is `main-configuration:1`. Its closed top-level keys are `rule`, `estate_root`, `bindings`, `project`, `mode`, `seed`, `marginal_distribution_fitting`, `event_occurrence_modelling`, `pre_refactor_method`, `pre_refactor_pairs`, `judgement`, `local`, `slurm`, `version_stacking`, `dependence_modelling`, `timeseries_synthesis`, `event_frequency_assessment`, `combined_event_identification`, and `reconciliation`. The loader refuses unknown keys rather than ignoring them.
 
 Required scalars include the rule, an absolute estate root, a non-empty relative bindings path, a two-segment project, a mode, and an explicit non-negative integer `seed` (zero allowed; no default or booleans). Project segments use the logical-key grammar; `shared` is forbidden as the project segment. These checks establish syntax, not that the estate or project exists. Checking that `bindings` is relative does not establish canonical containment under the estate root.
 
@@ -91,7 +103,7 @@ Preparation resolves an omitted `count_route` to `resample_record_years`. It rec
 
 `[combined_event_identification]` is optional at load time, where it is accepted as a table. Preparation validates a supplied table through the event-definition reader, using the selection-method and route registries and the fit schedule's modelled durations. The same reader is shared with the fit body and checkpoint. Supplying it is not equivalent to enabling a fit.
 
-`[timeseries_synthesis]` is optional at load time. The loader checks the shape of decision entries and the ordered `lag_supply.methods` list; it does not resolve route names. The accepted design-storm decision tables are `pattern_resampling`, `huff_derivation`, `surge_shape_derivation`, and `surge_source`. Each takes a `route` and an optional `parameters` table.
+`[timeseries_synthesis]` is optional at load time. The loader checks the shape of the named decision tables, including `pattern_resampling`, `huff_derivation`, `surge_shape_derivation`, `surge_source`, `acceptance_policy`, and `window`, and the ordered `lag_supply.methods` list. It checks route text, not registry membership. Named route tables take `route` and optional `parameters`. A file that supplies `[timeseries_synthesis]` must supply `[reconciliation]` with explicit finite, non-negative `rtol` and `atol` for each registered reconciliation pair.
 
 The synthesis library's preflight requires `[timeseries_synthesis]` when called, resolves selections for the reached form and arm against the decision registry, and checks decisions explicitly named even if the arm does not reach them. A rainfall-pattern input reaches `pattern_resampling`; an NTR-pattern input reaches `surge_source`; a catalog declaring a `huff_derived` pattern reaches `huff_derivation`; and the `derived_ntr_pattern` source reaches `surge_shape_derivation`. For a reached NTR pattern, preflight checks the basis declared by the selected catalog source (`surge_event_set` or `supplied_ntr_shape`) against the form's required basis. A missing or mismatched declaration is refused, not converted.
 
@@ -101,11 +113,13 @@ The catalog reader separately validates the JSON catalog, including its pattern 
 
 `[version_stacking]` defaults to no `rerun_rules` and `allow_mixed_versions = false`. Preparation validates rerun names and refuses checkpoint-crossing lists that would leave stale outputs; the launcher passes accepted names to Snakemake via `--forcerun`. The mixed-version switch controls completion, not which rules run. See [run provenance](../concepts/provenance-and-randomness.md).
 
-`run-start:4` snapshots the compute-system tables (required marginal fitting and occurrence, plus synthesis, frequency assessment and combined event identification when present), seed, side selection and mixed-version switch, but not the rerun list. Closing provenance copies the compute-system tables from the snapshot rather than rereading TOML. The run-start reader accepts an omitted `known_issues` field as an empty report.
+`run-start:4` snapshots compute-system tables (required marginal fitting and occurrence, plus synthesis, frequency assessment, combined event identification, and reconciliation when present), seed, side selection and the mixed-version switch, but not the rerun list. Closing provenance copies the compute-system tables from the snapshot rather than rereading TOML. The run-start reader accepts an omitted `known_issues` field as an empty report.
 
 ## Binding document and logical keys
 
 Bindings use exact rule `path-bindings:1` and a flat `[paths]` table; these are the only top-level fields. Keys are exactly three dot-separated segments, each matching `[A-Za-z0-9_-]+`, with project segment other than literal `shared`. The grammar checks shape, not an estate vocabulary.
+
+In `machine:1`, `[bindings]` embeds that same complete document: put `rule = "path-bindings:1"` in `[bindings]` and the quoted dotted keys in `[bindings.paths]`. `load_bindings()` validates the machine key set but leaves launch-setting validation to `MainConfiguration`.
 
 Quote the **entire** dotted key. Unquoted dots create TOML nested tables; the loader explicitly rejects table-valued bindings and tells the operator to quote the key rather than reporting a misleading lookup miss.
 

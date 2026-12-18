@@ -5,7 +5,7 @@ description: How independent rain and surge candidates become paired, measured a
 tags: [event-selection, rainfall, storm-surge, statistics]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T05:45:49.739Z
+    at: 2026-12-18T05:22:14.098Z
 sources:
   - id: openwiki-source-e353ba71172ed7296a6cec0f
     resource: repo://src/multidriver_swg/combined_event_identification/commensurability.py
@@ -41,7 +41,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
-generated: { by: "omp", at: "2026-12-16T05:45:49.739Z" }
+generated: { by: "omp", at: "2026-12-18T05:22:14.098Z" }
 ---
 
 # Combined event selection, pairing, and typing
@@ -85,7 +85,7 @@ The occurrence reader expects an already classified event set with a single `eve
 
 The joint-model fit consumes complete-event copula input, not the original selection result. Its missingness census reads the event set with event identifiers and observed statistics, checks that the complete events match the copula table's identifiers in order, and reports what the fit excludes. See [Joint dependence modelling](dependence-modelling.md).
 
-The declared `combined_event_identification` row reads `observed_record.json` and `exceedance_fits.json` and supplies `event_set.json` to later rows, including marginal fitting and acceptance, dependence fitting, and both occurrence rows. The upstream frequency-fit checkpoint has a registered body, but combined identification and those consumers still run stub bodies. The library calls above are not the installed Snakemake execution path.
+The declared `combined_event_identification` row reads `observed_record.json` and `exceedance_fits.json` and supplies `event_set.json` to later rows, including marginal fitting and acceptance, dependence fitting, and both occurrence rows. The frequency-fit checkpoint and both marginal rows have registered compute bodies, but combined identification, dependence fitting, and both occurrence rows still run stub bodies. The selection and pairing calls above are not wired into the installed Snakemake path.
 
 ## Commensurability
 

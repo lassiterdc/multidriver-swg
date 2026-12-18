@@ -5,7 +5,7 @@ description: Complete-event copula input, per-class vine fitting and persistence
 tags: [dependence, copula, modelling, sampling]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T05:45:49.739Z
+    at: 2026-12-18T05:22:14.098Z
 sources:
   - id: openwiki-source-eaa7c87e315eeef87b542a2e
     resource: repo://src/multidriver_swg/dependence_modelling/__init__.py
@@ -15,6 +15,8 @@ sources:
     resource: repo://src/multidriver_swg/dependence_modelling/artifact.py
   - id: openwiki-source-c553034b6e73873176cb608d
     resource: repo://src/multidriver_swg/dependence_modelling/census.py
+  - id: openwiki-source-5a81d5ad29578083a9f10737
+    resource: repo://src/multidriver_swg/dependence_modelling/diagnostics.py
   - id: openwiki-source-f05ca03ae718fc87cb56259c
     resource: repo://src/multidriver_swg/dependence_modelling/fit_input.py
   - id: openwiki-source-776546cd08e327c5d67b2c65
@@ -29,11 +31,15 @@ sources:
     resource: repo://src/multidriver_swg/event_frequency_assessment/checkpoint.py
   - id: openwiki-source-3c408f5f548517cb55b2580a
     resource: repo://src/multidriver_swg/event_occurrence_modelling/candidate_supply.py
+  - id: openwiki-source-a88c847960ca511076de24d3
+    resource: repo://src/multidriver_swg/marginal_distribution_fitting/acceptance.py
+  - id: openwiki-source-fc75721153a195cf7f56ad2f
+    resource: repo://src/multidriver_swg/marginal_distribution_fitting/copula_input.py
   - id: openwiki-source-b27a2f93c215033e37aa355a
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
-generated: { by: "omp", at: "2026-12-16T05:45:49.739Z" }
+generated: { by: "omp", at: "2026-12-18T05:22:14.098Z" }
 ---
 
 # Joint dependence modelling
@@ -43,6 +49,8 @@ The package implements a vine copula per event class. Its callable APIs are sepa
 ## Fit input and missingness census
 
 `fit_input.read_fit_input` joins `accepted_marginals.json`, `copula_input.json`, the ordered modelled-statistic vocabulary and the selection's dependence entries. It reads only selected classes. The copula input declares `route` (`rank` or `fitted-marginal`), `count`, `columns`, `events` and `rows`; accepted marginal entries identify the fitting method for each statistic. The reader retains producer row order, rearranges columns to vocabulary order and returns read-only numeric tables. It rejects inconsistent counts and statistic sets, duplicate event identifiers, invalid conditioning sets and missing or nonfinite cells before any library call. Extra unrelated producer keys do not break the reader.
+
+The registered marginal acceptance body builds each copula table from events with every modelled statistic present, in event-set order. On the current side, `rank` uses per-column midranks divided by $n+1$; `fitted-marginal` uses the accepted fits' truncated CDFs and clips cells to $[0.5/n, 1-0.5/n]$. The pre-refactor side supports the fitted route without clipping, not the rank route.
 
 Do not substitute `exceedance_fits.json` for either input. The upstream `event_frequency_fit` checkpoint fits univariate laws by statistic and method for return-level choices used in event selection. The dependence rows instead read the outputs of `marginal_acceptance`; the final fit also reads `event_set.json`. A successful frequency checkpoint does not produce an accepted marginal table, copula input, or joint model.
 
@@ -81,6 +89,8 @@ The result carries counts, mean probability, standard error across replicates an
 ## Related pages
 
 - [Dependence diagnostics](dependence-diagnostics.md)
+- [Marginal distribution fitting](marginal-distribution-fitting.md)
+- [Event occurrence](event-occurrence.md)
 - [Event-frequency assessment](event-frequency-assessment.md)
 - [Provenance and randomness](provenance-and-randomness.md)
 - [Model selection](../configuration/model-selection.md)
