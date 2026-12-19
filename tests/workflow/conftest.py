@@ -18,15 +18,21 @@ record is a value a test varies per call rather than a resource with a lifetime.
 
 from __future__ import annotations
 
+import datetime
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
+import tomllib
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
 
 import pytest
+
+from multidriver_swg.run_configuration.main_configuration import ComputeSystemTables
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -36,8 +42,233 @@ PROJECT = "smoke.run"
 
 RUN_START_FILE = "run_start.json"
 
+# The selection document the shared engine baseline carries: the frequency choice for both fitted statistics and
+# nothing else, so the fit checkpoint passes while no marginal class is modelled.
+BASELINE_SELECTION = """rule = "modelled-selection:4"
 
-@dataclass(frozen=True)
+[frequency.trailing_mean.24h]
+family = "genextreme"
+
+[frequency.trailing_mean.12h]
+family = "genextreme"
+
+[stamp.inputs]
+source = "test"
+
+[stamp.seeds.swg]
+run_seed = 1
+spawn_key = [458101277, 1142124451]
+wildcards = {}
+bit_generator = "PCG64"
+extensions = []
+
+[stamp.identities.swg]
+system = "swg"
+implementation = "vine"
+code_version = "0"
+package_versions = { numpy = "2.4.6" }
+"""
+
+# The baseline tables, keyed by their top-level table name. A case overlay replaces one whole fragment rather than
+# appending a second declaration of the same table.
+BASELINE_TABLES: dict[str, str] = {
+    "local": "[local]\ncores = 1\n",
+    "event_occurrence_modelling": (
+        "[event_occurrence_modelling]\n"
+        'year_start = "01-01"\n'
+        "missing_day_limit = 10\n"
+        "synthetic_years = 1000\n"
+        "reserve = 0.5\n"
+        "draw_limit = 1000000\n"
+    ),
+    "marginal_distribution_fitting": (
+        "[marginal_distribution_fitting]\n"
+        'fit_metric_set = "legacy-scales"\n'
+        'gof_pvalue_calibration = "legacy-screen"\n'
+        "pvalue_thresholds = [0.05, 0.1]\n"
+    ),
+    "event_frequency_assessment": (
+        "[event_frequency_assessment]\n"
+        "plotting_convention = [0.44, 0.44]\n"
+        "min_valid_replicate_share = 0.5\n"
+        "bootstrap_replicates = 20\n"
+        "\n[event_frequency_assessment.members]\n"
+        "rain = true\n"
+        "surge = true\n"
+        "\n[event_frequency_assessment.methods.rain]\n"
+        '24h = ["annual_maxima"]\n'
+        "\n[event_frequency_assessment.methods.surge]\n"
+        '12h = ["annual_maxima"]\n'
+    ),
+    "combined_event_identification": (
+        "[combined_event_identification.rain]\n"
+        'separation = "12h"\n'
+        "inactive_level = 0.0\n"
+        'missing_step = "inactive"\n'
+        'long_event = { treatment = "none" }\n'
+        'method = "multi_duration_return_period"\n'
+        "\n[combined_event_identification.rain.methods.multi_duration_return_period]\n"
+        'durations = ["24h"]\n'
+        "return_period = 2.0\n"
+        "candidate_floor = 12.7\n"
+        "\n[combined_event_identification.rain.methods.multi_duration_return_period.threshold_sources]\n"
+        '"trailing_mean@24h" = "fitted"\n'
+        "\n[combined_event_identification.surge]\n"
+        'separation = "12h"\n'
+        "inactive_level = 0.0\n"
+        'missing_step = "inactive"\n'
+        'long_event = { treatment = "none" }\n'
+        'method = "multi_duration_return_period"\n'
+        "\n[combined_event_identification.surge.methods.multi_duration_return_period]\n"
+        'durations = ["12h"]\n'
+        "return_period = 2.0\n"
+        "candidate_floor = 0.5\n"
+        "\n[combined_event_identification.surge.methods.multi_duration_return_period.threshold_sources]\n"
+        '"trailing_mean@12h" = "fitted"\n'
+        "\n[combined_event_identification.combination]\n"
+        'rule = "time_step_overlap"\n'
+        "\n[combined_event_identification.commensurability]\n"
+        'interval = "exact"\n'
+        "confidence_level = 0.95\n"
+        'unmodelled_count = "re_resolve"\n'
+    ),
+}
+
+# The shared pre-selection series: five hourly days, with one overlapping burst pair.
+_START = "2020-01-01T00:00:00"
+_STEPS = 5 * 24
+
+
+def _with_bursts(bursts: tuple[tuple[int, int, float], ...]) -> list[float]:
+    """Return `_STEPS` hourly values holding one constant burst per `(first_hour, hours, value)`."""
+    values = [0.0] * _STEPS
+    for first_hour, hours, value in bursts:
+        for index in range(first_hour, first_hour + hours):
+            values[index] = value
+    return values
+
+
+_RAIN_SERIES = {
+    "start": _START,
+    "step": "1h",
+    "unit": "mm/hr",
+    "values": _with_bursts(((5, 24, 12.0),)),
+}
+
+_SURGE_SERIES = {
+    "start": _START,
+    "step": "1h",
+    "unit": "ft",
+    "values": _with_bursts(((10, 12, 5.0),)),
+}
+
+_BASELINE_PRE_SELECTION = {
+    "schema": 1,
+    "rain": {"gauge": _RAIN_SERIES},
+    "surge": {"gauge": _SURGE_SERIES},
+    "covered_day_calendar": [
+        (datetime.date(2020, 1, 1) + datetime.timedelta(days=day)).isoformat() for day in range(5)
+    ],
+}
+
+# The shared assembled record: the fit rows' candidate statistics over eight record years, the merged series the
+# assembled composition selects from, and the empty selected_events and merged_events fields both variables'
+# candidate-phase methods leave unused.
+_BASELINE_RAIN_CANDIDATES = {
+    "floor": 12.7,
+    "events": [
+        {
+            "event": f"rain-{year}-01-15T00",
+            "start": f"{year}-01-15T00:00:00",
+            "end": f"{year}-01-15T12:00:00",
+            "statistics": {"trailing_mean@24h": 0.8 + 0.1 * offset},
+        }
+        for offset, year in enumerate(range(1997, 2005))
+    ],
+}
+
+_BASELINE_SURGE_CANDIDATES = {
+    "floor": 0.5,
+    "events": [
+        {
+            "event": f"surge-{year}-01-15T00",
+            "start": f"{year}-01-15T00:00:00",
+            "end": f"{year}-01-15T12:00:00",
+            "statistics": {"trailing_mean@12h": 0.9 + 0.1 * offset},
+        }
+        for offset, year in enumerate(range(1997, 2005))
+    ],
+}
+
+_BASELINE_OBSERVED_RECORD = {
+    "schema": {"name": "observed-record", "version": 1},
+    "assembled_candidates": {"rain": _BASELINE_RAIN_CANDIDATES, "surge": _BASELINE_SURGE_CANDIDATES},
+    "covered_day_calendar": [
+        (datetime.date(1997, 1, 1) + datetime.timedelta(days=day)).isoformat()
+        for day in range((datetime.date(2005, 1, 1) - datetime.date(1997, 1, 1)).days)
+    ],
+    "rain_series": _RAIN_SERIES,
+    "surge_series": _SURGE_SERIES,
+    "selected_events": {},
+    "merged_events": [],
+}
+
+# The baseline stub documents, keyed by the stub row that writes each into its first output.
+BASELINE_STUB_DOCUMENTS: dict[str, str] = {
+    "observed_record_pre_selection": json.dumps(_BASELINE_PRE_SELECTION, indent=2) + "\n",
+    "observed_record_assembly": json.dumps(_BASELINE_OBSERVED_RECORD, indent=2) + "\n",
+}
+
+_STUB_REQUIRED_ENTRIES_LINE = re.compile(r"^STUB_REQUIRED_ENTRIES:.*$", re.MULTILINE)
+_STUB_DOCUMENTS_LINE = re.compile(r"^STUB_DOCUMENTS:.*$", re.MULTILINE)
+
+_COMPUTE_SYSTEM_TABLE_NAMES = (
+    "marginal_distribution_fitting",
+    "event_occurrence_modelling",
+    "event_frequency_assessment",
+    "combined_event_identification",
+)
+
+
+def baseline_compute_system_tables() -> dict[str, object]:
+    """Return the baseline compute-system tables in their run-start document form."""
+    parsed: dict[str, object] = {}
+    for name in _COMPUTE_SYSTEM_TABLE_NAMES:
+        parsed.update(tomllib.loads(BASELINE_TABLES[name]))
+    return ComputeSystemTables.from_document(parsed, "workflow test baseline").to_document()
+
+
+def configuration_text(
+    *,
+    estate_root: Path,
+    bindings: str = "config/paths_test.toml",
+    project: str = PROJECT,
+    mode: str = "local",
+    seed: int = 12345,
+    overlay: Mapping[str, str | None] | None = None,
+) -> str:
+    """Return a main-configuration file over the baseline tables with `overlay` replacing whole tables.
+
+    A value of `None` in `overlay` omits that table; no case appends a second declaration of a table.
+    """
+    tables = dict(BASELINE_TABLES)
+    for name, fragment in (overlay or {}).items():
+        if fragment is None:
+            tables.pop(name, None)
+        else:
+            tables[name] = fragment
+    header = (
+        'rule = "main-configuration:1"\n'
+        f'estate_root = "{estate_root}"\n'
+        f'bindings = "{bindings}"\n'
+        f'project = "{project}"\n'
+        f'mode = "{mode}"\n'
+        f"seed = {seed}\n\n"
+    )
+    return header + "\n".join(fragment.rstrip("\n") + "\n" for fragment in tables.values())
+
+
+@dataclass
 class ToolkitCopy:
     """A committed copy of the toolkit: its repository root, the package directory and the workflow file."""
 
@@ -115,7 +346,7 @@ def write_record(
     targets: list[str] | tuple[str, ...],
     *,
     judgement: str = "present",
-    selection: str | None = None,
+    selection: str | None = BASELINE_SELECTION,
     configuration: Path | None = None,
     allow_mixed_versions: bool = False,
     seed: int = 12345,
@@ -123,34 +354,23 @@ def write_record(
 ) -> Path:
     """Write a conforming run-start record into the estate's run output and return its path.
 
-    The seed, the side selection and the compute-system tables default to the estate's own configuration
-    values — the seed the fixture writes, the current side of every pair, and the `[marginal_distribution_fitting]`
-    table the fixture writes — so a caller that cares about none of them gets the record the preparing step
-    would have written for that configuration.
+    `selection` is the selection document's text, written to the estate's project directory and recorded by
+    absolute path; the default is `BASELINE_SELECTION`, and `None` records a run with no selection. The seed,
+    the side selection and the compute-system tables default to the estate's own configuration values, with
+    the tables taken from the shared keyed baseline map, so a caller that cares about none of them gets the
+    record the preparing step would have written for that configuration.
     """
+    selection_path = None
+    if selection is not None:
+        selection_path = estate.project_directory / "selection.toml"
+        selection_path.write_text(selection, encoding="utf-8")
     document = {
         "format": "run-start:4",
         "main_configuration": str(configuration or estate.configuration),
         "targets": list(targets),
-        "selection": selection,
+        "selection": None if selection_path is None else str(selection_path),
         "judgement": judgement,
-        "compute_system_tables": {
-            "marginal_distribution_fitting": {
-                "fit_metric_set": "legacy-scales",
-                "gof_pvalue_calibration": "legacy-screen",
-                "pvalue_thresholds": [0.05, 0.1],
-                "bootstrap_replicates": 1999,
-                "calibration_finalists": None,
-            },
-            "event_occurrence_modelling": {
-                "year_start": "01-01",
-                "missing_day_limit": 10,
-                "synthetic_years": 1000,
-                "count_route": None,
-                "reserve": 0.5,
-                "draw_limit": 1000000,
-            },
-        },
+        "compute_system_tables": baseline_compute_system_tables(),
         "seed": seed,
         "side_selection": side_selection or {"default_side": "current", "per_pair": {}},
         "allow_mixed_versions": allow_mixed_versions,
@@ -158,6 +378,39 @@ def write_record(
     path = estate.run_output / RUN_START_FILE
     path.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
     return path
+
+
+def install_stub_documents(
+    toolkit: ToolkitCopy,
+    estate: Estate,
+    requirements: Mapping[str, tuple[str, ...]] | None = None,
+    overlay: Mapping[str, str] | None = None,
+) -> ToolkitCopy:
+    """Write the shared stub documents and checkpoint requirements into `toolkit`'s copy, commit, and point `estate` at it.
+
+    `requirements` sets `STUB_REQUIRED_ENTRIES`, and `overlay` replaces entries of the shared `STUB_DOCUMENTS`
+    baseline key by key. The copy's `toolkit_revision.toml` is updated to the new commit, and the mutation is
+    visible through the returned copy.
+    """
+    stubs_file = toolkit.package / "workflow" / "stubs.py"
+    current = stubs_file.read_text(encoding="utf-8")
+    required_document = dict(requirements or {})
+    documents = {**BASELINE_STUB_DOCUMENTS, **(overlay or {})}
+    text, required_count = _STUB_REQUIRED_ENTRIES_LINE.subn(
+        lambda _: f"STUB_REQUIRED_ENTRIES: dict[str, tuple[str, ...]] = {required_document!r}", current, count=1
+    )
+    text, documents_count = _STUB_DOCUMENTS_LINE.subn(
+        lambda _: f"STUB_DOCUMENTS: dict[str, str] = {documents!r}", text, count=1
+    )
+    assert required_count == 1, "the copy's stubs.py declares no STUB_REQUIRED_ENTRIES line"
+    assert documents_count == 1, "the copy's stubs.py declares no STUB_DOCUMENTS line"
+    if text != current:
+        stubs_file.write_text(text, encoding="utf-8")
+        toolkit.commit = commit_all(toolkit.root, "install stub documents")
+    (estate.project_directory / "toolkit_revision.toml").write_text(
+        f'rule = "toolkit-revision:1"\ncommit = "{toolkit.commit}"\n', encoding="utf-8"
+    )
+    return toolkit
 
 
 def commit_all(repository: Path, message: str) -> str:
@@ -278,30 +531,20 @@ def estate(tmp_path: Path, toolkit_copy: ToolkitCopy) -> Estate:
     )
 
     configuration = root / "config" / "run.toml"
-    configuration.write_text(
-        'rule = "main-configuration:1"\n'
-        f'estate_root = "{root}"\n'
-        'bindings = "config/paths_test.toml"\n'
-        f'project = "{PROJECT}"\n'
-        'mode = "local"\n'
-        "seed = 12345\n\n[local]\ncores = 1\n"
-        '\n[event_occurrence_modelling]\nyear_start = "01-01"\nmissing_day_limit = 10\nsynthetic_years = 1000\nreserve = 0.5\ndraw_limit = 1000000\n\n[marginal_distribution_fitting]\n'
-        'fit_metric_set = "legacy-scales"\n'
-        'gof_pvalue_calibration = "legacy-screen"\n'
-        "pvalue_thresholds = [0.05, 0.1]\n",
-        encoding="utf-8",
-    )
+    configuration.write_text(configuration_text(estate_root=root), encoding="utf-8")
 
     run_output = tmp_path / "run"
     run_output.mkdir()
 
-    return Estate(
+    estate = Estate(
         root=root,
         project_directory=project_directory,
         configuration=configuration,
         bindings=bindings,
         run_output=run_output,
     )
+    install_stub_documents(toolkit_copy, estate, {}, {})
+    return estate
 
 
 @pytest.fixture

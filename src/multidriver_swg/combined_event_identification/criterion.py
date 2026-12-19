@@ -31,13 +31,28 @@ is that mean times the duration's hours; a rain window depth is a depth already,
 with, the band of the rate across the refits it was handed, the candidate events per year, the configured statistics and
 levels, and the events each statistic adds beyond those the one-step statistic selects.
 
-A selection method is a function registered in a `MethodRegistry`, one registry per variable. Its registration states
-the parameter type the method takes, the function from those parameters to the `StatisticKey`s it reads, the pair it
-runs both sides of where it has one, and the extra inputs it names. The registry is a closed set per variable: a second
-registration of one name is refused when the decorator is applied, and a lookup of a name the registry does not hold is
-refused naming it, because a method name a run cannot resolve is a configuration error and never a default. A method
-with no pair has no pre-refactor side to run, and says so with `NoPreRefactorSideError` rather than selecting with the
-current code under a run that asked for the legacy one.
+A selection method is a function registered in a `MethodRegistry`, one registry per variable. Its registration states the
+parameter type the method takes, the function from those parameters to the `StatisticKey`s it reads, the pair it
+runs both sides of where it has one, the extra inputs it names, and optionally a candidate-phase callable. The registry is
+a closed set per variable: a second registration of one name is refused when the decorator is applied, and a lookup of a
+name the registry does not hold is refused naming it, because a method name a run cannot resolve is a configuration error
+and never a default. A method with no pair has no pre-refactor side to run, and says so with `NoPreRefactorSideError`
+rather than selecting with the current code under a run that asked for the legacy one. A method that states no candidate
+callable has no candidate phase, and a caller asking one for that method is refused with `NoCandidatePhaseError` naming
+it.
+
+A candidate-phase callable takes the series, the variable's `VariableDefinition` and the method's parameters, and returns
+a `CandidateSet`: the floor-gated `Candidate` events of the independent rule, each carrying its `Event` span and the
+statistic vector read over it, beside the candidate floor. The callable reads no level map, so a run with no fits can
+publish its candidate set before the fits exist; the method's own final selection calls the same candidate construction,
+so the two phases build the same independent events from the same definition.
+
+A resolved criterion is published as a document of plain mappings, lists, text and numbers: a pair node states the
+statistic's name, its duration (or `None` for `peak`), the threshold and its source, and a branch node states its node
+name and its member documents. `write_criterion` produces that document from a `Pair`, `AnyOf` or `AllOf`, and
+`read_criterion` reads one back into the same nodes, refusing a missing or unknown field by its path, so a reader of the
+selected payload or of the event set reads one resolved criterion through one codec. `evaluate` over a criterion read
+back from its document returns the verdict the original criterion states on the same vector.
 
 `SelectionResult` is the one result type a selection returns: the method and its parameters, the separation the events
 were bounded at, each event's identifier and its bounds in the order the method returned them, the per-event statistics,
@@ -69,6 +84,7 @@ from multidriver_swg.combined_event_identification.configuration import (
     SURGE,
     ConfigurationError,
 )
+from multidriver_swg.combined_event_identification.independence import Event
 from multidriver_swg.combined_event_identification.statistics import (
     PEAK,
     TRAILING_MEAN,
@@ -80,10 +96,13 @@ from multidriver_swg.combined_event_identification.statistics import (
 __all__ = [
     "AllOf",
     "AnyOf",
+    "Candidate",
+    "CandidateSet",
     "DuplicateMethodRegistration",
     "LevelMap",
     "MULTI_DURATION_DESCRIPTION",
     "MethodRegistry",
+    "NoCandidatePhaseError",
     "NoPreRefactorSideError",
     "Pair",
     "RateRecord",
@@ -102,9 +121,11 @@ __all__ = [
     "rate_record",
     "reaches",
     "reaches_any",
+    "read_criterion",
     "refits",
     "register_method",
     "with_peak",
+    "write_criterion",
 ]
 
 # The sources a pair admits. `configured` is the value a method's own parameters state and `fitted` the level a fit
@@ -124,6 +145,10 @@ _F = TypeVar("_F", bound=Callable[..., object])
 
 class UnknownMethodError(ValueError):  # noqa: N818  (the name the selection contract is written against)
     """A method name an entry point or a registry was asked for, and the registry of that variable does not hold."""
+
+
+class NoCandidatePhaseError(ValueError):  # noqa: N818  (the name the selection contract is written against)
+    """A method with no candidate callable, asked for its candidate set, which its registration does not state."""
 
 
 class NoPreRefactorSideError(ValueError):  # noqa: N818  (the name the selection contract is written against)
@@ -203,6 +228,74 @@ class AllOf:
 
 
 @dataclass(frozen=True)
+class Candidate:
+    """One candidate event of a candidate phase: its span and the statistic vector read over it.
+
+    `span` is the event's `Event` bounds from the independence rule, and `vector` maps each statistic the method reads,
+    beside `peak`, to its value or to `None` where the record states none. The mapping is copied into a read-only one,
+    so a caller changing the dict it passed cannot change a candidate vector a run has published.
+    """
+
+    span: Event
+    vector: Mapping[StatisticKey, float | None]
+
+    def __post_init__(self) -> None:
+        """Refuse a span that is no `Event`, a vector that is no mapping, and a key or value of another type."""
+        if not isinstance(self.span, Event):
+            raise ValueError(
+                f"span {self.span!r} is a {type(self.span).__name__}: a candidate's span is the Event of the "
+                "independence rule that bounds its first and last active steps"
+            )
+        if not isinstance(self.vector, Mapping):
+            raise ValueError(
+                f"vector {self.vector!r} is a {type(self.vector).__name__}: a candidate maps each statistic to the "
+                "value read over its event, or to None where the record states none"
+            )
+        resolved: dict[StatisticKey, float | None] = {}
+        for key, value in self.vector.items():
+            if not isinstance(key, StatisticKey):
+                raise ValueError(
+                    f"statistic {key!r} is a {type(key).__name__}: a candidate's vector maps a StatisticKey to its value"
+                )
+            if value is not None and (isinstance(value, bool) or not isinstance(value, int | float)):
+                raise ValueError(
+                    f"value {value!r} of statistic {key} is a {type(value).__name__}: a statistic's value is a number or "
+                    "None where the record states none"
+                )
+            resolved[key] = None if value is None else float(value)
+        object.__setattr__(self, "vector", MappingProxyType(resolved))
+
+
+@dataclass(frozen=True)
+class CandidateSet:
+    """A method's candidate phase: its floor-gated candidates in time order, beside the floor they were gated at.
+
+    `candidates` holds one `Candidate` per independent event whose own candidate measure reaches `floor`, in the order
+    the independence rule states its events, and `floor` is the candidate floor the method's parameters state. The tuple
+    of candidates is copied, so a caller's later edit to a list it passed cannot change a published candidate set.
+    """
+
+    candidates: tuple[Candidate, ...]
+    floor: float
+
+    def __post_init__(self) -> None:
+        """Refuse a candidate list that is no sequence of `Candidate`s, and a floor no positive finite number states."""
+        if isinstance(self.candidates, str | bytes) or not isinstance(self.candidates, Sequence):
+            raise ValueError(
+                f"candidates {self.candidates!r} is a {type(self.candidates).__name__}: a candidate set states one "
+                "candidate per floor-gated event"
+            )
+        candidates = tuple(self.candidates)
+        for candidate in candidates:
+            if not isinstance(candidate, Candidate):
+                raise ValueError(
+                    f"candidate {candidate!r} is a {type(candidate).__name__}: a candidate set holds Candidate events"
+                )
+        object.__setattr__(self, "candidates", candidates)
+        object.__setattr__(self, "floor", _positive(self.floor, "the candidate floor"))
+
+
+@dataclass(frozen=True)
 class Verdict:
     """What a criterion states about one statistic vector: whether it selects, and the pairs it could not evaluate.
 
@@ -267,6 +360,34 @@ def keep(
         if evaluate(criterion, vectors[event]).selected:
             kept.append(event)
     return tuple(kept)
+
+
+def write_criterion(criterion: Pair | AnyOf | AllOf) -> dict[str, object]:
+    """`criterion` as the criterion document form: plain mappings, lists, text and numbers a reader reads back.
+
+    A pair node states the statistic's name, its duration (or `None` for `peak`), the threshold and the threshold source.
+    A branch node states its node name (`any_of` or `all_of`) beside one member document per branch, in the criterion's
+    own order. The document holds no `Pair`, `StatisticKey` or `Timedelta`, so a JSON writer serializes it without a
+    default encoder and `read_criterion` reads it back.
+    """
+    if not isinstance(criterion, Pair | AnyOf | AllOf):
+        raise ConfigurationError(
+            f"criterion {criterion!r} is a {type(criterion).__name__}: a resolved criterion is a Pair, an AnyOf or an "
+            "AllOf"
+        )
+    return _criterion_document(criterion)
+
+
+def read_criterion(document: object, *, path: str = "criterion") -> Pair | AnyOf | AllOf:
+    """The resolved criterion `document` states in the criterion document form, refusing a field it does not state.
+
+    `document` is the mapping `write_criterion` returns, or an equal mapping decoded from JSON, and `path` is the
+    dotted path every refusal names. A node states `node`, a pair states `statistic`, `duration`, `threshold` and
+    `source`, and a branch states `members`; a missing field, an unknown field, a node word outside the three and a
+    member that is no document are each refused naming the field's path, so a document another writer produced is
+    refused rather than half-read.
+    """
+    return _read_criterion_document(document, path)
 
 
 @dataclass(frozen=True)
@@ -753,12 +874,13 @@ MULTI_DURATION_DESCRIPTION = (
 
 @dataclass(frozen=True)
 class _Method:
-    """One registered selection method: its name, its function, and the four statements its registration carries."""
+    """One registered selection method: its name, its function, and the five statements its registration carries."""
 
     name: str
     function: Callable[..., object]
     parameters: type
     statistics: Callable[[object], tuple[StatisticKey, ...]]
+    candidates: Callable[..., object] | None
     pair: str | None
     inputs: tuple[str, ...]
 
@@ -769,7 +891,7 @@ class MethodRegistry(Mapping[str, _Method]):
     A registry is a mapping of method name to its entry, so a caller may read the names it holds and ask whether it
     holds one. `method` is the lookup an entry point makes: it refuses a name the registry does not hold with
     `UnknownMethodError`, naming the names it does, because a method name a run cannot resolve is a configuration error
-    and never a default. `parameters`, `statistics`, `pair` and `inputs` read one statement of one entry.
+    and never a default. `parameters`, `statistics`, `candidates`, `pair` and `inputs` read one statement of one entry.
     """
 
     def __init__(self) -> None:
@@ -809,6 +931,10 @@ class MethodRegistry(Mapping[str, _Method]):
         """The function from the method's parameters to the statistics the entry point computes for it."""
         return self.method(name).statistics
 
+    def candidates(self, name: str) -> Callable[..., object] | None:
+        """The candidate-phase callable `name` declares, or `None` where the method has no candidate phase."""
+        return self.method(name).candidates
+
     def pair(self, name: str) -> str | None:
         """The pair `name` runs both sides of, or `None` where the method has no pre-refactor side."""
         return self.method(name).pair
@@ -839,18 +965,21 @@ def register_method(
     name: str,
     parameters: type,
     statistics: Callable[[object], tuple[StatisticKey, ...]],
+    candidates: Callable[..., object] | None = None,
     pair: str | None = None,
     inputs: Sequence[str] = (),
 ) -> Callable[[_F], _F]:
     """Register the decorated function as the selection method `name` of `registry`, and return it unchanged.
 
     `parameters` is the type the method's table in the configuration is read into, `statistics` is the function from
-    those parameters to the `StatisticKey`s the method reads, `pair` is the identifier of the pair the method runs both
-    sides of where it has one, and `inputs` names the extra inputs its function takes beside the candidates and their
-    vectors. A second registration of one name raises `DuplicateMethodRegistration` when the decorator is applied, which
-    is when the module carrying it is imported: without the refusal the later function would replace the earlier one and
-    every selection through that name would run a method its author did not mean. Each argument is refused at the line
-    that wrote it, so a misspelt registration fails there rather than at the first selection that reads it.
+    those parameters to the `StatisticKey`s the method reads, `candidates` is the optional callable that returns the
+    method's candidate set from the series, the variable's definition and those parameters, `pair` is the identifier of
+    the pair the method runs both sides of where it has one, and `inputs` names the extra inputs its function takes
+    beside the candidates and their vectors. A second registration of one name raises `DuplicateMethodRegistration` when
+    the decorator is applied, which is when the module carrying it is imported: without the refusal the later function
+    would replace the earlier one and every selection through that name would run a method its author did not mean. Each
+    argument is refused at the line that wrote it, so a misspelt registration fails there rather than at the first
+    selection that reads it.
     """
     if not isinstance(registry, MethodRegistry):
         raise ValueError(
@@ -865,6 +994,11 @@ def register_method(
             f"statistics {statistics!r} of method {name!r} is not callable: it is the function from the method's "
             "parameters to the statistics the method reads"
         )
+    if candidates is not None and not callable(candidates):
+        raise ValueError(
+            f"candidates {candidates!r} of method {name!r} is not callable: it returns the method's candidate set from "
+            "the series, the variable's definition and the method's parameters"
+        )
     if pair is not None and (not isinstance(pair, str) or not pair):
         raise ValueError(f"pair {pair!r} of method {name!r} is not a pair identifier: it is text or None")
     stated = _inputs(inputs, name)
@@ -873,7 +1007,7 @@ def register_method(
         """Record `function` as method `name` of `registry`, refusing a name the registry already holds."""
         if not callable(function):
             raise ValueError(f"method {name!r} is {function!r}, which is not callable")
-        registry._register(_Method(name, function, parameters, statistics, pair, stated))
+        registry._register(_Method(name, function, parameters, statistics, candidates, pair, stated))
         return function
 
     return decorate
@@ -1146,6 +1280,121 @@ def _event_row(row: object) -> tuple[str, pd.Timestamp, pd.Timestamp]:
     if end < start:
         raise ValueError(f"event {identifier!r} ends at {end} before it starts at {start}")
     return identifier, start, end
+
+
+# The closed words and field sets of the criterion document form. A pair node names its statistic by its own name and
+# duration, so a reader sees the statistic, the duration, the threshold and the source without parsing a key's text.
+_PAIR_NODE = "pair"
+_ANY_OF_NODE = "any_of"
+_ALL_OF_NODE = "all_of"
+_CRITERION_NODES = (_ANY_OF_NODE, _ALL_OF_NODE, _PAIR_NODE)
+_PAIR_FIELDS = ("node", "statistic", "duration", "threshold", "source")
+_BRANCH_FIELDS = ("node", "members")
+
+
+def _criterion_document(node: Pair | AnyOf | AllOf) -> dict[str, object]:
+    """`node` as the mapping its criterion document form states, recursively for a branch."""
+    if isinstance(node, Pair):
+        name, separator, duration = str(node.statistic).partition("@")
+        return {
+            "node": _PAIR_NODE,
+            "statistic": name,
+            "duration": duration if separator else None,
+            "threshold": node.threshold,
+            "source": node.source,
+        }
+    return {
+        "node": _ANY_OF_NODE if isinstance(node, AnyOf) else _ALL_OF_NODE,
+        "members": [_criterion_document(member) for member in node.members],
+    }
+
+
+def _read_criterion_document(document: object, path: str) -> Pair | AnyOf | AllOf:
+    """The resolved criterion `document` states, refusing a missing or unknown field by its path."""
+    if not isinstance(document, Mapping):
+        raise ConfigurationError(
+            f"{path} is {document!r}, a {type(document).__name__}: a criterion document is a mapping naming its node"
+        )
+    if "node" not in document:
+        raise ConfigurationError(f"{path}.node is absent: a criterion document names its node")
+    node = document["node"]
+    if not isinstance(node, str) or node not in _CRITERION_NODES:
+        closed = ", ".join(repr(word) for word in _CRITERION_NODES)
+        raise ConfigurationError(f"{path}.node is {node!r}: a criterion node is one of {closed}")
+    if node == _PAIR_NODE:
+        _refuse_criterion_fields(document, _PAIR_FIELDS, path)
+        name = _criterion_text(document, "statistic", path)
+        duration = _criterion_duration(document, path)
+        statistic = _pair_statistic(name, duration, path)
+        threshold = _number(document["threshold"], f"{path}.threshold")
+        source = _criterion_text(document, "source", path)
+        return Pair(statistic, threshold, source)
+    _refuse_criterion_fields(document, _BRANCH_FIELDS, path)
+    members = document["members"]
+    if isinstance(members, str | bytes) or not isinstance(members, Sequence):
+        raise ConfigurationError(
+            f"{path}.members is {members!r}, a {type(members).__name__}: a branch node states one member document per "
+            "branch"
+        )
+    if not members:
+        raise ConfigurationError(f"{path}.members is empty: a branch node states at least one member")
+    resolved = tuple(
+        _read_criterion_document(member, f"{path}.members[{index}]") for index, member in enumerate(members)
+    )
+    return AnyOf(resolved) if node == _ANY_OF_NODE else AllOf(resolved)
+
+
+def _refuse_criterion_fields(document: Mapping[str, object], closed: tuple[str, ...], path: str) -> None:
+    """Refuse a missing field of `closed` and a field outside it, naming each by its dotted path."""
+    for key in closed:
+        if key not in document:
+            raise ConfigurationError(f"{path}.{key} is absent: a criterion document states every field of its node")
+    for key in document:
+        if key not in closed:
+            names = ", ".join(repr(name) for name in closed)
+            raise ConfigurationError(
+                f"{path}.{key} is outside the closed criterion document field set ({names}): a field this reader does "
+                "not name is one its writer believes is live while no rule of this system reads it"
+            )
+
+
+def _criterion_text(document: Mapping[str, object], key: str, path: str) -> str:
+    """`document[key]` as non-empty text, refusing a value of another kind by its dotted path."""
+    value = document[key]
+    if not isinstance(value, str) or not value:
+        raise ConfigurationError(f"{path}.{key} is {value!r}: it is text, and a value of another kind states none")
+    return value
+
+
+def _criterion_duration(document: Mapping[str, object], path: str) -> str | None:
+    """`document['duration']` as the duration text it is, or `None` for the one-step statistic's absent duration."""
+    value = document["duration"]
+    if value is None:
+        return None
+    if not isinstance(value, str) or not value:
+        raise ConfigurationError(
+            f"{path}.duration is {value!r}: it is the duration text such as '24h', or None for the one-step statistic"
+        )
+    return value
+
+
+def _pair_statistic(name: str, duration: str | None, path: str) -> StatisticKey:
+    """The `StatisticKey` a pair's `name` and `duration` state, refusing a disagreement naming the field's path."""
+    if name == PEAK:
+        if duration is not None:
+            raise ConfigurationError(
+                f"{path}.duration is {duration!r}: statistic {PEAK!r} is measured over one step of the series, so its "
+                "duration is None"
+            )
+        return StatisticKey(PEAK)
+    if duration is None:
+        raise ConfigurationError(
+            f"{path}.duration is None: statistic {name!r} is read over a duration, and the document states it"
+        )
+    try:
+        return StatisticKey(name, duration)
+    except ValueError as error:
+        raise ConfigurationError(f"{path}.statistic is {name!r} over {duration!r}: {error}") from error
 
 
 def _words(names: Sequence[str]) -> str:

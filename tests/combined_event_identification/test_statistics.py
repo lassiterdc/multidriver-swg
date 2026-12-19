@@ -8,16 +8,19 @@ from its result the way the equivalence test rebuilds it, so what these tests ch
 from __future__ import annotations
 
 import ast
+import datetime
 import importlib
 import inspect
 import tomllib
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 
 from multidriver_swg import dispatch, pairs
 from multidriver_swg.combined_event_identification import (
+    ConfigurationError,
     DurationStepError,
     Event,
     EventStatistics,
@@ -28,6 +31,9 @@ from multidriver_swg.combined_event_identification import (
     legacy_event_statistics,
     require_whole_steps,
 )
+from multidriver_swg.marginal_distribution_fitting.candidate_fitting import ChainSpec
+from multidriver_swg.marginal_distribution_fitting.vocabulary import FAMILY_VOCABULARY
+from multidriver_swg.run_configuration.selection_artifact import FitIdentifier
 from tests.correspondence import pair_scan
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -395,3 +401,145 @@ def test_the_statistics_module_draws_a_figure_without_the_global_pyplot_state():
 
     assert "matplotlib.figure" in names
     assert not [name for name in names if name.startswith("matplotlib.pyplot")]
+
+
+FAMILY = next(iter(FAMILY_VOCABULARY))
+CHAIN = ChainSpec().steps
+WINDOWED = ("trailing_mean", "window_depth", "window_mean")
+NS_HOUR = 3_600_000_000_000
+TIMEDELTA_MAX_NS = 9_223_372_036_854_775_807
+
+
+def _all_keys() -> list[StatisticKey]:
+    """Every closed name over durations in hours, minutes, seconds and the sub-second units, `peak` once."""
+    durations = [
+        pd.Timedelta(hours=24),
+        pd.Timedelta(hours=1),
+        pd.Timedelta(minutes=6),
+        pd.Timedelta(seconds=90),
+        pd.Timedelta(milliseconds=500),
+        pd.Timedelta(milliseconds=250),
+        pd.Timedelta(milliseconds=1500),
+        pd.Timedelta(microseconds=7),
+        pd.Timedelta(NS_HOUR + 1, unit="ns"),
+        pd.Timedelta(1, unit="ns"),
+    ]
+    return [StatisticKey("peak")] + [StatisticKey(name, duration) for name in WINDOWED for duration in durations]
+
+
+def test_every_statistic_key_renders_a_segment_the_fit_identifier_admits_and_parses_back_to_the_key():
+    """A key's segment passes `FitIdentifier` bare and under both variable prefixes, and `from_segment` returns the key.
+
+    Class: NEW CAPABILITY -- killed by a segment that keeps the `@` or the ISO `.`, which the charset refuses, and by a
+    reader that returns a different duration.
+    """
+    for key in _all_keys():
+        segment = key.segment
+        for published in (segment, f"rain_{segment}", f"surge_{segment}"):
+            assert FitIdentifier("rain", published, FAMILY, CHAIN).statistic == published
+        assert StatisticKey.from_segment(segment) == key
+    assert StatisticKey("trailing_mean", "24h").segment == "trailing_mean_24h"
+    assert StatisticKey("trailing_mean", "500ms").segment == "trailing_mean_500ms"
+    assert StatisticKey("window_depth", "1500ms").segment == "window_depth_1500ms"
+    assert StatisticKey("window_mean", pd.Timedelta(NS_HOUR + 1, unit="ns")).segment == "window_mean_3600000000001ns"
+    assert StatisticKey("peak").segment == "peak"
+
+
+def test_no_two_distinct_keys_share_a_segment_and_the_at_text_reads_the_same_ladder():
+    """Distinct keys publish distinct segments, and the `@` text states the sub-second duration as `500ms`, not ISO."""
+    keys = _all_keys()
+    assert len({key.segment for key in keys}) == len(keys)
+    half_second = StatisticKey("trailing_mean", pd.Timedelta(milliseconds=500))
+    assert str(half_second) == "trailing_mean@500ms"
+    assert StatisticKey.parse(str(half_second)) == half_second
+
+
+@pytest.mark.parametrize(
+    "nanoseconds",
+    [9_007_199_254_740_992, 9_007_199_254_740_993, TIMEDELTA_MAX_NS, 9_223_372_036 * 1_000_000_000],
+)
+def test_the_keys_at_the_top_of_the_nanosecond_range_round_trip_exactly_through_the_segment_and_the_at_text(
+    nanoseconds,
+):
+    """Adjacent keys past 2**53 ns, `Timedelta.max` and the coarse key at 9223372036 s each read back as themselves.
+
+    Class: PRECISION -- killed by a decoder that reads the count through a float, which merges 2**53 and 2**53 + 1 and
+    refuses `Timedelta.max`.
+    """
+    key = StatisticKey("window_mean", pd.Timedelta(nanoseconds, unit="ns"))
+    assert key.duration is not None and key.duration.value == nanoseconds
+    assert StatisticKey.from_segment(key.segment).duration.value == nanoseconds
+    assert StatisticKey.parse(str(key)).duration.value == nanoseconds
+    assert StatisticKey.from_segment(key.segment) == key
+    assert StatisticKey.parse(str(key)) == key
+
+
+def test_a_segment_duration_past_the_longest_a_key_holds_is_refused_naming_the_text():
+    """`9223372037s` is one second past `Timedelta.max`: refused through the segment and the `@` text, naming it."""
+    with pytest.raises(ConfigurationError, match="window_mean_9223372037s"):
+        StatisticKey.from_segment("window_mean_9223372037s")
+    with pytest.raises(ConfigurationError, match="trailing_mean@9223372037s"):
+        StatisticKey.parse("trailing_mean@9223372037s")
+
+
+def test_a_segment_key_built_from_a_coarse_timedelta_holds_nanoseconds_and_one_past_the_range_refuses():
+    """A seconds-resolution or microsecond-resolution Timedelta inside the range constructs, and one past it refuses."""
+    seconds = pd.Timedelta(np.timedelta64(9_223_372_036, "s"))
+    days = pd.Timedelta(datetime.timedelta(days=106_751))
+    for built, expected in ((seconds, "window_mean_9223372036s"), (days, "window_mean_2562024h")):
+        key = StatisticKey("window_mean", built)
+        assert key.duration is not None and key.duration.unit == "ns"
+        assert key.duration == built
+        assert key.segment == expected
+        assert StatisticKey.from_segment(key.segment) == key
+    for past in (
+        pd.Timedelta(np.timedelta64(9_223_372_037, "s")),
+        pd.Timedelta(datetime.timedelta(days=106_752)),
+    ):
+        with pytest.raises(ValueError, match="longer than the longest duration a key holds"):
+            StatisticKey("window_mean", past)
+
+
+def test_configuration_text_still_parses_to_the_same_keys_beside_the_segment_form():
+    """`24h`, `1 day` and the ISO form read to their keys, and the ISO half second publishes the canonical segment."""
+    day = StatisticKey("trailing_mean", pd.Timedelta(hours=24))
+    for text in ("trailing_mean@24h", "trailing_mean@1 day", "trailing_mean@P1D"):
+        assert StatisticKey.parse(text) == day
+    assert StatisticKey.parse("trailing_mean@P0DT0H0M0.5S").segment == "trailing_mean_500ms"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "windowdepth_1h",
+        "trailing_mean@24h",
+        "",
+        " peak",
+        "trailing_mean",
+        "trailing_mean_",
+        "window_depth_0h",
+        "peak_1h",
+        "peak_",
+        "trailing_mean_1.5h",
+        "trailing_mean_24H",
+        "trailing_mean_-1h",
+        "trailing_mean_24",
+        "trailing_mean_24h_x",
+        "trailing_mean_24h\n",
+    ],
+)
+def test_a_segment_naming_no_closed_name_or_no_canonical_duration_is_refused_naming_the_text(text):
+    """Text that is not a canonical segment -- a trailing newline included -- is refused and named, never read.
+
+    Class: INTERFACE -- killed by a decoder pattern whose `$` matches before a trailing newline, so that
+    `trailing_mean_24h` followed by a newline reads as the key whose segment is `trailing_mean_24h`.
+    """
+    with pytest.raises(ConfigurationError) as caught:
+        StatisticKey.from_segment(text)
+    assert repr(text) in str(caught.value)
+
+
+def test_the_at_text_refuses_a_trailing_newline_after_the_duration_as_the_segment_reader_does():
+    """`pandas.Timedelta('24h' + newline)` refuses, so the `@` text did too; the decoder must not make it read."""
+    with pytest.raises(ConfigurationError):
+        StatisticKey.parse("trailing_mean@24h\n")

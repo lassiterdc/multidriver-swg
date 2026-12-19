@@ -34,7 +34,7 @@ from multidriver_swg.workflow.end_of_run import END_OF_RUN_RECORD
 from multidriver_swg.workflow.graph import GRAPH, RuleSpec
 from multidriver_swg.workflow.pre_run import PreRunError, compute_targets, prepare_run
 from multidriver_swg.workflow.run_start import RUN_START_FILE, read_run_start
-from tests.workflow.conftest import ToolkitCopy
+from tests.workflow.conftest import ToolkitCopy, configuration_text
 
 PROJECT = "smoke.run"
 
@@ -102,7 +102,13 @@ class _Estate:
     selection: Path
 
 
-def _estate(tmp_path: Path, toolkit: ToolkitCopy, *, bind_selection: bool = True) -> _Estate:
+def _estate(
+    tmp_path: Path,
+    toolkit: ToolkitCopy,
+    *,
+    bind_selection: bool = True,
+    include_event_definitions: bool = True,
+) -> _Estate:
     """Write a full estate: a binding document for all three keys, the declaration, and the configuration."""
     root = tmp_path / "estate"
     project_directory = root / "projects" / "smoke"
@@ -129,17 +135,9 @@ def _estate(tmp_path: Path, toolkit: ToolkitCopy, *, bind_selection: bool = True
     )
 
     configuration = root / "config" / "run.toml"
+    overlay = None if include_event_definitions else {"combined_event_identification": None}
     configuration.write_text(
-        'rule = "main-configuration:1"\n'
-        f'estate_root = "{root}"\n'
-        'bindings = "config/paths_test.toml"\n'
-        f'project = "{PROJECT}"\n'
-        'mode = "local"\n'
-        "seed = 12345\n\n[local]\ncores = 1\n"
-        '\n[event_occurrence_modelling]\nyear_start = "01-01"\nmissing_day_limit = 10\nsynthetic_years = 1000\nreserve = 0.5\ndraw_limit = 1000000\n\n[marginal_distribution_fitting]\n'
-        'fit_metric_set = "legacy-scales"\n'
-        'gof_pvalue_calibration = "legacy-screen"\n'
-        "pvalue_thresholds = [0.05, 0.1]\n",
+        configuration_text(estate_root=root, bindings="config/paths_test.toml", project=PROJECT, overlay=overlay),
         encoding="utf-8",
     )
 
@@ -268,6 +266,39 @@ def test_a_conforming_run_writes_a_kept_absent_record_with_the_shortened_targets
     path = Path(record.main_configuration)
     assert path.is_absolute()
     assert path == estate.configuration.resolve()
+
+
+def test_preparation_refuses_no_combined_event_identification_table_and_prepares_it_with_one(
+    tmp_path: Path, toolkit_copy: ToolkitCopy, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Property: a configuration with no `[combined_event_identification]` table is refused naming the table on the readiness-none, not-delegated list, and the same configuration with the table present prepares.
+
+    Class: an estate whose configuration omits the event-definition table, with no selection document.
+    Why it is required: every target list the run computes holds `per_source_event_sets.json`, and both event
+    rules read their definitions from that table, so preparation must refuse a configuration that cannot run
+    them rather than write a record whose engine fails at the first event row.
+    What kills it: checking only the full target list, reading the table only when present, or refusing the
+    configuration with the table present.
+    Second correct implementation: a refusal raised from any post-target check naming the table; the same
+    message and absent record result.
+    """
+    refused = _estate(tmp_path, toolkit_copy, include_event_definitions=False)
+
+    with pytest.raises(PreRunError) as caught:
+        _prepare(monkeypatch, toolkit_copy, refused)
+
+    assert "[combined_event_identification]" in str(caught.value)
+    assert not (refused.run_output / RUN_START_FILE).exists()
+
+    refused.configuration.write_text(
+        configuration_text(estate_root=refused.root, bindings="config/paths_test.toml", project=PROJECT),
+        encoding="utf-8",
+    )
+    record = _prepare(monkeypatch, toolkit_copy, refused)
+
+    assert record.targets == KEPT_TARGETS
+    assert "per_source_event_sets.json" in " ".join(record.targets)
+    assert (refused.run_output / RUN_START_FILE).exists()
 
 
 def test_a_present_selection_is_validated_and_the_whole_graph_is_targeted(

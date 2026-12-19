@@ -12,10 +12,8 @@ from multidriver_swg.workflow.exercised_set import PROVENANCE_FILE, read_provena
 from multidriver_swg.workflow.graph import GRAPH
 from tests.workflow.conftest import Estate, ToolkitCopy, run_engine
 from tests.workflow.test_ruling_stop import (
-    FIT_TABLES,
-    FREQUENCY_CHOICE,
+    BOTH_FREQUENCY_CHOICES,
     POOLING_RULING,
-    RECORD_FIXTURE,
     SELECTION,
     SURGE_POOLING_RULING,
     UNRULED_SELECTION,
@@ -55,14 +53,7 @@ def test_both_stopping_points_lacking_a_ruling_stop_at_the_licence_then_the_fit_
     What kills it: asking the second stop's reader before the first has let the run through, running the fit
     despite the first stop, or a resume that re-runs a row built before the stop.
     """
-    toolkit = _requiring(
-        toolkit_copy,
-        estate,
-        REQUIREMENTS,
-        {"observed_record_assembly": RECORD_FIXTURE.read_text(encoding="utf-8")},
-    )
-    with estate.configuration.open("a", encoding="utf-8") as stream:
-        stream.write(FIT_TABLES)
+    toolkit = _requiring(toolkit_copy, estate, REQUIREMENTS)
     selection_path = estate.project_directory / "selection.toml"
     selection_path.write_text(UNRULED_SELECTION, encoding="utf-8")
     _bind_three_keys(estate, selection_path)
@@ -91,7 +82,7 @@ def test_both_stopping_points_lacking_a_ruling_stop_at_the_licence_then_the_fit_
     assert _mtimes(estate, UP_TO_LICENCE) == after_first
     after_second = _mtimes(estate, UP_TO_FIT)
 
-    selection_path.write_text(UNRULED_SELECTION + POOLING_RULING + FREQUENCY_CHOICE, encoding="utf-8")
+    selection_path.write_text(UNRULED_SELECTION + POOLING_RULING + BOTH_FREQUENCY_CHOICES, encoding="utf-8")
     time.sleep(1.1)
     _prepare(estate, toolkit, monkeypatch)
     third = run_engine(toolkit, estate, cache_root=tmp_path / "cache")
@@ -116,7 +107,7 @@ def test_a_selection_ruling_both_stopping_points_builds_the_whole_graph_in_one_r
     """
     toolkit = _requiring(toolkit_copy, estate, REQUIREMENTS)
     selection_path = estate.project_directory / "selection.toml"
-    selection_path.write_text(SELECTION + SURGE_POOLING_RULING, encoding="utf-8")
+    selection_path.write_text(SELECTION + SURGE_POOLING_RULING + BOTH_FREQUENCY_CHOICES, encoding="utf-8")
     _bind_three_keys(estate, selection_path)
     _prepare(estate, toolkit, monkeypatch)
 

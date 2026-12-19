@@ -41,7 +41,7 @@ from multidriver_swg.workflow.cli import (
     unlock_command,
 )
 from multidriver_swg.workflow.run_start import RUN_START_FILE
-from tests.workflow.conftest import ToolkitCopy
+from tests.workflow.conftest import ToolkitCopy, configuration_text
 
 PROJECT = "smoke.run"
 
@@ -99,17 +99,13 @@ def _estate(
 
     configuration = root / "config" / "run.toml"
     configuration.write_text(
-        'rule = "main-configuration:1"\n'
-        f'estate_root = "{root}"\n'
-        'bindings = "config/paths_test.toml"\n'
-        f'project = "{PROJECT}"\n'
-        f'mode = "{mode}"\n'
-        "seed = 12345\n\n"
-        + mode_text
-        + '\n[event_occurrence_modelling]\nyear_start = "01-01"\nmissing_day_limit = 10\nsynthetic_years = 1000\nreserve = 0.5\ndraw_limit = 1000000\n\n[marginal_distribution_fitting]\n'
-        'fit_metric_set = "legacy-scales"\n'
-        'gof_pvalue_calibration = "legacy-screen"\n'
-        "pvalue_thresholds = [0.05, 0.1]\n",
+        configuration_text(
+            estate_root=root,
+            bindings="config/paths_test.toml",
+            project=PROJECT,
+            mode=mode,
+            overlay={"local": mode_text},
+        ),
         encoding="utf-8",
     )
 

@@ -321,7 +321,7 @@ def test_a_run_with_no_toggle_records_every_pair_on_its_current_side_and_writes_
 def test_a_drawing_row_records_the_runs_seed_and_its_own_origin_only(
     tmp_path: Path, toolkit_copy: ToolkitCopy, estate: Estate, monkeypatch: pytest.MonkeyPatch, engine
 ) -> None:
-    """Property: a run whose one row draws through the record's seed writes a provenance file whose seeds hold that row alone, with the run seed the configuration carries.
+    """Property: a run whose drawing row draws through the record's seed writes a provenance file whose seeds hold that row and the fitted row, with the run seed the configuration carries.
 
     Class: a copy whose table registers a body that draws for one row only, from the seed the run's record
     holds, over the shortened target list.
@@ -343,7 +343,7 @@ def test_a_drawing_row_records_the_runs_seed_and_its_own_origin_only(
     assert completed.returncode == 0, completed.stderr
     seeds = _provenance(estate)["seeds"]
     assert isinstance(seeds, dict)
-    assert set(seeds) == {DRAWING_RULE}
+    assert set(seeds) == {DRAWING_RULE, "event_frequency_fit"}
     assert seeds[DRAWING_RULE]["run_seed"] == CONFIGURED_SEED
     persisted = read_identity(estate.run_output / DRAWING_RULE / IDENTITY_FILE)
     assert persisted.seed_origin is not None

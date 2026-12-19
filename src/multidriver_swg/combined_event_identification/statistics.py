@@ -52,6 +52,7 @@ the file saves it with the keywords the legacy cell saved with, and building it 
 from __future__ import annotations
 
 import math
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from functools import reduce
@@ -97,6 +98,21 @@ MAX = "max"
 AGGREGATIONS = (MEAN, MAX)
 OFFERED_AGGREGATIONS = (MEAN,)
 
+# The duration ladder: each unit's whole number of nanoseconds, largest first. A positive pandas.Timedelta is a whole
+# number of nanoseconds, so every duration a key holds takes the first size its integer nanosecond count is a whole
+# multiple of, computed in integers -- a half-second window states `500ms` -- and the canonical decoder reads that text
+# back exactly, as an integer count times the unit's nanoseconds.
+_DURATION_UNITS = (
+    ("h", 3_600_000_000_000),
+    ("min", 60_000_000_000),
+    ("s", 1_000_000_000),
+    ("ms", 1_000_000),
+    ("us", 1_000),
+    ("ns", 1),
+)
+_DURATION_NANOSECONDS = dict(_DURATION_UNITS)
+_CANONICAL_DURATION = re.compile(r"([0-9]+)(h|min|s|ms|us|ns)")
+
 
 class DurationStepError(ValueError):  # noqa: N818  (the name the statistics contract is written against)
     """A duration that is not a whole number of the series' steps, named beside the step it must be a multiple of."""
@@ -111,8 +127,10 @@ class StatisticKey:
 
     `duration` is the duration a window statistic or a trailing statistic is read over, and `None` for `peak`, whose
     window is one step of the series. The text form is `{name}@{duration}` in configuration keys and messages, with
-    `peak` alone, and `parse` reads it back. The duration renders in the largest unit it is a whole number of -- hours,
-    then minutes, then seconds -- so an hourly series states `24h` and a six-minute step states `6min`.
+    `peak` alone, and `parse` reads it back; the published segment form is `{name}_{duration}`, or `peak`, and
+    `from_segment` reads that back. The duration renders in the largest unit it is a whole number of -- hours, then
+    minutes, then seconds, then milliseconds, microseconds and nanoseconds -- so an hourly series states `24h`, a
+    six-minute step states `6min` and a half-second window states `500ms`.
     """
 
     __slots__ = ("_duration", "_name")
@@ -142,6 +160,60 @@ class StatisticKey:
     def duration(self) -> pd.Timedelta | None:
         """The duration the statistic is measured over, or `None` for `peak`."""
         return self._duration
+
+    @property
+    def segment(self) -> str:
+        """The published form the key parses back from: `{name}_{duration}`, or `peak`."""
+        if self._duration is None:
+            return self._name
+        return f"{self._name}_{_duration_text(self._duration)}"
+
+    @classmethod
+    def from_segment(cls, text: str) -> StatisticKey:
+        """Read the published segment `{name}_{duration}`, or `peak`, refusing any other text and naming it.
+
+        The name is the closed name the segment states, and the duration after its `_` is the canonical text the
+        decoder reads exactly. A segment naming no closed statistic, a name with no duration other than `peak`, and a
+        duration past the longest a key holds are each refused naming the segment a reader has to repair.
+        """
+        if not isinstance(text, str):
+            raise ConfigurationError(
+                f"statistic segment {text!r} is a {type(text).__name__}: it is text such as 'peak' or "
+                "'trailing_mean_24h'"
+            )
+        name = _segment_name(text)
+        if name is None:
+            closed = ", ".join(repr(candidate) for candidate in NAMES)
+            raise ConfigurationError(
+                f"statistic segment {text!r} names no statistic of {closed}: a segment is "
+                "'{name}_{duration}' or 'peak'"
+            )
+        if name == PEAK:
+            if text == PEAK:
+                return cls(PEAK)
+            raise ConfigurationError(
+                f"statistic segment {text!r} states a duration for {PEAK!r}, which is measured over one step of the "
+                "series and takes none"
+            )
+        if text == name:
+            raise ConfigurationError(
+                f"statistic segment {text!r} states no duration: a window or trailing statistic is read over a "
+                "duration, and the segment states it after '_', as in 'trailing_mean_24h'"
+            )
+        duration_text = text[len(name) + 1 :]
+        try:
+            duration = _decode_duration(duration_text)
+        except ValueError as error:
+            raise ConfigurationError(f"statistic segment {text!r} states no duration it can read: {error}") from error
+        if duration is None:
+            raise ConfigurationError(
+                f"statistic segment {text!r} states no duration it can read: {duration_text!r} is not a canonical "
+                "duration such as '24h' or '500ms'"
+            )
+        try:
+            return cls(name, duration)
+        except ValueError as error:
+            raise ConfigurationError(f"statistic segment {text!r} states no duration it can read: {error}") from error
 
     @classmethod
     def parse(cls, text: str) -> StatisticKey:
@@ -723,30 +795,72 @@ def _durations(durations: Sequence[pd.Timedelta | str]) -> tuple[pd.Timedelta, .
     return stated
 
 
+def _decode_duration(text: str) -> pd.Timedelta | None:
+    """The canonical duration text's exact duration, or `None` when the text is not canonical.
+
+    The count is multiplied by its unit's integer nanoseconds in Python integers, so text at the bottom of the
+    nanosecond range reads exactly (unlike `pandas.Timedelta`, which reads the count through a float), and a count past
+    `pandas.Timedelta.max` is refused naming the text.
+    """
+    match = _CANONICAL_DURATION.fullmatch(text)
+    if match is None:
+        return None
+    count_text, unit = match.groups()
+    nanoseconds = int(count_text) * _DURATION_NANOSECONDS[unit]
+    if nanoseconds > pd.Timedelta.max.value:
+        raise ValueError(f"duration text {text!r} is longer than the longest duration a key holds ({pd.Timedelta.max})")
+    return pd.Timedelta(nanoseconds, unit="ns")
+
+
+def _segment_name(text: str) -> str | None:
+    """The closed name `text` states as a segment, or `None` when none of the closed names leads it."""
+    for name in NAMES:
+        if text == name or text.startswith(f"{name}_"):
+            return name
+    return None
+
+
 def _duration_text(duration: pd.Timedelta) -> str:
-    """`duration` in the largest unit it is a whole number of, which is how a key's text form states it."""
-    for unit, size in (("h", pd.Timedelta(hours=1)), ("min", pd.Timedelta(minutes=1)), ("s", pd.Timedelta(seconds=1))):
-        if duration % size == pd.Timedelta(0):
-            return f"{duration // size}{unit}"
-    return duration.isoformat()
+    """`duration` in the largest unit its integer nanosecond count is a whole multiple of."""
+    nanoseconds = int(duration.value)
+    for unit, size in _DURATION_UNITS[:-1]:
+        if nanoseconds % size == 0:
+            return f"{nanoseconds // size}{unit}"
+    return f"{nanoseconds}ns"
 
 
 def _duration(value: pd.Timedelta | str | None, name: str) -> pd.Timedelta:
-    """`value` as the positive duration it states, refusing text `pandas.Timedelta` does not parse."""
+    """`value` as the positive nanosecond-resolution duration it states, refusing one a key cannot hold.
+
+    A string first takes the canonical decoder, so canonical text reads exactly; text the canonical pattern does not
+    match falls back to `pandas.Timedelta`, so configuration text such as '24h', '1 day' and ISO forms still reads.
+    Whichever arm resolved it, a Timedelta object or text, the duration is bound to nanoseconds before the positivity
+    check, refusing one that would overflow that binding by name rather than letting its `.value` raise later.
+    """
     if isinstance(value, pd.Timedelta):
         duration = value
     elif isinstance(value, str):
-        try:
-            duration = pd.Timedelta(value)
-        except ValueError as error:
-            raise ValueError(
-                f"{name} {value!r}: `pandas.Timedelta` does not parse it, so it states no duration"
-            ) from error
+        decoded = _decode_duration(value)
+        if decoded is not None:
+            duration = decoded
+        else:
+            try:
+                duration = pd.Timedelta(value)
+            except ValueError as error:
+                raise ValueError(
+                    f"{name} {value!r}: `pandas.Timedelta` does not parse it, so it states no duration"
+                ) from error
     else:
         raise ValueError(
             f"{name} {value!r} is a {type(value).__name__}: a duration is text `pandas.Timedelta` parses, such as '24h', "
             "or the duration itself"
         )
+    try:
+        duration = duration.as_unit("ns")
+    except (OverflowError, pd.errors.OutOfBoundsTimedelta) as error:
+        raise ValueError(
+            f"{name} {value!r} is longer than the longest duration a key holds ({pd.Timedelta.max}): {error}"
+        ) from error
     if pd.isna(duration) or duration <= pd.Timedelta(0):
         raise ValueError(f"{name} {value!r} is not positive: a duration of zero or less names no window")
     return duration

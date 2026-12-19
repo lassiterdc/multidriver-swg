@@ -7,7 +7,8 @@ that implements it, `body_for` answers a name or the stub, and `RuleContext` is 
 
 The table holds the licence row, whose body writes the stub outputs and then the licence document the run's
 stop reads, the attribution row, the fit row, whose body fits the run's member statistics and writes
-`exceedance_fits.json`, the candidate-fitting row, whose body fits every candidate to every statistic of the event
+`exceedance_fits.json`, the two event rows, whose bodies compose `per_source_event_sets.json` and `event_set.json`
+from the run's event definitions, the candidate-fitting row, whose body fits every candidate to every statistic of the event
 set and writes `candidate_marginals.json`, and the acceptance row, whose body accepts one fit per modelled statistic
 of the run's selection and writes `accepted_marginals.json`, `copula_input.json` and `lag_supports.json`. Every other row falls back to
 `STUB_BODY` — except a row the GRAPH marks as a checkpoint, whose body writes its stub document too, because the
@@ -49,8 +50,20 @@ import multidriver_swg
 from multidriver_swg.boundary_condition_output.container import NetCDF4Container
 from multidriver_swg.boundary_condition_output.label_tables import load_label_contracts
 from multidriver_swg.boundary_condition_output.writer import GateInputs, Publication, write_file
-from multidriver_swg.combined_event_identification.configuration import RAIN, SURGE, VariableDefinition
+from multidriver_swg.combined_event_identification.configuration import (
+    RAIN,
+    SURGE,
+    EventDefinitionConfiguration,
+    VariableDefinition,
+)
+from multidriver_swg.combined_event_identification.event_set import write_event_set
 from multidriver_swg.combined_event_identification.independence import Event
+from multidriver_swg.combined_event_identification.rules import compose_event_set, compose_per_source_event_sets
+from multidriver_swg.combined_event_identification.source_documents import (
+    read_observed_record_merged,
+    read_pre_selection,
+    write_per_source_event_sets,
+)
 from multidriver_swg.combined_event_identification.statistics import TRAILING_MEAN, StatisticKey
 from multidriver_swg.dispatch import function_for, side_for
 from multidriver_swg.event_frequency_assessment import artifact, intervals, labelling, pre_refactor
@@ -77,12 +90,14 @@ from multidriver_swg.run_configuration.provenance import ImplementationIdentity
 from multidriver_swg.run_configuration.seed_propagation import SeedKeyring, SeedOrigin, seed_keyring
 from multidriver_swg.run_configuration.selection_artifact import load_selection
 from multidriver_swg.workflow.graph import ENTRY_FILE, GraphLookupError, rule_named
-from multidriver_swg.workflow.run_start import RUN_START_FILE, read_run_start
+from multidriver_swg.workflow.run_start import RUN_START_FILE, RunStart, read_run_start
 from multidriver_swg.workflow.stubs import write_checkpoint_stub, write_stub_outputs
 
 LICENCE_RULE = "observed_record_licence"
 ATTRIBUTION_RULE = "method_attribution"
 FIT_RULE = "event_frequency_fit"
+PER_SOURCE_RULE = "per_source_event_selection"
+COMBINED_EVENT_RULE = "combined_event_identification"
 CANDIDATE_FITTING_RULE = "marginal_distribution_fitting"
 ACCEPTANCE_RULE = "marginal_acceptance"
 LABELLING_RULE = "event_frequency_labelling"
@@ -358,6 +373,54 @@ def marginal_acceptance_body(context: RuleContext) -> None:
     accepted, copula_input, lag_supports = context.outputs
     run = read_run_start(accepted.parent.parent / RUN_START_FILE)
     run_acceptance(candidate_record, event_set, run.selection, run.side_selection, accepted, copula_input, lag_supports)
+
+
+def _event_definitions(run: RunStart) -> EventDefinitionConfiguration:
+    """Return the run's event definitions, refusing a run-start record that carries no event-definition table."""
+    configuration = read_event_definitions(run.compute_system_tables)
+    if configuration is None:
+        raise ValueError(
+            "the run-start record carries no [combined_event_identification] table: the event rules read the run's "
+            "event definitions from it"
+        )
+    return configuration
+
+
+def per_source_event_selection_body(context: RuleContext) -> None:
+    """Compose `per_source_event_sets.json` from the run's pre-selection document and event definitions.
+
+    The body reads the pre-selection document its one input is and the run-start record the engine's working
+    directory holds. The composition takes every input as an argument and writes no file itself.
+    """
+    (pre_selection_path,) = context.inputs
+    (output,) = context.outputs
+    run = read_run_start(output.parent.parent / RUN_START_FILE)
+    definitions = _event_definitions(run)
+    document = compose_per_source_event_sets(read_pre_selection(pre_selection_path), definitions, run.side_selection)
+    write_per_source_event_sets(output, document)
+
+
+def combined_event_identification_body(context: RuleContext) -> None:
+    """Compose `event_set.json` from the observed record's merged fields, the fits and the run's selection.
+
+    The body reads the observed record and fits its two inputs are, the run-start record the engine's working
+    directory holds, and the selection document the record names when it names one. The assembled composition
+    refuses fits made on another record before any selection runs and writes no file itself.
+    """
+    observed_record_path, fits_path = context.inputs
+    (output,) = context.outputs
+    run = read_run_start(output.parent.parent / RUN_START_FILE)
+    definitions = _event_definitions(run)
+    selection = None if run.selection is None else load_selection(run.selection)
+    document = compose_event_set(
+        read_observed_record_merged(observed_record_path),
+        artifact.record_id(observed_record_path),
+        definitions,
+        run.side_selection,
+        artifact.read(fits_path),
+        selection,
+    )
+    write_event_set(output, document)
 
 
 class LabellingRowError(ValueError):
@@ -668,8 +731,10 @@ RULE_BODIES: dict[str, RuleBody] = {
         functools.partial(attribute_run, entry_file=ENTRY_FILE, toolkit_version=multidriver_swg.__version__),
     ),
     FIT_RULE: RuleBody("exceedance-fit", event_frequency_fit_body),
-    CANDIDATE_FITTING_RULE: RuleBody("candidate-fit", candidate_fitting_body),
-    ACCEPTANCE_RULE: RuleBody("marginal-acceptance", marginal_acceptance_body),
+    PER_SOURCE_RULE: RuleBody("event-rules", per_source_event_selection_body),
+    COMBINED_EVENT_RULE: RuleBody("event-rules", combined_event_identification_body),
+    CANDIDATE_FITTING_RULE: RuleBody("marginal-fitting", candidate_fitting_body),
+    ACCEPTANCE_RULE: RuleBody("marginal-fitting", marginal_acceptance_body),
     LABELLING_RULE: RuleBody("labelling", event_frequency_labelling_body),
 }
 

@@ -22,12 +22,7 @@ from pathlib import Path
 import pytest
 
 import multidriver_swg.workflow.pre_run as pre_run
-from multidriver_swg.run_configuration.main_configuration import (
-    ComputeSystemTables,
-    EventOccurrenceModellingConfiguration,
-    MainConfiguration,
-    MarginalDistributionFittingConfiguration,
-)
+from multidriver_swg.run_configuration.main_configuration import ComputeSystemTables, MainConfiguration
 from multidriver_swg.run_configuration.provenance import ImplementationIdentity, PersistedIdentity, persist_identity
 from multidriver_swg.side_record import SideRecord
 from multidriver_swg.workflow.end_of_run import END_OF_RUN_RECORD, write_end_of_run_record
@@ -53,6 +48,7 @@ from tests.workflow.conftest import (
     Estate,
     ToolkitCopy,
     advance_commit,
+    baseline_compute_system_tables,
     bind_three_keys,
     run_engine,
     write_record,
@@ -85,22 +81,8 @@ KEPT_TARGETS = tuple(f"{rule.name}/{output}" for rule in GRAPH if rule.name in K
 
 SYSTEM_OF = {rule.name: rule.system for rule in GRAPH}
 
-# The compute-system tables every record here carries. These checks measure producers and identities, so
-# the tables' values are irrelevant to them; one value serves every construction.
-_COMPUTE_SYSTEM_TABLES = ComputeSystemTables(
-    marginal_distribution_fitting=MarginalDistributionFittingConfiguration(
-        fit_metric_set="legacy-scales",
-        gof_pvalue_calibration="legacy-screen",
-        pvalue_thresholds=(0.05, 0.1),
-    ),
-    event_occurrence_modelling=EventOccurrenceModellingConfiguration(
-        year_start="01-01",
-        missing_day_limit=10,
-        synthetic_years=1000,
-        reserve=0.5,
-        draw_limit=1000000,
-    ),
-)
+# The compute-system tables every record here carries, taken from the shared baseline map `write_record` reads.
+_COMPUTE_SYSTEM_TABLES = ComputeSystemTables.from_document(baseline_compute_system_tables(), "test_exercised_set")
 
 FIRST_TARGET = f"{GRAPH[0].name}/{GRAPH[0].outputs[0]}"
 
@@ -138,6 +120,12 @@ system = "swg"
 implementation = "vine"
 code_version = "0"
 package_versions = { numpy = "2.4.6" }
+
+[frequency.trailing_mean.24h]
+family = "genextreme"
+
+[frequency.trailing_mean.12h]
+family = "genextreme"
 """
 
 
@@ -765,7 +753,12 @@ def test_a_full_run_names_the_twelve_systems_with_the_copys_commit(
     assert document["exercised_systems"] == sorted(set(SYSTEM_OF.values()))
     identities = document["identities"]
     assert isinstance(identities, dict)
-    assert {entry["implementation"] for entry in identities.values()} == {"stub", "use-resolution", "exceedance-fit"}
+    assert {entry["implementation"] for entry in identities.values()} == {
+        "stub",
+        "use-resolution",
+        "exceedance-fit",
+        "event-rules",
+    }
     assert {entry["code_version"] for entry in identities.values()} == {toolkit_copy.commit}
     assert set(document["side_record"].values()) <= {"current"}  # type: ignore[attr-defined]
     assert document["inputs"]["targets"] == list(ALL_TARGETS)  # type: ignore[index]

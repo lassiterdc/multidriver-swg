@@ -34,7 +34,7 @@ from multidriver_swg.workflow.cli import SNAKEFILE, engine_command
 from multidriver_swg.workflow.end_of_run import END_OF_RUN_RECORD
 from multidriver_swg.workflow.exercised_set import PROVENANCE_FILE, write_provenance
 from multidriver_swg.workflow.run_start import RUN_START_FILE, RunStart
-from tests.workflow.conftest import REPO_ROOT, ToolkitCopy, _git
+from tests.workflow.conftest import REPO_ROOT, ToolkitCopy, _git, configuration_text, install_stub_documents
 from tests.workflow.real_cluster import collect_measurement, launch_probe
 from tests.workflow.test_ruling_stop import drop_registered_bodies
 
@@ -104,11 +104,12 @@ justification = "one population, one gauge"
 
 
 class _Estate:
-    """The estate a launch reads: the configuration and the run output."""
+    """The estate a launch reads: the configuration, the run output and the project directory."""
 
-    def __init__(self, configuration: Path, run_output: Path) -> None:
+    def __init__(self, configuration: Path, run_output: Path, project_directory: Path) -> None:
         self.configuration = configuration
         self.run_output = run_output
+        self.project_directory = project_directory
 
 
 def _copy_with_material(destination: Path) -> ToolkitCopy:
@@ -163,17 +164,18 @@ def _estate(tmp_path: Path, toolkit: ToolkitCopy, *, mode: str = "local") -> _Es
     )
     configuration = root / "config" / "run.toml"
     configuration.write_text(
-        'rule = "main-configuration:1"\n'
-        f'estate_root = "{root}"\n'
-        'bindings = "config/paths_test.toml"\n'
-        f'project = "{PROJECT}"\n'
-        f'mode = "{mode}"\n'
-        f"seed = 12345\n\n{section}"
-        '\n[event_occurrence_modelling]\nyear_start = "01-01"\nmissing_day_limit = 10\nsynthetic_years = 1000\nreserve = 0.5\ndraw_limit = 1000000\n\n[marginal_distribution_fitting]\nfit_metric_set = "legacy-scales"\n'
-        'gof_pvalue_calibration = "legacy-screen"\npvalue_thresholds = [0.05, 0.1]\n',
+        configuration_text(
+            estate_root=root,
+            bindings="config/paths_test.toml",
+            project=PROJECT,
+            mode=mode,
+            overlay={"local": section},
+        ),
         encoding="utf-8",
     )
-    return _Estate(configuration, run_output)
+    estate = _Estate(configuration, run_output, project_directory)
+    install_stub_documents(toolkit, estate, {}, {})
+    return estate
 
 
 def _environment(tmp_path: Path, *, shim: bool = False) -> dict[str, str]:

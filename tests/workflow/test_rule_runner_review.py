@@ -266,13 +266,17 @@ def test_the_table_holds_the_licence_attribution_fit_candidate_fitting_acceptanc
         LICENCE_RULE,
         ATTRIBUTION_RULE,
         "event_frequency_fit",
+        "per_source_event_selection",
+        "combined_event_identification",
         "marginal_distribution_fitting",
         "marginal_acceptance",
         LABELLING_RULE,
     }
     assert RULE_BODIES["event_frequency_fit"].implementation == "exceedance-fit"
-    assert RULE_BODIES["marginal_distribution_fitting"].implementation == "candidate-fit"
-    assert RULE_BODIES["marginal_acceptance"].implementation == "marginal-acceptance"
+    assert RULE_BODIES["per_source_event_selection"].implementation == "event-rules"
+    assert RULE_BODIES["combined_event_identification"].implementation == "event-rules"
+    assert RULE_BODIES["marginal_distribution_fitting"].implementation == "marginal-fitting"
+    assert RULE_BODIES["marginal_acceptance"].implementation == "marginal-fitting"
     assert RULE_BODIES[LABELLING_RULE].implementation == "labelling"
     assert LICENCE_RULE == "observed_record_licence"
     assert ATTRIBUTION_RULE == "method_attribution"

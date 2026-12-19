@@ -44,7 +44,7 @@ from multidriver_swg.workflow.end_of_run import (
 from multidriver_swg.workflow.pre_run import prepare_run
 from multidriver_swg.workflow.report_items import CITATION, DIVERGENCE
 from multidriver_swg.workflow.run_start import RunStart
-from tests.workflow.conftest import ToolkitCopy
+from tests.workflow.conftest import ToolkitCopy, configuration_text, install_stub_documents
 
 PROJECT = "smoke.run"
 
@@ -119,20 +119,23 @@ def _estate(tmp_path: Path, toolkit: ToolkitCopy) -> _Estate:
 
     configuration = root / "config" / "run.toml"
     configuration.write_text(
-        'rule = "main-configuration:1"\n'
-        f'estate_root = "{root}"\n'
-        'bindings = "config/paths_test.toml"\n'
-        f'project = "{PROJECT}"\n'
-        'mode = "local"\n'
-        "seed = 12345\n\n[local]\ncores = 1\n"
-        '\n[event_occurrence_modelling]\nyear_start = "01-01"\nmissing_day_limit = 10\nsynthetic_years = 1000\nreserve = 0.5\ndraw_limit = 1000000\n\n[marginal_distribution_fitting]\n'
-        'fit_metric_set = "real-space-likelihood"\n'
-        'gof_pvalue_calibration = "parametric-bootstrap"\n'
-        "pvalue_thresholds = [0.05, 0.1]\n",
+        configuration_text(
+            estate_root=root,
+            bindings="config/paths_test.toml",
+            project=PROJECT,
+            overlay={
+                "marginal_distribution_fitting": (
+                    "[marginal_distribution_fitting]\n"
+                    'fit_metric_set = "real-space-likelihood"\n'
+                    'gof_pvalue_calibration = "parametric-bootstrap"\n'
+                    "pvalue_thresholds = [0.05, 0.1]\n"
+                )
+            },
+        ),
         encoding="utf-8",
     )
 
-    return _Estate(
+    estate = _Estate(
         root=root,
         project_directory=project_directory,
         configuration=configuration,
@@ -140,6 +143,8 @@ def _estate(tmp_path: Path, toolkit: ToolkitCopy) -> _Estate:
         run_output=run_output,
         selection=selection,
     )
+    install_stub_documents(toolkit, estate, {}, {})
+    return estate
 
 
 def _prepare(monkeypatch: pytest.MonkeyPatch, toolkit: ToolkitCopy, estate: _Estate):

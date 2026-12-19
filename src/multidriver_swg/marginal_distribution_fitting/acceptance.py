@@ -451,35 +451,15 @@ class EventRecord:
 
 
 def read_events(path: str | Path) -> tuple[EventRecord, ...]:
-    """The events of the event set at `path` in file order; a zero-byte file is the stub's empty output and holds none."""
+    """The events of the event set at `path` in file order, read through the shared event-set reader."""
+    # Imported at call time: the package __init__ reaches dependence_modelling, so a module-level import is a cycle.
+    from multidriver_swg.combined_event_identification import event_set
+
     try:
-        text = Path(path).read_text(encoding="utf-8")
-    except OSError as error:
-        raise AcceptanceError(f"event_set {str(path)!r} cannot be read: {error}") from error
-    if not text:
-        return ()
-    try:
-        document = json.loads(text)
-    except json.JSONDecodeError as error:
-        raise AcceptanceError(f"event_set {str(path)!r} cannot be read as JSON: {error}") from error
-    raw = document.get("events") if isinstance(document, dict) else None
-    if not isinstance(raw, list):
-        raise AcceptanceError(f"event_set {str(path)!r} holds no 'events' list")
-    events: list[EventRecord] = []
-    for position, item in enumerate(raw):
-        if not isinstance(item, dict) or not isinstance(item.get("statistics"), dict):
-            raise AcceptanceError(
-                f"event_set event {position} is {item!r}: it is an object with 'id', 'class' and 'statistics'"
-            )
-        identifier, event_class = item.get("id"), item.get("class")
-        if not isinstance(identifier, str) or not identifier or not isinstance(event_class, str) or not event_class:
-            raise AcceptanceError(f"event_set event {position} names no id and class: it is {item!r}")
-        values = {
-            name: None if value is None or (isinstance(value, float) and math.isnan(value)) else value
-            for name, value in item["statistics"].items()
-        }
-        events.append(EventRecord(identifier, event_class, values))
-    return tuple(events)
+        document = event_set.read_event_set(path)
+    except event_set.EventSetError as error:
+        raise AcceptanceError(str(error)) from error
+    return tuple(EventRecord(event.identifier, event.event_class, dict(event.statistics)) for event in document.events)
 
 
 # ---------------------------------------------------------------------------------------------------------------

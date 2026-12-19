@@ -119,6 +119,9 @@ ATTRIBUTION_RULE = "method_attribution"
 # The judgement state the run-start record names for each readiness the selection document can hold.
 _JUDGEMENT_OF_READINESS = {"none": "kept-absent", "marginals": "marginals-selected", "complete": "present"}
 
+# The two event-rule outputs whose rule bodies read the run's `[combined_event_identification]` table.
+_EVENT_RULE_OUTPUTS = ("per_source_event_sets.json", "event_set.json")
+
 
 class PreRunError(Exception):
     """The pre-run step refused the run: a check failed, or the list or the record could not be produced.
@@ -346,10 +349,11 @@ def prepare_run(configuration: MainConfiguration, configuration_path: str | Path
         )
     selected_routes = (count_routes.resolve_route(count_route),)
 
-    event_definitions = configuration.compute_system_tables().combined_event_identification
+    tables = configuration.compute_system_tables()
+    event_definitions = tables.combined_event_identification
     if event_definitions is not None:
         try:
-            read_event_definitions(configuration.compute_system_tables())
+            read_event_definitions(tables)
         except ConfigurationError as error:
             raise PreRunError(
                 f"the configuration's [combined_event_identification] table is refused by the system's own reader, "
@@ -388,6 +392,12 @@ def prepare_run(configuration: MainConfiguration, configuration_path: str | Path
     except ChainMapsError as error:
         raise PreRunError(str(error)) from error
     targets = compute_targets(readiness, delegated)
+    if event_definitions is None and any(target.split("/", 1)[-1] in _EVENT_RULE_OUTPUTS for target in targets):
+        raise PreRunError(
+            "the configuration has no [combined_event_identification] table: the run's target list builds "
+            "per_source_event_sets.json or event_set.json, and both rules read the run's event definitions from "
+            "that table"
+        )
 
     rerun_rules = configuration.version_stacking.rerun_rules
     rows_to_add = _rerun_additions(rerun_rules, targets)
@@ -406,7 +416,7 @@ def prepare_run(configuration: MainConfiguration, configuration_path: str | Path
         targets=targets,
         selection=str(selection_path) if selection_present else None,
         judgement="delegated" if delegated else _JUDGEMENT_OF_READINESS[readiness],
-        compute_system_tables=configuration.compute_system_tables(),
+        compute_system_tables=tables,
         seed=configuration.seed,
         side_selection=side_selection,
         allow_mixed_versions=configuration.version_stacking.allow_mixed_versions,

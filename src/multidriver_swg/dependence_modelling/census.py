@@ -25,7 +25,6 @@ number of rows of the table the vine is fitted to.
 from __future__ import annotations
 
 import json
-import math
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -79,50 +78,20 @@ class _Event:
     values: Mapping[str, float | None]
 
 
-def _observed(value: object, where: str) -> float | None:
-    """The value of a statistic of an event, or None when the event missed it."""
-    if value is None:
-        return None
-    if isinstance(value, bool) or not isinstance(value, int | float):
-        raise CensusError(f"{where} is {value!r}, which is neither a number nor null")
-    if math.isnan(value):
-        return None
-    if math.isinf(value):
-        raise CensusError(f"{where} is {value!r}, which is not finite")
-    return float(value)
-
-
 def read_event_set(path: str | Path) -> tuple[_Event, ...]:
-    """The events of `event_set.json` in file order, each with its class and the value or absence of every statistic it names.
+    """The events of `event_set.json` in file order, read through the shared event-set reader.
 
-    The file is `{"events": [{"id", "class", "statistics": {statistic: value or null}}]}`; a statistic the event does
-    not list is missing, exactly as one listed as null is.
+    Each event carries its class and the value or absence of every statistic it names; a statistic the event does not
+    list is missing, exactly as one listed as null is.
     """
+    # Imported at call time: the package __init__ reaches dependence_modelling, so a module-level import is a cycle.
+    from multidriver_swg.combined_event_identification import event_set
+
     try:
-        document = json.loads(Path(path).read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as error:
-        raise CensusError(f"event_set {str(path)!r} cannot be read as JSON: {error}") from error
-    raw = document.get("events") if isinstance(document, dict) else None
-    if not isinstance(raw, list):
-        raise CensusError(f"event_set {str(path)!r} holds no 'events' list")
-    events, seen = [], set()
-    for position, item in enumerate(raw):
-        if not isinstance(item, dict) or not isinstance(item.get("statistics"), dict):
-            raise CensusError(
-                f"event_set event {position} is {item!r}: it is an object with 'id', 'class' and 'statistics'"
-            )
-        identifier, event_class = item.get("id"), item.get("class")
-        if not isinstance(identifier, str) or not identifier or not isinstance(event_class, str) or not event_class:
-            raise CensusError(f"event_set event {position} names no id and class: it is {item!r}")
-        if identifier in seen:
-            raise CensusError(f"event_set names the event {identifier!r} more than once")
-        seen.add(identifier)
-        values = {
-            name: _observed(value, f"event {identifier!r} statistic {name!r}")
-            for name, value in item["statistics"].items()
-        }
-        events.append(_Event(identifier, event_class, values))
-    return tuple(events)
+        document = event_set.read_event_set(path)
+    except event_set.EventSetError as error:
+        raise CensusError(str(error)) from error
+    return tuple(_Event(event.identifier, event.event_class, dict(event.statistics)) for event in document.events)
 
 
 def _class_census(fit_input: ClassFitInput, events: tuple[_Event, ...]) -> ClassCensus:

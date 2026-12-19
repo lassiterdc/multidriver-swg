@@ -2128,3 +2128,30 @@ def declare_combine_dataset_according_to_priority(fixtures):
         return xarray.Dataset(data)
 
     return {"pd": pandas, "sys": Sys()}, reduce
+
+
+def load_combine_dataset_according_to_priority():
+    """Return the legacy `combine_dataset_according_to_priority` as a plain callable, loaded from its hash-checked stored text.
+
+    The loader checks the stored text against the label the fixture declaration above pins, compiles it under its
+    legacy path with its original line numbers, and binds the two names it reads (`pd` to the installed pandas and
+    `sys` to the standard library), so a test calls the legacy function directly on its own tables with no fixture
+    reducer around it. The declaration `declare_combine_dataset_according_to_priority` stays for its own test.
+    """
+    import hashlib
+    import pathlib
+    import sys
+
+    import pandas
+
+    root = pathlib.Path(__file__).resolve().parents[2]
+    stored = "tests/correspondence/extractions/stormy/"
+    label = "stored-text:1:e80dd910e6746f551b11ace4b82929f8bb3db7c58232d14bbfee8a836925ca84"
+    first = 2075
+    data = (root / stored / "_utils" / "2075-2153.txt").read_bytes()
+    if "stored-text:1:" + hashlib.sha256(data).hexdigest() != label:
+        raise ValueError("the stored text _utils/2075-2153.txt is not the text this loader was written against")
+    namespace = {"pd": pandas, "sys": sys}
+    # Blank lines first, so that the callee's line numbers are its legacy ones; compiled under its own stored path.
+    exec(compile("\n" * (first - 1) + data.decode("utf-8"), f"{stored}_utils/2075-2153.txt", "exec"), namespace)
+    return namespace["combine_dataset_according_to_priority"]

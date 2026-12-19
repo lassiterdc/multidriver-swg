@@ -41,7 +41,13 @@ from multidriver_swg.workflow.ruling_stop import (
     required_entries,
     stop_targets,
 )
-from tests.workflow.conftest import Estate, ToolkitCopy, run_engine
+from tests.workflow.conftest import (
+    BASELINE_STUB_DOCUMENTS,
+    Estate,
+    ToolkitCopy,
+    install_stub_documents,
+    run_engine,
+)
 
 CHECKPOINT = next(rule for rule in GRAPH if rule.checkpoint)
 
@@ -100,12 +106,6 @@ STOPPED_DIRECTORIES = {
     "observed_record_licence",
     "method_attribution",
 }
-
-# The mapping's declaration line in `stubs.py`, replaced in the copy to set checkpoint requirements.
-CONSTANT_LINE = "STUB_REQUIRED_ENTRIES: dict[str, tuple[str, ...]] = {}"
-
-# The declaration of the stub documents in `stubs.py`, replaced in the copy to stand a record in for the merge row.
-DOCUMENTS_LINE = "STUB_DOCUMENTS: dict[str, str] = {}"
 
 # The assembled record the merge row's stub stands in for: the fit row's fixture, which carries rain candidates for eight
 # complete record years and the calendar of the days it covers.
@@ -208,11 +208,18 @@ writer = "user"
 justification = "one population, one gauge"
 """
 
-# The family the fit row's one fitted statistic is chosen under, which is the choice the fit checkpoint waits on.
+# The families the fit row's two fitted statistics are chosen under, which are the choices the fit checkpoint waits on.
 FREQUENCY_CHOICE = """
 [frequency.trailing_mean.24h]
 family = "genextreme"
 """
+
+SURGE_FREQUENCY_CHOICE = """
+[frequency.trailing_mean.12h]
+family = "genextreme"
+"""
+
+BOTH_FREQUENCY_CHOICES = FREQUENCY_CHOICE + SURGE_FREQUENCY_CHOICE
 
 # The document as the modelling step leaves it: fits and no answer to the pooling question.
 UNRULED_SELECTION = _SELECTION_BODY
@@ -442,19 +449,18 @@ def _requiring(
     requirements: dict[str, tuple[str, ...]],
     documents: dict[str, str] | None = None,
 ) -> ToolkitCopy:
-    """Set the copy's checkpoint requirements and stub documents, re-commit, and make the estate declare the new commit."""
-    stubs_file = toolkit.package / "workflow" / "stubs.py"
-    text = stubs_file.read_text(encoding="utf-8")
-    assert CONSTANT_LINE in text
-    assert DOCUMENTS_LINE in text
-    replacement = "STUB_REQUIRED_ENTRIES: dict[str, tuple[str, ...]] = " + repr(requirements)
-    stubbed = "STUB_DOCUMENTS: dict[str, str] = " + repr(documents or {})
-    stubs_file.write_text(text.replace(CONSTANT_LINE, replacement).replace(DOCUMENTS_LINE, stubbed), encoding="utf-8")
-    commit = _commit(toolkit.root, "require an entry")
-    (estate.project_directory / "toolkit_revision.toml").write_text(
-        f'rule = "toolkit-revision:1"\ncommit = "{commit}"\n', encoding="utf-8"
-    )
-    return replace(toolkit, commit=commit)
+    """Set the copy's checkpoint requirements and stub-document overlay through `install_stub_documents`."""
+    return install_stub_documents(toolkit, estate, requirements, documents or {})
+
+
+def _fit_arm_record() -> str:
+    """The fit arm's assembled-record overlay: the rain fixture with the baseline's surge candidates and merged fields."""
+    baseline = json.loads(BASELINE_STUB_DOCUMENTS["observed_record_assembly"])
+    document = json.loads(RECORD_FIXTURE.read_text(encoding="utf-8"))
+    document["assembled_candidates"]["surge"] = baseline["assembled_candidates"]["surge"]
+    for field in ("rain_series", "surge_series", "selected_events", "merged_events"):
+        document[field] = baseline[field]
+    return json.dumps(document, indent=2) + "\n"
 
 
 def _bind_three_keys(estate: Estate, selection: Path) -> None:
@@ -518,8 +524,8 @@ def test_a_licence_requirement_no_ruling_covers_ends_the_run_after_the_licence_a
     """Property: an unmet ruling stops at the selected checkpoint with exit 0, report and record; adding that ruling resumes every later row without rewriting any file up to the checkpoint.
 
     Class: the licence requires a pooling ruling for rainfall_depth. The fit checkpoint's requirement is a frequency choice
-    for the one statistic the row really fits, from a record the merge row's stub stands in for: the first run holds the
-    pooling ruling and no frequency choice, and the resumed run holds the choice, so the fit reader is read from the
+    for each statistic the row really fits, from a record the merge row's stub stands in for: the first run holds the
+    pooling ruling and no frequency choice, and the resumed run holds both choices, so the fit reader is read from the
     artifact the fit row wrote and not from a stub mapping.
     Why it is required: the real engine must plan the tail only after reading each checkpoint.
     What kills it: stopping at the first checkpoint unconditionally, reading fits instead of rulings,
@@ -529,14 +535,11 @@ def test_a_licence_requirement_no_ruling_covers_ends_the_run_after_the_licence_a
     """
     requirements = {"observed_record_licence": ("compound.rainfall_depth",)}
     first_selection = UNRULED_SELECTION
-    resumed_selection = SELECTION
+    resumed_selection = SELECTION + BOTH_FREQUENCY_CHOICES
     documents: dict[str, str] | None = None
     if checkpoint == "event_frequency_fit":
         first_selection = SELECTION
-        resumed_selection += FREQUENCY_CHOICE
-        documents = {"observed_record_assembly": RECORD_FIXTURE.read_text(encoding="utf-8")}
-        with estate.configuration.open("a", encoding="utf-8") as stream:
-            stream.write(FIT_TABLES)
+        documents = {"observed_record_assembly": _fit_arm_record()}
     toolkit = _requiring(toolkit_copy, estate, requirements, documents)
     selection_path = estate.project_directory / "selection.toml"
     selection_path.write_text(first_selection, encoding="utf-8")
@@ -601,7 +604,7 @@ def test_the_shipped_empty_requirement_runs_the_full_graph(
     Second correct implementation: a copy whose licence never carries the key; this check would then change.
     """
     selection_path = estate.project_directory / "selection.toml"
-    selection_path.write_text(SELECTION, encoding="utf-8")
+    selection_path.write_text(SELECTION + BOTH_FREQUENCY_CHOICES, encoding="utf-8")
     _bind_three_keys(estate, selection_path)
     _prepare(estate, toolkit_copy, monkeypatch)
 

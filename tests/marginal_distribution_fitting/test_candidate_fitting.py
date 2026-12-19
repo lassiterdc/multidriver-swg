@@ -403,15 +403,16 @@ def test_a_statistic_no_event_holds_is_published_with_a_zero_sample_and_no_candi
     assert _statistic(record)["candidates"]
 
 
-def test_a_zero_byte_event_set_is_the_empty_document_and_any_other_unreadable_file_is_refused(tmp_path: Path) -> None:
-    """Property: the stub's empty file gives a record with no class; a missing file, non-JSON, a document with no events list and a repeated event id are refused.
+def test_a_zero_byte_event_set_and_any_other_unreadable_file_is_refused(tmp_path: Path) -> None:
+    """Property: a zero-byte file, a missing file, non-JSON, a document with no events list and a repeated event id are each refused as a `CandidateFittingError`, and a zero-byte file gives no record.
 
-    Class: five event-set files. Red under a reader that fails on the stub's empty output, or accepts a document it
-    cannot read as an event set.
+    Class: five event-set files. Red under a reader that reads the stub's empty output as an empty document, or accepts a
+    document it cannot read as an event set.
     """
     empty = tmp_path / "empty.json"
     empty.write_bytes(b"")
-    assert _record(empty)["classes"] == {}
+    with pytest.raises(CandidateFittingError):
+        _record(empty)
 
     bad = tmp_path / "bad.json"
     bad.write_text("{not json", encoding="utf-8")
@@ -419,7 +420,7 @@ def test_a_zero_byte_event_set_is_the_empty_document_and_any_other_unreadable_fi
     no_events.write_text("{}", encoding="utf-8")
     repeated = tmp_path / "dup.json"
     repeated.write_text(json.dumps({"events": [{"id": "a", "class": "c", "statistics": {}}] * 2}), encoding="utf-8")
-    for refused in (tmp_path / "missing.json", bad, no_events, repeated):
+    for refused in (empty, tmp_path / "missing.json", bad, no_events, repeated):
         with pytest.raises(CandidateFittingError):
             read_event_set(refused)
 

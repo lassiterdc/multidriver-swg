@@ -436,6 +436,7 @@ GRAPH: tuple[RuleSpec, ...] = (
         system="combined-event-identification",
         reads=("pre_selection.json",),
         outputs=("per_source_event_sets.json",),
+        configuration_table="combined_event_identification",
     ),
     # The run's first checkpoint: the engine evaluates the rows after it only once this row has run, and the
     # workflow file's target function asks this row's reader whether the run stops here.
@@ -478,6 +479,7 @@ GRAPH: tuple[RuleSpec, ...] = (
         reads=("observed_record.json", "exceedance_fits.json"),
         outputs=("event_set.json",),
         selection_stage="marginals",
+        configuration_table="combined_event_identification",
     ),
     RuleSpec(
         name="marginal_distribution_fitting",

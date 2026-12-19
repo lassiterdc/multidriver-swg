@@ -15,33 +15,33 @@ import pytest
 
 import multidriver_swg.workflow.pre_run as pre_run
 from multidriver_swg.dispatch import SideSelection
-from multidriver_swg.run_configuration.main_configuration import (
-    ComputeSystemTables,
-    EventOccurrenceModellingConfiguration,
-    MainConfiguration,
-    MarginalDistributionFittingConfiguration,
-)
+from multidriver_swg.run_configuration.main_configuration import ComputeSystemTables, MainConfiguration
 from multidriver_swg.workflow.end_of_run import END_OF_RUN_RECORD
 from multidriver_swg.workflow.exercised_set import PROVENANCE_FILE, read_provenance
 from multidriver_swg.workflow.pre_run import prepare_run
 from multidriver_swg.workflow.run_start import RUN_START_FILE, RunStart, RunStartError, read_run_start
-from tests.workflow.conftest import Estate, ToolkitCopy, bind_three_keys
+from tests.workflow.conftest import Estate, ToolkitCopy, baseline_compute_system_tables, bind_three_keys
 
-_TABLES = ComputeSystemTables(
-    marginal_distribution_fitting=MarginalDistributionFittingConfiguration(
-        fit_metric_set="real-space-likelihood",
-        gof_pvalue_calibration="parametric-bootstrap",
-        pvalue_thresholds=(0.02, 0.3),
-        bootstrap_replicates=333,
-        calibration_finalists=4,
-    ),
-    event_occurrence_modelling=EventOccurrenceModellingConfiguration(
-        year_start="01-01",
-        missing_day_limit=10,
-        synthetic_years=1000,
-        reserve=0.5,
-        draw_limit=1000000,
-    ),
+_TABLES = ComputeSystemTables.from_document(
+    {
+        **baseline_compute_system_tables(),
+        "marginal_distribution_fitting": {
+            "fit_metric_set": "real-space-likelihood",
+            "gof_pvalue_calibration": "parametric-bootstrap",
+            "pvalue_thresholds": [0.02, 0.3],
+            "bootstrap_replicates": 333,
+            "calibration_finalists": 4,
+        },
+        "event_occurrence_modelling": {
+            "year_start": "01-01",
+            "missing_day_limit": 10,
+            "synthetic_years": 1000,
+            "count_route": None,
+            "reserve": 0.5,
+            "draw_limit": 1000000,
+        },
+    },
+    "_TABLES in test_run_start_compute_system_tables_review",
 )
 
 

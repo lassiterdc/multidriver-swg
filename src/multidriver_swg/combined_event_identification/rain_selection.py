@@ -31,6 +31,13 @@ per year, the configured statistics and levels, and the events each statistic se
 selects. The levels arrive as `LevelMap`s from the caller, beside the covered-day calendar the years of record are counted
 on, because this system fits no distribution: a run that has no fits cannot select with this method, and says so with the
 input it did not state rather than with a level this system invented.
+
+`candidate_rain_events` exposes the candidate phase of the method the configuration names: it looks the method up in
+`RAIN_METHODS`, refuses a method whose registration states no candidate callable with `NoCandidatePhaseError` naming it,
+and returns the method's `CandidateSet` — the floor-gated independent events, each with its span and statistic vector,
+beside the floor — with no level map or calendar read. The candidate construction is one function shared with
+`_multi_duration_selection`, so the candidate phase and the final selection build the same independent events from the
+same definition.
 """
 
 from __future__ import annotations
@@ -57,7 +64,10 @@ from multidriver_swg.combined_event_identification.criterion import (
     LEVEL_MAPS,
     AllOf,
     AnyOf,
+    Candidate,
+    CandidateSet,
     MethodRegistry,
+    NoCandidatePhaseError,
     NoPreRefactorSideError,
     Pair,
     ReturnPeriodParameters,
@@ -98,6 +108,7 @@ __all__ = [
     "SingleDurationParameters",
     "TargetCount",
     "Threshold",
+    "candidate_rain_events",
     "legacy_single_duration",
     "select_rain_events",
     "single_duration",
@@ -342,7 +353,6 @@ def select_rain_events(
                 parameters,
                 product=product,
                 name=name,
-                declared=method.statistics(parameters),
                 criterion=method.function,
                 inputs=named,
             )
@@ -365,6 +375,45 @@ def select_rain_events(
         result = function(series, definition, parameters, product=product, **forwarded)
 
     return _publish(result, series, definition, configuration)
+
+
+def candidate_rain_events(
+    series: pd.Series,
+    configuration: EventDefinitionConfiguration,
+) -> CandidateSet:
+    """The candidate set of `series` by the rain method `configuration` names, read with no fits.
+
+    `series` is the rain record as its adaptor delivers it, indexed by its naive UTC stamps in millimetres per hour, and
+    `configuration` names the rain method and holds the variable definition the candidate phase reads. The method is
+    looked up in `RAIN_METHODS`; a name the registry does not hold is refused by `UnknownMethodError`, and a method whose
+    registration states no candidate callable is refused with `NoCandidatePhaseError` naming the method, because only a
+    method with a candidate phase publishes a candidate set before its fits exist. Every duration the method reads must
+    be a whole number of the series' steps, which is refused before the candidate callable runs, and no level map or
+    calendar is read.
+    """
+    if not isinstance(configuration, EventDefinitionConfiguration):
+        raise ValueError(
+            f"configuration {configuration!r} is a {type(configuration).__name__}: a rain candidate set reads the "
+            "event-definition configuration its method is named in"
+        )
+    name = _method_name(configuration)
+    method = RAIN_METHODS.method(name)
+    candidates = method.candidates
+    if candidates is None:
+        raise NoCandidatePhaseError(
+            f"method {name!r} has no candidate phase: a candidate set is published only for a method whose registration "
+            "states one, and this method selects its events directly from the record"
+        )
+    parameters = _parameters_of(configuration, name)
+    step = _series_step(series)
+    require_whole_steps(durations_of(method.statistics(parameters)), step)
+    found = candidates(series, configuration.rain, parameters)
+    if not isinstance(found, CandidateSet):
+        raise ValueError(
+            f"method {name!r} resolves its candidate phase to {found!r}, a {type(found).__name__}: a candidate callable "
+            "returns a CandidateSet"
+        )
+    return found
 
 
 def _current_selection(
@@ -678,11 +727,37 @@ def _multi_duration_statistics(parameters: object) -> tuple[StatisticKey, ...]:
     return parameters.statistic_keys()
 
 
+def _multi_duration_candidates(
+    series: pd.Series,
+    definition: VariableDefinition,
+    parameters: object,
+) -> CandidateSet:
+    """The candidate set of the multi-duration method: its floor-gated independent events, with no level map read."""
+    if not isinstance(parameters, ReturnPeriodParameters):
+        raise ValueError(
+            f"parameters {parameters!r} are a {type(parameters).__name__}: the method reads the return-period parameters "
+            "its registration declares"
+        )
+    if not isinstance(definition, VariableDefinition):
+        raise ValueError(
+            f"definition {definition!r} is a {type(definition).__name__}: the candidate phase reads the event definition "
+            "of the series it is handed"
+        )
+    if definition.variable != RAIN:
+        raise ConfigurationError(
+            f"definition {definition!r} states variable {definition.variable!r}: a rain candidate phase reads the rain "
+            "definition"
+        )
+    _, _, found = _rain_candidates(series, definition, parameters)
+    return found
+
+
 @register_method(
     RAIN_METHODS,
     name=MULTI_DURATION_RETURN_PERIOD,
     parameters=ReturnPeriodParameters,
     statistics=_multi_duration_statistics,
+    candidates=_multi_duration_candidates,
     inputs=(PARAMETERS, CALENDAR, LEVEL_MAPS),
 )
 def _multi_duration(
@@ -723,6 +798,33 @@ def _multi_duration(
     )
 
 
+def _rain_candidates(
+    series: pd.Series,
+    definition: VariableDefinition,
+    parameters: ReturnPeriodParameters,
+) -> tuple[EventStatistics, tuple[StatisticKey, ...], CandidateSet]:
+    """The independent events of `series`, their statistics, and the floor-gated candidate set of the method.
+
+    The candidate phase and the final selection both call this function, so both read the independent events from the
+    same definition and gate the same labels on each event's own total depth against the configured floor. The mapping
+    from each candidate's span to its statistic vector is the one both phases use: the candidate set states each
+    candidate's span and vector, and the selection keeps the subset of those labels the resolved criterion selects.
+    """
+    declared = parameters.statistic_keys()
+    step = _series_step(series)
+    spans = independent_events(series, definition)
+    durations = durations_of(declared) or (step,)
+    depths = _depths(series, step)
+    read = event_statistics(series, spans, durations, variable=RAIN, aggregation=MEAN)
+    keys = with_peak(declared)
+    statistics = _narrow(read, keys, read.events)
+    vectors = {label: statistics.vector(label) for label in statistics.events}
+    spans_by_label = dict(zip(statistics.events, spans, strict=True))
+    labels = candidate_labels(parameters, statistics.events, _candidate_measures(depths, spans, step))
+    candidates = tuple(Candidate(span=spans_by_label[label], vector=vectors[label]) for label in labels)
+    return statistics, keys, CandidateSet(candidates=candidates, floor=parameters.candidate_floor)
+
+
 def _multi_duration_selection(
     series: pd.Series,
     definition: VariableDefinition,
@@ -730,7 +832,6 @@ def _multi_duration_selection(
     *,
     product: str,
     name: str,
-    declared: tuple[StatisticKey, ...],
     criterion: Callable[..., object],
     inputs: Mapping[str, object],
 ) -> SelectionResult:
@@ -751,24 +852,18 @@ def _multi_duration_selection(
     keeps it at a half-hourly one. The candidate floor stays a depth, so the gate below reads the steps' depths: an
     event's own total depth is the quantity a rain floor is stated in.
     """
-    spans = independent_events(series, definition)
-    step = _series_step(series)
-    durations = durations_of(declared) or (step,)
-    depths = _depths(series, step)
-    read = event_statistics(series, spans, durations, variable=RAIN, aggregation=MEAN)
-    keys = with_peak(declared)
-    statistics = _narrow(read, keys, read.events)
-    vectors = {label: statistics.vector(label) for label in statistics.events}
-    resolved = criterion(statistics.events, vectors, **inputs)
+    statistics, keys, candidate_set = _rain_candidates(series, definition, parameters)
+    labels = tuple(candidate.span.start for candidate in candidate_set.candidates)
+    vectors = {candidate.span.start: candidate.vector for candidate in candidate_set.candidates}
+    resolved = criterion(labels, vectors, **inputs)
     if not isinstance(resolved, Pair | AnyOf | AllOf):
         raise ValueError(
             f"the criterion {resolved!r} is a {type(resolved).__name__}: a registered method resolves to a Pair, an "
             "AnyOf or an AllOf, and a value of another kind states no test"
         )
-    candidates = candidate_labels(parameters, statistics.events, _candidate_measures(depths, spans, step))
-    kept = keep(candidates, vectors, resolved)
-    record, years = rate_record(parameters, vectors=vectors, candidates=candidates, inputs=inputs)
-    by_label = dict(zip(statistics.events, spans, strict=True))
+    kept = keep(labels, vectors, resolved)
+    record, years = rate_record(parameters, vectors=vectors, candidates=labels, inputs=inputs)
+    by_label = {candidate.span.start: candidate.span for candidate in candidate_set.candidates}
     rows = tuple(
         (event_identifier(RAIN, product, by_label[label].start), by_label[label].start, by_label[label].end)
         for label in kept

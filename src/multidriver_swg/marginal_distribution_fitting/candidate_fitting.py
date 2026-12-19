@@ -32,10 +32,11 @@ drawn from its own generator, keyed by the run's random key extended with the ca
 record states it. Beside each p the record writes the two `pvalue_thresholds` the acceptance rule judges it against.
 
 THE EVENT SET read here is `{"events": [{"id", "class", "statistics": {name: value or null}}]}`, the document
-`dependence_modelling/census.py` reads, with two optional tables beside `events`: `guaranteed_lower_bounds` and
-`quantizers`, each keyed by event class and then statistic; a quantizer is `{"step", "origin", "rounding"}` with the
-last two optional. A zero-byte file is the empty document the stub of the event-set rule leaves, and gives a record with
-no class; any other unreadable file is refused.
+`dependence_modelling/census.py` reads, read through the shared reader `combined_event_identification/event_set.py`
+(schema 1), with two optional tables beside `events`: `guaranteed_lower_bounds` and `quantizers`, each keyed by event
+class and then statistic; a quantizer is `{"step", "origin", "rounding"}` with the last two optional. A zero-byte or
+unreadable file is refused, as is a document with no `events` list, an event with no id or class, or a duplicate id;
+the reader's refusal is re-raised as `CandidateFittingError`.
 
 THE SINGLE-SAMPLE FIT FUNCTION, `fit_single_sample`, takes one sample, one family spelling and one chain and returns
 the fitted family and the chain's constants. It draws no random number and takes no seed, generator or stream. The
@@ -414,17 +415,16 @@ def _number(value: object, where: str) -> float:
 
 
 def _class_statistic_table(
-    document: Mapping[str, Any], key: str, convert: Callable[[object, str], Any]
+    raw: object, key: str, convert: Callable[[object, str], Any]
 ) -> dict[str, dict[str, Any]] | None:
     """The optional table `key` of the event set, keyed by class then statistic, with each entry converted; `None` when absent."""
-    raw = document.get(key)
     if raw is None:
         return None
-    if not isinstance(raw, dict):
+    if not isinstance(raw, Mapping):
         raise CandidateFittingError(f"event_set {key!r} is {raw!r}: it maps each event class to its statistics")
     table: dict[str, dict[str, Any]] = {}
     for event_class, statistics in raw.items():
-        if not isinstance(statistics, dict):
+        if not isinstance(statistics, Mapping):
             raise CandidateFittingError(
                 f"event_set {key!r} class {event_class!r} is {statistics!r}: it maps each statistic to a value"
             )
@@ -445,52 +445,30 @@ def _quantizer(value: object, where: str) -> Quantizer:
 
 
 def read_event_set(path: str | Path) -> EventSet:
-    """Read the event set at `path`; a zero-byte file is the stub's empty output and reads as no event."""
+    """Read the event set at `path` through the shared event-set reader, refusing a zero-byte or malformed file."""
+    # Imported at call time: the package __init__ reaches dependence_modelling, so a module-level import is a cycle.
+    from multidriver_swg.combined_event_identification import event_set
+
     try:
-        text = Path(path).read_text(encoding="utf-8")
-    except OSError as error:
-        raise CandidateFittingError(f"event_set {str(path)!r} cannot be read: {error}") from error
-    if not text:
-        return EventSet({}, {}, None, {})
-    try:
-        document = json.loads(text)
-    except json.JSONDecodeError as error:
-        raise CandidateFittingError(f"event_set {str(path)!r} cannot be read as JSON: {error}") from error
-    raw = document.get("events") if isinstance(document, dict) else None
-    if not isinstance(raw, list):
-        raise CandidateFittingError(f"event_set {str(path)!r} holds no 'events' list")
+        document = event_set.read_event_set(path)
+    except event_set.EventSetError as error:
+        raise CandidateFittingError(str(error)) from error
     values: dict[str, dict[str, list[float]]] = {}
     counts: dict[str, int] = {}
-    seen: set[str] = set()
-    for position, item in enumerate(raw):
-        if not isinstance(item, dict) or not isinstance(item.get("statistics"), dict):
-            raise CandidateFittingError(
-                f"event_set event {position} is {item!r}: it is an object with 'id', 'class' and 'statistics'"
-            )
-        identifier, event_class = item.get("id"), item.get("class")
-        if not isinstance(identifier, str) or not identifier or not isinstance(event_class, str) or not event_class:
-            raise CandidateFittingError(f"event_set event {position} names no id and class: it is {item!r}")
-        if identifier in seen:
-            raise CandidateFittingError(f"event_set names the event {identifier!r} more than once")
-        seen.add(identifier)
-        counts[event_class] = counts.get(event_class, 0) + 1
-        by_statistic = values.setdefault(event_class, {})
-        for name, value in item["statistics"].items():
+    for event in document.events:
+        counts[event.event_class] = counts.get(event.event_class, 0) + 1
+        by_statistic = values.setdefault(event.event_class, {})
+        for name, value in event.statistics.items():
             held = by_statistic.setdefault(name, [])
-            if value is None or (isinstance(value, float) and math.isnan(value)):
-                continue
-            held.append(_number(value, f"event {identifier!r} statistic {name!r}"))
+            if value is not None:
+                held.append(float(value))
     samples = {
         event_class: {name: np.asarray(held, dtype=float) for name, held in by_statistic.items()}
         for event_class, by_statistic in values.items()
     }
-    quantizers = _class_statistic_table(document, "quantizers", _quantizer)
-    return EventSet(
-        samples,
-        counts,
-        _class_statistic_table(document, "guaranteed_lower_bounds", _number),
-        quantizers or {},
-    )
+    quantizers = _class_statistic_table(document.quantizers, "quantizers", _quantizer) or {}
+    bounds = _class_statistic_table(document.guaranteed_lower_bounds, "guaranteed_lower_bounds", _number)
+    return EventSet(samples, counts, bounds or None, quantizers)
 
 
 # ---------------------------------------------------------------------------------------------------------------

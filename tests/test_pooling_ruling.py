@@ -43,7 +43,7 @@ from multidriver_swg.workflow.end_of_run import END_OF_RUN_RECORD
 from multidriver_swg.workflow.pre_run import compute_targets, prepare_run
 from multidriver_swg.workflow.ruling_stop import missing_entries
 from multidriver_swg.workflow.run_start import RUN_START_FILE, read_run_start
-from tests.workflow.conftest import PROJECT, Estate, ToolkitCopy, bind_three_keys, committed_copy
+from tests.workflow.conftest import PROJECT, Estate, ToolkitCopy, bind_three_keys, committed_copy, configuration_text
 
 # The statistic every fixture rules on, and the two marginal fits the fixtures select. The event class is
 # there because a fit identifier names one; the ruling is keyed by the statistic alone, which is the fact
@@ -216,16 +216,7 @@ def _estate(tmp_path: Path, toolkit: ToolkitCopy) -> Estate:
     )
     configuration = root / "config" / "run.toml"
     configuration.write_text(
-        'rule = "main-configuration:1"\n'
-        f'estate_root = "{root}"\n'
-        'bindings = "config/paths_test.toml"\n'
-        f'project = "{PROJECT}"\n'
-        'mode = "local"\n'
-        "seed = 12345\n\n[local]\ncores = 1\n"
-        '\n[event_occurrence_modelling]\nyear_start = "01-01"\nmissing_day_limit = 10\nsynthetic_years = 1000\nreserve = 0.5\ndraw_limit = 1000000\n\n[marginal_distribution_fitting]\n'
-        'fit_metric_set = "legacy-scales"\n'
-        'gof_pvalue_calibration = "legacy-screen"\n'
-        "pvalue_thresholds = [0.05, 0.1]\n",
+        configuration_text(estate_root=root, bindings="config/paths_test.toml", project=PROJECT),
         encoding="utf-8",
     )
     return Estate(
