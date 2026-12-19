@@ -67,6 +67,14 @@ P_VALUE_DIVISIONS = (("dependence_modelling/cvm.py", 233), ("dependence_modellin
 # and qualified name, covers that function's own body and nothing else, and is a finding when it names no function.
 LEGACY_HELPERS = (("marginal_distribution_fitting/candidate_fitting.py", "legacy_fit_row"),)
 
+# Legacy helpers of the two univariate pre-refactor bodies in this registry that carry no `pair_side` decorator of
+# their own: `compute_return_periods` reaches the vendored empirical module and `calculate_return_period` converts an
+# empirical assignment into a return period. `T-3` exempts their own bodies on the same terms as T-13's helpers.
+PRE_REFACTOR_HELPERS = (
+    ("pre_refactor.py", "calculate_return_period"),
+    ("pre_refactor.py", "compute_return_periods"),
+)
+
 
 @dataclass(frozen=True)
 class Site:
@@ -338,19 +346,30 @@ def estimator_census(
     *,
     vendored: str = VENDORED_MODULE,
     diagnostics: str = DIAGNOSTICS,
+    legacy_helpers: tuple[tuple[str, str], ...] = (),
 ) -> Census:
-    """Run `T-3` over the modules under `root`: the caller arm and the return-period conversion arm."""
+    """Run `T-3` over the modules under `root`: the caller arm and the return-period conversion arm.
+
+    A registered pre-refactor body and each recorded legacy helper of one are excused inside their own bodies and
+    nowhere else; a recorded helper naming no function is a finding.
+    """
     run = Census()
     modules = _modules(root)
     run.modules = [relative for relative, _ in modules]
     if not modules:
         run.findings.append(f"{root} holds no module, so the census measured nothing")
         return run
+    matched_helpers: set[tuple[str, str]] = set()
     for relative, path in modules:
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
         module = f"{REGISTRY_PREFIX}.{relative[: -len('.py')].replace('/', '.')}"
         bound = _imports(tree, module)
-        pre = {name for name, node in _functions(tree).items() if any(_is_pre_refactor(d) for d in node.decorator_list)}
+        functions = _functions(tree)
+        pre = {name for name, node in functions.items() if any(_is_pre_refactor(d) for d in node.decorator_list)}
+        helpers = {name for module, name in legacy_helpers if module == relative and name in functions}
+        matched_helpers.update((relative, name) for name in helpers)
+        run.exempt.extend(f"{relative}:{name}" for name in sorted(pre | helpers))
+        pre |= helpers
         caller = next(
             (
                 (owner, node)
@@ -362,7 +381,7 @@ def estimator_census(
         if caller is not None:
             site = Site(relative, caller[1].lineno, caller[0], f"calls into {vendored}")
             run.callers.append(site)
-            if not relative.startswith(f"{diagnostics}/"):
+            if not relative.startswith(f"{diagnostics}/") and caller[0] not in pre:
                 run.findings.append(f"{site} and is not a module of the {diagnostics} subpackage")
         conversions = {
             id(node): Site(relative, node.lineno, owner, f"converts 1 / {ast.unparse(node.right)}")
@@ -394,6 +413,11 @@ def estimator_census(
             for key in sorted(reported, key=lambda key: conversions[key].line)
             if conversions[key].owner not in pre
         )
+    run.findings.extend(
+        f"{relative}:{name}: a recorded legacy helper matches no function, so the exception is stale"
+        for relative, name in legacy_helpers
+        if (relative, name) not in matched_helpers
+    )
     return run
 
 
@@ -772,17 +796,27 @@ def test_the_registry_modules_hold_no_caller_outside_diagnostics_and_no_conversi
     caller arm that reads a re-export as a call, and a conversion added to a module of this package.
     Second implementation: more modules as the plans land; the population is asserted by `cvm.py`'s absence.
     """
-    run = estimator_census(REGISTRY)
+    run = estimator_census(REGISTRY, legacy_helpers=PRE_REFACTOR_HELPERS)
     assert run.findings == [], run.line() + "; " + "; ".join(run.findings)
     assert run.modules and "dependence_modelling/cvm.py" not in run.modules
-    assert run.callers and all(site.module.startswith(f"{DIAGNOSTICS}/") for site in run.callers)
-    # A division of 1 by a product is recorded whether or not it converts anything. The three the registry holds are
-    # none of them a conversion the arm refuses, and the set is pinned exactly so a fourth one fails this test: the
-    # Cramer-von Mises constant 1/(12 n) is a statistic's own constant, and the two fit-library inverses turn a
-    # return period into the exceedance share the fit's own law states (its `p0` and `rate`, never an empirical
-    # assignment), which is the forward/inverse pair the arm sends every caller to.
+    assert run.callers
+    assert all(
+        site.module.startswith(f"{DIAGNOSTICS}/") or (site.module, site.owner) in PRE_REFACTOR_HELPERS
+        for site in run.callers
+    )
+    assert any(site.module.startswith(f"{DIAGNOSTICS}/") for site in run.callers)
+    assert "pre_refactor.py:calculate_return_period" in run.exempt
+    assert "pre_refactor.py:compute_return_periods" in run.exempt
+    # A division of 1 by a product is recorded whether or not it converts anything. The three outside the
+    # pre-refactor side are none of them a conversion the arm refuses, and the set is pinned exactly so a fourth
+    # one fails this test: the Cramer-von Mises constant 1/(12 n) is a statistic's own constant, and the two
+    # fit-library inverses turn a return period into the exceedance share the fit's own law states (its `p0` and
+    # `rate`, never an empirical assignment), which is the forward/inverse pair the arm sends every caller to.
+    # The fourth is the legacy conversion inside the pre-refactor helper the univariate empirical assignment
+    # reaches, recorded and exempt.
     assert [(site.module, site.owner) for site in run.divisions] == [
         ("diagnostics/measures.py", "_cramer_von_mises"),
         ("fit.py", "AnnualMaximaFit.annual_level"),
         ("fit.py", "PeaksOverThresholdFit.average_recurrence_level"),
+        ("pre_refactor.py", "calculate_return_period"),
     ]

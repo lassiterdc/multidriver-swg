@@ -552,11 +552,12 @@ GRAPH: tuple[RuleSpec, ...] = (
             "exceedance_fits.json",
             "event_set.json",
             "synthetic_forcing.json",
+            "synthesis_statistics.json",
             "joint_model.json",
             "observed_occurrence.json",
             "simulated_occurrence.json",
         ),
-        outputs=("univariate_labels.json", "multivariate_labels.json"),
+        outputs=("univariate_labels.nc", "multivariate_labels.nc", "univariate_target_intervals.json"),
         selection_stage="complete",
     ),
     RuleSpec(

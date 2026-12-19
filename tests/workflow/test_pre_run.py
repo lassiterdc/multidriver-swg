@@ -200,7 +200,7 @@ def test_an_absent_selection_keeps_the_pre_choice_rows_and_the_attribution_row()
         "dependence_diagnostics/dependence_diagnostics.json",
         "dependence_modelling/joint_model.json",
         "timeseries_synthesis/synthetic_forcing.json",
-        "event_frequency_labelling/univariate_labels.json",
+        "event_frequency_labelling/univariate_labels.nc",
         "boundary_condition_output/boundary_conditions.json",
         "generator_validation/validation_results.json",
         "monte_carlo_design_storms/design_storm_realizations.json",

@@ -309,3 +309,19 @@ def test_contract_states_the_keys_and_row_class_absences_of_the_master() -> None
     assert multivariate_contract.nullable_columns("current_generated") == ()
     with pytest.raises(LabelTableError, match="no row class"):
         univariate_contract.nullable_columns("not_a_class")
+
+
+def test_interval_columns_are_conditional_and_absent_from_pre_refactor_rows() -> None:
+    """A current row with missing interval bounds is admitted; a pre-refactor row carries no interval column.
+
+    Killed by leaving the interval columns out of `conditional`, so a current row whose interval is
+    refused on share presents missing bounds the contract does not admit, and by leaving them out of
+    the pre-refactor absent list, so a row the legacy code computes without an interval could carry one.
+    """
+    univariate_contract = load_label_contracts()["labels_univariate"]
+    for column in ("interval_lower", "interval_upper"):
+        assert column in univariate_contract.conditional
+        assert column in univariate_contract.nullable_columns("current_observed")
+        assert column in univariate_contract.nullable_columns("current_generated")
+        assert column in univariate_contract.absent_by_class["pre_refactor"]
+        assert column in univariate_contract.nullable_columns("pre_refactor")

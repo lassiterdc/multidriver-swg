@@ -224,6 +224,8 @@ class SeedKeyring:
 
     Construct through `seed_keyring`, which validates the job's inputs once. Object streams append
     the identifier digest to the job key; repeated identifier text is refused, not digest collisions.
+    An object stream is either a `Generator` or the first uint32 of its seed sequence, and both are
+    recorded as one extension so `origin()` reproduces whichever stream a later run asks for.
     """
 
     def __init__(self, seed: int, spawn_key: tuple[int, int], wildcards: tuple[tuple[str, str], ...]) -> None:
@@ -246,6 +248,23 @@ class SeedKeyring:
         )
         self._extensions[identifier] = digest
         return generator
+
+    def object_seed(self, identifier: str) -> int:
+        """Return one object's first uint32 seed integer, refusing repeats, and record its extension.
+
+        The key is the same object key `object_generator` builds: a `SeedSequence` over the run seed,
+        the job's `(k, i)` spawn key and the identifier digest, whose first generated uint32 is the
+        integer seed. A caller constructing a legacy stream from it draws the stream the recorded
+        extension names, with no read or write of numpy's global state.
+        """
+        if not isinstance(identifier, str) or not identifier:
+            raise SeedOriginError(f"identifier is {identifier!r}: an object identifier must be non-empty text")
+        if identifier in self._extensions:
+            raise SeedOriginError(f"identifier {identifier!r} already has an object generator in this job")
+        digest = _key(identifier)
+        seed_state = numpy.random.SeedSequence(self._seed, spawn_key=(*self._spawn_key, digest)).generate_state(1)
+        self._extensions[identifier] = digest
+        return int(seed_state[0])
 
     def origin(self) -> SeedOrigin:
         """Snapshot the origin and extensions in construction order."""

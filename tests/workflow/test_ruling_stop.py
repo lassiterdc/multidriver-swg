@@ -15,7 +15,9 @@ file to change the requirement, so a copy edit is the only way a test reaches th
 from __future__ import annotations
 
 import json
+import os
 import subprocess
+import sys
 import time
 from collections.abc import Callable
 from dataclasses import replace
@@ -43,12 +45,16 @@ from tests.workflow.conftest import Estate, ToolkitCopy, run_engine
 
 CHECKPOINT = next(rule for rule in GRAPH if rule.checkpoint)
 
-# The rows of the marginal-distribution-fitting system that run a registered body. Their bodies fit and accept the
-# marginals of a real event set, and these checks run the graph over stubs that write empty files, so a run of the whole
-# graph reaches them with no event set to fit and refuses. They are read from the registry, so a row that gains a body
-# is covered without an edit here.
+# The registered bodies these checks replace with the stub: the marginal-distribution-fitting rows, whose bodies fit
+# and accept the marginals of a real event set and refuse with none, and the event_frequency_labelling row, whose body
+# is the event-frequency-assessment system's second real implementation and would sit beside the fit row's at a
+# differing identity in a graph these checks run entirely over stubs. The marginal rows are read from the registry, so
+# a row that gains a body is covered without an edit here.
 BODY_ROWS = tuple(
-    rule.name for rule in GRAPH if rule.system == "marginal-distribution-fitting" and rule.name in RULE_BODIES
+    rule.name
+    for rule in GRAPH
+    if rule.name in RULE_BODIES
+    and (rule.system == "marginal-distribution-fitting" or rule.name == "event_frequency_labelling")
 )
 
 
@@ -69,12 +75,12 @@ def drop_registered_bodies(package: Path) -> None:
 def stubbed_bodies(toolkit: ToolkitCopy) -> ToolkitCopy:
     """Return `toolkit` after a commit that makes the rows of `BODY_ROWS` run the stub, for an estate built from it."""
     drop_registered_bodies(toolkit.package)
-    return replace(toolkit, commit=_commit(toolkit.root, "run the stub for the registered marginal rows"))
+    return replace(toolkit, commit=_commit(toolkit.root, "run the stub for the registered rows these checks stub"))
 
 
 @pytest.fixture
 def toolkit_copy(toolkit_copy: ToolkitCopy) -> ToolkitCopy:
-    """The committed copy with the marginal rows' registered bodies removed, so the whole graph runs over stubs."""
+    """The committed copy with the registered bodies of `BODY_ROWS` removed, so the whole graph runs over stubs."""
     return stubbed_bodies(toolkit_copy)
 
 
@@ -605,3 +611,42 @@ def test_the_shipped_empty_requirement_runs_the_full_graph(
     assert _built(estate) == {rule.name for rule in GRAPH}
     licence = json.loads((estate.run_output / "observed_record_licence" / LICENCE_FILE).read_text(encoding="utf-8"))
     assert licence == {REQUIRED_ENTRIES_KEY: []}
+
+
+def test_the_stubbed_copy_drops_only_the_marginal_rows_and_the_labelling_row_and_keeps_every_graph_row(
+    toolkit_copy: ToolkitCopy,
+) -> None:
+    """Property: the copy these checks run holds every graph row, and its body table lacks exactly the rows of `BODY_ROWS`.
+
+    Class: the stubbed copy read in its own interpreter, against the working tree's table.
+    Why it is required: the fixture must replace the bodies that cannot run over stub inputs with the stub and
+    nothing else; a table emptied wholesale, or a graph row removed, would leave these checks green while they
+    stopped exercising the real rows (the licence, attribution and fit rows keep their bodies here).
+    What kills it: a `BODY_ROWS` that grew to every registered row, a removal that deleted a graph row instead of
+    its body, or a removal left unapplied.
+    Second correct implementation: a copy whose table is rebuilt from a list of kept rows; the key sets would still agree.
+    """
+    probe = (
+        "import json\n"
+        "from multidriver_swg.workflow.graph import GRAPH\n"
+        "from multidriver_swg.workflow.rule_bodies import RULE_BODIES\n"
+        "print(json.dumps({'graph': [r.name for r in GRAPH], 'bodies': sorted(RULE_BODIES)}))\n"
+    )
+    completed = subprocess.run(
+        [sys.executable, "-c", probe],
+        cwd=toolkit_copy.root,
+        env={**os.environ, "PYTHONPATH": str(toolkit_copy.package.parent)},
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    seen = json.loads(completed.stdout.strip().splitlines()[-1])
+    assert seen["graph"] == [rule.name for rule in GRAPH]
+    assert set(BODY_ROWS) <= set(seen["graph"])
+    assert set(seen["bodies"]) == set(RULE_BODIES) - set(BODY_ROWS)
+    assert set(seen["bodies"]), "the copy kept no registered body, so the stub-only graph exercises nothing real"
+    assert "event_frequency_labelling" in BODY_ROWS
+    marginal = {
+        rule.name for rule in GRAPH if rule.system == "marginal-distribution-fitting" and rule.name in RULE_BODIES
+    }
+    assert marginal <= set(BODY_ROWS)

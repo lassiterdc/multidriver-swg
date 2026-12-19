@@ -28,6 +28,7 @@ import pytest
 import multidriver_swg.run_configuration.main_configuration as main_configuration
 from multidriver_swg import pairs
 from multidriver_swg.run_configuration.main_configuration import (
+    INTERVAL_FORM_NAMES,
     LEGACY_CANDIDATE_GRID,
     MAIN_CONFIGURATION_RULE,
     MODES,
@@ -44,6 +45,7 @@ from multidriver_swg.run_configuration.main_configuration import (
     TimeseriesSynthesisConfiguration,
     TimeseriesSynthesisDecisionConfiguration,
     VersionStackingConfiguration,
+    _event_frequency_assessment_value,
 )
 from multidriver_swg.run_configuration.path_resolver import PathKey, PathResolutionError
 from multidriver_swg.run_configuration.selection_artifact import FitSetting
@@ -1229,3 +1231,108 @@ def test_a_hand_built_timeseries_synthesis_table_is_validated_and_held_read_only
             ),
             timeseries_synthesis={"donor": "x"},
         )
+
+
+_EFA_TABLE: dict[str, object] = {
+    "members": {"rain": True},
+    "methods": {"rain": {"24h": ["annual_maxima"]}},
+    "plotting_convention": [0.44, 0.44],
+    "min_valid_replicate_share": 0.75,
+}
+
+
+def test_a_table_without_the_new_fields_reads_them_as_absent_with_every_interval_form() -> None:
+    """Property: omitted interval and legacy fields stay absent, and `interval_forms` takes every registered form.
+
+    Class: a table stating none of the five new keys.
+    Why it is required: a current-side run may omit the legacy arguments, and inventing a default for one would
+    put a value nobody chose in front of the legacy body.
+    What kills it: defaulting a legacy field or a target list, or defaulting `interval_forms` to the empty set.
+    Second correct implementation: the fields held in a sub-record that is itself absent.
+    """
+    table = _event_frequency_assessment_value(_EFA_TABLE)
+
+    assert table.target_return_periods is None
+    assert table.interval_forms == INTERVAL_FORM_NAMES
+    assert table.pre_refactor_duplicate_values_max_return is None
+    assert table.pre_refactor_interval_alpha is None
+    assert table.pre_refactor_bootstrap_samples is None
+    document = table.to_document()
+    assert document["target_return_periods"] is None
+    assert document["interval_forms"] == list(INTERVAL_FORM_NAMES)
+
+
+def test_stated_interval_and_legacy_fields_are_read_and_recorded_in_the_run_start_document() -> None:
+    """Property: each stated value survives the read as its own kind and reaches the run-start document.
+
+    Class: a table stating every new key, with whole-number targets mixed with a fractional one.
+    Why it is required: the row reads these values from the configuration and the run-start record is what a
+    later reader trusts for the choice the run made.
+    What kills it: dropping a key on the read, reordering the forms, or omitting a key from `to_document`.
+    Second correct implementation: the same keys carried through a mapping and read by name.
+    """
+    table = _event_frequency_assessment_value(
+        {
+            **_EFA_TABLE,
+            "target_return_periods": [2, 10.5, 100],
+            "interval_forms": ["target_return_level"],
+            "pre_refactor_duplicate_values_max_return": True,
+            "pre_refactor_interval_alpha": 0.05,
+            "pre_refactor_bootstrap_samples": 500,
+        }
+    )
+
+    assert table.target_return_periods == (2.0, 10.5, 100.0)
+    assert table.interval_forms == ("target_return_level",)
+    assert table.pre_refactor_duplicate_values_max_return is True
+    assert table.pre_refactor_interval_alpha == 0.05
+    assert table.pre_refactor_bootstrap_samples == 500
+    document = table.to_document()
+    assert document["target_return_periods"] == [2.0, 10.5, 100.0]
+    assert document["interval_forms"] == ["target_return_level"]
+    assert document["pre_refactor_duplicate_values_max_return"] is True
+    assert document["pre_refactor_interval_alpha"] == 0.05
+    assert document["pre_refactor_bootstrap_samples"] == 500
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("target_return_periods", 10),
+        ("target_return_periods", "10"),
+        ("target_return_periods", [10, 0]),
+        ("target_return_periods", [10, -2.0]),
+        ("target_return_periods", [True]),
+        ("target_return_periods", ["10"]),
+        ("target_return_periods", [float("inf")]),
+        ("target_return_periods", [float("nan")]),
+        ("interval_forms", "target_return_level"),
+        ("interval_forms", ["no_such_form"]),
+        ("interval_forms", [3]),
+        ("interval_forms", ["target_return_level", "target_return_level"]),
+        ("pre_refactor_duplicate_values_max_return", 1),
+        ("pre_refactor_duplicate_values_max_return", "true"),
+        ("pre_refactor_interval_alpha", 0),
+        ("pre_refactor_interval_alpha", 1),
+        ("pre_refactor_interval_alpha", 1.5),
+        ("pre_refactor_interval_alpha", True),
+        ("pre_refactor_interval_alpha", "0.05"),
+        ("pre_refactor_bootstrap_samples", 0),
+        ("pre_refactor_bootstrap_samples", 2.5),
+        ("pre_refactor_bootstrap_samples", True),
+    ],
+)
+def test_a_malformed_interval_or_legacy_field_is_refused_naming_it(key: str, value: object) -> None:
+    """Property: each new field refuses a value outside its form, and the refusal names the field.
+
+    Class: for every new key, a value of the wrong kind or outside its range, including a boolean where a
+    number or integer is expected and a repeated or unregistered interval form.
+    Why it is required: the operator repairs a long configuration by the field name, and a boolean is an
+    integer in Python, so a bare numeric test would admit `true` as a period, an alpha or a sample count.
+    What kills it: skipping the boolean test, accepting a bound as inclusive, or leaving a repeated form unread.
+    Second correct implementation: a per-field schema table checked on read; the same refusals result.
+    """
+    with pytest.raises(MainConfigurationError) as raised:
+        _event_frequency_assessment_value({**_EFA_TABLE, key: value})
+
+    assert f"event_frequency_assessment.{key}" in str(raised.value)

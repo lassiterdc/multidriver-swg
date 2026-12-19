@@ -45,7 +45,13 @@ return period; `methods`, each modelled statistic's durations and the fits each 
 configured choices — `families`, `am_year_rule`, `estimator`, `interval_method`, `bootstrap_replicates`,
 `min_valid_replicate_share`, `plotting_convention` and `ranking_measure` — and it is absent in a run that
 fits no return period. Membership is declared here and nowhere in code: a statistic a `methods` entry fits
-with no `members` flag, and a member with no method, are each refused when the table is read.
+with no `members` flag, and a member with no method, are each refused when the table is read. The table also
+carries the target return periods the interval outputs are evaluated at (`target_return_periods`), the
+interval forms the run publishes (`interval_forms`, every registered form when absent), and the three
+legacy-only arguments a pre-refactor side reads (`pre_refactor_duplicate_values_max_return`,
+`pre_refactor_interval_alpha`, `pre_refactor_bootstrap_samples`), none of them defaulted: the active
+labelling row refuses a table missing one when the run's side
+selection chooses the pre-refactor side of a univariate pair, and a current-side run may omit them.
 
 The optional table `[combined_event_identification]` carries the event definition of each variable: the `rain` and
 `surge` tables, and the optional `exclusions`, that the combined-event-identification system reads into its event-definition
@@ -283,7 +289,9 @@ _EVENT_OCCURRENCE_MODELLING_KEYS = (
 
 # The closed key set of `[event_frequency_assessment]`, and the fields of it a file must state. `pot_thresholds`
 # and `families` may be absent: the first is read only where a duration is fitted by peaks over threshold, and
-# the second's absence is the fit library's own default family set.
+# the second's absence is the fit library's own default family set. `target_return_periods` may be absent at
+# load because an inactive labelling row needs none, and the three legacy fields may be absent at load
+# because the row that reads them refuses their absence.
 _EVENT_FREQUENCY_ASSESSMENT_KEYS = (
     "members",
     "methods",
@@ -296,6 +304,11 @@ _EVENT_FREQUENCY_ASSESSMENT_KEYS = (
     "min_valid_replicate_share",
     "plotting_convention",
     "ranking_measure",
+    "target_return_periods",
+    "interval_forms",
+    "pre_refactor_duplicate_values_max_return",
+    "pre_refactor_interval_alpha",
+    "pre_refactor_bootstrap_samples",
 )
 
 _EVENT_FREQUENCY_ASSESSMENT_REQUIRED_KEYS = (
@@ -315,6 +328,10 @@ AM_YEAR_RULES = ("censored", "mixture", "candidate_maxima")
 ESTIMATORS = ("mle", "lmoments")
 
 INTERVAL_METHODS = ("record_year_bootstrap", "parametric_bootstrap")
+
+# The interval forms the label interval publishes, in registry order. A configured `interval_forms` is a
+# subset of these names; the event-frequency-assessment interval registry builds its entries on them.
+INTERVAL_FORM_NAMES = ("target_return_period", "target_return_level")
 
 # The design's defaults, stated once: each is the answer the G1 and G2 rulings gave, and the loader writes it
 # into the value, so the run-start record carries the choice the run made rather than an absence a reader
@@ -956,6 +973,21 @@ class EventFrequencyAssessmentConfiguration:
     ranking_measure: str = _DEFAULT_RANKING_MEASURE
     """The goodness-of-fit measure the candidate families are ranked on, as the measure registry names it."""
 
+    target_return_periods: tuple[float, ...] | None = None
+    """The positive return periods the target intervals are evaluated at, or `None` when absent; an active labelling row requires it."""
+
+    interval_forms: tuple[str, ...] = INTERVAL_FORM_NAMES
+    """The interval forms the run publishes, an ordered subset of `INTERVAL_FORM_NAMES`; every form when absent."""
+
+    pre_refactor_duplicate_values_max_return: bool | None = None
+    """Whether the legacy assignment admits duplicate values up to a maximum return; Read by the pre-refactor side of a univariate pair; absent is refused by the active labelling row."""
+
+    pre_refactor_interval_alpha: float | None = None
+    """The legacy interval's two-sided alpha, strictly above 0 and below 1; Read by the pre-refactor side of a univariate pair; absent is refused by the active labelling row."""
+
+    pre_refactor_bootstrap_samples: int | None = None
+    """The legacy bootstrap's resample count, a positive integer; Read by the pre-refactor side of a univariate pair; absent is refused by the active labelling row."""
+
     def __post_init__(self) -> None:
         """Refuse a declaration whose halves disagree, and a value outside the form its field takes."""
         members = _member_flags_value(self.members)
@@ -1006,6 +1038,32 @@ class EventFrequencyAssessmentConfiguration:
         _closed_value(self.interval_method, INTERVAL_METHODS, "event_frequency_assessment.interval_method")
         _positive_integer_value(self.bootstrap_replicates, "event_frequency_assessment.bootstrap_replicates")
         _text_value(self.ranking_measure, "event_frequency_assessment.ranking_measure")
+        if self.target_return_periods is not None:
+            object.__setattr__(
+                self,
+                "target_return_periods",
+                _positive_number_sequence_value(
+                    self.target_return_periods, "event_frequency_assessment.target_return_periods"
+                ),
+            )
+        object.__setattr__(self, "interval_forms", _interval_forms_value(self.interval_forms))
+        if self.pre_refactor_duplicate_values_max_return is not None:
+            _boolean_value(
+                self.pre_refactor_duplicate_values_max_return,
+                "event_frequency_assessment.pre_refactor_duplicate_values_max_return",
+            )
+        if self.pre_refactor_interval_alpha is not None:
+            object.__setattr__(
+                self,
+                "pre_refactor_interval_alpha",
+                _open_unit_number_value(
+                    self.pre_refactor_interval_alpha, "event_frequency_assessment.pre_refactor_interval_alpha"
+                ),
+            )
+        if self.pre_refactor_bootstrap_samples is not None:
+            _positive_integer_value(
+                self.pre_refactor_bootstrap_samples, "event_frequency_assessment.pre_refactor_bootstrap_samples"
+            )
 
     def to_document(self) -> dict[str, object]:
         """Return this table as the document the run-start record carries; every field is written."""
@@ -1026,6 +1084,11 @@ class EventFrequencyAssessmentConfiguration:
             "min_valid_replicate_share": self.min_valid_replicate_share,
             "plotting_convention": list(self.plotting_convention),
             "ranking_measure": self.ranking_measure,
+            "target_return_periods": (None if self.target_return_periods is None else list(self.target_return_periods)),
+            "interval_forms": list(self.interval_forms),
+            "pre_refactor_duplicate_values_max_return": self.pre_refactor_duplicate_values_max_return,
+            "pre_refactor_interval_alpha": self.pre_refactor_interval_alpha,
+            "pre_refactor_bootstrap_samples": self.pre_refactor_bootstrap_samples,
         }
         return document
 
@@ -1848,6 +1911,13 @@ def _event_frequency_assessment_value(
         interval_method=cast("str", table.get("interval_method", _DEFAULT_INTERVAL_METHOD)),
         bootstrap_replicates=cast("int", table.get("bootstrap_replicates", _DEFAULT_BOOTSTRAP_REPLICATES)),
         ranking_measure=cast("str", table.get("ranking_measure", _DEFAULT_RANKING_MEASURE)),
+        target_return_periods=cast("tuple[float, ...] | None", table.get("target_return_periods")),
+        interval_forms=cast("tuple[str, ...]", table.get("interval_forms", INTERVAL_FORM_NAMES)),
+        pre_refactor_duplicate_values_max_return=cast(
+            "bool | None", table.get("pre_refactor_duplicate_values_max_return")
+        ),
+        pre_refactor_interval_alpha=cast("float | None", table.get("pre_refactor_interval_alpha")),
+        pre_refactor_bootstrap_samples=cast("int | None", table.get("pre_refactor_bootstrap_samples")),
     )
 
 
@@ -2129,6 +2199,63 @@ def _closed_value(value: object, names: tuple[str, ...], field_name: str) -> str
             f"{', '.join(repr(name) for name in names)}, because the value selects which of them the run calls"
         )
     return value
+
+
+def _positive_number_sequence_value(value: object, field_name: str) -> tuple[float, ...]:
+    """Return `value` as an ordered tuple of finite positive numbers, refusing any other shape or entry."""
+    if isinstance(value, str) or not isinstance(value, list | tuple):
+        raise MainConfigurationError(
+            f"field {field_name!r} is {value!r}: it is a list of positive return periods, each a number above 0"
+        )
+    periods: list[float] = []
+    for index, entry in enumerate(value):
+        if isinstance(entry, bool) or not isinstance(entry, int | float):
+            raise MainConfigurationError(
+                f"field {field_name!r} entry {index} is {entry!r}: a return period is a number above 0, and a "
+                "boolean or a text value names no period"
+            )
+        number = float(entry)
+        if not math.isfinite(number) or number <= 0.0:
+            raise MainConfigurationError(
+                f"field {field_name!r} entry {index} is {entry!r}: a return period is a finite number above 0"
+            )
+        periods.append(number)
+    return tuple(periods)
+
+
+def _open_unit_number_value(value: object, field_name: str) -> float:
+    """Return `value` as a finite number strictly above 0 and below 1, refusing anything else under `field_name`."""
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        raise MainConfigurationError(
+            f"field {field_name!r} is {value!r}: it is a number strictly above 0 and below 1, the two-sided "
+            "interval's alpha"
+        )
+    number = float(value)
+    if not math.isfinite(number) or not 0.0 < number < 1.0:
+        raise MainConfigurationError(
+            f"field {field_name!r} is {value!r}: it is a number strictly above 0 and below 1, the two-sided "
+            "interval's alpha"
+        )
+    return number
+
+
+def _interval_forms_value(value: object) -> tuple[str, ...]:
+    """Return `value` as an ordered subset of `INTERVAL_FORM_NAMES`, refusing a repeat or an unknown name."""
+    field_name = "event_frequency_assessment.interval_forms"
+    if isinstance(value, str) or not isinstance(value, list | tuple):
+        raise MainConfigurationError(
+            f"field {field_name!r} is {value!r}: it is the list of interval forms the run publishes, each one of "
+            f"{', '.join(repr(name) for name in INTERVAL_FORM_NAMES)}"
+        )
+    forms = tuple(value)
+    for index, name in enumerate(forms):
+        _closed_value(name, INTERVAL_FORM_NAMES, f"{field_name} entry {index}")
+        if name in forms[:index]:
+            raise MainConfigurationError(
+                f"field {field_name!r} entry {index} repeats {name!r}: each form is published once, so a repeated "
+                "name publishes one form twice"
+            )
+    return forms
 
 
 def _pvalue_thresholds_value(value: object, field_name: str) -> tuple[float, float]:

@@ -74,6 +74,67 @@ def test_object_streams_replay_the_three_key_derivation(seed: int, rule: str, wi
     assert keyring.origin().extensions == (("a", _digest("a")), ("b", _digest("b")))
 
 
+def test_object_seed_is_the_first_uint32_of_the_object_sequence_and_recorded_as_an_extension() -> None:
+    """`object_seed` returns the first uint32 of the object's seed sequence and records its extension.
+
+    Killed by deriving the seed from a global stream, returning the identifier digest itself, or
+    omitting the identifier from `origin().extensions`.
+    """
+    seed, rule, wildcards, identifier = 12345, "marginal_distribution_fitting", {}, "pair:17"
+    keyring = seed_keyring(seed, rule, wildcards)
+    job_key = keyring.origin().spawn_key
+    expected = int(numpy.random.SeedSequence(seed, spawn_key=(*job_key, _digest(identifier))).generate_state(1)[0])
+
+    actual = keyring.object_seed(identifier)
+
+    assert type(actual) is int
+    assert actual == expected
+    assert keyring.origin().extensions == ((identifier, _digest(identifier)),)
+
+
+def test_object_seed_depends_only_on_the_job_and_identifier() -> None:
+    """The seed is fixed by the seed, rule, wildcards and identifier, not by keyring history or order.
+
+    Killed by drawing from the job generator, using identifier insertion order, or sharing state
+    between keyrings.
+    """
+    first = seed_keyring(9, "r", {"w": "1"})
+    first.object_seed("earlier")
+    same_job = seed_keyring(9, "r", {"w": "1"})
+    other_seed = seed_keyring(10, "r", {"w": "1"})
+    other_wildcards = seed_keyring(9, "r", {"w": "2"})
+    other_rule = seed_keyring(9, "other", {"w": "1"})
+
+    wanted = first.object_seed("wanted")
+    assert wanted == same_job.object_seed("wanted")
+    assert wanted != other_seed.object_seed("wanted")
+    assert wanted != other_wildcards.object_seed("wanted")
+    assert wanted != other_rule.object_seed("wanted")
+    assert wanted != seed_keyring(9, "r", {"w": "1"}).object_seed("different")
+
+
+def test_object_seed_refuses_repeated_and_invalid_identifiers_without_a_trace() -> None:
+    """A repeated or invalid identifier is refused and leaves the origin and later identifiers unchanged.
+
+    Killed by recording the identifier before validating it, admitting a repeat, or accepting
+    non-text identifiers.
+    """
+    keyring = seed_keyring(7, "r", {})
+    before = keyring.origin()
+    for bad in ("", None, 3, False):
+        with pytest.raises(SeedOriginError, match="identifier"):
+            keyring.object_seed(bad)  # type: ignore[arg-type]
+    assert keyring.origin() == before
+
+    keyring.object_seed("a")
+    recorded = keyring.origin()
+    with pytest.raises(SeedOriginError, match="'a'"):
+        keyring.object_seed("a")
+    assert keyring.origin() == recorded
+    keyring.object_seed("b")
+    assert keyring.origin().extensions == (("a", _digest("a")), ("b", _digest("b")))
+
+
 def test_repeat_refusal_and_origin_snapshot() -> None:
     """An origin snapshot stays frozen as later identifiers are recorded; repeats name their text.
 

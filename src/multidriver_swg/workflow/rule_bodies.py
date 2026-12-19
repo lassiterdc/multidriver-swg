@@ -35,35 +35,47 @@ code computes is the owning system's plan.
 from __future__ import annotations
 
 import functools
-from collections.abc import Callable, Mapping
+import json
+import math
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
+import xarray as xr
 
 import multidriver_swg
+from multidriver_swg.boundary_condition_output.container import NetCDF4Container
+from multidriver_swg.boundary_condition_output.label_tables import load_label_contracts
+from multidriver_swg.boundary_condition_output.writer import GateInputs, Publication, write_file
 from multidriver_swg.combined_event_identification.configuration import RAIN, SURGE, VariableDefinition
 from multidriver_swg.combined_event_identification.independence import Event
 from multidriver_swg.combined_event_identification.statistics import TRAILING_MEAN, StatisticKey
-from multidriver_swg.event_frequency_assessment import artifact
+from multidriver_swg.dispatch import function_for, side_for
+from multidriver_swg.event_frequency_assessment import artifact, intervals, labelling, pre_refactor
 from multidriver_swg.event_frequency_assessment.checkpoint import read_event_definitions
 from multidriver_swg.event_frequency_assessment.fit import FAMILIES, FittedStatistic, fit_identifier, fit_statistic
+from multidriver_swg.event_frequency_assessment.generated import GeneratedEvent, assigned_events
 from multidriver_swg.event_frequency_assessment.sample import (
     AnnualMaximaSample,
     PeaksOverThresholdSample,
     annual_maxima_sample,
     peaks_over_threshold_sample,
 )
+from multidriver_swg.event_occurrence_modelling.occurrence_record import read_occurrence_record
 from multidriver_swg.event_occurrence_modelling.record_years import CALENDAR_COLUMNS, FIRST_DAY, LAST_DAY, record_years
 from multidriver_swg.marginal_distribution_fitting.acceptance import run_acceptance
 from multidriver_swg.marginal_distribution_fitting.candidate_fitting import fit_candidates, write_candidate_record
 from multidriver_swg.method_attribution.resolution import attribute_run
+from multidriver_swg.pairs import CURRENT, PRE_REFACTOR, registered_pairs
 from multidriver_swg.run_configuration.main_configuration import (
     ComputeSystemTables,
     EventFrequencyAssessmentConfiguration,
 )
 from multidriver_swg.run_configuration.provenance import ImplementationIdentity
 from multidriver_swg.run_configuration.seed_propagation import SeedKeyring, SeedOrigin, seed_keyring
+from multidriver_swg.run_configuration.selection_artifact import load_selection
 from multidriver_swg.workflow.graph import ENTRY_FILE, GraphLookupError, rule_named
 from multidriver_swg.workflow.run_start import RUN_START_FILE, read_run_start
 from multidriver_swg.workflow.stubs import write_checkpoint_stub, write_stub_outputs
@@ -73,6 +85,7 @@ ATTRIBUTION_RULE = "method_attribution"
 FIT_RULE = "event_frequency_fit"
 CANDIDATE_FITTING_RULE = "marginal_distribution_fitting"
 ACCEPTANCE_RULE = "marginal_acceptance"
+LABELLING_RULE = "event_frequency_labelling"
 
 
 @dataclass(frozen=True)
@@ -347,6 +360,303 @@ def marginal_acceptance_body(context: RuleContext) -> None:
     run_acceptance(candidate_record, event_set, run.selection, run.side_selection, accepted, copula_input, lag_supports)
 
 
+class LabellingRowError(ValueError):
+    """A labelling-row input or label table the row refuses, naming the file or field at fault."""
+
+
+@dataclass(frozen=True)
+class _ObservedEvent:
+    """One observed event of `event_set.json`: its identifier and the statistic values it states."""
+
+    identifier: str
+    values: Mapping[str, float | None]
+
+
+def _read_observed_events(path: Path) -> tuple[_ObservedEvent, ...]:
+    """The observed events of the event set at `path`; a zero-byte file reads as no event."""
+    try:
+        size = path.stat().st_size
+    except OSError as error:
+        raise LabellingRowError(f"the event set {str(path)!r} cannot be read: {error}") from error
+    if size == 0:
+        return ()
+    try:
+        document = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise LabellingRowError(f"the event set {str(path)!r} cannot be read as JSON: {error}") from error
+    raw = document.get("events") if isinstance(document, dict) else None
+    if not isinstance(raw, list):
+        raise LabellingRowError(f"the event set {str(path)!r} holds no 'events' list in field 'events'")
+    events: list[_ObservedEvent] = []
+    seen: set[str] = set()
+    for position, item in enumerate(raw):
+        if not isinstance(item, dict):
+            raise LabellingRowError(f"the event set {str(path)!r} event {position} in field 'events' is not an object")
+        identifier = item.get("id")
+        if not isinstance(identifier, str) or not identifier:
+            raise LabellingRowError(
+                f"the event set {str(path)!r} event {position} states no non-empty text in field 'id'"
+            )
+        if identifier in seen:
+            raise LabellingRowError(f"the event set {str(path)!r} repeats event {identifier!r} in field 'id'")
+        seen.add(identifier)
+        raw_statistics = item.get("statistics")
+        if not isinstance(raw_statistics, dict):
+            raise LabellingRowError(
+                f"the event set {str(path)!r} event {identifier!r} holds no object in field 'statistics'"
+            )
+        values: dict[str, float | None] = {}
+        for name, value in raw_statistics.items():
+            if not isinstance(name, str) or not name:
+                raise LabellingRowError(
+                    f"the event set {str(path)!r} event {identifier!r} holds statistic key {name!r} in field "
+                    "'statistics'"
+                )
+            if value is None:
+                values[name] = None
+            elif isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(float(value)):
+                raise LabellingRowError(
+                    f"the event set {str(path)!r} event {identifier!r} statistic {name!r} in field "
+                    f"'statistics.{name}' is {value!r}: it is a finite number or null"
+                )
+            else:
+                values[name] = float(value)
+        events.append(_ObservedEvent(identifier, values))
+    return tuple(events)
+
+
+def _synthetic_year_count(path: Path) -> int | None:
+    """The occurrence record's year count at `path`, or `None` for a zero-byte file."""
+    try:
+        size = path.stat().st_size
+    except OSError as error:
+        raise LabellingRowError(f"the occurrence record {str(path)!r} cannot be read: {error}") from error
+    if size == 0:
+        return None
+    try:
+        return read_occurrence_record(path).year_count
+    except (OSError, ValueError) as error:
+        raise LabellingRowError(f"the occurrence record {str(path)!r} cannot be read: {error}") from error
+
+
+def _write_label_file(
+    path: Path,
+    table_name: str,
+    frame: pd.DataFrame,
+    *,
+    attributes: Mapping[str, str] | None = None,
+) -> None:
+    """Write `frame` as the table `table_name` of the NetCDF-4 file at `path`, with its root attributes."""
+    contract = load_label_contracts()[table_name]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    publication = Publication(
+        xr.Dataset(attrs=dict(attributes or {})),
+        {table_name: frame},
+        nullable=contract.nullable_columns(),
+        kind="label_tables",
+        inputs=GateInputs(occurrence_record=None, route_side="current"),
+    )
+    write_file(publication, path, NetCDF4Container())
+
+
+def check_row_or_reason(
+    labels: labelling.LabelTable,
+    *,
+    generated: Iterable[GeneratedEvent],
+    observed: Iterable[Any],
+    selected: Iterable[labelling.SelectedFit],
+) -> None:
+    """Refuse a univariate label table in which a fitted key has neither a label row nor an `unlabelled` entry."""
+    fitted = tuple(selected)
+    expected: set[tuple[str, str, str]] = set()
+    for event in generated:
+        for fit in fitted:
+            expected.add((event.identity, fit.statistic, fit.duration))
+    for event in observed:
+        identifier = getattr(event, "identifier", None)
+        if identifier is None:
+            identifier = getattr(event, "event", None)
+        if not isinstance(identifier, str) or not identifier:
+            raise LabellingRowError(f"observed event {event!r} states no identifier for the row-or-reason check")
+        for fit in fitted:
+            expected.add((identifier, fit.statistic, fit.duration))
+    row_keys = {
+        (str(event), str(statistic), str(duration))
+        for event, statistic, duration in labels.rows.loc[:, ["event", "statistic", "duration"]].itertuples(
+            index=False, name=None
+        )
+    }
+    reason_keys = {(str(event), str(statistic), str(duration)) for event, statistic, duration, _ in labels.unlabelled}
+    both = sorted(row_keys & reason_keys)
+    if both:
+        raise LabellingRowError(f"the univariate label table holds both a row and an unlabelled entry for {both[0]}")
+    missing = sorted(expected - row_keys - reason_keys)
+    if missing:
+        raise LabellingRowError(
+            f"the univariate label table has neither a row nor an unlabelled entry for {missing[0]}"
+        )
+    unexpected = sorted((row_keys | reason_keys) - expected)
+    if unexpected:
+        raise LabellingRowError(f"the univariate label table holds a key no event and fit states: {unexpected[0]}")
+
+
+def _selected_side_function(pair: str, selection: Any, module: Any) -> Any:
+    """The function the selected side of `pair` names; a replaced current-side module attribute is honoured."""
+    function = function_for(pair, selection)
+    registered = registered_pairs().get(pair, {}).get(CURRENT)
+    name = getattr(function, "__name__", None)
+    live = getattr(module, name, registered) if isinstance(name, str) else registered
+    if registered is not None and live is not None and live is not registered:
+        return live
+    return function
+
+
+def _pre_refactor_options(table: EventFrequencyAssessmentConfiguration) -> dict[str, Any]:
+    """The legacy-only field values of `table`, refusing each absent field by its configuration name."""
+    field_names = (
+        "pre_refactor_duplicate_values_max_return",
+        "pre_refactor_interval_alpha",
+        "pre_refactor_bootstrap_samples",
+    )
+    missing = [name for name in field_names if getattr(table, name, None) is None]
+    if missing:
+        raise LabellingRowError(
+            "field(s) "
+            + ", ".join(f"'{name}'" for name in missing)
+            + " are required when a run selects a pre_refactor side of a univariate pair, and are absent"
+        )
+    plotting = getattr(table, "plotting_convention", None)
+    if plotting is None or len(plotting) != 2:
+        raise LabellingRowError(
+            "field 'plotting_convention' is required when a run selects a pre_refactor side of a univariate pair"
+        )
+    alpha, beta = plotting
+    return {
+        "alpha": float(alpha),
+        "beta": float(beta),
+        "assign_dup_vals_max_return": bool(table.pre_refactor_duplicate_values_max_return),
+        "interval_alpha": float(table.pre_refactor_interval_alpha),
+        "bootstrap_samples": int(table.pre_refactor_bootstrap_samples),
+    }
+
+
+def event_frequency_labelling_body(context: RuleContext) -> SeedOrigin | None:
+    """Label the observed and generated events from the selected fits and write the label tables and target intervals.
+
+    An inactive run (no `[event_frequency_assessment]` table, or an artifact with no fit) reads no selection, no event
+    and no occurrence record, writes both label tables with zero rows and the inactive target-interval document, and
+    returns `None`. An active run refuses a table without `target_return_periods` before computing, refuses a table
+    missing a legacy-only field when either univariate pair's selected side is `pre_refactor`, calls the
+    selection-totality check before reading any event, routes the univariate assignment and target-interval calls
+    through `dispatch.function_for`, checks that every event and fitted key has either a row or an `unlabelled` entry
+    on a current-side assignment run, writes the three outputs, and returns the seed origin when a pre-refactor
+    replicate drew from its keyed stream (else `None`).
+    """
+    row = rule_named(context.rule_name)
+    inputs = dict(zip(row.reads, context.inputs, strict=True))
+    outputs = dict(zip(row.outputs, context.outputs, strict=True))
+    univariate_path = outputs["univariate_labels.nc"]
+    multivariate_path = outputs["multivariate_labels.nc"]
+    intervals_path = outputs["univariate_target_intervals.json"]
+    run = read_run_start(univariate_path.parent.parent / RUN_START_FILE)
+    table = run.compute_system_tables.event_frequency_assessment
+    fits = artifact.read(inputs["exceedance_fits.json"])
+    if not labelling.row_active(table, fits):
+        reason = labelling.inactive_reason(table, fits)
+        assert reason is not None
+        _write_label_file(
+            univariate_path,
+            "labels_univariate",
+            labelling.empty_label_frame("labels_univariate"),
+            attributes={"unlabelled": "[]"},
+        )
+        _write_label_file(multivariate_path, "labels_multivariate", labelling.empty_label_frame("labels_multivariate"))
+        intervals.write_target_intervals(intervals_path, intervals.inactive_document(reason))
+        return None
+    targets = intervals.target_periods(table)
+    intervals.published_forms(table)
+    assignment_side = side_for(pre_refactor.PAIR_ASSIGNMENT, run.side_selection)
+    interval_side = side_for(intervals.PAIR_ID, run.side_selection)
+    legacy_options = _pre_refactor_options(table) if PRE_REFACTOR in (assignment_side, interval_side) else None
+    alpha = None if legacy_options is None else legacy_options["alpha"]
+    beta = None if legacy_options is None else legacy_options["beta"]
+    assign_dup = None if legacy_options is None else legacy_options["assign_dup_vals_max_return"]
+    interval_alpha = None if legacy_options is None else legacy_options["interval_alpha"]
+    bootstrap_samples = None if legacy_options is None else legacy_options["bootstrap_samples"]
+    methods = getattr(table, "methods", {})
+    rain_durations = tuple(methods.get(RAIN, ())) if isinstance(methods, Mapping) else ()
+    keyring = seed_keyring(run.seed, context.rule_name, {})
+    selection_path = run.selection
+    if selection_path is None:
+        raise LabellingRowError(
+            "field 'selection' is absent from the run-start record: an active labelling row reads the selection "
+            "document's frequency table"
+        )
+    selection = load_selection(selection_path)
+    selected = labelling.selected_fits(fits, selection)
+    observed = _read_observed_events(inputs["event_set.json"])
+    generated = assigned_events(inputs["synthesis_statistics.json"], inputs["synthetic_forcing.json"])
+    n_synthetic_years = _synthetic_year_count(inputs["simulated_occurrence.json"])
+    if generated and n_synthetic_years is None:
+        raise LabellingRowError(
+            f"the occurrence record {str(inputs['simulated_occurrence.json'])!r} is empty: field 'year_count' is "
+            "required for a generated label row's synthetic-year count"
+        )
+    assignment = _selected_side_function(pre_refactor.PAIR_ASSIGNMENT, run.side_selection, labelling)
+    labels = assignment(
+        fits,
+        selection,
+        labelling.selection_document_id(selection_path),
+        observed=observed,
+        generated=generated,
+        n_synthetic_years=n_synthetic_years,
+        rain_durations=rain_durations,
+        alpha=alpha,
+        beta=beta,
+        assign_dup_vals_max_return=assign_dup,
+    )
+    if assignment_side == CURRENT:
+        check_row_or_reason(labels, generated=generated, observed=observed, selected=selected)
+    interval_function = _selected_side_function(intervals.PAIR_ID, run.side_selection, intervals)
+    interval_kwargs = {
+        "generated": generated,
+        "n_synthetic_years": n_synthetic_years,
+        "rain_durations": rain_durations,
+        "alpha": alpha,
+        "beta": beta,
+        "assign_dup_vals_max_return": assign_dup,
+        "interval_alpha": interval_alpha,
+        "bootstrap_samples": bootstrap_samples,
+        "keyring": keyring,
+    }
+    if interval_side == PRE_REFACTOR:
+        empirical = interval_function(selected, targets, **interval_kwargs)
+        comparison = list(intervals.form_entries(selected, ("target_return_period",), targets))
+        pair_entry: dict[str, Any] = {
+            "pair": intervals.PAIR_ID,
+            "side": PRE_REFACTOR,
+            "result": empirical,
+            "comparison": comparison,
+        }
+    else:
+        pair_entry = {
+            "pair": intervals.PAIR_ID,
+            "side": CURRENT,
+            "result": list(interval_function(selected, targets, **interval_kwargs)),
+        }
+    target_document = intervals.active_document(selected, table, pair=pair_entry)
+    _write_label_file(
+        univariate_path,
+        "labels_univariate",
+        labels.rows,
+        attributes={"unlabelled": labels.unlabelled_json()},
+    )
+    _write_label_file(multivariate_path, "labels_multivariate", labelling.empty_label_frame("labels_multivariate"))
+    intervals.write_target_intervals(intervals_path, target_document)
+    origin = keyring.origin()
+    return origin if origin.extensions else None
+
+
 #: The rules whose body is not the stub. The licence row writes its document, and the attribution row renders
 #: the run's citation record and section; a compute system's plan adds its own when it replaces its stub, and
 #: `body_for` needs no edit for that. The attribution body is given the toolkit's own version here because the
@@ -360,6 +670,7 @@ RULE_BODIES: dict[str, RuleBody] = {
     FIT_RULE: RuleBody("exceedance-fit", event_frequency_fit_body),
     CANDIDATE_FITTING_RULE: RuleBody("candidate-fit", candidate_fitting_body),
     ACCEPTANCE_RULE: RuleBody("marginal-acceptance", marginal_acceptance_body),
+    LABELLING_RULE: RuleBody("labelling", event_frequency_labelling_body),
 }
 
 

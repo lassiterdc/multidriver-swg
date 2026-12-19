@@ -1,7 +1,7 @@
-"""Check the synthesis row declares the statistics table beside the forcing file and nothing else changes.
+"""Check the synthesis row declares the statistics table beside the forcing file and the labelling row reads it.
 
 Expectations are written from the approved decision: a second output on the one row, the row's reads and
-stage unchanged, no body registered for it, and no reader edge added on the two downstream rows.
+stage unchanged, no body registered for it, and the labelling row reads the statistics table.
 """
 
 from __future__ import annotations
@@ -29,11 +29,12 @@ def test_row_reads_and_stage_unchanged() -> None:
     assert row.system == "timeseries-synthesis"
 
 
-def test_statistics_output_is_declared_once_and_read_by_no_row() -> None:
-    """Property: the statistics file is produced by one row and no row reads it yet."""
+def test_statistics_output_is_declared_once_and_read_by_the_labelling_row() -> None:
+    """Property: the statistics file is produced by the synthesis row and read by the labelling row alone."""
     producers = [r.name for r in GRAPH if STATISTICS in r.outputs]
     assert producers == ["timeseries_synthesis"]
-    assert not [r.name for r in GRAPH if STATISTICS in r.reads]
+    readers = [r.name for r in GRAPH if STATISTICS in r.reads]
+    assert readers == ["event_frequency_labelling"]
 
 
 def test_synthesis_body_stays_the_stub() -> None:

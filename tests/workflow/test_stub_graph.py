@@ -54,6 +54,7 @@ EXPECTED_IMPLEMENTATIONS = {
     "event_frequency_fit": "exceedance-fit",
     "marginal_distribution_fitting": "candidate-fit",
     "marginal_acceptance": "marginal-acceptance",
+    "event_frequency_labelling": "labelling",
 }
 
 UNBUILT_BY_THAT_RUN = {

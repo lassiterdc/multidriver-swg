@@ -32,6 +32,7 @@ from multidriver_swg.workflow import rule_bodies, rule_runner
 from multidriver_swg.workflow.graph import ENTRY_FILE, IDENTITY_FILE, output_classes
 from multidriver_swg.workflow.rule_bodies import (
     ATTRIBUTION_RULE,
+    LABELLING_RULE,
     LICENCE_RULE,
     RULE_BODIES,
     STUB_BODY,
@@ -259,21 +260,24 @@ def test_the_runner_creates_the_rule_directory_and_accepts_an_existing_one(
     assert (tmp_path / "fresh" / ENTRY_FILE).exists()
 
 
-def test_the_table_holds_the_licence_attribution_fit_candidate_fitting_and_acceptance_rows_and_every_other_name_is_the_stub():
-    """Property: the table's keys are the licence, attribution, fit, candidate-fitting and acceptance rows, and a name it does not hold answers the stub itself."""
+def test_the_table_holds_the_licence_attribution_fit_candidate_fitting_acceptance_and_labelling_rows_and_every_other_name_is_the_stub():
+    """Property: the table's keys are the licence, attribution, fit, candidate-fitting, acceptance and labelling rows, and a name it does not hold answers the stub itself."""
     assert set(RULE_BODIES) == {
         LICENCE_RULE,
         ATTRIBUTION_RULE,
         "event_frequency_fit",
         "marginal_distribution_fitting",
         "marginal_acceptance",
+        LABELLING_RULE,
     }
     assert RULE_BODIES["event_frequency_fit"].implementation == "exceedance-fit"
     assert RULE_BODIES["marginal_distribution_fitting"].implementation == "candidate-fit"
     assert RULE_BODIES["marginal_acceptance"].implementation == "marginal-acceptance"
+    assert RULE_BODIES[LABELLING_RULE].implementation == "labelling"
     assert LICENCE_RULE == "observed_record_licence"
     assert ATTRIBUTION_RULE == "method_attribution"
-    for rule in (LICENCE_RULE, ATTRIBUTION_RULE):
+    assert LABELLING_RULE == "event_frequency_labelling"
+    for rule in (LICENCE_RULE, ATTRIBUTION_RULE, LABELLING_RULE):
         assert rule in {row.name for row in graph.GRAPH}
     assert RULE_BODIES[LICENCE_RULE].implementation == "stub"
     assert RULE_BODIES[ATTRIBUTION_RULE].implementation == "use-resolution"
