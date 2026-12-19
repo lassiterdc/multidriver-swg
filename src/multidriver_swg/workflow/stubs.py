@@ -36,6 +36,7 @@ import json
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from multidriver_swg.workflow.graph import GraphLookupError, rule_named
 from multidriver_swg.workflow.ruling_stop import REQUIRED_ENTRIES_KEY
 
 if TYPE_CHECKING:
@@ -56,11 +57,22 @@ STUB_REQUIRED_ENTRIES: dict[str, tuple[str, ...]] = {}
 STUB_DOCUMENTS: dict[str, str] = {}
 
 
+def _directory_indices(rule_name: str) -> dict[str, str]:
+    """Return the directory outputs of `rule_name` and the entry page each report item names, or none outside the graph."""
+    try:
+        row = rule_named(rule_name)
+    except GraphLookupError:
+        return {}
+    return {item.output: item.htmlindex for item in row.report_items if item.htmlindex is not None}
+
+
 def write_stub_outputs(context: RuleContext) -> None:
     """Create each of the context's declared outputs empty, as the engine handed them.
 
     The paths are written exactly as given, because the engine already decided where they live. Their
     parent directory is created here so a body that writes an output needs no directory step of its own.
+    A declared output its row reports as a directory item with an `htmlindex` is created as a directory
+    holding an empty file of that name, because the engine's report opens the directory through that page.
 
     The identity the runner writes beside them records what a stub declares: the literal `stub` as its
     implementation, the EMPTY `package_versions` tuple, and a `seed_origin` of `None`, stated explicitly
@@ -69,10 +81,16 @@ def write_stub_outputs(context: RuleContext) -> None:
     Not established: that the outputs belong to the row the context names, or that the row is in the graph.
     The renderer binds them from the row, and a hand-called stub is the caller's to get right.
     """
+    indices = _directory_indices(context.rule_name)
     for output in context.outputs:
         path = Path(output)
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(b"")
+        htmlindex = indices.get(path.name)
+        if htmlindex is not None:
+            path.mkdir(parents=True, exist_ok=True)
+            (path / htmlindex).write_bytes(b"")
+        else:
+            path.write_bytes(b"")
     stated = STUB_DOCUMENTS.get(context.rule_name)
     if stated is not None:
         Path(context.outputs[0]).write_text(stated, encoding="utf-8")

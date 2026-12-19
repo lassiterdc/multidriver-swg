@@ -66,7 +66,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from multidriver_swg.workflow.report_items import CITATION, OCCURRENCE, ReportItem
+from multidriver_swg.workflow.report_items import CITATION, DECISION_VIEWS, OCCURRENCE, ReportItem
 
 # The two artifact classes, copied verbatim from the estate register's `Name` column. A declared output
 # and an identity file are different KINDS of artifact, so the class is a property of the kind and is
@@ -122,6 +122,30 @@ class ReachedRead:
 
 
 @dataclass(frozen=True)
+class DisplayInput:
+    """One display-only input a row takes from a named procedure's outcome.
+
+    - `source` — the input's producer-owned name, e.g. the prepared selection document.
+    - `decision` — the decision key whose procedure outcome decides whether the input is an engine input.
+
+    A display input is kept out of `reads`, `downstream_of`, the row's evidence set and the fragment header:
+    it exists so a view body can show a procedure's choice beside the candidates, never so the engine orders a
+    row on what a person wrote.
+    """
+
+    source: str
+    decision: str
+
+    def __post_init__(self) -> None:
+        """Refuse a display input whose source or decision is not non-empty text."""
+        for role, value in (("source", self.source), ("decision", self.decision)):
+            if not isinstance(value, str) or not value.strip():
+                raise GraphLookupError(
+                    f"display input {role} is {value!r}: a display input names its source and decision as non-empty text"
+                )
+
+
+@dataclass(frozen=True)
 class RuleSpec:
     """One validated row of the graph: the rule, its owning system, its edges and its declared outputs.
 
@@ -168,6 +192,10 @@ class RuleSpec:
       renders every `reads` element as a fixed input and a read the configuration does not reach must be no input at
       all; the workflow file appends the producer's path of a reached read only when `reached_artifacts` says the
       predicate holds. Like a read, it names an output of an EARLIER row.
+    - `display_inputs` — the display-only inputs the row takes from a named automatic-selection procedure's
+      outcome, each a `DisplayInput` pairing its source with the decision whose outcome unlocks it. The field is
+      kept out of `reads`, `downstream_of`, the evidence set and the fragment header: it declares what a view body
+      shows beside the candidates, not an artifact the graph orders on.
 
     Frozen, so a table a consumer holds cannot be edited into a graph no reader checked. A row with no
     declared output is refused, because a rule that writes nothing cannot be a step another rule reads;
@@ -199,6 +227,7 @@ class RuleSpec:
     configuration_reads: tuple[str, ...] = ()
     optional_configuration_tables: tuple[str, ...] = ()
     reached_reads: tuple[ReachedRead, ...] = ()
+    display_inputs: tuple[DisplayInput, ...] = ()
 
     @property
     def checkpoint(self) -> bool:
@@ -231,6 +260,7 @@ class RuleSpec:
             _name_tuple(self.optional_configuration_tables, self.name, "optional configuration table"),
         )
         object.__setattr__(self, "reached_reads", _reached_read_tuple(self.reached_reads, self.name))
+        object.__setattr__(self, "display_inputs", _display_input_tuple(self.display_inputs, self.name))
         _configuration_table(self.configuration_table, self.name)
         _configuration_reads(self.configuration_reads, self.name)
         for table in self.optional_configuration_tables:
@@ -293,6 +323,23 @@ def _reached_read_tuple(value: object, rule: str) -> tuple[ReachedRead, ...]:
     for entry in entries:
         if not isinstance(entry, ReachedRead):
             raise GraphLookupError(f"rule {rule!r} carries the reached read {entry!r}, which is not a `ReachedRead`")
+    return tuple(entries)
+
+
+def _display_input_tuple(value: object, rule: str) -> tuple[DisplayInput, ...]:
+    """Return `value` as the tuple of display inputs a row stores, refusing a kind or an entry that is not one."""
+    if isinstance(value, DisplayInput):
+        entries: tuple[object, ...] = (value,)
+    elif isinstance(value, list | tuple):
+        entries = tuple(value)
+    else:
+        raise GraphLookupError(
+            f"rule {rule!r} carries display inputs of type {type(value).__name__}: a collection is a tuple, a list "
+            "or a bare `DisplayInput`"
+        )
+    for entry in entries:
+        if not isinstance(entry, DisplayInput):
+            raise GraphLookupError(f"rule {rule!r} carries the display input {entry!r}, which is not a `DisplayInput`")
     return tuple(entries)
 
 
@@ -502,12 +549,6 @@ GRAPH: tuple[RuleSpec, ...] = (
         report_items=(ReportItem("occurrence_figures.html", OCCURRENCE),),
     ),
     RuleSpec(
-        name="interactive_decision_support",
-        system="interactive-decision-support",
-        reads=("event_set.json", "candidate_marginals.json"),
-        outputs=("decision_views.html",),
-    ),
-    RuleSpec(
         name="marginal_acceptance",
         system="marginal-distribution-fitting",
         reads=("candidate_marginals.json", "event_set.json"),
@@ -521,6 +562,63 @@ GRAPH: tuple[RuleSpec, ...] = (
         system="dependence-modelling",
         reads=("accepted_marginals.json", "copula_input.json"),
         outputs=("dependence_diagnostics.json",),
+    ),
+    # One stub view directory per § 8 judgement row (DR-9): each row reads only the evidence records its
+    # producer already writes and carries one directory report item with index.html. Only the dependence row
+    # declares a display input, because a named procedure chooses the joint fit setting alone.
+    RuleSpec(
+        name="ids_thresholds",
+        system="interactive-decision-support",
+        outputs=("ids_thresholds_view",),
+        report_items=(ReportItem("ids_thresholds_view", DECISION_VIEWS, htmlindex="index.html"),),
+    ),
+    RuleSpec(
+        name="ids_pooling",
+        system="interactive-decision-support",
+        reads=("licence.json",),
+        outputs=("ids_pooling_view",),
+        report_items=(ReportItem("ids_pooling_view", DECISION_VIEWS, htmlindex="index.html"),),
+    ),
+    RuleSpec(
+        name="ids_exclusion",
+        system="interactive-decision-support",
+        outputs=("ids_exclusion_view",),
+        report_items=(ReportItem("ids_exclusion_view", DECISION_VIEWS, htmlindex="index.html"),),
+    ),
+    RuleSpec(
+        name="ids_statistics",
+        system="interactive-decision-support",
+        outputs=("ids_statistics_view",),
+        report_items=(ReportItem("ids_statistics_view", DECISION_VIEWS, htmlindex="index.html"),),
+    ),
+    RuleSpec(
+        name="ids_marginals",
+        system="interactive-decision-support",
+        reads=("event_set.json", "candidate_marginals.json"),
+        outputs=("ids_marginals_view",),
+        report_items=(ReportItem("ids_marginals_view", DECISION_VIEWS, htmlindex="index.html"),),
+    ),
+    RuleSpec(
+        name="ids_lag_supports",
+        system="interactive-decision-support",
+        reads=("event_set.json", "candidate_marginals.json"),
+        outputs=("ids_lag_supports_view",),
+        report_items=(ReportItem("ids_lag_supports_view", DECISION_VIEWS, htmlindex="index.html"),),
+    ),
+    RuleSpec(
+        name="ids_dependence",
+        system="interactive-decision-support",
+        reads=("dependence_diagnostics.json",),
+        outputs=("ids_dependence_view",),
+        report_items=(ReportItem("ids_dependence_view", DECISION_VIEWS, htmlindex="index.html"),),
+        display_inputs=(DisplayInput("prepared_selection", "dependence"),),
+    ),
+    RuleSpec(
+        name="ids_frequency",
+        system="interactive-decision-support",
+        reads=("exceedance_fits.json",),
+        outputs=("ids_frequency_view",),
+        report_items=(ReportItem("ids_frequency_view", DECISION_VIEWS, htmlindex="index.html"),),
     ),
     RuleSpec(
         name="dependence_modelling",

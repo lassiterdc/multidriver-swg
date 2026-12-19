@@ -9,14 +9,14 @@ field form is stood in for by the two values below, because a record needs a pre
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import pytest
 
 from multidriver_swg.run_configuration.main_configuration import MainConfiguration
 from multidriver_swg.workflow.fingerprint import DIGEST_NAME, FingerprintError, row_fingerprint
-from multidriver_swg.workflow.graph import GraphLookupError, RuleSpec
+from multidriver_swg.workflow.graph import GraphLookupError, RuleSpec, rule_named
 
 #: A run's configuration with every key the form requires, so a case changes one value and loads the rest.
 _STATED = (
@@ -59,10 +59,11 @@ class _Tables:
 
 @dataclass(frozen=True)
 class _Record:
-    """A run-start record's two settings fields, which is all the digest reads of the record."""
+    """A run-start record's settings fields, which are all the digest reads of the record."""
 
     seed: int
     compute_system_tables: _Tables
+    procedure_outcome: dict[str, str] = field(default_factory=dict)
 
 
 def _declaring(name: str = "probe", *, table: str | None = None, reads: tuple[str, ...] = ()) -> RuleSpec:
@@ -141,6 +142,28 @@ def test_a_declared_read_the_configuration_does_not_carry_is_refused(tmp_path: P
         row_fingerprint(_declaring(reads=("event_occurrence_modelling.missing_day_ceiling",)), configuration)
     with pytest.raises(FingerprintError, match="dependence_modelling"):
         row_fingerprint(_declaring(reads=("dependence_modelling.copulas",)), configuration)
+
+
+def test_the_dependence_outcome_moves_only_the_dependence_ids_rows_digest() -> None:
+    """Property: the three procedure outcomes give three different fingerprints for `ids_dependence`, an absent outcome digests as interactive, and another ids row's fingerprint ignores the outcome.
+
+    Class: the row declaring the dependence display input, another ids row with no display input, and the three outcomes plus an empty mapping.
+    Why it is required: a called procedure reads the prepared selection document and a cold or interactive run does not, so a change between the three must rebuild the row that reads that outcome; every other row takes no display input and must not rerun for a setting it never reads.
+    What kills it: omitting the outcome from the payload, moving every row's digest on any outcome change, or reading the route name instead of the recorded outcome.
+    Second correct implementation: any payload that includes each display decision's outcome only for rows that declare it; the same four comparisons result.
+    """
+    dependence = rule_named("ids_dependence")
+    other = rule_named("ids_marginals")
+
+    def digest(row: RuleSpec, outcome: str | None) -> str:
+        outcomes = {} if outcome is None else {"dependence": outcome}
+        record = _Record(seed=1, compute_system_tables=_Tables({}), procedure_outcome=outcomes)
+        return row_fingerprint(row, record)
+
+    outcomes = ("interactive", "elected-not-called", "called")
+    assert len({digest(dependence, outcome) for outcome in outcomes}) == 3
+    assert digest(dependence, None) == digest(dependence, "interactive")
+    assert len({digest(other, outcome) for outcome in outcomes}) == 1
 
 
 def test_a_row_refuses_a_read_that_is_not_one_table_and_one_key() -> None:

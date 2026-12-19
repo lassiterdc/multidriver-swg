@@ -39,7 +39,7 @@ import functools
 import json
 import math
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -105,12 +105,13 @@ LABELLING_RULE = "event_frequency_labelling"
 
 @dataclass(frozen=True)
 class RuleContext:
-    """What a rule's body is given: the rule, its owner, the paths it reads and writes, and the identity it will record.
+    """What a rule's body is given: the rule, its owner, the paths it reads and writes, the identity it will record, and the row's display outcomes.
 
     `rule_name` is also the directory the row's artifacts live under; `system` is the owning system the
     row states; `inputs` and `outputs` are the paths the engine handed the rule; `identity` is the
     implementation the runner built for it, so a body that needs to name its own producer does not derive
-    one a second way.
+    one a second way; `display` maps each decision the row's display inputs name to its procedure outcome,
+    empty when the row declares no display input.
     """
 
     rule_name: str
@@ -118,6 +119,7 @@ class RuleContext:
     inputs: tuple[Path, ...]
     outputs: tuple[Path, ...]
     identity: ImplementationIdentity
+    display: Mapping[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)

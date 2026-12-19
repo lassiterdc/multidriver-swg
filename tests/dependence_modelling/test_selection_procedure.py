@@ -89,13 +89,17 @@ def calibration(monkeypatch):
     return state
 
 
-def _run(document=None, records=None):
+DIAGNOSTICS_EVIDENCE = ("dependence_diagnostics/dependence_diagnostics.json", "a" * 64)
+
+
+def _run(document=None, records=None, diagnostics_evidence=DIAGNOSTICS_EVIDENCE):
     return lowest_bic_calibrated(
         records if records is not None else _records(),
         document if document is not None else _document(),
         accepted_marginals=FIXTURES / "accepted_marginals.json",
         copula_input=FIXTURES / "copula_input.json",
         seed=7,
+        diagnostics_evidence=diagnostics_evidence,
     )
 
 
@@ -221,7 +225,31 @@ def test_the_completed_document_names_the_procedure_in_the_stamp_and_leaves_the_
     assert identity["implementation"] == PROCEDURE_NAME == "lowest-bic-calibrated"
     assert selection_procedure.SYSTEM in completed["stamp"]["seeds"]
     assert completed["stamp"]["identities"]["swg"] == before["stamp"]["identities"]["swg"]
+    assert completed["stamp"]["inputs"]["dependence"] == {
+        "path": DIAGNOSTICS_EVIDENCE[0],
+        "sha256": DIAGNOSTICS_EVIDENCE[1],
+    }
     assert completed["selection"] == before["selection"]
+
+
+def test_the_stamp_keeps_existing_inputs_and_records_the_dependence_evidence(calibration):
+    """Property: the completed document's `stamp.inputs` keeps the entries already present and records the dependence evidence's path and sha256 under `dependence`.
+
+    Class: a document whose stamp already holds an input entry, completed by the procedure.
+    Why it is required: the evidence record is how a view decides whether the procedure chose on the same diagnostics bytes, and the writer replaces the whole document, so an existing input entry must survive while the dependence record is added.
+    Killed by: replacing the inputs table, writing the evidence under another key, or omitting the digest.
+    """
+    calibration["p_values"] = {4: 0.5}
+    document = _document()
+    document["stamp"]["inputs"] = {"source": "test"}
+    evidence = ("dependence_diagnostics/dependence_diagnostics.json", "b" * 64)
+
+    completed = _run(document, diagnostics_evidence=evidence)
+
+    assert completed["stamp"]["inputs"] == {
+        "source": "test",
+        "dependence": {"path": evidence[0], "sha256": evidence[1]},
+    }
 
 
 def test_the_writer_gives_text_the_reader_reads_back_for_any_string_the_document_holds():

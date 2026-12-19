@@ -785,6 +785,257 @@ def test_the_table_is_read_by_the_rule_the_release_state_comparison_reads_it_by(
     assert mine["unreadable-input"].split("; ")[0] == theirs["unreadable-input"].split("; ")[0]
 
 
+VENDORED = "sample/vendor/tabulator"
+COVERING_GLOB = "*vendor/tabulator/LICENSE"
+SETS = ("sdist", "wheel", "source-archive")
+
+
+def _vendored_table() -> str:
+    """The baseline table plus a released MIT class over vendored files, naming its own covering file."""
+    tabulator = _class_row("tabulator", ["*vendor/tabulator/*"], licence="MIT") + f'covering = "{COVERING_GLOB}"\n'
+    return (
+        _class_row("release-metadata", ["PKG-INFO", "pyproject.toml", f"{DIST_INFO}/METADATA"])
+        + "\n"
+        + _class_row("release-package", ["*sample/__init__.py"])
+        + "\n"
+        + tabulator
+    )
+
+
+def _vendored_release(
+    tmp_path: Path,
+    *,
+    vendored: dict[str, bytes | None] | None = None,
+    root_licence: dict[str, bytes] | None = None,
+    extra_entries: tuple[dict, ...] = (),
+    table_text: str | None = None,
+) -> Release:
+    """A release holding vendored MIT files beside AGPL package files, whose covering files the arguments move.
+
+    `vendored` maps a set name to the bytes of that set's vendored LICENSE, or to None for a set shipping the
+    vendored file with no notice; an unnamed set carries the MIT text. `root_licence` does the same for the
+    root covering file.
+    """
+    notices: dict[str, bytes | None] = {name: MIT_TEXT.encode() for name in SETS}
+    notices.update(vendored or {})
+    roots = {name: AGPL_TEXT.encode() for name in SETS}
+    roots.update(root_licence or {})
+    sdist_members = {
+        "PKG-INFO": _header(SOURCE_LICENCE),
+        "LICENSE": roots["sdist"],
+        "pyproject.toml": b"[project]\n",
+        "sample/__init__.py": b"",
+        f"{VENDORED}/tabulator.min.js": b"js",
+    }
+    wheel_members = {
+        f"{DIST_INFO}/METADATA": _header(SOURCE_LICENCE),
+        WHEEL_LICENCE: roots["wheel"],
+        "sample/__init__.py": b"",
+        f"{VENDORED}/tabulator.min.js": b"js",
+    }
+    entries = [
+        _entry("sdist", "PKG-INFO"),
+        _entry("sdist", "LICENSE", roots["sdist"]),
+        _entry("sdist", "pyproject.toml"),
+        _entry("wheel", f"{DIST_INFO}/METADATA"),
+        _entry("wheel", WHEEL_LICENCE, roots["wheel"]),
+        _entry("source-archive", "LICENSE", roots["source-archive"]),
+        _entry("source-archive", "pyproject.toml"),
+    ]
+    for set_name, members in (("sdist", sdist_members), ("wheel", wheel_members)):
+        entries.append(_entry(set_name, "sample/__init__.py"))
+        entries.append(_entry(set_name, f"{VENDORED}/tabulator.min.js", b"js"))
+        notice = notices[set_name]
+        if notice is not None:
+            members[f"{VENDORED}/LICENSE"] = notice
+            entries.append(_entry(set_name, f"{VENDORED}/LICENSE", notice))
+    entries.append(_entry("source-archive", "src/sample/__init__.py"))
+    entries.append(_entry("source-archive", f"src/{VENDORED}/tabulator.min.js", b"js"))
+    archive_notice = notices["source-archive"]
+    if archive_notice is not None:
+        entries.append(_entry("source-archive", f"src/{VENDORED}/LICENSE", archive_notice))
+    entries.extend(extra_entries)
+    dist = tmp_path / "dist"
+    _sdist(dist / f"{SDIST_TOP}.tar.gz", sdist_members)
+    _wheel(dist / WHEEL_FILE, wheel_members)
+    table = tmp_path / "release_state.toml"
+    table.write_text(_vendored_table() if table_text is None else table_text, encoding="utf-8")
+    readme = tmp_path / "README.md"
+    readme.write_text(SAMPLE_README, encoding="utf-8")
+    citation = tmp_path / "CITATION.cff"
+    citation.write_text(SAMPLE_CITATION, encoding="utf-8")
+    return Release(dist, _enumeration(tmp_path / "enumeration.json", entries), table, readme, citation)
+
+
+def _class_lines(result: subprocess.CompletedProcess) -> list[str]:
+    """Every `refused: class-licence:` line of a run, because one run can refuse several sets."""
+    return [line for line in result.stdout.splitlines() if line.startswith("refused: class-licence:")]
+
+
+def test_a_class_with_its_own_covering_file_is_checked_against_that_file_and_conforms(tmp_path):
+    """Property: an MIT class naming its vendored LICENSE conforms beside an AGPL root licence, in all three sets.
+
+    The root LICENSE states AGPL and the vendored files are MIT, so the vendored class can conform only
+    if it is compared with its own notice.
+
+    Class: NEW CAPABILITY — the plausible wrong implementation compares every class with the root
+    LICENSE, so the MIT class is refused as stating AGPL; red under it, because this release is exactly
+    that. The differently positioned satisfying input is every other test of the file, whose classes
+    name no covering file.
+    """
+    release = _vendored_release(tmp_path)
+
+    result = release.run()
+
+    assert result.returncode == 0, result.stdout
+    assert result.stdout.splitlines()[-1] == "licence check: conforms"
+    for set_name in SETS:
+        assert f"set {set_name}: class tabulator covering file {COVERING_GLOB} present" in result.stdout
+
+
+@pytest.mark.parametrize("set_name", SETS)
+def test_a_set_shipping_a_class_without_its_covering_file_is_refused_naming_the_class(tmp_path, set_name):
+    """Property: a set holding vendored files and no vendored LICENSE is refused, naming the class and the set.
+
+    The root LICENSE is present and AGPL in every set, so only a check that looks for the class's own
+    notice can see the gap; the other sets, which carry it, stay silent.
+
+    Class: NEW CAPABILITY — the plausible wrong implementation checks the class's covering file in one
+    set only (the sdist), so a wheel or an archive missing it passes; red under it, because each arm
+    drops it from a different set. The differently positioned satisfying input is the conforming test.
+    """
+    release = _vendored_release(tmp_path, vendored={set_name: None})
+
+    result = release.run()
+
+    assert result.returncode == 1, result.stdout
+    lines = _class_lines(result)
+    assert len(lines) == 1, lines
+    assert f"set {set_name} holds" in lines[0]
+    assert "tabulator" in lines[0]
+    assert COVERING_GLOB in lines[0]
+    assert set(_refusals(result)) == {"class-licence"}, sorted(_refusals(result))
+
+
+@pytest.mark.parametrize("set_name", ["sdist", "wheel"])
+def test_a_covering_file_whose_text_is_not_the_class_licence_is_refused_naming_the_class(tmp_path, set_name):
+    """Property: a vendored LICENSE stating AGPL beside an MIT class is refused, naming the class and its licence.
+
+    The built sets are read, so the text is what decides; the source archive is compared by digest and has
+    its own test.
+
+    Class: NEW CAPABILITY — the plausible wrong implementation checks that the covering entry exists and
+    not what it states, so any file at that path passes; red under it, because this file is present.
+    The differently positioned satisfying input is the conforming test, whose notice is MIT.
+    """
+    release = _vendored_release(tmp_path, vendored={set_name: AGPL_TEXT.encode()})
+
+    result = release.run()
+
+    assert result.returncode == 1, result.stdout
+    lines = [line for line in _class_lines(result) if f"{set_name} '{VENDORED}/LICENSE'" in line and "states" in line]
+    assert len(lines) == 1, _class_lines(result)
+    assert "class tabulator states 'MIT'" in lines[0]
+
+
+@pytest.mark.parametrize("set_name", SETS)
+def test_a_class_naming_no_covering_file_is_still_compared_with_the_root_licence(tmp_path, set_name):
+    """Property: the AGPL package class is refused by a root LICENSE stating MIT, though the vendored class conforms.
+
+    Adding a covering key to one class must not move another class off the root file, so the refusal names
+    the package class and never the vendored one.
+
+    Class: REGRESSION — the plausible wrong implementation lets one class's covering file stand for every
+    class in the set, or skips the root comparison once any covering key is declared; red under it,
+    because the root file here is the wrong licence and the vendored notice is the right one. The
+    differently positioned satisfying input is the conforming test, whose root file is AGPL.
+    """
+    release = _vendored_release(tmp_path, root_licence={set_name: MIT_TEXT.encode()})
+
+    result = release.run()
+
+    assert result.returncode == 1, result.stdout
+    lines = _class_lines(result)
+    assert lines, result.stdout
+    joined = "\n".join(lines)
+    assert "release-package" in joined, lines
+    assert "tabulator" not in joined, lines
+
+
+def test_a_vendored_notice_differing_between_archive_and_built_set_is_refused(tmp_path):
+    """Property: the source archive's vendored LICENSE must be the bytes the built distributions carry.
+
+    Parity is checked for the class's own notice as it is for the root one, or a release could ship a
+    vendored licence its tagged commit does not hold.
+
+    Class: NEW CAPABILITY — the plausible wrong implementation keeps archive-versus-built parity for the
+    root LICENSE only, so a differing vendored notice passes; red under it, because every root file here
+    agrees. The differently positioned satisfying input is the conforming test, whose archive copy equals
+    the built one.
+    """
+    release = _vendored_release(tmp_path, vendored={"source-archive": MIT_TEXT.encode() + b"edited\n"})
+
+    result = release.run()
+
+    assert result.returncode == 1, result.stdout
+    lines = _class_lines(result)
+    assert len(lines) == 1, lines
+    assert f"set source-archive 'src/{VENDORED}/LICENSE'" in lines[0]
+    assert "tabulator" in lines[0]
+    assert "same licence file" in lines[0]
+
+
+def test_a_covering_pattern_naming_two_entries_of_a_set_is_refused(tmp_path):
+    """Property: a covering glob matching more than one entry in a set holding the class is refused, naming the class.
+
+    One class names one covering licence file per set, so a second matching file leaves the notice
+    ambiguous and the check must say so and not pick one.
+
+    Class: NEW CAPABILITY — the plausible wrong implementation takes the first match, so an ambiguous
+    glob passes on whichever file sorts first; red under it, because the extra entry here would be read
+    as MIT. The differently positioned satisfying input is the conforming test, whose glob names one.
+    """
+    extra = _entry("wheel", f"{VENDORED}/nested/vendor/tabulator/LICENSE", MIT_TEXT.encode())
+    release = _vendored_release(tmp_path, extra_entries=(extra,))
+
+    result = release.run()
+
+    assert result.returncode == 1, result.stdout
+    lines = _class_lines(result)
+    assert len(lines) == 1, lines
+    assert "set wheel holds 2 entries matching covering file" in lines[0]
+    assert "tabulator" in lines[0]
+
+
+@pytest.mark.parametrize(
+    "extra_row",
+    [
+        _class_row("x", ["x/**"], licence="MIT") + 'covering = ""\n',
+        _class_row("x", ["x/**"], licence="MIT") + "covering = 7\n",
+        _class_row("x", ["x/**"], state="excluded", licence=None) + 'covering = "x/LICENSE"\n',
+    ],
+    ids=["empty-covering", "non-string-covering", "covering-on-unreleased-class"],
+)
+def test_a_covering_key_a_class_may_not_hold_is_unreadable_input(tmp_path, extra_row):
+    """Property: a covering key that is empty, not a string, or on a class that is not released stops the check with exit 2.
+
+    The key names a licence file a released class ships; a table that holds it anywhere else says
+    something the check cannot compare, so it reports no verdict.
+
+    Class: NEW CAPABILITY — the plausible wrong implementation accepts the key on any row, or reads an
+    empty pattern as "none"; red under it, because the check would then print a verdict. The differently
+    positioned satisfying input is the conforming test's table, whose covering is a non-empty string on
+    a released class.
+    """
+    release = _vendored_release(tmp_path, table_text=_vendored_table() + "\n" + extra_row)
+
+    result = release.run()
+
+    assert result.returncode == 2, result.stdout
+    assert set(_refusals(result)) == {"unreadable-input"}, sorted(_refusals(result))
+    assert "conforms" not in result.stdout
+
+
 def test_this_checkouts_hand_written_licence_declarations_agree():
     """Property: `pyproject.toml`'s `license`, `CITATION.cff`'s `license` and the table's source class all name one licence.
 

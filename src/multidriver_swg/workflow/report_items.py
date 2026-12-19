@@ -31,6 +31,10 @@ DIVERGENCE = "Divergence report"
 # supply the event-occurrence-modelling system draws.
 OCCURRENCE = "Event occurrence"
 
+# The heading each judgement's view directory appears under: the static pages of the interactive-decision-support
+# system, one directory per judgement row.
+DECISION_VIEWS = "Decision views"
+
 # The suffixes a file can carry and still be shown IN the page: images and HTML. The suffix is compared
 # literally, with its case, because the file name a rule declares is the file name the engine records.
 IN_PAGE_SUFFIXES = (".html", ".svg", ".png", ".jpg", ".jpeg", ".gif")
@@ -49,11 +53,14 @@ class ReportItemError(Exception):
 class ReportItem:
     """One declared output the run's report shows, under the heading `category`.
 
-    - `output` — the file name, as the rule declares it in its `outputs`. It is a name rather than a path,
-      because the path is the rule's own directory and the engine composes it from the rule the item is
+    - `output` — the file name or directory name, as the rule declares it in its `outputs`. It is a name rather than
+      a path, because the path is the rule's own directory and the engine composes it from the rule the item is
       attached to; an item carrying a path could name a file its rule never declares.
     - `category` — the heading the report groups the item under. A heading is text a reader sees, so an
       empty one is refused rather than rendered as a blank group.
+    - `htmlindex` — `None` for a single page-native file, or the entry page's file name when the output is a
+      directory the engine reports through its `htmlindex` flag. When set, the suffix rule applies to the
+      index inside the directory and the output name is the directory's own name.
 
     Frozen, so a table a consumer holds cannot be edited into a report no reader checked, and validated at
     construction, so an item the page cannot display is refused where it is written and not at report time.
@@ -61,9 +68,10 @@ class ReportItem:
 
     output: str
     category: str
+    htmlindex: str | None = None
 
     def __post_init__(self) -> None:
-        """Refuse an item with no heading, or whose output is not a page-native file."""
+        """Refuse an item with no heading, or whose output is not a page-native file or a directory with a page-native index."""
         if not isinstance(self.category, str) or not self.category.strip():
             raise ReportItemError(
                 f"report item {self.output!r} carries the category {self.category!r}: an item with no heading is "
@@ -74,12 +82,27 @@ class ReportItem:
                 f"report item output {self.output!r} is not text: an item names a declared output, so its output "
                 "is a file name"
             )
-        suffix = _suffix(self.output)
-        if suffix not in IN_PAGE_SUFFIXES:
+        if self.htmlindex is None:
+            suffix = _suffix(self.output)
+            if suffix not in IN_PAGE_SUFFIXES:
+                raise ReportItemError(
+                    f"report item {self.output!r} has the suffix {suffix!r}, which is not one of "
+                    + ", ".join(IN_PAGE_SUFFIXES)
+                    + ": every item meant to be read in the page is an image or an HTML file"
+                )
+            return
+        if not isinstance(self.htmlindex, str) or not self.htmlindex.strip():
             raise ReportItemError(
-                f"report item {self.output!r} has the suffix {suffix!r}, which is not one of "
+                f"report item {self.output!r} carries htmlindex {self.htmlindex!r}: a directory item names the page "
+                "the report opens inside it as non-empty text with one of " + ", ".join(IN_PAGE_SUFFIXES)
+            )
+        index_suffix = _suffix(self.htmlindex)
+        if index_suffix not in IN_PAGE_SUFFIXES:
+            raise ReportItemError(
+                f"report item {self.output!r} carries htmlindex {self.htmlindex!r} with suffix {index_suffix!r}, "
+                "which is not one of "
                 + ", ".join(IN_PAGE_SUFFIXES)
-                + ": every item meant to be read in the page is an image or an HTML file"
+                + ": the index the report opens inside a directory is a page-native file"
             )
 
 

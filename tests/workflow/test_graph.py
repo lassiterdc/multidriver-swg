@@ -1,4 +1,4 @@
-"""Check the run's rule table: the nineteen rows, their order, their edges and the functions over them.
+"""Check the run's rule table: its rows, their order, their edges and the functions over them.
 
 Each check here is written against a form the defect takes when the table stops being the single
 statement of the graph: a row whose system is derived from its name instead of carried as a field, an
@@ -36,7 +36,7 @@ from multidriver_swg.workflow.graph import (
 from multidriver_swg.workflow.report_items import OCCURRENCE, ReportItem
 from multidriver_swg.workflow.rule_bodies import RULE_BODIES
 
-# The owning system of each of the nineteen rows, in execution order, as the approved rows state them. Kept as a tuple so the
+# The owning system of each row, in execution order, as the approved rows state them. Kept as a tuple so the
 # order is asserted too: a table reordered without its edges moving would invert an edge and still hold
 # every name.
 EXPECTED_SYSTEMS = (
@@ -48,9 +48,16 @@ EXPECTED_SYSTEMS = (
     "combined-event-identification",
     "marginal-distribution-fitting",
     "event-occurrence-modelling",
-    "interactive-decision-support",
     "marginal-distribution-fitting",
     "dependence-modelling",
+    "interactive-decision-support",
+    "interactive-decision-support",
+    "interactive-decision-support",
+    "interactive-decision-support",
+    "interactive-decision-support",
+    "interactive-decision-support",
+    "interactive-decision-support",
+    "interactive-decision-support",
     "dependence-modelling",
     "event-occurrence-modelling",
     "timeseries-synthesis",
@@ -127,13 +134,6 @@ EXPECTED_ROWS = (
         ),
     ),
     (
-        "interactive_decision_support",
-        "interactive-decision-support",
-        ("event_set.json", "candidate_marginals.json"),
-        "none",
-        ("decision_views.html",),
-    ),
-    (
         "marginal_acceptance",
         "marginal-distribution-fitting",
         ("candidate_marginals.json", "event_set.json"),
@@ -146,6 +146,62 @@ EXPECTED_ROWS = (
         ("accepted_marginals.json", "copula_input.json"),
         "none",
         ("dependence_diagnostics.json",),
+    ),
+    (
+        "ids_thresholds",
+        "interactive-decision-support",
+        (),
+        "none",
+        ("ids_thresholds_view",),
+    ),
+    (
+        "ids_pooling",
+        "interactive-decision-support",
+        ("licence.json",),
+        "none",
+        ("ids_pooling_view",),
+    ),
+    (
+        "ids_exclusion",
+        "interactive-decision-support",
+        (),
+        "none",
+        ("ids_exclusion_view",),
+    ),
+    (
+        "ids_statistics",
+        "interactive-decision-support",
+        (),
+        "none",
+        ("ids_statistics_view",),
+    ),
+    (
+        "ids_marginals",
+        "interactive-decision-support",
+        ("event_set.json", "candidate_marginals.json"),
+        "none",
+        ("ids_marginals_view",),
+    ),
+    (
+        "ids_lag_supports",
+        "interactive-decision-support",
+        ("event_set.json", "candidate_marginals.json"),
+        "none",
+        ("ids_lag_supports_view",),
+    ),
+    (
+        "ids_dependence",
+        "interactive-decision-support",
+        ("dependence_diagnostics.json",),
+        "none",
+        ("ids_dependence_view",),
+    ),
+    (
+        "ids_frequency",
+        "interactive-decision-support",
+        ("exceedance_fits.json",),
+        "none",
+        ("ids_frequency_view",),
     ),
     (
         "dependence_modelling",
@@ -222,9 +278,12 @@ EXPECTED_DOWNSTREAM = {
         "combined_event_identification",
         "marginal_distribution_fitting",
         "event_occurrence_counts",
-        "interactive_decision_support",
         "marginal_acceptance",
         "dependence_diagnostics",
+        "ids_marginals",
+        "ids_lag_supports",
+        "ids_dependence",
+        "ids_frequency",
         "dependence_modelling",
         "event_occurrence_candidates",
         "timeseries_synthesis",
@@ -234,9 +293,11 @@ EXPECTED_DOWNSTREAM = {
         "monte_carlo_design_storms",
     ),
     "marginal_distribution_fitting": (
-        "interactive_decision_support",
         "marginal_acceptance",
         "dependence_diagnostics",
+        "ids_marginals",
+        "ids_lag_supports",
+        "ids_dependence",
         "dependence_modelling",
         "event_occurrence_candidates",
         "timeseries_synthesis",
@@ -253,7 +314,7 @@ EXPECTED_DOWNSTREAM = {
         "generator_validation",
         "monte_carlo_design_storms",
     ),
-    "dependence_diagnostics": (),
+    "dependence_diagnostics": ("ids_dependence",),
     "boundary_condition_output": ("generator_validation",),
     "monte_carlo_design_storms": (),
     "method_attribution": (),
@@ -265,21 +326,59 @@ OUTPUT_CLASS = "Run reports, figures and outputs small enough to track"
 IDENTITY_CLASS = "Run provenance records"
 
 
-def test_the_table_carries_nineteen_rows_over_the_twelve_systems() -> None:
-    """Property: the graph's rows are the nineteen named rows' systems in execution order, and they cover exactly the twelve systems.
+def test_the_table_carries_its_rows_over_the_twelve_systems() -> None:
+    """Property: the graph's rows are the approved rows' systems in execution order, and they cover exactly the twelve systems.
 
-    Class: the nineteen-row population the approved table closes over.
+    Class: the row population the approved table closes over, with the eight stub view rows in place of the one retired decision-support row.
     Why it is required: the rule-to-system mapping is a field, so the systems are the graph's coverage
-    of the run's compute systems; five systems own several rows, and a missing system would be one the
+    of the run's compute systems; several systems own several rows, and a missing system would be one the
     run never builds.
-    What kills it: dropping a row, adding a twentieth, or reordering the tuple — all three change the
+    What kills it: dropping a row, adding an extra one, or reordering the tuple — all three change the
     sequence this test compares.
     Second correct implementation: a set comparison plus a length check per system; the same three
     defects are refused.
     """
     assert tuple(rule.system for rule in GRAPH) == EXPECTED_SYSTEMS
-    assert len(GRAPH) == 19
+    assert len(GRAPH) == len(EXPECTED_ROWS)
     assert len(set(EXPECTED_SYSTEMS)) == 12
+
+
+def test_the_stub_view_rows_replace_the_retired_decision_support_row() -> None:
+    """Property: no row or output carries the retired decision-support names, and each `ids_` row reads only its stub reads, sits after every producer of them, and declares one `{rule}_view` directory output reported under `Decision views` with `index.html`.
+
+    Class: the eight view rows over the closed stub-reads table, and the whole graph for the retired names.
+    Why it is required: the engine renders each row's outputs as a directory the report opens at its index, so a
+    row whose output is a bare file, whose item lacks the index, or whose read has no earlier producer would
+    produce a report with no page or a rule that waits on a file nothing writes.
+    What kills it: keeping the retired row or its `decision_views.html` output, a view output named other than
+    `{rule}_view`, an item with no `htmlindex`, a read copied from another row, or an `ids_` row placed before
+    the producer of one of its reads.
+    Second correct implementation: deriving each expectation from the stub-reads table per row; the same
+    assertions hold.
+    """
+    expected_reads = {
+        "ids_thresholds": (),
+        "ids_pooling": ("licence.json",),
+        "ids_exclusion": (),
+        "ids_statistics": (),
+        "ids_marginals": ("event_set.json", "candidate_marginals.json"),
+        "ids_lag_supports": ("event_set.json", "candidate_marginals.json"),
+        "ids_dependence": ("dependence_diagnostics.json",),
+        "ids_frequency": ("exceedance_fits.json",),
+    }
+    names = [rule.name for rule in GRAPH]
+    assert "interactive_decision_support" not in names
+    assert all("decision_views.html" not in rule.outputs for rule in GRAPH)
+
+    ids_rows = [rule for rule in GRAPH if rule.system == "interactive-decision-support"]
+    assert [rule.name for rule in ids_rows] == list(expected_reads)
+    position = {rule.name: index for index, rule in enumerate(GRAPH)}
+    producer = {output: rule.name for rule in GRAPH for output in rule.outputs}
+    for rule in ids_rows:
+        assert rule.reads == expected_reads[rule.name], rule.name
+        assert rule.outputs == (f"{rule.name}_view",), rule.name
+        assert rule.report_items == (ReportItem(f"{rule.name}_view", "Decision views", htmlindex="index.html"),)
+        assert all(position[producer[read]] < position[rule.name] for read in rule.reads), rule.name
 
 
 def test_the_table_matches_the_approved_rows_value_for_value() -> None:
@@ -508,8 +607,7 @@ def test_a_rule_and_the_table_are_frozen() -> None:
 def test_rule_named_returns_the_named_row_for_every_row() -> None:
     """Property: `rule_named` returns the row whose name equals the argument, for every row of the table.
 
-    Class: the nineteen rows the table holds, three sharing one system, two sharing another, and two
-    each sharing two more.
+    Class: every row the table holds, several systems owning more than one row each.
     Why it is required: a system may own several rows, so the lookup must read the NAME; a lookup by
     system would return the first row of a multi-row system for every one of its rows.
     What kills it: looking up `rule.system` instead of `rule.name`, or returning the first row.

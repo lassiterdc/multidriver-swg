@@ -61,10 +61,17 @@ EXPECTED_IMPLEMENTATIONS = {
 
 UNBUILT_BY_THAT_RUN = {
     "event_frequency_labelling",
-    "interactive_decision_support",
     "dependence_diagnostics",
     "monte_carlo_design_storms",
     "method_attribution",
+    "ids_thresholds",
+    "ids_pooling",
+    "ids_exclusion",
+    "ids_statistics",
+    "ids_marginals",
+    "ids_lag_supports",
+    "ids_dependence",
+    "ids_frequency",
 }
 
 
@@ -80,16 +87,17 @@ def _artifact_directories(estate: Estate) -> set[str]:
 def test_the_full_graph_runs_and_every_identity_names_its_own_system(
     toolkit_copy: ToolkitCopy, estate: Estate, engine
 ) -> None:
-    """Property: every declared target is built, and each rule's identity file names that rule's system, the `stub` implementation and the copy's commit.
+    """Property: every declared target is built, each directory report item is a directory holding its empty index page, and each rule's identity file names that rule's system, the `stub` implementation and the copy's commit.
 
-    Class: the full target list — twelve declared outputs — over a clean committed copy.
+    Class: the full target list over a clean committed copy.
     Why it is required: the identity's system is read from the rule's `params`, so a body that read the
     rendering loop's variable would write the LAST row's system into every file while every output still
-    existed; and the code version is what makes the stub's output attributable to a checkout.
-    What kills it: a body that reads the loop variable, binds no `system` param, or records an empty
-    version.
+    existed; the code version is what makes the stub's output attributable to a checkout; and a view row's
+    directory report item is opened by the engine through its index page.
+    What kills it: a body that reads the loop variable, binds no `system` param, records an empty version,
+    writes a directory item as an empty file, or leaves the view directory without its index page.
     Second correct implementation: a body that reads the row from a rendered table keyed by rule name;
-    the same twelve identities are written.
+    the same identities and directory items are written.
     """
     write_record(estate, ALL_TARGETS)
 
@@ -98,7 +106,13 @@ def test_the_full_graph_runs_and_every_identity_names_its_own_system(
     assert completed.returncode == 0, completed.stderr
     assert _artifact_directories(estate) == {rule.name for rule in GRAPH}
     for rule in GRAPH:
-        assert (estate.run_output / rule.name / rule.outputs[0]).is_file(), rule.name
+        output = estate.run_output / rule.name / rule.outputs[0]
+        directory = next((item for item in rule.report_items if item.htmlindex is not None), None)
+        if directory is None:
+            assert output.is_file(), rule.name
+        else:
+            assert output.is_dir(), rule.name
+            assert (output / directory.htmlindex).read_bytes() == b"", rule.name
         persisted = read_identity(estate.run_output / rule.name / IDENTITY_FILE)
         assert persisted.identity.system == rule.system, rule.name
         assert persisted.identity.implementation == EXPECTED_IMPLEMENTATIONS.get(rule.name, "stub"), rule.name
@@ -119,7 +133,7 @@ def test_a_shortened_target_list_runs_those_rules_and_their_ancestors_only(
     What kills it: a rendered input naming an artifact by its bare name rather than its producing rule's
     path (the engine then finds no rule that produces it), or an `all` rule written by hand with a fixed
     list.
-    Second correct implementation: any rendering that resolves each read through the table; the same thirteen
+    Second correct implementation: any rendering that resolves each read through the table; the same fourteen
     directories result.
     """
     write_record(estate, ("generator_validation/validation_results.json",))

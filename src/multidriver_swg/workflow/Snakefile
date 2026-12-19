@@ -59,6 +59,7 @@ from multidriver_swg.workflow.graph_start import require_graph_start  # noqa: E4
 from multidriver_swg.workflow.report_items import DIVERGENCE  # noqa: E402
 from multidriver_swg.workflow.rule_runner import run_rule  # noqa: E402
 from multidriver_swg.workflow.ruling_stop import resolve_reader, stop_targets  # noqa: E402
+from multidriver_swg.workflow.run_start import PROCEDURE_OUTCOMES  # noqa: E402
 
 RUN_START = require_graph_start()
 
@@ -104,23 +105,47 @@ def attribution_inputs(spec):
     return inputs
 
 
+def rendered_display(spec):
+    """Return the procedure outcomes `spec`'s display inputs name, keyed by decision, with no outcome meaning interactive.
+
+    The mapping is the row's own outcomes: a row with no display input gets an empty mapping, and a record
+    written without the outcome for a decision reads as the undelegated interactive route.
+    """
+    outcomes = RUN_START.procedure_outcome
+    return {
+        entry.decision: outcomes.get(entry.decision, PROCEDURE_OUTCOMES[0]) for entry in spec.display_inputs
+    }
+
+
 def rendered_inputs(spec):
     """Return the paths `spec` reads: the producing rule's path per declared read and per reached read the run's configuration reaches, or the input function for the attribution row.
 
     A reached read is appended only when its predicate holds for the compute-system tables the run-start record
     carries, so a run that does not reach the artifact has no input for it and the engine does not wait on it.
+    The run-start record's selection document is appended for a display input whose decision's outcome is
+    `called`, so a row reads the procedure's result only when the preparation called it.
     """
     if spec.name == "method_attribution":
         return attribution_inputs(spec)
     names = (*spec.reads, *reached_artifacts(spec, RUN_START.compute_system_tables, resolve_reader))
-    return [PRODUCERS[name] for name in names]
+    inputs = [PRODUCERS[name] for name in names]
+    for entry in spec.display_inputs:
+        if RUN_START.procedure_outcome.get(entry.decision, PROCEDURE_OUTCOMES[0]) == "called":
+            inputs.append(RUN_START.selection)
+    return inputs
 
 
-def _flagged(path, heading):
-    """Return `path` as the engine's report flag under `heading`, or bare when the row declares no item for it."""
-    if heading is None:
+def _flagged(path, item):
+    """Return `path` as the engine's report flag under `item`'s category, or bare when the row declares no item for it.
+
+    A directory item is rendered through `directory(path)` with its `htmlindex`, so the engine's report opens
+    the named page inside the directory instead of offering the directory as a download.
+    """
+    if item is None:
         return path
-    return report(path, category=heading)
+    if item.htmlindex is not None:
+        return report(directory(path), htmlindex=item.htmlindex, category=item.category)
+    return report(path, category=item.category)
 
 
 def rendered_outputs(spec):
@@ -130,8 +155,8 @@ def rendered_outputs(spec):
     an output the field does not name is a bare path, which the engine treats as an artifact it neither
     shows nor lists in the report.
     """
-    headings = {item.output: item.category for item in spec.report_items}
-    return [_flagged(f"{spec.name}/{output}", headings.get(output)) for output in spec.outputs]
+    items = {item.output: item for item in spec.report_items}
+    return [_flagged(f"{spec.name}/{output}", items.get(output)) for output in spec.outputs]
 
 
 rule all:
@@ -173,8 +198,9 @@ for spec in GRAPH:
                 system=spec.system,
                 rule_name=spec.name,
                 fingerprint=row_fingerprint(spec, RUN_START),
+                display=rendered_display(spec),
             run:
-                run_rule(params.rule_name, params.system, list(input), list(output))
+                run_rule(params.rule_name, params.system, list(input), list(output), params.display)
     else:
         rule:
             name:
@@ -187,5 +213,6 @@ for spec in GRAPH:
                 system=spec.system,
                 rule_name=spec.name,
                 fingerprint=row_fingerprint(spec, RUN_START),
+                display=rendered_display(spec),
             run:
-                run_rule(params.rule_name, params.system, list(input), list(output))
+                run_rule(params.rule_name, params.system, list(input), list(output), params.display)

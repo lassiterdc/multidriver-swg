@@ -13,11 +13,12 @@ it claims constrains nothing.
 
 from __future__ import annotations
 
+import hashlib
 import inspect
 import json
 import tomllib
 import warnings
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import pytest
@@ -34,19 +35,25 @@ from multidriver_swg.workflow.end_of_run import END_OF_RUN_RECORD
 from multidriver_swg.workflow.graph import GRAPH, RuleSpec
 from multidriver_swg.workflow.pre_run import PreRunError, compute_targets, prepare_run
 from multidriver_swg.workflow.run_start import RUN_START_FILE, read_run_start
-from tests.workflow.conftest import ToolkitCopy, configuration_text
+from tests.workflow.conftest import ToolkitCopy, commit_all, configuration_text
+from tests.workflow.test_ruling_stop import stubbed_bodies
 
 PROJECT = "smoke.run"
 
 # The paths an absent selection with the judgement kept builds: the four rows before the fit, the fit
-# itself, the attribution rule, and the end-of-run record last, in table order. Hand-computed from the
-# table, not from the implementation.
+# itself, the five view rows whose reads the pre-selection rows already produce, the attribution rule, and
+# the end-of-run record last, in table order. Hand-computed from the table, not from the implementation.
 KEPT_TARGETS = (
     "observed_record_pre_selection/pre_selection.json",
     "per_source_event_selection/per_source_event_sets.json",
     "observed_record_licence/licence.json",
     "observed_record_assembly/observed_record.json",
     "event_frequency_fit/exceedance_fits.json",
+    "ids_thresholds/ids_thresholds_view",
+    "ids_pooling/ids_pooling_view",
+    "ids_exclusion/ids_exclusion_view",
+    "ids_statistics/ids_statistics_view",
+    "ids_frequency/ids_frequency_view",
     "method_attribution/method_citations.json",
     "method_attribution/citation_section.html",
     END_OF_RUN_RECORD,
@@ -176,14 +183,14 @@ def test_the_pure_target_function_takes_exactly_the_two_facts() -> None:
 def test_an_absent_selection_keeps_the_pre_choice_rows_and_the_attribution_row() -> None:
     """Property: `compute_targets("none", False)` is exactly the kept rows' outputs plus the attribution row's.
 
-    Class: the kept-absent branch, over the stub graph's nineteen rows.
+    Class: the kept-absent branch, over the stub graph's twenty-six rows.
     Why it is required: this is the cut the run makes when no selection exists — every rule that neither
     reads the selection nor is downstream of a reader, plus the row whose inputs are that list — and a
     wrong cut either strands a rule or builds the judgement branch with nothing to read.
-    What kills it: keeping a consumer row (6, 10, 11, 12, 13 or 15), keeping a row downstream of one
-    (7, 8, 9, 14 or 16), or forgetting the attribution row.
+    What kills it: keeping a consumer row, keeping a row downstream of one, or forgetting the attribution
+    row.
     Second correct implementation: an excluded-set computation from the graph's own functions; the same
-    eight paths result.
+    thirteen paths result.
     """
     targets = compute_targets("none", False)
 
@@ -193,7 +200,9 @@ def test_an_absent_selection_keeps_the_pre_choice_rows_and_the_attribution_row()
         "marginal_distribution_fitting/candidate_marginals.json",
         "event_occurrence_counts/observed_occurrence.json",
         "event_occurrence_candidates/candidate_pools.json",
-        "interactive_decision_support/decision_views.html",
+        "ids_marginals/ids_marginals_view",
+        "ids_lag_supports/ids_lag_supports_view",
+        "ids_dependence/ids_dependence_view",
         "marginal_acceptance/accepted_marginals.json",
         "dependence_diagnostics/dependence_diagnostics.json",
         "dependence_modelling/joint_model.json",
@@ -263,6 +272,7 @@ def test_a_conforming_run_writes_a_kept_absent_record_with_the_shortened_targets
     assert record.targets == KEPT_TARGETS
     assert record.judgement == "kept-absent"
     assert record.selection is None
+    assert record.procedure_outcome == {"dependence": "interactive"}
     path = Path(record.main_configuration)
     assert path.is_absolute()
     assert path == estate.configuration.resolve()
@@ -312,7 +322,7 @@ def test_a_present_selection_is_validated_and_the_whole_graph_is_targeted(
     consumes; a boolean would lose the path a reader needs.
     What kills it: recording `None` whenever no branch reads the file, or shortening the list anyway.
     Second correct implementation: the same facts answered from the artifact the reader returned; the same
-    twelve targets and the same record fields.
+    targets and the same record fields.
     """
     estate = _estate(tmp_path, toolkit_copy)
     estate.selection.write_text(VALID_SELECTION, encoding="utf-8")
@@ -347,14 +357,21 @@ NONE_ROWS = (
     "observed_record_assembly",
     "event_frequency_fit",
     "method_attribution",
+    "ids_thresholds",
+    "ids_pooling",
+    "ids_exclusion",
+    "ids_statistics",
+    "ids_frequency",
 )
 MARGINALS_ADDED = (
     "combined_event_identification",
     "marginal_distribution_fitting",
     "event_occurrence_counts",
-    "interactive_decision_support",
     "marginal_acceptance",
     "dependence_diagnostics",
+    "ids_marginals",
+    "ids_lag_supports",
+    "ids_dependence",
 )
 
 
@@ -364,7 +381,7 @@ def _rows_of(targets: tuple[str, ...]) -> set[str]:
 
 
 def test_each_readiness_targets_the_rows_its_stage_and_producers_allow() -> None:
-    """Property: readiness `none` builds the six pre-selection rows, `marginals` adds the six rows that need only the marginal fits, and `complete` builds all nineteen.
+    """Property: readiness `none` builds the eleven pre-selection and no-read view rows, `marginals` adds the eight rows that need only the marginal fits, and `complete` builds all twenty-six.
 
     Class: the three readiness states the selection document can hold.
     Why it is required: the marginals state exists so the diagnostics can run before a joint fit setting is
@@ -382,7 +399,7 @@ def test_each_readiness_targets_the_rows_its_stage_and_producers_allow() -> None
     assert marginals - none == set(MARGINALS_ADDED)
     assert none < marginals < complete
     assert complete == {rule.name for rule in GRAPH}
-    assert len(complete) == 19
+    assert len(complete) == 26
     for readiness in ("none", "marginals", "complete"):
         assert compute_targets(readiness, False)[-1] == END_OF_RUN_RECORD
 
@@ -691,6 +708,7 @@ def test_a_procedure_over_marginals_without_a_record_targets_the_diagnostics_and
     assert record.judgement == "marginals-selected"
     assert record.targets == compute_targets("marginals", False)
     assert "dependence_diagnostics/dependence_diagnostics.json" in record.targets
+    assert record.procedure_outcome == {"dependence": "elected-not-called"}
     assert estate.selection.read_text(encoding="utf-8") == _FIXTURE_MARGINALS
 
 
@@ -742,6 +760,7 @@ def test_a_complete_document_is_used_as_it_stands_and_the_procedure_is_not_calle
 
     assert record.judgement == "present"
     assert record.targets == ALL_TARGETS
+    assert record.procedure_outcome == {"dependence": "elected-not-called"}
     assert estate.selection.read_text(encoding="utf-8") == VALID_SELECTION
 
 
@@ -775,12 +794,108 @@ def test_a_route_added_to_the_registry_is_called_with_the_record_and_the_documen
 
     assert record.judgement == "delegated"
     assert record.targets == ALL_TARGETS
+    assert record.procedure_outcome == {"dependence": "called"}
     assert received["records"] == json.loads(json.dumps(diagnostic_record))
     assert received["document"] == tomllib.loads(_MARGINALS_ONLY_SELECTION)
     assert received["inputs"]["seed"] == 12345
     completed = load_selection(estate.selection)
     assert completed.readiness == "complete"
     assert completed.stamp.identities["swg"].implementation == "stand-in"
+
+
+_PROBE_BODY = """
+
+def _ids_view_probe(context):
+    import json
+    from pathlib import Path
+
+    output = Path(context.outputs[0])
+    output.mkdir(parents=True, exist_ok=True)
+    (output / "index.html").write_text("", encoding="utf-8")
+    (output.parent / "probe.json").write_text(
+        json.dumps(
+            {
+                "display": dict(context.display),
+                "inputs": [str(path) for path in context.inputs],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+
+RULE_BODIES["ids_dependence"] = RuleBody("probe", _ids_view_probe)
+"""
+
+
+def _probe_toolkit(toolkit: ToolkitCopy) -> ToolkitCopy:
+    """Return `toolkit` with the marginal bodies stubbed and a probe registered for `ids_dependence`.
+
+    The probe writes the context's display mapping and input paths beside its directory output, so an
+    engine run shows what the rendered `run_rule(..., params.display)` call actually handed the body.
+    """
+    toolkit = stubbed_bodies(toolkit)
+    bodies = toolkit.package / "workflow" / "rule_bodies.py"
+    bodies.write_text(bodies.read_text(encoding="utf-8") + _PROBE_BODY, encoding="utf-8")
+    return replace(toolkit, commit=commit_all(toolkit.root, "register the ids dependence view probe"))
+
+
+@pytest.mark.parametrize(
+    ("mode", "expected"),
+    [
+        pytest.param("interactive", "interactive", id="no-procedure"),
+        pytest.param("elected", "elected-not-called", id="cold-elected"),
+        pytest.param("called", "called", id="called"),
+    ],
+)
+def test_the_rendered_route_hands_ids_dependence_its_outcome_and_takes_the_selection_only_when_called(
+    mode: str,
+    expected: str,
+    tmp_path: Path,
+    toolkit_copy: ToolkitCopy,
+    monkeypatch: pytest.MonkeyPatch,
+    engine,
+) -> None:
+    """Property: through the workflow file's rendered `run_rule(..., params.display)` call, a probe body on `ids_dependence` receives display `{"dependence": outcome}` for all three outcomes, gets the run-start selection as an input only when the outcome is `called`, and takes no selection input otherwise.
+
+    Class: an interactive run, a cold elected run with a marginals document and no diagnostic record, and a called run completed by a registered stand-in route.
+    Why it is required: a view marks the procedure's choice only when the preparation called the procedure and wrote its result, so the body must learn the outcome and must receive the selection document only on the called branch; a routing error would show a stale or absent result beside evidence it was not made on.
+    What kills it: passing no display mapping, passing the full mapping to every row, adding the selection input for every elected run or for an interactive one, or reading the route name instead of the recorded outcome.
+    Second correct implementation: any rendering that derives the display mapping and the selection input from the row's display inputs and the record's outcome; the same display and input lists result.
+    """
+    probe = _probe_toolkit(toolkit_copy)
+    estate = _estate(tmp_path, probe)
+    if mode == "elected":
+        estate.selection.write_text(_FIXTURE_MARGINALS, encoding="utf-8")
+        _name_route(estate, "lowest-bic-calibrated")
+    elif mode == "called":
+
+        def stand_in(records, document, **inputs):
+            completed = tomllib.loads(VALID_SELECTION)
+            completed["stamp"]["identities"]["swg"]["implementation"] = "stand-in"
+            return completed
+
+        monkeypatch.setitem(selection_procedure.ROUTES, "stand-in", stand_in)
+        estate.selection.write_text(_FIXTURE_MARGINALS, encoding="utf-8")
+        _name_route(estate, "stand-in")
+        _stage_record(estate, {"rain": [{"bic": 1.0}]})
+
+    record = _prepare(monkeypatch, probe, estate)
+    assert record.procedure_outcome == {"dependence": expected}
+    run_start = estate.run_output / RUN_START_FILE
+    document = json.loads(run_start.read_text(encoding="utf-8"))
+    document["targets"] = ["ids_dependence/ids_dependence_view"]
+    run_start.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
+
+    completed = engine(probe, estate)
+
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    observed = json.loads((estate.run_output / "ids_dependence" / "probe.json").read_text(encoding="utf-8"))
+    assert observed["display"] == {"dependence": expected}
+    assert observed["inputs"][0] == "dependence_diagnostics/dependence_diagnostics.json"
+    if mode == "called":
+        assert observed["inputs"][1:] == [str(estate.selection)]
+    else:
+        assert observed["inputs"] == ["dependence_diagnostics/dependence_diagnostics.json"]
 
 
 def test_the_registry_holds_the_two_routes_and_the_procedures_are_computed_from_it_on_each_read(
@@ -815,15 +930,21 @@ def test_lowest_bic_calibrated_completes_the_document_the_loader_accepts_and_the
     estate = _estate(tmp_path, toolkit_copy)
     estate.selection.write_text(_FIXTURE_MARGINALS, encoding="utf-8")
     _name_route(estate, "lowest-bic-calibrated")
-    _stage_record(estate, diagnostic_record)
+    record_path = _stage_record(estate, diagnostic_record)
 
     record = _prepare(monkeypatch, toolkit_copy, estate)
 
     assert record.judgement == "delegated"
     assert record.targets == ALL_TARGETS
+    assert record.procedure_outcome == {"dependence": "called"}
     completed = load_selection(estate.selection)
     assert completed.readiness == "complete"
     assert completed.stamp.identities["dependence-modelling"].implementation == "lowest-bic-calibrated"
+    assert completed.stamp.inputs["dependence"] == {
+        "path": "dependence_diagnostics/dependence_diagnostics.json",
+        "sha256": hashlib.sha256(record_path.read_bytes()).hexdigest(),
+    }
+    assert completed.stamp.inputs["source"] == "test"
     assert [entry.event_class for entry in completed.dependence] == ["rain", "surge"]
     for entry in completed.dependence:
         entries = diagnostic_record[entry.event_class]
@@ -964,22 +1085,39 @@ def test_the_module_docstring_states_the_three_jobs_and_names_its_entry_points()
 
 
 # The rows to add for a one-name rerun list over the shipped table, read off the design's table T5 by hand
-# and not computed by the function: a row of the first five names the later rows the run must also list.
-# A row this mapping omits is admitted, which is T5's other rows. The two mappings differ in the row the
-# kept-absent run is told to add: it does not build the identification row, so it is told the attribution row.
+# and not computed by the function: the rows above a checkpoint name the later rows the run must also list,
+# including the two view rows that read checkpoint outputs beside the chain (`ids_pooling` from the licence
+# checkpoint and `ids_frequency` from the fit checkpoint). A row this mapping omits is admitted, which is
+# T5's other rows. The two mappings differ in the rows a kept-absent run builds, which excludes the
+# identification and joint-fit rows.
 _HELD_ADDITIONS = {
-    "observed_record_pre_selection": ("observed_record_assembly", "combined_event_identification"),
-    "per_source_event_selection": ("observed_record_assembly", "combined_event_identification"),
-    "observed_record_licence": ("observed_record_assembly", "combined_event_identification"),
-    "observed_record_assembly": ("combined_event_identification",),
-    "event_frequency_fit": ("combined_event_identification",),
+    "observed_record_pre_selection": (
+        "observed_record_assembly",
+        "combined_event_identification",
+        "ids_pooling",
+        "ids_frequency",
+    ),
+    "per_source_event_selection": (
+        "observed_record_assembly",
+        "combined_event_identification",
+        "ids_pooling",
+        "ids_frequency",
+    ),
+    "observed_record_licence": (
+        "observed_record_assembly",
+        "combined_event_identification",
+        "ids_pooling",
+        "ids_frequency",
+    ),
+    "observed_record_assembly": ("combined_event_identification", "ids_frequency"),
+    "event_frequency_fit": ("combined_event_identification", "ids_frequency"),
 }
 _KEPT_ADDITIONS = {
-    "observed_record_pre_selection": ("observed_record_assembly", "method_attribution"),
-    "per_source_event_selection": ("observed_record_assembly", "method_attribution"),
-    "observed_record_licence": ("observed_record_assembly", "method_attribution"),
-    "observed_record_assembly": ("method_attribution",),
-    "event_frequency_fit": ("method_attribution",),
+    "observed_record_pre_selection": ("observed_record_assembly", "ids_pooling", "ids_frequency"),
+    "per_source_event_selection": ("observed_record_assembly", "ids_pooling", "ids_frequency"),
+    "observed_record_licence": ("observed_record_assembly", "ids_pooling", "ids_frequency"),
+    "observed_record_assembly": ("ids_frequency",),
+    "event_frequency_fit": ("ids_frequency",),
 }
 
 
@@ -1020,9 +1158,9 @@ def test_a_one_row_rerun_list_over_the_shipped_table_returns_the_rows_to_add(row
 
 
 def test_the_lists_the_stacking_tests_name_are_admitted_over_the_shipped_table() -> None:
-    """Property: the lists the landed stacking checks rebuild through the engine are admitted, so the refusal does not reach them.
+    """Property: the lists the stacking checks rebuild through the engine are admitted, so the refusal does not reach them.
 
-    Class: the merge row with the identification row under the held list; the four tail rows under the held list.
+    Class: the merge row with the identification row and the fit-checkpoint view row under the held list; the four tail rows under the held list.
     Why it is required: DR-13 adds to a list rather than replacing a row, and those two lists are the ones
     the engine measured rebuilding every row below them.
     What kills it: refusing every list that names a row above a checkpoint.
@@ -1030,7 +1168,10 @@ def test_the_lists_the_stacking_tests_name_are_admitted_over_the_shipped_table()
     """
     held = compute_targets("complete", False)
 
-    assert pre_run._rerun_additions(("observed_record_assembly", "combined_event_identification"), held) == ()
+    assert (
+        pre_run._rerun_additions(("observed_record_assembly", "combined_event_identification", "ids_frequency"), held)
+        == ()
+    )
     assert (
         pre_run._rerun_additions(
             ("boundary_condition_output", "generator_validation", "monte_carlo_design_storms", "method_attribution"),
@@ -1129,7 +1270,7 @@ def test_a_rerun_list_that_stops_at_a_checkpoint_is_refused_naming_the_rows_to_a
 def test_a_rerun_list_that_names_the_row_below_the_checkpoint_is_admitted_under_a_held_selection(
     tmp_path: Path, toolkit_copy: ToolkitCopy, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Property: under a held selection, the merge row listed with the identification row writes the record.
+    """Property: under a held selection, the merge row listed with the identification row and the fit-checkpoint view row writes the record.
 
     Class: the list the refusal tells a user to write.
     Why it is required: a refusal naming rows to add is useful only if adding them is admitted.
@@ -1138,23 +1279,23 @@ def test_a_rerun_list_that_names_the_row_below_the_checkpoint_is_admitted_under_
     """
     estate = _estate(tmp_path, toolkit_copy)
     estate.selection.write_text(VALID_SELECTION, encoding="utf-8")
-    _write_rerun_list(estate, ("observed_record_assembly", "combined_event_identification"))
+    _write_rerun_list(estate, ("observed_record_assembly", "combined_event_identification", "ids_frequency"))
 
     _prepare(monkeypatch, toolkit_copy, estate)
 
     assert (estate.run_output / RUN_START_FILE).exists()
 
 
-def test_a_rerun_list_without_the_attribution_row_is_refused_by_a_kept_absent_run_and_admitted_with_it(
+def test_a_rerun_list_without_the_fit_checkpoint_view_row_is_refused_by_a_kept_absent_run_and_admitted_with_it(
     tmp_path: Path, toolkit_copy: ToolkitCopy, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Property: with no selection, the merge row alone is refused naming the attribution row, and the merge row with the attribution row writes the record.
+    """Property: with no selection, the merge row alone is refused naming `ids_frequency` to add, and the merge row with `ids_frequency` writes the record.
 
-    Class: a kept-absent run, which builds no identification row, so the row to add is the attribution row.
+    Class: a kept-absent run, which builds no identification row, so the row to add is the view row that reads the fit checkpoint's output.
     Why it is required: the boundary is the run's targets, so a refusal naming a row the run does not build
     would be advice nothing can follow.
     What kills it: computing over the whole table and naming the identification row here.
-    Second correct implementation: any rule that names the attribution row and admits the longer list.
+    Second correct implementation: any rule that names `ids_frequency` and admits the longer list.
     """
     estate = _estate(tmp_path, toolkit_copy)
     _write_rerun_list(estate, ("observed_record_assembly",))
@@ -1162,14 +1303,14 @@ def test_a_rerun_list_without_the_attribution_row_is_refused_by_a_kept_absent_ru
     with pytest.raises(PreRunError) as caught:
         _prepare(monkeypatch, toolkit_copy, estate)
 
-    assert "method_attribution" in str(caught.value)
+    assert "ids_frequency" in str(caught.value)
     assert "combined_event_identification" not in str(caught.value)
     assert not (estate.run_output / RUN_START_FILE).exists()
 
     estate.configuration.write_text(
         estate.configuration.read_text(encoding="utf-8").split("\n[version_stacking]", 1)[0], encoding="utf-8"
     )
-    _write_rerun_list(estate, ("observed_record_assembly", "method_attribution"))
+    _write_rerun_list(estate, ("observed_record_assembly", "ids_frequency"))
 
     _prepare(monkeypatch, toolkit_copy, estate)
 

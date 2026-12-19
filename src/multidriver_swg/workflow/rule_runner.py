@@ -37,7 +37,7 @@ hand-called runner is the caller's to get right.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 
 from multidriver_swg.method_attribution.entries import write_entries
@@ -49,12 +49,19 @@ from multidriver_swg.workflow.graph import ENTRY_FILE, IDENTITY_FILE
 from multidriver_swg.workflow.rule_bodies import RuleContext, body_for
 
 
-def run_rule(rule_name: str, system: str, inputs: Iterable[str], outputs: Iterable[str]) -> None:
+def run_rule(
+    rule_name: str,
+    system: str,
+    inputs: Iterable[str],
+    outputs: Iterable[str],
+    display: Mapping[str, str] | None = None,
+) -> None:
     """Run `rule_name`'s body over `inputs` and `outputs`, then write its entry file and its identity.
 
     The body is looked up by name, so the table is the only place a rule's implementation is decided. The
     rule's directory is created before the body runs, because the entry file and the identity are not
-    declared outputs and no engine step guarantees their directory.
+    declared outputs and no engine step guarantees their directory. `display` is the mapping of the row's
+    display decisions to their procedure outcomes, handed to the body as the context's `display` field.
 
     The body's return value is the `SeedOrigin` it drew from, or `None`; it is persisted as the identity
     file's `seed_origin`, and any other value is refused naming the rule before either file is written.
@@ -74,6 +81,7 @@ def run_rule(rule_name: str, system: str, inputs: Iterable[str], outputs: Iterab
         inputs=tuple(Path(item) for item in inputs),
         outputs=tuple(Path(item) for item in outputs),
         identity=identity,
+        display={} if display is None else dict(display),
     )
     with recording_scope() as scope:
         origin = body.run(context)

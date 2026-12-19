@@ -27,6 +27,7 @@ from multidriver_swg.run_configuration.main_configuration import (
 from multidriver_swg.run_configuration.routes import KnownIssueReport
 from multidriver_swg.workflow.run_start import (
     JUDGEMENT_STATES,
+    PROCEDURE_OUTCOMES,
     RUN_START_FILE,
     RUN_START_RULE,
     RunStart,
@@ -37,9 +38,9 @@ from multidriver_swg.workflow.run_start import (
 # The four judgement states, as the record's own tuple declares them.
 EXPECTED_STATES = ("present", "marginals-selected", "kept-absent", "delegated")
 
-# The record's ten keys, in the order its document carries them. The version literal is first so a reader
-# learns the form before any value, the mixed-version flag is the last field with a default among the nine a
-# record must carry, and the known-issue report is last because it is the one field a record may omit.
+# The record's eleven keys, in the order its document carries them. The version literal is first so a reader
+# learns the form before any value, the mixed-version flag is the last required field, and the procedure
+# outcome and known-issue report are last because they are the two fields a record may omit.
 EXPECTED_KEYS = [
     "format",
     "main_configuration",
@@ -50,6 +51,7 @@ EXPECTED_KEYS = [
     "seed",
     "side_selection",
     "allow_mixed_versions",
+    "procedure_outcome",
     "known_issues",
 ]
 
@@ -91,6 +93,7 @@ def _record(**overrides: object) -> RunStart:
         "compute_system_tables": _COMPUTE_SYSTEM_TABLES,
         "seed": 12345,
         "side_selection": SideSelection(per_pair={"observed-record-assembly.joint-calendar": "pre_refactor"}),
+        "procedure_outcome": {"dependence": "called"},
         "known_issues": _KNOWN_ISSUES,
     }
     values.update(overrides)
@@ -119,7 +122,7 @@ def _written(tmp_path: Path, document: object) -> Path:
 
 
 def test_a_conforming_record_round_trips_through_the_file(tmp_path: Path) -> None:
-    """Property: `write` then `read_run_start` returns an equal record, the file holds exactly the ten keys, and the version literal is first.
+    """Property: `write` then `read_run_start` returns an equal record, the file holds exactly the eleven keys, and the version literal is first.
 
     Class: a conforming record with a selection, the compute-system tables, a seed, an overridden pair and
     the `present` state.
@@ -161,6 +164,7 @@ def test_a_conforming_record_round_trips_through_the_file(tmp_path: Path) -> Non
         "default_side": "current",
         "per_pair": {"observed-record-assembly.joint-calendar": "pre_refactor"},
     }
+    assert document["procedure_outcome"] == {"dependence": "called"}
     assert document["known_issues"] == _KNOWN_ISSUES_DOCUMENT
     assert path.read_text(encoding="utf-8").endswith("\n")
 
@@ -277,6 +281,33 @@ def test_a_record_that_omits_the_known_issue_report_reads_as_the_empty_report_an
     with pytest.raises(RunStartError) as refused:
         read_run_start(null_path)
     assert "'known_issues'" in str(refused.value)
+
+
+def test_procedure_outcomes_round_trip_and_an_absent_field_reads_as_empty(tmp_path: Path) -> None:
+    """Property: a record carrying a procedure outcome for a decision writes and reads it back, a record omitting the field reads with the empty table, and the defaults carry the empty table.
+
+    Class: the three outcomes the constant names, an explicit record through the file, an omitted field and a defaulted construction.
+    Why it is required: the preparing step records which of the three outcomes each decision has, and the workflow file and the view body read that mapping; a writer that dropped it or a reader that defaulted an invalid value would silently turn a called procedure into an interactive one.
+    What kills it: leaving the field out of the document, requiring it on read, or failing to validate its entries.
+    Second correct implementation: any serializer and reader for the same mapping; the same values result.
+    """
+    assert PROCEDURE_OUTCOMES == ("interactive", "elected-not-called", "called")
+    path = tmp_path / RUN_START_FILE
+    for outcome in PROCEDURE_OUTCOMES:
+        record = _record(procedure_outcome={"dependence": outcome})
+        record.write(path)
+        assert read_run_start(path).procedure_outcome == {"dependence": outcome}
+
+    absent = _written(tmp_path, _document(procedure_outcome=_ABSENT))
+    assert read_run_start(absent).procedure_outcome == {}
+    defaulted = RunStart(
+        main_configuration="/estate/config/run.toml",
+        targets=("observed_record_assembly/observed_record.json",),
+        selection=None,
+        judgement="kept-absent",
+        compute_system_tables=_COMPUTE_SYSTEM_TABLES,
+    )
+    assert defaulted.procedure_outcome == {}
 
 
 def test_an_absent_file_is_left_to_the_operating_system(tmp_path: Path) -> None:
@@ -426,6 +457,9 @@ def test_a_wrong_version_an_unnamed_key_or_an_absent_field_is_refused(
         pytest.param({"known_issues": None}, "known_issues", id="null-known-issues"),
         pytest.param({"known_issues": {"routes": "x"}}, "known_issues", id="routes-not-a-list"),
         pytest.param({"known_issues": {"routes": [], "extra": 1}}, "known_issues", id="unnamed-known-issues-key"),
+        pytest.param({"procedure_outcome": "interactive"}, "procedure_outcome", id="text-procedure-outcome"),
+        pytest.param({"procedure_outcome": {"dependence": "deferred"}}, "procedure_outcome", id="unknown-outcome"),
+        pytest.param({"procedure_outcome": {"": "called"}}, "procedure_outcome", id="empty-decision"),
     ],
 )
 def test_a_field_outside_the_form_is_refused_by_construction_and_by_read(
@@ -476,7 +510,7 @@ def test_the_module_docstring_states_the_three_commitments() -> None:
     """
     docstring = run_start.__doc__ or ""
 
-    assert "One file, one versioned object, ten fields" in docstring
+    assert "One file, one versioned object, eleven fields" in docstring
     assert "The record is written by the run's preparation and READ by every engine parse" in docstring
     assert "A record that does not parse as the form is refused naming the field" in docstring
     assert "write" in docstring

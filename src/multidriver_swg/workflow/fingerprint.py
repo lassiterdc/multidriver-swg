@@ -49,9 +49,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Mapping
 from typing import Protocol, runtime_checkable
 
 from multidriver_swg.workflow.graph import RuleSpec
+from multidriver_swg.workflow.run_start import PROCEDURE_OUTCOMES
 
 DIGEST_NAME = "row-fingerprint:1"
 """The digest's own label: its form, stated once, and the version a later change to the payload moves."""
@@ -72,10 +74,11 @@ class Tables(Protocol):
 
 @runtime_checkable
 class Recorded(Protocol):
-    """The run's settings as the run-start record states them: the seed and the tables, both as fields."""
+    """The run's settings as the run-start record states them: the seed, the tables and the procedure outcomes, all fields."""
 
     seed: int
     compute_system_tables: Tables
+    procedure_outcome: Mapping[str, str]
 
 
 @runtime_checkable
@@ -109,9 +112,17 @@ def row_fingerprint(spec: RuleSpec, configuration: Recorded | Loaded) -> str:
             if spec.optional_configuration_tables
             else {}
         ),
+        **({"display": _display_outcomes(configuration, spec)} if spec.display_inputs else {}),
     }
     text = json.dumps(payload, sort_keys=True, separators=(",", ":"))
     return f"{DIGEST_NAME}:{hashlib.sha256(text.encode('utf-8')).hexdigest()}"
+
+
+def _display_outcomes(configuration: Recorded | Loaded, spec: RuleSpec) -> dict[str, str]:
+    """Return each display decision of `spec` mapped to its procedure outcome, defaulting an absent one to interactive."""
+    stated = getattr(configuration, "procedure_outcome", None)
+    outcomes = stated if isinstance(stated, Mapping) else {}
+    return {entry.decision: outcomes.get(entry.decision, PROCEDURE_OUTCOMES[0]) for entry in spec.display_inputs}
 
 
 def _tables(configuration: Recorded | Loaded) -> Tables:

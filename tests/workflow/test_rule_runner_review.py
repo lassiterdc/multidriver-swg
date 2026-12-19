@@ -130,14 +130,34 @@ def test_a_body_is_handed_the_exact_context_and_the_identity_it_will_record(
     assert context.outputs == (Path("ctx/z.txt"), Path("ctx/y.txt"))
     assert isinstance(context.inputs, tuple) and isinstance(context.outputs, tuple)
     assert context.identity == ImplementationIdentity("owner-system", "the-body", running_revision(), ())
+    assert context.display == {}
     persisted = read_identity(tmp_path / "ctx" / IDENTITY_FILE)
     assert persisted.identity == context.identity
     assert persisted.seed_origin is None
 
 
+def test_run_rule_hands_the_rows_display_outcomes_to_the_context(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Property: `run_rule` passes its display mapping to the body's context unchanged, and an omitted display is the empty mapping."""
+    monkeypatch.chdir(tmp_path)
+    seen: list[RuleContext] = []
+    _register(monkeypatch, "shown", seen.append)
+
+    run_rule("shown", "owner-system", [], [], {"dependence": "called"})
+
+    (context,) = seen
+    assert context.display == {"dependence": "called"}
+
+
 def test_the_context_and_the_body_record_are_frozen_with_the_designs_fields():
-    """Property: `RuleContext` and `RuleBody` are frozen dataclasses with exactly the fields DR-10 names."""
-    assert [f.name for f in dataclasses.fields(RuleContext)] == ["rule_name", "system", "inputs", "outputs", "identity"]
+    """Property: `RuleContext` and `RuleBody` are frozen dataclasses with exactly the fields DR-10 and DR-7 name."""
+    assert [f.name for f in dataclasses.fields(RuleContext)] == [
+        "rule_name",
+        "system",
+        "inputs",
+        "outputs",
+        "identity",
+        "display",
+    ]
     assert [f.name for f in dataclasses.fields(RuleBody)] == ["implementation", "run"]
     assert RuleContext.__dataclass_params__.frozen and RuleBody.__dataclass_params__.frozen  # type: ignore[attr-defined]
 
@@ -318,12 +338,12 @@ def test_the_stub_writes_only_empty_outputs_and_no_record(tmp_path: Path, monkey
 
 
 def test_both_rendering_branches_make_the_one_same_call_and_nothing_else_writes_the_records():
-    """Property: the workflow file calls `run_rule(params.rule_name, params.system, list(input), list(output))` twice, and calls no stub or identity writer itself."""
+    """Property: the workflow file calls `run_rule(params.rule_name, params.system, list(input), list(output), params.display)` twice, and calls no stub or identity writer itself."""
     text = SNAKEFILE.read_text(encoding="utf-8")
     calls = re.findall(r"^\s*run_rule\(.*\)\s*$", text, re.M)
 
     assert [call.strip() for call in calls] == [
-        "run_rule(params.rule_name, params.system, list(input), list(output))"
+        "run_rule(params.rule_name, params.system, list(input), list(output), params.display)"
     ] * 2
     for name in ("write_stub_outputs", "write_licence_stub", "persist_identity", "write_entries", "recording_scope"):
         assert not re.search(rf"^(?!\s*#).*\b{name}\b", text, re.M), name

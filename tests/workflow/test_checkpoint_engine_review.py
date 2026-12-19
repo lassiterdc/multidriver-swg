@@ -32,8 +32,15 @@ def toolkit_copy(toolkit_copy: ToolkitCopy) -> ToolkitCopy:
 
 
 REQUIREMENTS = {"observed_record_licence": ("compound.rainfall_depth",)}
-UP_TO_LICENCE = ("observed_record_pre_selection", "per_source_event_selection", "observed_record_licence")
-UP_TO_FIT = (*UP_TO_LICENCE, "observed_record_assembly", "event_frequency_fit")
+UP_TO_LICENCE = (
+    "observed_record_pre_selection",
+    "per_source_event_selection",
+    "observed_record_licence",
+    "ids_thresholds",
+    "ids_exclusion",
+    "ids_statistics",
+)
+UP_TO_FIT = (*UP_TO_LICENCE, "observed_record_assembly", "event_frequency_fit", "ids_pooling")
 
 
 def _mtimes(estate: Estate, rows: tuple[str, ...]) -> dict[Path, int]:
@@ -78,7 +85,7 @@ def test_both_stopping_points_lacking_a_ruling_stop_at_the_licence_then_the_fit_
     invoked = read_provenance(estate.run_output / END_OF_RUN_RECORD / PROVENANCE_FILE)["invocation_rules"]
     assert isinstance(invoked, list)
     assert set(UP_TO_LICENCE).isdisjoint(invoked)
-    assert {"observed_record_assembly", "event_frequency_fit"} <= set(invoked)
+    assert {"observed_record_assembly", "event_frequency_fit", "ids_pooling"} <= set(invoked)
     assert _mtimes(estate, UP_TO_LICENCE) == after_first
     after_second = _mtimes(estate, UP_TO_FIT)
 

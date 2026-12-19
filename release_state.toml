@@ -59,3 +59,13 @@ licence = "AGPL-3.0-or-later"
 paths = [
   "examples/**",
 ]
+
+[[class]]
+name = "tabulator"
+system = "interactive-decision-support"
+state = "released"
+licence = "MIT"
+covering = "*vendor/tabulator/LICENSE"
+paths = [
+  "*vendor/tabulator/*",
+]

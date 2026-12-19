@@ -1,0 +1,234 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import test from "node:test";
+import vm from "node:vm";
+import { fileURLToPath } from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const controllerPath = path.resolve(
+  here,
+  "../../src/multidriver_swg/interactive_decision_support/static/controller.js",
+);
+const source = fs.readFileSync(controllerPath, "utf8");
+const ids = vm.runInThisContext(source + "\n;globalThis.IdsController;", { filename: "controller.js" });
+
+function evidence(pathName, sha) {
+  return { path: pathName, sha256: sha };
+}
+
+function pageData(overrides = {}) {
+  const candidates = [
+    { key: ["rain"], identifier: "10", metrics: { events: 5, events_per_year: 1.0 }, figure_inputs: {} },
+    { key: ["rain"], identifier: "20", metrics: { events: 6, events_per_year: 1.2 }, figure_inputs: {} },
+    { key: ["surge"], identifier: "1", metrics: { events: 7, events_per_year: 1.4 }, figure_inputs: {} },
+  ];
+  const units = [
+    { members: ["10"], figure_inputs: { threshold: 10 } },
+    { members: ["20"], figure_inputs: { threshold: 20 } },
+    { members: ["1"], figure_inputs: { threshold: 1 } },
+  ];
+  return {
+    row_key: "thresholds",
+    judgement: "thresholds",
+    rule: "ids_thresholds",
+    choice_key: ["variable"],
+    entry_type: "that system's per-variable threshold field",
+    address: "the variable's threshold field",
+    writer: "interactive",
+    composite: false,
+    pair_row: false,
+    candidates,
+    comparison_units: units,
+    evidence: [evidence("combined_event_identification/threshold_sweep.json", "a".repeat(64))],
+    display: { outcome: "interactive", evidence_matches: null, chosen: [], recorded_evidence: [] },
+    ...overrides,
+  };
+}
+
+test("the candidate count is printed and the control is disabled only at n = 0", () => {
+  assert.equal(ids.countText(0), "0 candidates");
+  assert.equal(ids.countText(1), "1 candidate");
+  assert.equal(ids.countText(3), "3 candidates");
+  assert.deepEqual(ids.controlState(0), { enabled: false, disabled: true, emitsFragment: false });
+  assert.deepEqual(ids.controlState(1), { enabled: true, disabled: false, emitsFragment: true });
+  const zeroUnits = ids.panelState(2, [], false);
+  assert.equal(zeroUnits.showFigure, false);
+  assert.equal(ids.controlState(2).enabled, true);
+});
+
+test("candidates group by choice key and the filter shows only the selected key", () => {
+  const data = pageData();
+  const groups = ids.groupCandidates(data.candidates);
+  assert.equal(groups.length, 2);
+  assert.deepEqual(groups[0].key, ["rain"]);
+  assert.deepEqual(
+    groups[0].candidates.map((candidate) => candidate.identifier),
+    ["10", "20"],
+  );
+  assert.deepEqual(
+    ids.filterCandidates(data.candidates, ["rain"], "").map((candidate) => candidate.identifier),
+    ["10", "20"],
+  );
+  assert.deepEqual(
+    ids.filterCandidates(data.candidates, ["rain"], "20").map((candidate) => candidate.identifier),
+    ["20"],
+  );
+  assert.deepEqual(
+    ids.filterCandidates(data.candidates, ["surge"], "").map((candidate) => candidate.identifier),
+    ["1"],
+  );
+  assert.deepEqual(
+    ids
+      .filterComparisonUnits(data.comparison_units, ["rain"], data.candidates)
+      .map((unit) => unit.members[0]),
+    ["10", "20"],
+  );
+});
+
+test("a per-candidate panel shows one panel and 1 candidate at n = 1, two panels at n > 1, and no figure with no unit", () => {
+  const unit = { members: ["10"], figure_inputs: {} };
+  const one = ids.panelState(1, [unit], false);
+  assert.equal(one.showFigure, true);
+  assert.equal(one.figures.length, 1);
+  assert.equal(one.text, "1 candidate");
+
+  const zero = ids.panelState(0, [unit], false);
+  assert.equal(zero.showFigure, false);
+  assert.equal(zero.figures.length, 0);
+  assert.equal(zero.text, "no candidate");
+
+  const none = ids.panelState(2, [], false);
+  assert.equal(none.showFigure, false);
+  assert.equal(none.text, "no candidate");
+
+  const three = [
+    { members: ["a"], figure_inputs: {} },
+    { members: ["b"], figure_inputs: {} },
+    { members: ["c"], figure_inputs: {} },
+  ];
+  const two = ids.panelState(3, three, false);
+  assert.equal(two.showFigure, true);
+  assert.equal(two.figures.length, 2);
+  assert.equal(two.text, "");
+});
+
+test("a pair row with no comparison unit states no pair to compare and keeps the control enabled", () => {
+  const statistics = pageData({
+    row_key: "statistics",
+    judgement: "statistics",
+    choice_key: ["event class"],
+    pair_row: true,
+    composite: true,
+    candidates: [{ key: ["rain"], identifier: "x", metrics: {}, figure_inputs: {} }],
+    comparison_units: [],
+  });
+  const state = ids.panelState(1, [], statistics.pair_row);
+  assert.equal(state.showFigure, false);
+  assert.equal(state.figures.length, 0);
+  assert.equal(state.text, "no pair to compare");
+  assert.equal(ids.controlState(1).enabled, true);
+
+  const pairUnit = { members: ["x", "y"], figure_inputs: {} };
+  const paired = ids.panelState(2, [pairUnit], true);
+  assert.equal(paired.showFigure, true);
+  assert.equal(paired.figures.length, 1);
+  assert.equal(paired.figures[0], pairUnit);
+});
+
+test("fragment assembly emits the row key, evidence path and digest, writer, choice key and body", () => {
+  const data = pageData();
+  const fragment = ids.buildFragment(data, { key: ["rain"], selected: ["10"], justification: "" });
+  assert.match(fragment, /\[header\]/);
+  assert.match(fragment, /judgement = "thresholds"/);
+  assert.match(fragment, /writer = "interactive"/);
+  assert.match(fragment, /path = "combined_event_identification\/threshold_sweep\.json"/);
+  assert.match(fragment, new RegExp(`sha256 = "${"a".repeat(64)}"`));
+  assert.match(fragment, /\[body\]/);
+  assert.match(fragment, /selected = \["10"\]/);
+  assert.match(fragment, /\[body\.choice\]/);
+  assert.match(fragment, /"variable" = "rain"/);
+  assert.equal(ids.buildFragment(data, { key: ["rain"], selected: [] }), "");
+});
+
+test("composite rows compose member by member and non-composite rows name one selected identifier", () => {
+  const composite = pageData({
+    row_key: "statistics",
+    judgement: "statistics",
+    choice_key: ["event class"],
+    composite: true,
+  });
+  const composed = ids.buildFragment(composite, { key: ["rain"], selected: ["x", "y"] });
+  assert.match(composed, /selected = \["x", "y"\]/);
+
+  const single = ids.buildFragment(pageData(), { key: ["rain"], selected: ["10", "20"] });
+  assert.match(single, /selected = \["10"\]/);
+  assert.doesNotMatch(single, /selected = \["10", "20"\]/);
+});
+
+test("toml string escaping carries quotes, backslashes and newlines", () => {
+  const data = pageData();
+  const justification = 'quoted "text" with \\ backslash\nand a tab\there';
+  const fragment = ids.buildFragment(data, { key: ["rain"], selected: ["10"], justification });
+  assert.match(fragment, /justification = "quoted \\"text\\" with \\\\ backslash\\nand a tab\\there"/);
+  assert.equal(ids.tomlString('a"b\\c\nd'), '"a\\"b\\\\c\\nd"');
+});
+
+test("procedure state marks only a matching digest and states the three outcome texts", () => {
+  const page = pageData();
+  const sha = "a".repeat(64);
+  const matching = ids.procedureState({
+    ...page,
+    display: {
+      outcome: "called",
+      evidence_matches: null,
+      chosen: [{ key: ["rain"], identifier: "10" }],
+      recorded_evidence: [evidence("combined_event_identification/threshold_sweep.json", sha)],
+    },
+  });
+  assert.equal(matching.matches, true);
+  assert.deepEqual(matching.markedIdentifiers, ["10"]);
+  assert.equal(matching.statusText, "");
+  assert.equal(ids.candidateMarked(page.candidates[0], matching), true);
+  assert.equal(ids.candidateMarked(page.candidates[1], matching), false);
+
+  const different = ids.procedureState({
+    ...page,
+    display: {
+      outcome: "called",
+      evidence_matches: null,
+      chosen: [{ key: ["rain"], identifier: "10" }],
+      recorded_evidence: [evidence("combined_event_identification/threshold_sweep.json", "b".repeat(64))],
+    },
+  });
+  assert.equal(different.matches, false);
+  assert.deepEqual(different.markedIdentifiers, []);
+  assert.match(different.statusText, /made on other evidence/);
+
+  const cold = ids.procedureState({
+    ...page,
+    display: { outcome: "elected-not-called", evidence_matches: null, chosen: [], recorded_evidence: [] },
+  });
+  assert.equal(cold.statusText, "no procedure result exists yet");
+  assert.deepEqual(cold.markedIdentifiers, []);
+
+  const interactive = ids.procedureState(page);
+  assert.equal(interactive.statusText, "");
+  assert.deepEqual(interactive.markedIdentifiers, []);
+});
+
+test("comparison selection and copy fields commit nothing and building is pure", () => {
+  const data = pageData();
+  const before = JSON.stringify(data);
+  const plain = ids.buildFragment(data, { key: ["rain"], selected: ["10"], justification: "" });
+  const withComparison = ids.buildFragment(data, {
+    key: ["rain"],
+    selected: ["10"],
+    justification: "",
+    comparison: ["20", "1"],
+    copy: true,
+  });
+  assert.equal(withComparison, plain);
+  assert.equal(JSON.stringify(data), before);
+  assert.equal(ids.buildFragment(data, { key: ["rain"], selected: ["10"], justification: "" }), plain);
+});

@@ -66,14 +66,20 @@ def toolkit_copy(toolkit_copy: ToolkitCopy) -> ToolkitCopy:
 ALL_TARGETS = tuple(f"{rule.name}/{output}" for rule in GRAPH for output in rule.outputs)
 
 # The rules a run with no selection builds: the four rows that neither read the selection nor sit below a
-# reader, the fit the run judges before the event set exists, and the attribution row. Written out by hand
-# from the table's `selection_stage` fields and the producers each row's reads name.
+# reader, the fit the run judges before the event set exists, the five view rows whose reads or absence of
+# reads keep them in the shortened list, and the attribution row. Written out by hand from the table's
+# `selection_stage` fields and the producers each row's reads name.
 KEPT_RULES = (
     "observed_record_pre_selection",
     "per_source_event_selection",
     "observed_record_licence",
     "observed_record_assembly",
     "event_frequency_fit",
+    "ids_thresholds",
+    "ids_pooling",
+    "ids_exclusion",
+    "ids_statistics",
+    "ids_frequency",
     "method_attribution",
 )
 
@@ -439,6 +445,7 @@ def test_the_provenance_file_round_trips_and_carries_the_side_record_unaltered(t
     assert document["exercised_systems"] == [
         "combined-event-identification",
         "event-frequency-assessment",
+        "interactive-decision-support",
         "method-attribution",
         "observed-record-assembly",
     ]
@@ -767,10 +774,10 @@ def test_a_full_run_names_the_twelve_systems_with_the_copys_commit(
     assert inputs["compute_system_tables"] == _COMPUTE_SYSTEM_TABLES.to_document()
 
 
-def test_a_kept_absent_run_names_exactly_the_four_systems_of_its_list(
+def test_a_kept_absent_run_names_exactly_the_five_systems_of_its_list(
     toolkit_copy: ToolkitCopy, estate: Estate, engine
 ) -> None:
-    """Property: an engine run over the kept-absent list writes a provenance file naming exactly the four systems of that list.
+    """Property: an engine run over the kept-absent list writes a provenance file naming exactly the five systems of that list.
 
     Class: the shortened list, the judgement stage kept.
     Why it is required: a run that stops early must claim only what it built; a twelve-system claim would
@@ -787,10 +794,11 @@ def test_a_kept_absent_run_names_exactly_the_four_systems_of_its_list(
     assert document["exercised_systems"] == [
         "combined-event-identification",
         "event-frequency-assessment",
+        "interactive-decision-support",
         "method-attribution",
         "observed-record-assembly",
     ]
-    assert len(document["exercised_systems"]) == 4  # type: ignore[arg-type]
+    assert len(document["exercised_systems"]) == 5  # type: ignore[arg-type]
     assert not (estate.run_output / "dependence_modelling").exists()
 
 
@@ -919,7 +927,7 @@ def test_a_misspelt_rerun_rule_is_refused_by_the_pre_run_step_and_the_override_i
 
     write_version_stacking(
         estate,
-        rerun_rules=("observed_record_assembly", "combined_event_identification"),
+        rerun_rules=("observed_record_assembly", "combined_event_identification", "ids_frequency"),
         allow_mixed_versions=True,
     )
     _prepare(estate, toolkit_copy, monkeypatch)
@@ -944,8 +952,9 @@ def test_an_admitted_rerun_list_rebuilds_every_row_below_it(
 ) -> None:
     """Property: after a full run, an admitted rerun list at the same commit exits 0 and leaves every row the list must rebuild with a newer first output and the rows above it unchanged.
 
-    Class: a held selection with the merge row and the identification row, and a kept-absent run with the
-    merge row and the attribution row; each is the list the pre-run refusal tells a user to write.
+    Class: a held selection with the merge row, the identification row and the fit-checkpoint view row,
+    and a kept-absent run with the merge row and the fit-checkpoint view row; each is the list the
+    pre-run refusal tells a user to write.
     Why it is required: the refusal is justified by the engine's behaviour, so the lists it admits must be
     shown to rebuild what the refusal says they rebuild, the method record included; the one-row list the
     refusal turns away is the list the engine measured leaving the attribution record unchanged.
@@ -955,13 +964,20 @@ def test_an_admitted_rerun_list_rebuilds_every_row_below_it(
     """
     if held:
         _stacking_estate(estate)
-        rules = ("observed_record_assembly", "combined_event_identification")
-        start = [rule.name for rule in GRAPH].index("observed_record_assembly")
-        rebuilt = {rule.name for rule in GRAPH[start:]}
+        rules = ("observed_record_assembly", "combined_event_identification", "ids_frequency")
+        rebuilt = {rule.name for rule in GRAPH} - {
+            "observed_record_pre_selection",
+            "per_source_event_selection",
+            "observed_record_licence",
+            "ids_thresholds",
+            "ids_pooling",
+            "ids_exclusion",
+            "ids_statistics",
+        }
     else:
         bind_three_keys(estate, estate.project_directory / "selection.toml")
-        rules = ("observed_record_assembly", "method_attribution")
-        rebuilt = {"observed_record_assembly", "event_frequency_fit", "method_attribution"}
+        rules = ("observed_record_assembly", "ids_frequency")
+        rebuilt = {"observed_record_assembly", "event_frequency_fit", "ids_frequency", "method_attribution"}
     rebuilt.add(END_OF_RUN_RECORD)
 
     _prepare(estate, toolkit_copy, monkeypatch)
@@ -1050,7 +1066,8 @@ def test_rerunning_the_merge_row_is_refused_by_default_recorded_under_the_overri
     assert first.returncode == 0, first.stderr
 
     toolkit = advance_commit(toolkit_copy, estate)
-    write_version_stacking(estate, rerun_rules=("observed_record_assembly", "combined_event_identification"))
+    rules = ("observed_record_assembly", "combined_event_identification", "ids_frequency")
+    write_version_stacking(estate, rerun_rules=rules)
     _prepare(estate, toolkit, monkeypatch)
     refused = _command_run(toolkit, estate, tmp_path / "cache")
 
@@ -1063,17 +1080,17 @@ def test_rerunning_the_merge_row_is_refused_by_default_recorded_under_the_overri
     assert str(estate.run_output / "per_source_event_selection" / IDENTITY_FILE) in output
     assert str(estate.run_output / "combined_event_identification" / IDENTITY_FILE) in output
 
-    write_version_stacking(
-        estate,
-        rerun_rules=("observed_record_assembly", "combined_event_identification"),
-        allow_mixed_versions=True,
-    )
+    write_version_stacking(estate, rerun_rules=rules, allow_mixed_versions=True)
     _prepare(estate, toolkit, monkeypatch)
     allowed = _command_run(toolkit, estate, tmp_path / "cache")
 
     assert allowed.returncode == 0, allowed.stderr
     document = read_provenance(estate.run_output / END_OF_RUN_RECORD / PROVENANCE_FILE)
-    assert document["mixed_systems"] == ["combined-event-identification", "observed-record-assembly"]
+    assert document["mixed_systems"] == [
+        "combined-event-identification",
+        "interactive-decision-support",
+        "observed-record-assembly",
+    ]
     rule_identity_document = document["rule_identities"]
     assert isinstance(rule_identity_document, dict)
     versions_by_rule = {rule: entry["code_version"] for rule, entry in rule_identity_document.items()}
@@ -1081,6 +1098,10 @@ def test_rerunning_the_merge_row_is_refused_by_default_recorded_under_the_overri
         assert versions_by_rule[rule] == first_commit
     assert versions_by_rule["observed_record_assembly"] == toolkit.commit
     assert versions_by_rule["combined_event_identification"] == toolkit.commit
+    for rule in ("ids_thresholds", "ids_pooling", "ids_exclusion", "ids_statistics"):
+        assert versions_by_rule[rule] == first_commit
+    for rule in ("ids_marginals", "ids_lag_supports", "ids_dependence", "ids_frequency"):
+        assert versions_by_rule[rule] == toolkit.commit
     versions = _versions_by_system(document)
     assert versions["observed-record-assembly"] == toolkit.commit
 

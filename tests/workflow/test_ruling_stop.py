@@ -99,11 +99,15 @@ def _lacking(*names: str) -> Callable[[RuleSpec], tuple[str, ...]]:
     return lacks
 
 
-# The three rows before the merge and the attribution row: the directories a stopped run builds.
+# The three rows before the merge, the no-read view rows the licence stop leaves in the kept-absent target
+# list, and the attribution row: the directories a stopped run builds.
 STOPPED_DIRECTORIES = {
     "observed_record_pre_selection",
     "per_source_event_selection",
     "observed_record_licence",
+    "ids_thresholds",
+    "ids_exclusion",
+    "ids_statistics",
     "method_attribution",
 }
 
@@ -376,13 +380,13 @@ def test_stop_targets_on_the_full_list_drops_every_row_downstream_of_the_licence
 
 
 def test_stop_targets_on_the_kept_absent_list_drops_the_merge_row_and_keeps_the_attribution_and_record() -> None:
-    """Property: over the kept-absent list the cut leaves the three rows before the merge, the attribution row and the record.
+    """Property: over the kept-absent list the cut leaves the three rows before the merge, the no-read view rows, the attribution row and the record.
 
     Class: the list the pre-run step writes when the selection is absent.
     Why it is required: both stopping branches must compute their list one way, and the kept-absent list
     is the one a first run with no selection starts from.
     What kills it: a cut that reads the list's own order rather than the table's edges.
-    Second correct implementation: the same set difference; the same four rows and the record.
+    Second correct implementation: the same set difference; the same seven rows and the record.
     """
     kept_absent = pre_run.compute_targets("none", False)
 
@@ -494,7 +498,14 @@ def _built(estate: Estate) -> set[str]:
     [
         pytest.param(
             "observed_record_licence",
-            ("observed_record_pre_selection", "per_source_event_selection", "observed_record_licence"),
+            (
+                "observed_record_pre_selection",
+                "per_source_event_selection",
+                "observed_record_licence",
+                "ids_thresholds",
+                "ids_exclusion",
+                "ids_statistics",
+            ),
             "observed_record_assembly",
             id="licence",
         ),
@@ -504,8 +515,12 @@ def _built(estate: Estate) -> set[str]:
                 "observed_record_pre_selection",
                 "per_source_event_selection",
                 "observed_record_licence",
+                "ids_thresholds",
+                "ids_exclusion",
+                "ids_statistics",
                 "observed_record_assembly",
                 "event_frequency_fit",
+                "ids_pooling",
             ),
             "combined_event_identification",
             id="fit",
@@ -563,11 +578,12 @@ def test_a_licence_requirement_no_ruling_covers_ends_the_run_after_the_licence_a
         for path in (estate.run_output / row).rglob("*")
         if path.is_file()
     }
-    assert all(any(path.parent.name == row for path in preserved_mtimes) for row in preserved_rows)
+    assert all(any(path.is_relative_to(estate.run_output / row) for path in preserved_mtimes) for row in preserved_rows)
     assert (estate.run_output / END_OF_RUN_RECORD).is_dir()
     stopped_document = read_provenance(estate.run_output / END_OF_RUN_RECORD / PROVENANCE_FILE)
     expected_systems = [
         "combined-event-identification",
+        "interactive-decision-support",
         "method-attribution",
         "observed-record-assembly",
     ]

@@ -11,8 +11,9 @@ pre-selection rule writes them) and the `marginals` document as the mapping its 
 `complete` document as a mapping. It chooses the dependence half only: the marginal fits stay as the document holds
 them, one `dependence` entry per event class is added over that class's marginals, and its name is recorded as the
 `implementation` of the stamp's `dependence-modelling` identity, so a reader of the document can tell which route
-chose. The keyword arguments `accepted_marginals`, `copula_input` and `seed` name the published inputs of the run and
-its seed; a route that needs data beyond the record reads it from them through its own code.
+chose. The keyword arguments `accepted_marginals`, `copula_input`, `seed` and `diagnostics_evidence` name the
+published inputs of the run, its seed, and the run-relative path and sha256 of the diagnostics bytes the preparing
+step read; a route that needs data beyond the record reads it from them through its own code.
 
 `lowest_bic_calibrated` ranks each class's settings by BIC, ascending, ties broken by the order the record holds them
 (the grid's order). It recomputes the Cramér-von Mises test at `CALIBRATION_REPLICATES` replicates for the
@@ -82,13 +83,15 @@ def lowest_bic_calibrated(
     accepted_marginals: str | Path,
     copula_input: str | Path,
     seed: int,
+    diagnostics_evidence: tuple[str, str],
 ) -> dict[str, Any]:
     """The `complete` document that `document` becomes when each class takes its lowest-BIC setting that calibrates.
 
     `records` maps each class to its settings' diagnostic records, `document` is the `marginals` document as its TOML
-    reads, `accepted_marginals` and `copula_input` are the run's published inputs, and `seed` is the run's seed.
-    `document` is not changed; the returned mapping is a copy with a `dependence` array and the stamp's identity and
-    seed origin added.
+    reads, `accepted_marginals` and `copula_input` are the run's published inputs, `seed` is the run's seed, and
+    `diagnostics_evidence` is the run-relative path and sha256 of the diagnostics bytes the preparing step read.
+    `document` is not changed; the returned mapping is a copy with a `dependence` array and the stamp's identity,
+    seed origin and dependence evidence record added.
     """
     fits = _fits_by_class(document)
     if not fits:
@@ -122,6 +125,8 @@ def lowest_bic_calibrated(
         for name in fits
     ]
     stamp = completed.setdefault("stamp", {})
+    path, digest = diagnostics_evidence
+    stamp.setdefault("inputs", {})["dependence"] = {"path": path, "sha256": digest}
     stamp.setdefault("seeds", {})[SYSTEM] = origin.to_document()
     stamp.setdefault("identities", {})[SYSTEM] = {
         "system": SYSTEM,

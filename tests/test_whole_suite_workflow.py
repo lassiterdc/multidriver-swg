@@ -443,8 +443,10 @@ def test_only_the_upload_step_carries_a_gating_key_and_nothing_continues_on_erro
     Not established: `concurrency` and `timeout-minutes` can also end a run early and are not
     among the four keys; GitHub's keys that skip or soften are these four.
     """
+    names = [step.get("name") for step in _steps()]
+    keeper_index = names.index(KEEPER_STEP)
     entries = _gating_entries(_workflow())
-    assert [where for where, _ in entries] == ["$.jobs.whole-suite.steps[4].if"], entries
+    assert [where for where, _ in entries] == [f"$.jobs.whole-suite.steps[{keeper_index}].if"], entries
     assert _condition(entries[0][1]) == "always()", entries
 
 

@@ -4,7 +4,9 @@
 The table, `release_state.toml` at the repository root, declares one class of artifact bytes per
 `[[class]]` table, each with the system that declares it, one of the states `released`, `excluded`
 and `estate-resident`, and the globs over an enumeration's `path` values that name the class's
-paths. A `released` class also states the licence the release carries for it.
+paths. A `released` class also states the licence the release carries for it, and may name its own
+covering licence file with `covering`, which the licence check reads and this comparison validates on
+the same terms.
 
 This comparison assigns every entry of every set of an enumeration to the classes whose globs match
 its path, and then prints:
@@ -57,7 +59,7 @@ RELEASED = "released"
 EXCLUDED = "excluded"
 ESTATE_RESIDENT = "estate-resident"
 STATES = (RELEASED, EXCLUDED, ESTATE_RESIDENT)
-CLASS_KEYS = frozenset({"name", "system", "state", "paths", "licence"})
+CLASS_KEYS = frozenset({"name", "system", "state", "paths", "licence", "covering"})
 ENTRY_KEYS = frozenset({"set", "path", "sha256", "size"})
 UNCLASSIFIED_SHOWN = 20
 RECALL_SENTENCE = "recall direction (a class that should be declared and was not) is unmeasured"
@@ -73,6 +75,7 @@ class ClassRow:
     state: str
     paths: tuple[str, ...]
     licence: str | None
+    covering: str | None = None
 
 
 @dataclass(frozen=True)
@@ -103,7 +106,7 @@ def _matches(path: str, pattern: str) -> bool:
 
 
 def _read_class(row: object) -> tuple[ClassRow | None, str]:
-    """One `[[class]]` table, checked against the five keys a class row may hold, and why not when invalid."""
+    """One `[[class]]` table, checked against the six keys a class row may hold, and why not when invalid."""
     if not isinstance(row, dict):
         return None, "is not a table"
     unknown = sorted(set(row) - CLASS_KEYS)
@@ -128,7 +131,13 @@ def _read_class(row: object) -> tuple[ClassRow | None, str]:
             )
     elif licence is not None:
         return None, f"states licence {licence!r} and state {state!r}; only a released class states a licence"
-    return ClassRow(row["name"], row["system"], state, tuple(paths), licence), ""
+    covering = row.get("covering")
+    if state == RELEASED:
+        if covering is not None and (not isinstance(covering, str) or not covering.strip()):
+            return None, f"holds covering as {covering!r}, and covering is a non-empty path pattern"
+    elif covering is not None:
+        return None, f"states covering {covering!r} and state {state!r}; only a released class names a covering file"
+    return ClassRow(row["name"], row["system"], state, tuple(paths), licence, covering), ""
 
 
 def _load_table(path: Path) -> tuple[list[ClassRow] | None, str]:

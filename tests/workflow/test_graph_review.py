@@ -29,6 +29,7 @@ SOURCE = Path(graph.__file__).resolve()
 # names, the lookup refusal, and the functions the approved graph states. Any other public name is a surface no shape row
 # governs.
 EXPECTED_PUBLIC_NAMES = {
+    "DisplayInput",
     "ENTRY_FILE",
     "GRAPH",
     "GraphLookupError",
@@ -43,16 +44,17 @@ EXPECTED_PUBLIC_NAMES = {
     "rule_named",
 }
 
-# The public names the workflow file reads from the module itself and the package does not re-export: the two constants.
-MODULE_ONLY_NAMES = {"IDENTITY_FILE", "ENTRY_FILE"}
+# The public names the workflow file reads from the module itself and the package does not re-export: the two constants
+# and the display-input record, which a row names on its own declaration rather than through the package surface.
+MODULE_ONLY_NAMES = {"DisplayInput", "IDENTITY_FILE", "ENTRY_FILE"}
 
 # The names a table module must never reach: file and stream access, a path library, and an output call.
 # The first three are how a table stops being data and starts being a step; the last is how it starts
 # writing into a command's output.
 FORBIDDEN_CALLS = {"open", "print", "read_text", "write_text", "read_bytes", "write_bytes"}
 
-# One path segment: the rule name is the directory an artifact lives under, and an output name is a file
-# inside it with exactly one extension, so neither may carry a separator.
+# One path segment: the rule name is the directory an artifact lives under, a file output is a segment with
+# exactly one extension, and a directory output is a single extensionless segment, so none may carry a separator.
 RULE_SEGMENT = re.compile(r"[A-Za-z0-9_-]+")
 OUTPUT_SEGMENT = re.compile(r"[A-Za-z0-9_-]+\.[A-Za-z0-9]+")
 
@@ -162,15 +164,17 @@ def test_the_module_holds_no_mutable_top_level_state() -> None:
 
 
 def test_every_rule_name_and_declared_output_is_a_single_path_segment() -> None:
-    """Property: every rule name is one path segment, every declared output is one segment with one extension, the identity file is the exact name the graph publishes, and no row declares or reads it.
+    """Property: every rule name is one path segment, every declared output is one segment — a file with one extension, or an extensionless directory named by an `htmlindex` report item — the identity file is the exact name the graph publishes, and no row declares or reads it.
 
-    Class: the twelve rule names, the twelve declared outputs and the identity file constant.
+    Class: every rule name, every declared output and the identity file constant.
     Why it is required: an artifact's path is `{rule}/{output}` under the engine's working directory, so
     a separator in either cell would move an artifact out of its rule's directory while every listing
     still looked correct; and a row that declared the identity file would list it twice, once as an
-    output and once as provenance.
-    Killed by: a rule name or output carrying a slash, an output with no extension, a reworded
-    identity-file constant, or a row adding `implementation_identity.json` to its outputs or reads.
+    output and once as provenance. A directory report item's output is a directory name, while every
+    other output is a file with an extension.
+    Killed by: a rule name or output carrying a slash, a file output with no extension, a directory
+    report output carrying a suffix, a reworded identity-file constant, or a row adding
+    `implementation_identity.json` to its outputs or reads.
     Second correct implementation: building each artifact's path and asserting it has exactly two parts;
     the same names are checked.
     """
@@ -178,8 +182,12 @@ def test_every_rule_name_and_declared_output_is_a_single_path_segment() -> None:
 
     for rule in graph.GRAPH:
         assert RULE_SEGMENT.fullmatch(rule.name), rule.name
+        directories = {item.output for item in rule.report_items if item.htmlindex is not None}
         for output in rule.outputs:
-            assert OUTPUT_SEGMENT.fullmatch(output), output
+            if output in directories:
+                assert RULE_SEGMENT.fullmatch(output), output
+            else:
+                assert OUTPUT_SEGMENT.fullmatch(output), output
         assert graph.IDENTITY_FILE not in rule.outputs
         assert graph.IDENTITY_FILE not in rule.reads
 
@@ -193,7 +201,7 @@ def test_the_package_reexports_exactly_the_governed_names() -> None:
     package attribute instead of the module that owns it.
     Killed by: adding or removing an `__all__` entry, or aliasing a name to a different object.
     Second correct implementation: an explicit import list in the package checked by identity; the same
-    seven names and the same absence hold.
+    governed names and the same absence hold.
     """
     assert set(workflow.__all__) == EXPECTED_PUBLIC_NAMES - MODULE_ONLY_NAMES
     for name in workflow.__all__:

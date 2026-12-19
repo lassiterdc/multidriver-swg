@@ -51,11 +51,14 @@ def _class_row(
     *,
     system: str = "packaging-and-release",
     licence: str | None = "AGPL-3.0-or-later",
+    covering: str | None = None,
 ) -> str:
     """One `[[class]]` table as TOML text, with the licence a released class states."""
     lines = [f'name = "{name}"', f'system = "{system}"', f'state = "{state}"']
     if licence is not None:
         lines.append(f'licence = "{licence}"')
+    if covering is not None:
+        lines.append(f'covering = "{covering}"')
     lines.append("paths = [" + ", ".join(f'"{pattern}"' for pattern in paths) + "]")
     return "[[class]]\n" + "\n".join(lines) + "\n"
 
@@ -332,6 +335,82 @@ def test_unreadable_input_exits_two_and_names_the_fact(tmp_path, enumeration_tex
     enumeration = tmp_path / "enumeration.json"
     if enumeration_text is not None:
         enumeration.write_text(enumeration_text, encoding="utf-8")
+
+    result = _run(enumeration, table)
+
+    assert result.returncode == 2, result.stdout
+    refusals = _refusals(result)
+    assert set(refusals) == {"unreadable-input"}, sorted(refusals)
+    assert named in refusals["unreadable-input"]
+    assert "conforms" not in result.stdout
+
+
+def test_a_released_class_with_a_covering_key_is_read_and_classified(tmp_path):
+    """Property: a released class row carrying a covering pattern is readable and its paths are classified released.
+
+    The licence checker and this comparison read one table, and the licence checker lets a released class
+    name its own covering licence file with `covering`, so the comparison must accept that key rather than
+    refusing the table as malformed.
+
+    Class: NEW CAPABILITY — the plausible wrong implementation rejects any class key it does not classify
+    on and exits 2; red under it, because this run must exit 0 and count the class as released.
+    """
+    entries = [_entry("source-archive", "src/multidriver_swg/vendor/tabulator/tabulator.min.js")]
+    enumeration = _enumeration(tmp_path / "enumeration.json", entries)
+    table = _table(
+        tmp_path / "release_state.toml",
+        _class_row(
+            "tabulator",
+            "released",
+            ["*/vendor/tabulator/*"],
+            system="interactive-decision-support",
+            licence="MIT",
+            covering="*/vendor/tabulator/LICENSE",
+        ),
+    )
+
+    result = _run(enumeration, table)
+
+    assert result.returncode == 0, result.stdout
+    assert _refusals(result) == {}
+    assert "released 1" in _set_line(result, "source-archive")
+    assert result.stdout.splitlines()[-1] == "release state comparison: conforms"
+
+
+@pytest.mark.parametrize(
+    ("table_text", "named"),
+    [
+        pytest.param(
+            _class_row("tabulator", "released", ["vendor/**"], licence="MIT", covering=" "),
+            "covering",
+            id="blank-released-covering",
+        ),
+        pytest.param(
+            '[[class]]\nname = "tabulator"\nsystem = "packaging-and-release"\nstate = "released"\n'
+            'licence = "MIT"\ncovering = 3\npaths = ["vendor/**"]\n',
+            "covering",
+            id="non-string-released-covering",
+        ),
+        pytest.param(
+            _class_row("tests", "excluded", ["tests/**"], licence=None, covering="LICENSE"),
+            "covering",
+            id="excluded-class-with-covering",
+        ),
+    ],
+)
+def test_an_invalid_covering_key_is_refused_as_unreadable_input(tmp_path, table_text, named):
+    """Property: a covering key the licence checker rejects refuses here too, as one unreadable-input line and exit 2.
+
+    The two scripts read one table; accepting a class row the licence checker refuses, or refusing one it
+    accepts, would let one release step classify a table the other calls unreadable. Only a released class
+    may name a covering file and it must be a non-blank string, so each arm here moves one of those facts.
+
+    Class: NEW CAPABILITY — the plausible wrong implementation adds `covering` to the allowed keys without
+    validating its value, so a blank, non-string or excluded-class covering passes; red under it, because
+    each arm must exit 2 naming the covering field.
+    """
+    enumeration = _enumeration(tmp_path / "enumeration.json", [_entry("source-archive", "PKG-INFO")])
+    table = _table(tmp_path / "release_state.toml", table_text)
 
     result = _run(enumeration, table)
 

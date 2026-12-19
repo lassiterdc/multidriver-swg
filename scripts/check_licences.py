@@ -10,15 +10,16 @@ disagreement is refused here, before the upload.
 
 The table, `release_state.toml` at the repository root, is the authority. Each `[[class]]` table
 declares a class of artifact bytes, the state it ships in, the globs over an enumeration's `path`
-values that name it, and — for a `released` class — the SPDX expression the release states for it. The
-enumeration is the record `scripts/enumerate_release.py` writes, `release-enumeration.json`.
+values that name it, and — for a `released` class — the SPDX expression the release states for it and,
+optionally, a `covering` glob naming that class's own covering licence file. The enumeration is the
+record `scripts/enumerate_release.py` writes, `release-enumeration.json`.
 
 Four facts refuse the release, each printing one `refused: {id}: {detail}` line, and the closing line
 reads `licence check: {n} refusal(s)` or `licence check: conforms`:
 
 - `source-licence`: the sdist's or the wheel's `License-Expression` differs from the licence the table
   records for the `release-metadata` class, or the artifact carries no such field.
-- `class-licence`: a set holds entries of a `released` class and that set's covering file is not an
+- `class-licence`: a set holds entries of a `released` class and that class's covering file is not an
   entry of the same set, or it is and its text states none of the licence that class names.
 - `readme-licence`: the README states a licence for this distribution that the table's source licence
   does not carry.
@@ -26,21 +27,28 @@ reads `licence check: {n} refusal(s)` or `licence check: conforms`:
   it carries none.
 
 THE COVERING RULE, over the CLOSED domain of the three byte sets. An entry of a `released` class in a
-set is covered when the set's covering file is itself an entry of the same set and states the class's
-table licence. One covering file per set, whatever class the entry is in:
+set is covered when that class's covering file in the set is itself an entry of the same set and
+states the class's table licence. One covering file per class per set: a `released` class naming a
+`covering` glob is covered by the entry that glob names in each set, and a class naming none is covered
+by the set's root covering file:
 
-    set             covering file for an entry
+    set             root covering file for a class naming none
     sdist           LICENSE at the root of the archive
     wheel           {name}-{version}.dist-info/licenses/LICENSE
     source-archive  LICENSE at the root
 
-The sdist and the wheel are inputs, so their covering file is read and its text compared against the
-licence each released class present in that set names, and the `{name}-{version}` of the wheel is read
-from the wheel's own file name. The source archive is not an input: it is `git archive` of the release
-commit, which this check never runs, so its covering file is covered when the enumeration records it
-carrying the same sha256 as the built copy of the same file at the same commit. That equality is
-checked rather than assumed, so a source archive whose `LICENSE` differs from the distributions' is
-refused.
+A class's `covering` is a glob over the set's entry paths in the same form as `paths`: `*` crosses a
+directory separator, so one glob names a vendored notice in the sdist, the wheel and the source archive
+whose paths differ only in the prefix their set carries. A covering glob matching no entry in a set
+holding the class, or matching more than one, is refused naming the class.
+
+The sdist and the wheel are inputs, so each released class's covering file is read and its text
+compared against the licence that class names, and the `{name}-{version}` of the wheel is read from the
+wheel's own file name. The source archive is not an input: it is `git archive` of the release commit,
+which this check never runs, so a class's covering file there is covered when the enumeration records
+it carrying the same sha256 as the built copy of the same file at the same commit. That equality is
+checked rather than assumed, so a source archive whose covering licence differs from the
+distributions' is refused.
 
 THE LICENCE VOCABULARY IS CLOSED AND DECLARED. Whether a text states a licence is decided by the
 family markers below, matched left to right from each position with the match consumed, so `AGPL` is
@@ -123,7 +131,7 @@ RELEASED = "released"
 EXCLUDED = "excluded"
 ESTATE_RESIDENT = "estate-resident"
 STATES = (RELEASED, EXCLUDED, ESTATE_RESIDENT)
-CLASS_KEYS = frozenset({"name", "system", "state", "paths", "licence"})
+CLASS_KEYS = frozenset({"name", "system", "state", "paths", "licence", "covering"})
 ENTRY_KEYS = frozenset({"set", "path", "sha256", "size"})
 SDIST_SUFFIX = ".tar.gz"
 WHEEL_SUFFIX = ".whl"
@@ -244,6 +252,7 @@ class ClassRow:
     state: str
     paths: tuple[str, ...]
     licence: str | None
+    covering: str | None = None
 
 
 @dataclass(frozen=True)
@@ -344,7 +353,7 @@ def _matches(path: str, pattern: str) -> bool:
 
 
 def _read_class(row: object) -> tuple[ClassRow | None, str]:
-    """One `[[class]]` table, checked against the five keys a class row may hold, and why not when invalid."""
+    """One `[[class]]` table, checked against the six keys a class row may hold, and why not when invalid."""
     if not isinstance(row, dict):
         return None, "is not a table"
     unknown = sorted(set(row) - CLASS_KEYS)
@@ -369,7 +378,13 @@ def _read_class(row: object) -> tuple[ClassRow | None, str]:
             )
     elif licence is not None:
         return None, f"states licence {licence!r} and state {state!r}; only a released class states a licence"
-    return ClassRow(row["name"], row["system"], state, tuple(paths), licence), ""
+    covering = row.get("covering")
+    if state == RELEASED:
+        if covering is not None and (not isinstance(covering, str) or not covering.strip()):
+            return None, f"holds covering as {covering!r}, and covering is a non-empty path pattern"
+    elif covering is not None:
+        return None, f"states covering {covering!r} and state {state!r}; only a released class names a covering file"
+    return ClassRow(row["name"], row["system"], state, tuple(paths), licence, covering), ""
 
 
 def _load_table(path: Path) -> tuple[list[ClassRow] | None, str]:
@@ -624,9 +639,21 @@ def _classes_of(path: str, classes: list[ClassRow]) -> tuple[ClassRow, ...]:
     return tuple(row for row in classes if any(_matches(path, pattern) for pattern in row.paths))
 
 
-def _covering_entry(set_name: str, covering: str, entries: list[Entry]) -> Entry | None:
-    """The entry of `set_name` that a set's covering file names, or None when that set holds no such entry."""
-    return next((entry for entry in entries if entry.set == set_name and entry.path == covering), None)
+def _covering_matches(set_name: str, covering: str, entries: list[Entry], *, glob: bool) -> tuple[Entry, ...]:
+    """Every file entry of `set_name` that `covering` names, exactly or as a glob over the entry's path."""
+    return tuple(
+        entry
+        for entry in entries
+        if entry.set == set_name
+        and not entry.path.endswith("/")
+        and (_matches(entry.path, covering) if glob else entry.path == covering)
+    )
+
+
+def _covering_entry(set_name: str, covering: str, entries: list[Entry], *, glob: bool = False) -> Entry | None:
+    """The one entry of `set_name` that `covering` names, or None when the set holds none or more than one."""
+    matches = _covering_matches(set_name, covering, entries, glob=glob)
+    return matches[0] if len(matches) == 1 else None
 
 
 def _released_in_set(members: list[Entry], released: list[ClassRow]) -> list[ClassRow]:
@@ -735,6 +762,12 @@ def _print_inputs(inputs: Inputs) -> None:
             f"set {set_name}: {len(members)} entries, {len(wanted)} released class(es), "
             f"covering file {covering} {'present' if present else 'absent'}"
         )
+        for row in wanted:
+            if row.covering is None:
+                continue
+            matches = _covering_matches(set_name, row.covering, inputs.entries, glob=True)
+            state = "present" if len(matches) == 1 else ("ambiguous" if matches else "absent")
+            print(f"set {set_name}: class {row.name} covering file {row.covering} {state}")
 
 
 def _source_licence_refusals(inputs: Inputs) -> list[str]:
@@ -753,91 +786,117 @@ def _source_licence_refusals(inputs: Inputs) -> list[str]:
     return refusals
 
 
-def _covering_texts(inputs: Inputs, set_names: list[str]) -> tuple[dict[str, str], list[str]]:
-    """The covering file's text for each set that needs one, and the refusals of the ones that could not be read."""
-    locations = dict(inputs.sdists_and_wheels)
-    texts: dict[str, str] = {}
-    refusals: list[str] = []
-    for set_name in set_names:
-        text, problem = _member_text(set_name, locations, inputs.covering[set_name])
-        if text is None:
-            refusals.append(
-                f"refused: class-licence: {problem}, and the enumeration records that entry; the enumeration and "
-                f"the artifact disagree, so build the artifacts and enumerate that build again"
-            )
-            continue
-        texts[set_name] = text
-    return texts, refusals
+def _covering_spec(inputs: Inputs, set_name: str, row: ClassRow) -> tuple[str, bool]:
+    """The covering pattern for `row` in `set_name`, and whether it is a glob the class declared."""
+    if row.covering is not None:
+        return row.covering, True
+    return inputs.covering[set_name], False
+
+
+def _covering_groups(inputs: Inputs, set_name: str, wanted: list[ClassRow]) -> list[tuple[str, bool, list[ClassRow]]]:
+    """The released classes present in `set_name` grouped by the covering pattern each one uses."""
+    groups: list[tuple[str, bool, list[ClassRow]]] = []
+    for row in wanted:
+        covering, glob = _covering_spec(inputs, set_name, row)
+        for existing_covering, existing_glob, rows in groups:
+            if existing_covering == covering and existing_glob == glob:
+                rows.append(row)
+                break
+        else:
+            groups.append((covering, glob, [row]))
+    return groups
+
+
+def _covering_entry_for(
+    set_name: str, covering: str, glob: bool, wanted: list[ClassRow], entries: list[Entry]
+) -> tuple[Entry | None, str]:
+    """The one covering entry for a group of classes in `set_name`, and the refusal when there is not one."""
+    names = ", ".join(row.name for row in wanted)
+    matches = _covering_matches(set_name, covering, entries, glob=glob)
+    if not matches:
+        count = sum(1 for member in entries if member.set == set_name)
+        return None, (
+            f"refused: class-licence: set {set_name} holds {count} entries in {names} and no entry "
+            f"{covering!r}; a set that ships a released class carries that class's licence file, so ship it"
+        )
+    if len(matches) > 1:
+        return None, (
+            f"refused: class-licence: set {set_name} holds {len(matches)} entries matching covering file "
+            f"{covering!r} for class {names}; one class names one covering licence file per set, so narrow the "
+            f"covering pattern"
+        )
+    return matches[0], ""
 
 
 def _class_licence_refusals(inputs: Inputs) -> list[str]:
-    """One line per set whose covering file is absent, states a licence it does not name, or differs from the archive's."""
+    """One line per class whose covering file is absent or ambiguous, states another licence, or disagrees with the archive."""
     released = [row for row in inputs.classes if row.state == RELEASED]
-    needed: dict[str, list[ClassRow]] = {}
+    locations = dict(inputs.sdists_and_wheels)
+    refusals: list[str] = []
     for set_name in SETS:
         members = [entry for entry in inputs.entries if entry.set == set_name]
         if not members:
             continue
         wanted = _released_in_set(members, released)
-        if wanted:
-            needed[set_name] = wanted
-    texts, refusals = _covering_texts(inputs, [name for name in (SDIST, WHEEL) if name in needed])
-    for set_name, wanted in needed.items():
-        covering = inputs.covering[set_name]
-        entry = _covering_entry(set_name, covering, inputs.entries)
-        if entry is None:
-            names = ", ".join(row.name for row in wanted)
-            count = sum(1 for member in inputs.entries if member.set == set_name)
-            refusals.append(
-                f"refused: class-licence: set {set_name} holds {count} entries in {names} and no entry "
-                f"{covering!r}; a set that ships a released class carries that class's licence file, so ship it"
-            )
+        if not wanted:
             continue
-        if set_name == SOURCE_ARCHIVE:
-            refusals.extend(_archive_licence_refusals(inputs, entry, wanted))
-            continue
-        text = texts.get(set_name)
-        if text is None:
-            continue
-        stated = _stated_family(text)
-        for row in wanted:
-            assert row.licence is not None, "a released class states a licence"
-            family = _families(row.licence)
-            if not family:
+        for covering, glob, rows in _covering_groups(inputs, set_name, wanted):
+            entry, problem = _covering_entry_for(set_name, covering, glob, rows, inputs.entries)
+            if entry is None:
+                refusals.append(problem)
+                continue
+            if set_name == SOURCE_ARCHIVE:
+                refusals.extend(_archive_licence_refusals(inputs, entry, rows, covering, glob))
+                continue
+            text, member_problem = _member_text(set_name, locations, entry.path)
+            if text is None:
                 refusals.append(
-                    f"refused: class-licence: class {row.name} states {row.licence!r}, and no licence marker is "
-                    f"declared for that expression, so {set_name} {covering!r} cannot be checked against it; "
-                    f"declare a marker for the family or state a licence this check reads"
+                    f"refused: class-licence: {member_problem}, and the enumeration records that entry; the "
+                    f"enumeration and the artifact disagree, so build the artifacts and enumerate that build again"
                 )
                 continue
-            if stated is not None and stated in family:
-                continue
-            refusals.append(
-                f"refused: class-licence: {set_name} {covering!r} states {stated!r} and class "
-                f"{row.name} states {row.licence!r}; the file a set ships as its licence must be that licence, "
-                f"read from the licence's own title and not from a licence it mentions"
-            )
+            stated = _stated_family(text)
+            for row in rows:
+                assert row.licence is not None, "a released class states a licence"
+                family = _families(row.licence)
+                if not family:
+                    refusals.append(
+                        f"refused: class-licence: class {row.name} states {row.licence!r}, and no licence marker is "
+                        f"declared for that expression, so {set_name} {entry.path!r} cannot be checked against it; "
+                        f"declare a marker for the family or state a licence this check reads"
+                    )
+                    continue
+                if stated is not None and stated in family:
+                    continue
+                refusals.append(
+                    f"refused: class-licence: {set_name} {entry.path!r} states {stated!r} and class "
+                    f"{row.name} states {row.licence!r}; the file a set ships as its licence must be that licence, "
+                    f"read from the licence's own title and not from a licence it mentions"
+                )
     return refusals
 
 
-def _archive_licence_refusals(inputs: Inputs, entry: Entry, wanted: list[ClassRow]) -> list[str]:
+def _archive_licence_refusals(
+    inputs: Inputs, entry: Entry, wanted: list[ClassRow], covering: str, glob: bool
+) -> list[str]:
     """The source archive's covering file against the built copy of the same file at the same commit."""
-    built = _covering_entry(SDIST, inputs.covering[SDIST], inputs.entries) or _covering_entry(
-        WHEEL, inputs.covering[WHEEL], inputs.entries
-    )
+    built_entries = _covering_matches(SDIST, covering, inputs.entries, glob=glob)
+    if not built_entries:
+        built_entries = _covering_matches(WHEEL, covering, inputs.entries, glob=glob)
+    built = built_entries[0] if len(built_entries) == 1 else None
+    names = ", ".join(row.name for row in wanted)
     if built is None or built.sha256 is None or entry.sha256 is None:
-        names = ", ".join(row.name for row in wanted)
         return [
             f"refused: class-licence: set {SOURCE_ARCHIVE} holds {entry.path!r} with no digest and no built "
-            f"distribution carries {inputs.covering[SDIST]!r}, so the licence {names} states cannot be read from "
+            f"distribution carries {covering!r} for class {names}, so the licence it states cannot be read from "
             f"the archive; ship the licence file in the built distributions"
         ]
     if entry.sha256 == built.sha256:
         return []
     return [
         f"refused: class-licence: set {SOURCE_ARCHIVE} {entry.path!r} carries sha256 {entry.sha256} and the built "
-        f"distribution carries {built.sha256}; the archive and the distributions ship the same licence file at the "
-        f"same commit, so rebuild the distributions from the tagged commit"
+        f"distribution carries {built.sha256} for class {names}; the archive and the distributions ship the same "
+        f"licence file at the same commit, so rebuild the distributions from the tagged commit"
     ]
 
 

@@ -8,7 +8,7 @@ reads it back validated, and refuses anything that is not the form, naming the f
 
 The three commitments this module implements, in its own words:
 
-    One file, one versioned object, ten fields: the version literal, the configuration path, the target list, the selection path or null, the judgement state, the compute-system tables the run was prepared with, the run's seed, the side selected for each pair, whether a system built at mixed toolkit commits is admitted, and the known-issue report of the routes the run selected.
+    One file, one versioned object, eleven fields: the version literal, the configuration path, the target list, the selection path or null, the judgement state, the compute-system tables the run was prepared with, the run's seed, the side selected for each pair, whether a system built at mixed toolkit commits is admitted, each decision's procedure outcome, and the known-issue report of the routes the run selected.
 
     The record is written by the run's preparation and READ by every engine parse, so a field the record omits is a fact the parse cannot recover.
 
@@ -69,6 +69,10 @@ RUN_START_FILE = "run_start.json"
 # kept, or the run delegates the choice.
 JUDGEMENT_STATES = ("present", "marginals-selected", "kept-absent", "delegated")
 
+# The three per-decision outcomes of a named automatic-selection procedure: no procedure was elected, a procedure
+# was elected but not called, or the procedure was called and wrote its result.
+PROCEDURE_OUTCOMES = ("interactive", "elected-not-called", "called")
+
 # The side selection's own two parts, in the order its document states them. The tuple is that document's
 # CLOSED key set: a key it does not name is refused, because a setting its writer believes is live while
 # nothing reads it is the defect the closed set exists to make loud.
@@ -84,13 +88,15 @@ _FIELDS = (
     "seed",
     "side_selection",
     "allow_mixed_versions",
+    "procedure_outcome",
     "known_issues",
 )
 
-# The one field a record may omit. A record written before the field existed was prepared when no route carried a
-# known issue, so its absence states the empty report and no fact the parse cannot recover; every other absent field is
+# The fields a record may omit. A record written before `known_issues` existed was prepared when no route carried a
+# known issue, so its absence states the empty report; a record written before `procedure_outcome` existed was
+# prepared by a run with no procedure, so its absence states the interactive outcome. Every other absent field is
 # refused.
-_OPTIONAL_FIELDS = ("known_issues",)
+_OPTIONAL_FIELDS = ("known_issues", "procedure_outcome")
 
 
 class RunStartError(Exception):
@@ -134,6 +140,11 @@ class RunStart:
       pre-run step. Defaulted, so a record built without it is one that refuses mixed versions.
       The table's `rerun_rules` is deliberately not recorded: its one reader is the command, which reads
       the configuration at every invocation, so a copy here would be a second statement of one fact.
+    - `procedure_outcome` — each decision a named automatic-selection procedure could choose, mapped to its
+      outcome: `interactive` when no procedure was elected, `elected-not-called` when one was elected but not
+      called, and `called` when the preparation called it and wrote its result. Written by the preparing step
+      where its delegation decision is made; absent in an older record reads as empty, which every consumer
+      treats as the interactive outcome.
     - `known_issues` — the consolidated `KnownIssueReport` of the routes the run selected, each named with its
       decision and known issues, built by the preparing step from the same entries it warned on. Last and
       defaulted to the empty report, which is what a record written before the field existed states, because no
@@ -155,6 +166,7 @@ class RunStart:
     seed: int = 0
     side_selection: SideSelection = field(default_factory=SideSelection)
     allow_mixed_versions: bool = False
+    procedure_outcome: Mapping[str, str] = field(default_factory=dict)
     known_issues: KnownIssueReport = field(default_factory=lambda: KnownIssueReport(routes=()))
 
     def __post_init__(self) -> None:
@@ -215,6 +227,23 @@ class RunStart:
                 "the end-of-run step either admits a system built at mixed toolkit commits or refuses it"
             )
 
+        if not isinstance(self.procedure_outcome, Mapping):
+            raise RunStartError(
+                f"field 'procedure_outcome' is {self.procedure_outcome!r}: it maps each decision to one of "
+                f"{', '.join(repr(outcome) for outcome in PROCEDURE_OUTCOMES)}"
+            )
+        for decision, outcome in self.procedure_outcome.items():
+            if not isinstance(decision, str) or not decision.strip():
+                raise RunStartError(
+                    f"field 'procedure_outcome' carries the decision {decision!r}: a decision is named by non-empty text"
+                )
+            if outcome not in PROCEDURE_OUTCOMES:
+                raise RunStartError(
+                    f"field 'procedure_outcome' entry {decision!r} is {outcome!r}: a procedure outcome is one of "
+                    f"{', '.join(repr(value) for value in PROCEDURE_OUTCOMES)}"
+                )
+        object.__setattr__(self, "procedure_outcome", dict(self.procedure_outcome))
+
         if not isinstance(self.known_issues, KnownIssueReport):
             raise RunStartError(
                 f"field 'known_issues' is {self.known_issues!r}: it is the KnownIssueReport of the routes the run "
@@ -236,6 +265,7 @@ class RunStart:
                 "per_pair": dict(self.side_selection.per_pair),
             },
             "allow_mixed_versions": self.allow_mixed_versions,
+            "procedure_outcome": dict(self.procedure_outcome),
             "known_issues": self.known_issues.to_document(),
         }
 
@@ -267,15 +297,17 @@ def read_run_start(path: str | Path) -> RunStart:
       array of relative paths, `judgement` is outside its four states, `compute_system_tables` is not a
       table of the compute-system tables the configuration returned, `seed` is not a non-negative integer,
       `side_selection` is not a table of its two parts or names a side the toolkit does not hold,
-      `allow_mixed_versions` is not a boolean, or `known_issues` is not a known-issue report table.
+      `allow_mixed_versions` is not a boolean, `procedure_outcome` is not a table of decision outcomes, or
+      `known_issues` is not a known-issue report table.
 
     A file that does not exist raises the operating system's error rather than this refusal, so a gate can
     distinguish "the preparer never wrote one" from "it wrote one this form refuses" without parsing a
     message.
 
     Deliberately NOT a `load` that defaults a missing field: every required field is a fact the parse needs, and a
-    default would be a second, silent statement of the preparer's intent. The one field that may be absent,
-    `known_issues`, is read as the empty report, which is what a record written before the field existed states.
+    default would be a second, silent statement of the preparer's intent. The two fields that may be absent,
+    `known_issues` and `procedure_outcome`, read as the empty report and the interactive outcome, which is what a
+    record written before each field existed states.
     """
     target = Path(path)
 
@@ -338,12 +370,31 @@ def read_run_start(path: str | Path) -> RunStart:
             seed=document["seed"],
             side_selection=_read_side_selection(document["side_selection"], target),
             allow_mixed_versions=document["allow_mixed_versions"],
+            procedure_outcome=_read_procedure_outcome(document, target),
             known_issues=_read_known_issues(document, target),
         )
     except RunStartError as error:
         raise RunStartError(f"run-start record {target}: {error}") from error
 
     return record
+
+
+def _read_procedure_outcome(document: Mapping[str, object], target: Path) -> Mapping[str, str]:
+    """Return the procedure outcome table `document` names, the empty table when the record omits the field.
+
+    A field present as something other than a table is refused naming the file and field; the table's entries
+    are validated by `RunStart`, whose refusal the caller wraps with the same file and field.
+    """
+    if "procedure_outcome" not in document:
+        return {}
+    value = document["procedure_outcome"]
+    if not isinstance(value, Mapping):
+        raise RunStartError(
+            f"run-start record {target} field 'procedure_outcome' is {value!r}: it is a table mapping each "
+            "decision to one of "
+            f"{', '.join(repr(outcome) for outcome in PROCEDURE_OUTCOMES)}"
+        )
+    return dict(value)  # type: ignore[return-value]
 
 
 def _read_known_issues(document: Mapping[str, object], target: Path) -> KnownIssueReport:

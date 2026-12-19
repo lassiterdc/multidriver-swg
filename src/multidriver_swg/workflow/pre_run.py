@@ -56,6 +56,7 @@ record and re-runs the revision checks, and the engine is the judge of the targe
 
 from __future__ import annotations
 
+import hashlib
 import json
 import tomllib
 from dataclasses import dataclass
@@ -310,8 +311,10 @@ def prepare_run(configuration: MainConfiguration, configuration_path: str | Path
     side of the copula-input pair, which the chain-maps check refuses with the value named; and an unwritable run
     output.
 
-    The record names the selection path whenever the document exists, and its judgement state follows the
-    document's readiness: `present` for a complete selection, `marginals-selected` for marginal fits without
+    The record names the selection path whenever the document exists, and its procedure outcome for the
+    dependence decision is `called` when the delegated procedure wrote its result, `elected-not-called` when a
+    procedure was elected but not called, and `interactive` when no procedure was elected; its judgement state
+    follows the document's readiness: `present` for a complete selection, `marginals-selected` for marginal fits without
     a joint fit setting, and `kept-absent` for a document that holds no marginal selection, which is recorded
     with its path and the shortened list even if it holds frequency choices or pooling rulings. That is
     what lets a resumed run continue — the next preparation reads the document again, and one that now
@@ -379,8 +382,10 @@ def prepare_run(configuration: MainConfiguration, configuration_path: str | Path
     artifact = _require_selection_form(selection_path, present=selection_present)
     readiness = "none" if artifact is None else artifact.readiness
     delegated = False
+    outcome = "interactive"
     if procedure is not None:
         delegated = _delegate(route_name, procedure, configuration, selection_path, run_output, readiness)
+        outcome = "called" if delegated else "elected-not-called"
         if delegated:
             artifact = _require_selection_form(selection_path, present=True)
             readiness = "none" if artifact is None else artifact.readiness
@@ -420,6 +425,7 @@ def prepare_run(configuration: MainConfiguration, configuration_path: str | Path
         seed=configuration.seed,
         side_selection=side_selection,
         allow_mixed_versions=configuration.version_stacking.allow_mixed_versions,
+        procedure_outcome={"dependence": outcome},
         known_issues=known_issue_report(selected_routes),
     )
     try:
@@ -464,7 +470,8 @@ def _delegate(
     if not record_path.is_file():
         return False
     try:
-        records = json.loads(record_path.read_text(encoding="utf-8"))
+        raw = record_path.read_bytes()
+        records = json.loads(raw)
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
         raise PreRunError(f"the diagnostic record {record_path} cannot be read as JSON: {error}") from error
     if not isinstance(records, dict) or not records:
@@ -473,6 +480,7 @@ def _delegate(
             "nothing to rank: the diagnostics body is not registered yet, and the record it writes is empty"
         )
     document: dict[str, Any] = tomllib.loads(selection_path.read_text(encoding="utf-8"))
+    diagnostics_evidence = ("/".join(_DIAGNOSTIC_RECORD), hashlib.sha256(raw).hexdigest())
     try:
         completed = procedure(
             records,
@@ -480,6 +488,7 @@ def _delegate(
             accepted_marginals=run_output.joinpath(*_ACCEPTED_MARGINALS),
             copula_input=run_output.joinpath(*_COPULA_INPUT),
             seed=configuration.seed,
+            diagnostics_evidence=diagnostics_evidence,
         )
         write_selection(selection_path, completed)
     except (ValueError, OSError) as error:

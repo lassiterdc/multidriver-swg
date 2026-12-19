@@ -78,12 +78,14 @@ def test_every_stub_checkpoint_rows_body_writes_the_document_the_mapping_holds_f
 def test_a_row_that_is_not_a_checkpoint_runs_the_stub_and_leaves_every_output_empty(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Property: every row that is neither a checkpoint nor a row with a registered body resolves to the stub body, which writes each declared output as zero bytes even when the mapping names that row.
+    """Property: every row that is neither a checkpoint nor a row with a registered body resolves to the stub body, which writes each declared file output as zero bytes and each directory report output as a directory holding its empty index page, even when the mapping names that row.
 
     Class: the rows that are not checkpoints and hold no registered body, with a mapping entry for every row.
     Why it is required: the checkpoint body is derived from the row's own field, so a derivation that read a
-    name list or the mapping would turn a stub into a document writer.
-    What kills it: choosing the checkpoint body from the mapping's keys, or for every row.
+    name list or the mapping would turn a stub into a document writer; and a directory report item's output
+    is opened by the engine through its htmlindex, so the stub creates that directory and index page.
+    What kills it: choosing the checkpoint body from the mapping's keys, for every row, or writing a
+    directory report output as an empty file.
     """
     for rule in GRAPH:
         monkeypatch.setitem(stubs.STUB_REQUIRED_ENTRIES, rule.name, (ENTRY,))
@@ -97,7 +99,14 @@ def test_a_row_that_is_not_a_checkpoint_runs_the_stub_and_leaves_every_output_em
         assert body_for(rule.name) is rule_bodies.STUB_BODY
         context = _context(rule.name, tmp_path)
         body_for(rule.name).run(context)
-        assert all(path.read_bytes() == b"" for path in context.outputs), rule.name
+        directories = {item.output: item.htmlindex for item in rule.report_items if item.htmlindex is not None}
+        for path in context.outputs:
+            htmlindex = directories.get(path.name)
+            if htmlindex is None:
+                assert path.read_bytes() == b"", rule.name
+            else:
+                assert path.is_dir(), rule.name
+                assert (path / htmlindex).read_bytes() == b"", rule.name
 
 
 def test_a_body_registered_for_a_checkpoint_row_wins_over_the_derived_one(monkeypatch: pytest.MonkeyPatch) -> None:

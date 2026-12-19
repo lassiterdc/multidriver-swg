@@ -29,18 +29,18 @@ IDENTIFICATION = "combined_event_identification"
 # user to add. Every row absent from a mapping is admitted, either because it lies below the last checkpoint or
 # because the kept-absent run does not build it.
 HELD_REFUSED = {
-    "observed_record_pre_selection": (MERGE, IDENTIFICATION),
-    "per_source_event_selection": (MERGE, IDENTIFICATION),
-    "observed_record_licence": (MERGE, IDENTIFICATION),
-    MERGE: (IDENTIFICATION,),
-    "event_frequency_fit": (IDENTIFICATION,),
+    "observed_record_pre_selection": (MERGE, IDENTIFICATION, "ids_pooling", "ids_frequency"),
+    "per_source_event_selection": (MERGE, IDENTIFICATION, "ids_pooling", "ids_frequency"),
+    "observed_record_licence": (MERGE, IDENTIFICATION, "ids_pooling", "ids_frequency"),
+    MERGE: (IDENTIFICATION, "ids_frequency"),
+    "event_frequency_fit": (IDENTIFICATION, "ids_frequency"),
 }
 KEPT_REFUSED = {
-    "observed_record_pre_selection": (MERGE, ATTRIBUTION),
-    "per_source_event_selection": (MERGE, ATTRIBUTION),
-    "observed_record_licence": (MERGE, ATTRIBUTION),
-    MERGE: (ATTRIBUTION,),
-    "event_frequency_fit": (ATTRIBUTION,),
+    "observed_record_pre_selection": (MERGE, "ids_pooling", "ids_frequency"),
+    "per_source_event_selection": (MERGE, "ids_pooling", "ids_frequency"),
+    "observed_record_licence": (MERGE, "ids_pooling", "ids_frequency"),
+    MERGE: ("ids_frequency",),
+    "event_frequency_fit": ("ids_frequency",),
 }
 
 
@@ -128,7 +128,7 @@ GRAPH_NAMES = [rule.name for rule in GRAPH]
 def test_every_cell_of_the_design_account_agrees_with_the_function_and_with_the_second_computation(
     row: str, held: bool
 ) -> None:
-    """Property: for each of the 34 cells, the rows `_rerun_additions` returns, the rows the second computation returns and the design's account are the same tuple.
+    """Property: for each of the 52 cells, the rows `_rerun_additions` returns, the rows the second computation returns and the design's account are the same tuple.
 
     Class: each row of the shipped table as a one-name list, under both target lists.
     Why it is required: the function is compared with a computation that shares none of its code, so a
@@ -319,7 +319,7 @@ def test_a_refusal_leaves_the_record_an_earlier_run_wrote_unchanged(
     """
     estate = _estate(tmp_path, toolkit_copy)
     estate.selection.write_text(VALID_SELECTION, encoding="utf-8")
-    _write_rerun_list(estate, (MERGE, IDENTIFICATION))
+    _write_rerun_list(estate, (MERGE, IDENTIFICATION, "ids_frequency"))
     _prepare(monkeypatch, toolkit_copy, estate)
     record = estate.run_output / RUN_START_FILE
     before = record.read_bytes()
