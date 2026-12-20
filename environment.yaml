@@ -36,6 +36,7 @@ dependencies:
   - pydantic>=2
   - pyyaml
   - scikit-learn
+  - tomlkit
   - pre-commit
   - snakemake=9.15.0
   - snakemake-executor-plugin-slurm

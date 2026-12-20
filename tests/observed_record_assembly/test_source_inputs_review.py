@@ -288,7 +288,20 @@ def test_no_computing_module_of_the_subpackage_imports_dispatch_or_a_star():
 
 
 def test_the_runtime_declaration_names_the_expected_runtime_distributions():
-    expected = ["lmoments3", "matplotlib", "numpy", "pandas", "pyvinecopulib", "scikit-learn", "scipy", "snakemake"]
+    expected = [
+        "lmoments3",
+        "matplotlib",
+        "netCDF4",
+        "numpy",
+        "pandas",
+        "pyvinecopulib",
+        "scikit-learn",
+        "scipy",
+        "snakemake",
+        "tomlkit",
+        "xarray",
+        "zarr",
+    ]
     project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
     names = sorted(entry.split(">")[0].split("=")[0].split("<")[0].strip() for entry in project["dependencies"])
     assert names == expected
