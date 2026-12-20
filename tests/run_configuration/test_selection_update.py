@@ -476,3 +476,39 @@ def test_crlf_line_endings_are_kept(tmp_path):
 
     raw = path.read_bytes()
     assert b"# x of C\r\n" in raw and b'key = "kx"   # lag of x\r\n' in raw
+
+
+def test_an_address_of_another_target_records_its_evidence_with_its_note_and_drops_both_together(minimal):
+    """Property: a foreign-row address with a note writes its evidence record under the address in `stamp.inputs`, and a write with no note removes the record with the note, returning the document to the bytes it began with.
+
+    Class: the thresholds row, written with evidence, then cleared.
+    Why it is required: the record ties the note to the evidence digest it was written against, and a record left after the note is gone would bind nothing; the blank line the insertion made must go with the table.
+    Killed by: accepting evidence and writing none, keeping the record after the clear, or leaving the separator line behind.
+    """
+    before = minimal.read_bytes()
+
+    update_address(
+        minimal, address=("thresholds", "rain"), entry=3, evidence=_EVIDENCE, writer="w", justification="why"
+    )
+    read = tomllib.loads(minimal.read_text(encoding="utf-8"))
+    assert read["stamp"]["inputs"]["thresholds.rain"] == [{"path": "statistic_evidence.json", "sha256": "e" * 64}]
+
+    update_address(minimal, address=("thresholds", "rain"), entry=3, evidence=_EVIDENCE, writer="w", justification=None)
+    assert minimal.read_bytes() == before
+
+
+def test_a_crlf_document_keeps_one_line_ending_after_an_update(tmp_path):
+    """Property: an address update of a CRLF document leaves no bare LF, in the lines it inserted or any other.
+
+    Class: a hand-written CRLF document with a note and an evidence record inserted.
+    Why it is required: the text is read with its endings as they are, and a mixed file shows as wholly changed in an editor.
+    Killed by: inserting the library's LF-ended lines unconverted.
+    """
+    path = tmp_path / "selection.toml"
+    path.write_bytes(_MINIMAL.replace("\n", "\r\n").encode("utf-8"))
+
+    update_address(path, address=("thresholds", "rain"), entry=3, evidence=_EVIDENCE, writer="w", justification="why")
+
+    data = path.read_bytes()
+    assert data.count(b"\n") == data.count(b"\r\n") > 0
+    assert load_selection(path).justification("thresholds.rain")["text"] == "why"

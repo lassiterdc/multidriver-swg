@@ -186,8 +186,11 @@ def stage_address(
             replacements[("dependence",)] = _replace_entry(held, key_path, entry, "dependence", _dependence_matches)
         else:
             replacements[key_path] = _mapping_entry(key_path, entry)
-        records = [{"path": record_path, "sha256": digest} for record_path, digest in evidence]
-        replacements[(*STAMP_INPUTS, spelling)] = _record_array(records) if records else None
+    # Every address records its evidence under itself. An address of another target holds nothing but its note, and
+    # the record exists to tie the note to the evidence it was written against, so it goes with the note.
+    records = [{"path": record_path, "sha256": digest} for record_path, digest in evidence]
+    keeps_record = bool(records) and (row in _ADDRESS_LENGTH or text is not None)
+    replacements[(*STAMP_INPUTS, spelling)] = _record_array(records) if keeps_record else None
 
     if row != "pooling":
         replacements[(JUSTIFICATIONS, spelling)] = (
@@ -387,7 +390,7 @@ def _stage(
         document = tomlkit.parse(original)
         for key_path, value in replacements.items():
             _apply(document, _address(key_path), value)
-        text = document.as_string()
+        text = _tidy(original, document.as_string())
     except (TOMLKitError, TypeError, ValueError) as error:
         raise SelectionArtifactError(
             f"the update of {where} cannot be written into {target}, which is left as it was: {error}"
@@ -425,6 +428,21 @@ def _stage(
         staged.unlink(missing_ok=True)
         raise
     return StagedWrite(target, staged, removed)
+
+
+def _tidy(original: str, text: str) -> str:
+    """`text` with the table separator an earlier insertion left removed, and in the document's own line ending.
+
+    When the update removed the `justifications` table, the blank line that separated it from what came before is
+    trailing trivia, and it goes with the table. When the original uses CRLF on most of its lines, the lines the
+    update inserted (which `tomlkit` writes with a bare LF) are given CRLF too.
+    """
+    if "[justifications" in original and "[justifications" not in text:
+        text = text.rstrip("\r\n") + ("\r\n" if text.endswith("\r\n") else "\n")
+    crlf = original.count("\r\n")
+    if crlf > original.count("\n") - crlf:
+        text = text.replace("\r\n", "\n").replace("\n", "\r\n")
+    return text
 
 
 def _apply(document: MutableMapping[str, Any], key_path: KeyPath, value: object | None) -> None:
