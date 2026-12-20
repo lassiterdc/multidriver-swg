@@ -5,10 +5,12 @@ description: How the synthesis library admits candidates, composes and gates for
 tags: [time-series, synthesis, rainfall, water-level]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-18T05:22:14.098Z
+    at: 2026-12-20T05:24:00.409Z
 sources:
   - id: openwiki-source-39ccdd774090cab494a239ef
     resource: repo://src/multidriver_swg/combined_event_identification/pairing.py
+  - id: openwiki-source-01aaf7f7fd43de6706409663
+    resource: repo://src/multidriver_swg/event_frequency_assessment/generated.py
   - id: openwiki-source-57635c94b7662644faa5b8e2
     resource: repo://src/multidriver_swg/timeseries_synthesis/admission.py
   - id: openwiki-source-4dc20ed7a6f2a2905d3d3aad
@@ -47,7 +49,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
-generated: { by: "omp", at: "2026-12-18T05:22:14.098Z" }
+generated: { by: "omp", at: "2026-12-20T05:24:00.409Z" }
 ---
 
 # Time-series synthesis, acceptance, and outputs
@@ -98,5 +100,11 @@ For catalog entries, `attempt()` composes the selected form, applies the window 
 Stochastic mode evaluates the whole pool for each event type before assigning passing candidates to slots. The statistics table distinguishes rejected, assigned, and admissible-but-unassigned candidates; only assigned candidates emit series. Return-level mode emits each passing catalog entry under its design-event ID with no slot assignment. A candidate shortfall raises `SynthesisRunFailure` with the event type and candidate outcomes; a reached legacy snapshot guard raises the same exception with the guard identifier. Neither failure returns published outputs.
 
 The publisher returns an in-memory xarray dataset, a candidate statistics frame with column attributes, and an optional attempt diagnostic frame. Each emitted event has its own `time__<key>` axis and `<key>__<variable>` names; non-applicable fields are metadata, not fabricated series. Event keys and form/arm must match the emitting statistics rows. This boundary does not write the downstream boundary-condition store.
+
+## Handoff to frequency labelling
+
+The active frequency labelling body reads both declared synthesis outputs. Its generated-event reader takes only `assigned` rows from the `statistics` table and joins them to the forcing series by `emission_identity`. The identity must be a slot key (`{event_type}_{year}_{event_number}`), not a design-event ID. Duplicate assigned keys and keys present on only one side are errors. Rejected and admissible-but-unassigned draws are not realized events and supply no label inputs.
+
+The reader treats a zero-byte input as empty for that side of the join, so the two empty synthesis stub outputs yield no generated events. That does not mean synthesis ran. If generated events are present, active labelling also requires the synthetic year count from `simulated_occurrence.json`.
 
 See [System boundaries](../architecture/system-boundaries.md) for graph ownership and [Estate and revision](../configuration/estate-and-revision.md) for configuration and run preparation.

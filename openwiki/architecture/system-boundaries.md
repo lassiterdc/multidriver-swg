@@ -5,7 +5,7 @@ description: The scientific library APIs, the installed workflow's artifact and 
 tags: [architecture, workflow, scientific-computing]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-18T05:22:14.098Z
+    at: 2026-12-20T05:24:00.409Z
 sources:
   - id: openwiki-source-58d270f56db6b6279ab1d325
     resource: repo://_old_code_to_refactor/README.md
@@ -25,6 +25,8 @@ sources:
     resource: repo://src/multidriver_swg/event_frequency_assessment/checkpoint.py
   - id: openwiki-source-db27de156f52bb5a141cb99c
     resource: repo://src/multidriver_swg/event_occurrence_modelling/__init__.py
+  - id: openwiki-source-cbe72cc984be72be9238163e
+    resource: repo://src/multidriver_swg/interactive_decision_support/views.py
   - id: openwiki-source-3a10c8a620aceddcc9ceacf7
     resource: repo://src/multidriver_swg/method_attribution/resolution.py
   - id: openwiki-source-1f8e9f3cb81fce4b82aa20ba
@@ -47,7 +49,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/Snakefile
   - id: openwiki-source-de9274ba9e42deec3d3631b9
     resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-18T05:22:14.098Z" }
+generated: { by: "omp", at: "2026-12-20T05:24:00.409Z" }
 ---
 
 # System boundaries and scientific workflow graph
@@ -58,11 +60,15 @@ The package exposes callable scientific APIs even where the installed workflow d
 
 `event_occurrence_modelling` exposes observed occurrence records, count simulation, slot construction, and candidate draws and assignment. `timeseries_synthesis` exposes donor and rescaling tools, timing, tide composition, and sea-level scenario decisions. Library callers can load a design-storm catalog with `read_design_storm_catalog()`, adapt an entry with `design_storm_candidate()`, and pass it to `synthesize()` in return-level mode. The candidate uses the entry's form and arm and calls the shared composition attempt. The package root also lists `generator_validation`, `method_attribution`, `conformance`, `dispatch`, `divergence_ledger`, `divergence_report`, `pairs`, `run_configuration`, `side_record`, and `workflow`.
 
+`per_source_event_selection` and `combined_event_identification` now run registered event-rule bodies. The former consumes the pre-selection document; the latter consumes the merged observed fields and fits, checks that the fits identify the same record, and applies the recorded selection when present. Both need the run-start event-definition table. The shipped pre-selection and observed-record assembly stubs do not supply the required input documents.
+
 `event_frequency_fit` runs the registered `exceedance-fit` body. It writes `exceedance_fits.json` using the assembled-record input and the run-start settings. Without a frequency-assessment table it writes a valid artifact with no fits, still identifying the input. To compute actual fits it needs the assembled calendar and candidates, which the shipped `observed_record_assembly` stub does not produce. The fit reader checks for usable choices only for fitted statistics that configured selection methods read.
 
-`marginal_distribution_fitting` runs `candidate-fit`: it reads `event_set.json` and the run-start fitting settings, side selection and seed, not the model selection, and writes `candidate_marginals.json`. `marginal_acceptance` runs a separate deterministic body against the recorded model selection. It writes accepted fits, copula input and lag supports, or refuses before writing them if a modelled statistic lacks exactly one passing fit or a required lag support cannot be produced.
+`marginal_distribution_fitting` runs the candidate-fit body: it reads `event_set.json` and the run-start fitting settings, side selection and seed, not the model selection, and writes `candidate_marginals.json`. `marginal_acceptance` runs a separate deterministic body against the recorded model selection. It writes accepted fits, copula input and lag supports, or refuses before writing them if a modelled statistic lacks exactly one passing fit or a required lag support cannot be produced.
 
-The licence checkpoint uses a stub body; method attribution uses `use-resolution`. Other scientific rows, including occurrence, synthesis, frequency labelling and boundary-condition output, use the ordinary stub. The boundary-condition library provides container, projection and writer primitives independently of the publication row. Neither `timeseries_synthesis` nor `monte_carlo_design_storms` calls the synthesis orchestrator.
+`event_frequency_labelling` runs a registered body that publishes univariate labels and target intervals when active. An inactive run writes empty NetCDF-4 tables and a reason in the interval document; the multivariate table is empty even on the active path.
+
+The licence checkpoint uses a stub body; method attribution uses `use-resolution`. The two dependence rows, the two occurrence rows, synthesis, boundary-condition output, generator validation, and Monte Carlo design storms still use the ordinary stub. The boundary-condition library provides container, projection and writer primitives independently of the publication row. Neither `timeseries_synthesis` nor `monte_carlo_design_storms` calls the synthesis orchestrator.
 
 The workflow separates three owners:
 
@@ -84,25 +90,31 @@ The workflow separates three owners:
 | `combined_event_identification` | `observed_record.json`, `exceedance_fits.json` | `event_set.json` |
 | `marginal_distribution_fitting` | `event_set.json` | `candidate_marginals.json` |
 | `event_occurrence_counts` | `observed_record.json`, `event_set.json` | `observed_occurrence.json`, `simulated_occurrence.json`, `event_slots.json`, `occurrence_figures.html` |
-| `interactive_decision_support` | `event_set.json`, `candidate_marginals.json` | `decision_views.html` |
 | `marginal_acceptance` | `candidate_marginals.json`, `event_set.json` | `accepted_marginals.json`, `copula_input.json`, `lag_supports.json` |
 | `dependence_diagnostics` | `accepted_marginals.json`, `copula_input.json` | `dependence_diagnostics.json` |
+| `ids_thresholds`, `ids_exclusion`, `ids_statistics` | — | Separate `ids_*_view` directories |
+| `ids_pooling` | `licence.json` | `ids_pooling_view` |
+| `ids_marginals`, `ids_lag_supports` | `event_set.json`, `candidate_marginals.json` | Separate `ids_*_view` directories |
+| `ids_dependence` | `dependence_diagnostics.json`; prepared selection if the procedure ran | `ids_dependence_view` |
+| `ids_frequency` | `exceedance_fits.json` | `ids_frequency_view` |
 | `dependence_modelling` | `accepted_marginals.json`, `copula_input.json`, `event_set.json` | `joint_model.json`, `fit_input_census.json` |
 | `event_occurrence_candidates` | `event_slots.json`, `joint_model.json`, `accepted_marginals.json`, `event_set.json` | `candidate_pools.json`, `rejected_draws.json`, `candidate_figures.html` |
 | `timeseries_synthesis` | `joint_model.json`, `event_slots.json`, `candidate_pools.json`, `observed_record.json`; `lag_supports.json` when reached | `synthetic_forcing.json`, `synthesis_statistics.json` |
-| `event_frequency_labelling` | `exceedance_fits.json`, `event_set.json`, `synthetic_forcing.json`, `joint_model.json`, `observed_occurrence.json`, `simulated_occurrence.json` | `univariate_labels.json`, `multivariate_labels.json` |
+| `event_frequency_labelling` | `exceedance_fits.json`, `event_set.json`, `synthetic_forcing.json`, `synthesis_statistics.json`, `joint_model.json`, `observed_occurrence.json`, `simulated_occurrence.json` | `univariate_labels.nc`, `multivariate_labels.nc`, `univariate_target_intervals.json` |
 | `boundary_condition_output` | `synthetic_forcing.json` | `boundary_conditions.json` |
 | `generator_validation` | `observed_record.json`, `event_set.json`, `boundary_conditions.json` | `validation_results.json` |
 | `monte_carlo_design_storms` | `exceedance_fits.json`, `joint_model.json` | `design_storm_realizations.json` |
 | `method_attribution` | dynamic; see below | `method_citations.json`, `citation_section.html` |
 
-Every fixed read in the nineteen-row graph has an earlier producer. The row name identifies a job; one system can own several rows. Marginal fitting and acceptance share an owner, and both dependence rows read acceptance outputs. Fit and labelling share an owner, but labelling consumes synthesis rather than gating it.
+Every fixed read in the 26-row graph has an earlier producer. The row name identifies a job; one system can own several rows. Marginal fitting and acceptance share an owner, and both dependence rows read acceptance outputs. Fit and labelling share an owner, but labelling consumes synthesis rather than gating it.
 
 The renderer adds the `lag_supports.json` edge only if the synthesis configuration names an empirical or fitted lag draw. A missing synthesis table, missing lag-supply methods, or a configured-lag-only route does not add that input. This changes scheduling, not which rule body runs.
 
 `judgement_rules()` derives the selection consumers from `selection_stage`: combined event identification and marginal acceptance require `marginals`; dependence modelling, occurrence candidate supply, timeseries synthesis, event-frequency labelling, and generator validation require `complete`. Occurrence counts and dependence diagnostics have no selection stage of their own, but depend on upstream rows that do. The stages describe how much recorded selection a row needs, not whether its scientific body is registered.
 
 The two occurrence rows declare `occurrence_figures.html` and `candidate_figures.html` under the Occurrence report category. A report flag tells Snakemake how to present an output; it does not register a body or make the placeholder HTML a generated figure.
+
+The eight decision-view rows are report-directory scaffolds with an `index.html` entry under Decision Views. The static page engine exists, but none of those rows registers its body yet. The renderer passes procedure outcomes for declared display inputs and adds the prepared selection as a file input only when the outcome is `called`; only `ids_dependence` declares that input.
 
 ## Rendering and dynamic edges
 
@@ -114,7 +126,7 @@ The renderer derives producer paths and report flags from `GRAPH`. Both renderin
 
 ## Stub lifecycle and extension boundary
 
-Ordinary scientific stubs write zero-byte declared outputs in the shipped graph. The licence stub replaces its first output with JSON listing `required_entries`, empty in the shipped mapping. The fit checkpoint instead reads the real fit artifact. The runner records the bound system, the body implementation, and running revision. It writes method entries and `implementation_identity.json` only after the body returns a valid result. Neither side file is a declared scientific output. A hand-called runner is responsible for supplying the correct rule/owner and artifact paths.
+Ordinary stubs write zero-byte declared files, or a directory containing an empty index for directory report items. The licence stub replaces its first output with JSON listing `required_entries`, empty in the shipped mapping. The fit checkpoint instead reads the real fit artifact. The runner records the bound system, the body implementation, and running revision. It writes method entries and `implementation_identity.json` only after the body returns a valid result. Neither side file is a declared scientific output. A hand-called runner is responsible for supplying the correct rule/owner and artifact paths.
 
 To wire in a scientific implementation, register its body in `RULE_BODIES` and update the row if its interfaces or reader change; do not add dependency logic to the shared renderer. `RuleSpec` rejects empty outputs, repeated edges, self-reads, invalid selection stages, and invalid or duplicate report items. `downstream_of()` follows fixed transitive consumers only, not attribution's run-specific edges or configuration-reached reads.
 

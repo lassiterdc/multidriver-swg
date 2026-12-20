@@ -5,7 +5,7 @@ description: Record-year exposure, annual maxima and threshold exceedances, pers
 tags: [frequency-analysis, return-levels, bootstrap, workflow]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-18T05:22:14.098Z
+    at: 2026-12-20T05:24:00.409Z
 sources:
   - id: openwiki-source-fe24b01cf79121f927abed14
     resource: repo://src/multidriver_swg/event_frequency_assessment/artifact.py
@@ -31,7 +31,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/Snakefile
   - id: openwiki-source-de9274ba9e42deec3d3631b9
     resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-18T05:22:14.098Z" }
+generated: { by: "omp", at: "2026-12-20T05:24:00.409Z" }
 ---
 
 # Univariate event-frequency assessment
@@ -61,7 +61,9 @@ The artifact stores the SHA-256 of the input file bytes and one record per stati
 
 The checkpoint reader asks only about the fitted statistics that the configured event-selection methods read. A choice must match the fitted family and, when both methods fitted that statistic, must name the method. A non-empty answer excludes the checkpoint's downstream targets, not the fit output itself. A run resumed with usable choices can continue beyond that cut, subject to the remaining selection and workflow requirements.
 
-A run without the assessment table writes a valid empty `fits` list and still hashes the input file. This is not a successful calibration. The shipped assembly stub does not write the candidate/calendar document needed by a configured fit; a real fit needs that input. The separate `event_frequency_labelling` row, which declares univariate and multivariate labels downstream of synthesis, still dispatches to the ordinary stub.
+A run without the assessment table writes a valid empty `fits` list and still hashes the input file. This is not a successful calibration. The shipped assembly stub does not write the candidate/calendar document needed by a configured fit; a real fit needs that input.
+
+The later [event-frequency labelling workflow](../workflows/event-frequency-labelling.md) consumes the fits alongside observed events and synthesis artifacts. Its registered body writes `univariate_labels.nc`, `multivariate_labels.nc` and `univariate_target_intervals.json`; it does not refit the checkpoint's laws. With no assessment table or no fits it writes empty label tables and an inactive interval document.
 
 The later `marginal_distribution_fitting` rule fits candidate distributions to modelled statistics in `event_set.json`, not the assembled record's duration-specific exceedance candidates. `marginal_acceptance` then applies the recorded marginal choices and publishes accepted fits, copula input and lag supports. A usable frequency choice can clear the earlier checkpoint but does not choose or accept a marginal fit.
 

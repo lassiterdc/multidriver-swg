@@ -5,7 +5,7 @@ description: Install the current source, prepare external estate inputs, and fin
 tags: [quickstart, installation, workflow, navigation]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-18T05:22:14.098Z
+    at: 2026-12-20T05:24:00.409Z
 sources:
   - id: openwiki-source-133836d39d09110782d86224
     resource: repo://docs/estate-bindings.md
@@ -13,12 +13,8 @@ sources:
     resource: repo://docs/installation.md
   - id: openwiki-source-b98a31da6c93ba1cdb628ccb
     resource: repo://docs/main-configuration.md
-  - id: openwiki-source-761a518861295b5cd766aab7
-    resource: repo://docs/tutorial.md
   - id: openwiki-source-642add6b4a8bd8436dd0bc71
     resource: repo://docs/usage.md
-  - id: openwiki-source-415975539ac8f3e3f99a56f2
-    resource: repo://examples/worked_example/setup.py
   - id: openwiki-source-05ccef8d4cf1698187f20464
     resource: repo://pyproject.toml
   - id: openwiki-source-23775c3de52f3ab95a13cb8b
@@ -31,8 +27,8 @@ sources:
     resource: repo://src/multidriver_swg/boundary_condition_output/writer.py
   - id: openwiki-source-24b0845566d5fdd0475e171a
     resource: repo://src/multidriver_swg/boundary_condition_output/zarr_store.py
-  - id: openwiki-source-fe24b01cf79121f927abed14
-    resource: repo://src/multidriver_swg/event_frequency_assessment/artifact.py
+  - id: openwiki-source-cbe72cc984be72be9238163e
+    resource: repo://src/multidriver_swg/interactive_decision_support/views.py
   - id: openwiki-source-7030645839129425893ea6ad
     resource: repo://src/multidriver_swg/run_configuration/main_configuration.py
   - id: openwiki-source-3c8444a85a2033a86bf58062
@@ -57,7 +53,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/rule_runner.py
   - id: openwiki-source-de9274ba9e42deec3d3631b9
     resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-18T05:22:14.098Z" }
+generated: { by: "omp", at: "2026-12-20T05:24:00.409Z" }
 ---
 
 # Quickstart and task routing
@@ -66,11 +62,13 @@ generated: { by: "omp", at: "2026-12-18T05:22:14.098Z" }
 
 **The current workflow does not generate weather or publish flood forcing end to end.** Ordinary compute stubs write empty artifacts, and the licence checkpoint stub writes a requirements document. The runner records `implementation = "stub"` and the executing revision for those rows. The separate `event_frequency_fit` checkpoint has a real implementation: to fit return periods it needs configured assessment members, combined-event definitions, and a valid `observed_record.json` with candidates and covered days supplied in place of the assembly stub's empty output. See [system boundaries](architecture/system-boundaries.md).
 
-Candidate marginal fitting and marginal acceptance also have registered bodies. They need the event set that the combined-event row does not yet produce; acceptance also needs the recorded marginal choices. See [marginal distribution fitting](concepts/marginal-distribution-fitting.md) for candidate fits, copula input and lag supports.
+Both event-selection rules have registered bodies: the per-source rule reads a populated `pre_selection.json`, and the assembled rule needs merged observed fields and fits bound to that record. The upstream pre-selection and assembly rows still write empty placeholders. Candidate marginal fitting and marginal acceptance consume the resulting event set; acceptance also needs the recorded marginal choices and writes accepted marginals, copula input and lag supports. See [combined event selection](concepts/event-selection.md) and [marginal distribution fitting](concepts/marginal-distribution-fitting.md).
 
 Catalog design-storm composition is available from the editable source as a Python library workflow. Read a catalog with `timeseries_synthesis.read_design_storm_catalog`, bind the selected inputs, and call `timeseries_synthesis.attempt.attempt` for one entry. For admission, synthesis and replay from recorded outcomes, see [compose and replay a catalog design storm](workflows/design-storm-composition.md). The `monte_carlo_design_storms` graph row does not call the composer.
 
 For already assembled boundary-condition data, the Python library can publish grouped netCDF-4 or a Zarr store. Use `gate.publish` for a complete payload; use the Zarr region protocol when separate workers fill the store before final checks and commit. The CLI's `boundary_condition_output` row still writes a `boundary_conditions.json` stub; it does not call that library.
+
+The registered [event-frequency labelling](workflows/event-frequency-labelling.md) row writes univariate labels and target intervals when active, but its multivariate table is still empty. The [offline decision-view renderer](workflows/decision-views.md) is callable separately; the workflow's view rows still produce empty report entry pages.
 
 Use a released library for imports from your own code. The README identifies the older PyPI release as `0.1.0` (MIT); installing it does not give you this source, which declares **`0.2.0.dev0`, AGPL-3.0-or-later**. Both legacy corpora (`_old_code_to_refactor/` and `_old_code_to_refactor_flood_frequency/`) carry separate MIT licences; the first also carries third-party attribution notices.
 
@@ -90,17 +88,16 @@ The Zarr dependency is declared only on Python 3.12 or newer. Use that interpret
 
 **Installation alone is not run admission.** The imported package must be the source directory of a Git checkout, that checkout must be at the full commit declared by the project, and its working tree must be clean. A copied wheel inside an unrelated clone does not satisfy the source-ownership check. Ignored files do not dirty the gate; tracked edits and non-ignored untracked files do. Reconcile changes without discarding user work. See [estate and revision](configuration/estate-and-revision.md).
 
-## Run the worked example first
+## Prepare the worked example fixture
 
-Use the editable checkout to prepare the synthetic fixture in an unused directory outside the clone, then launch the generated configuration. No private estate or selection is needed. [Worked example and input deposit](workflows/worked-example.md) has the two commands, expected records, and the distinction between the bundled fixture and a citable deposit.
-
-The example omits `[event_frequency_assessment]`. Its fit row writes `exceedance_fits.json` with the placeholder record's digest and an empty `fits` array. Use it to check preparation and closure, not to validate a calibration or generated weather.
+Use the editable checkout to stage the synthetic fixture in an unused directory outside the clone. No private estate or selection is needed for setup. The generated configuration lacks `[combined_event_identification]`; even the selection-absent graph targets the per-source event rule, so preparation refuses before writing `run_start.json` or launching the engine. [Worked example and input deposit](workflows/worked-example.md) explains the setup, the refusal, and the optional citable deposit.
 
 ## Prepare the external estate first
 
 The toolkit does not supply machine-specific paths or create a default run configuration. Prepare these outside the toolkit checkout:
 
 1. A main TOML configuration with `rule = "main-configuration:1"`, absolute `estate_root`, relative `bindings`, a two-segment `project`, launch `mode`, a required nonnegative integer `seed` (zero is valid), and the required `[marginal_distribution_fitting]` and `[event_occurrence_modelling]` tables. For a local run, supply positive `[local] cores`.
+   Also supply a valid `[combined_event_identification]` table for the event rules. It is required during preparation whenever a per-source or assembled event set is targeted, including the short graph.
 2. The named binding TOML with `rule = "path-bindings:1"` and a flat `[paths]` table. Quote each entire dotted key and use actual absolute paths, not shell variables or brace placeholders.
 3. Bind all three project keys: `<domain>.<project>.run_output`, `<domain>.<project>.project_directory`, and `<domain>.<project>.selection`. The angle-bracket spellings here are explanatory, not literal configuration values.
 4. In the project directory, provide `toolkit_revision.toml` with `rule = "toolkit-revision:1"` and `commit` equal to the intended forty-character lowercase Git commit. An optional `tag` is descriptive, not revision authority.
@@ -114,7 +111,7 @@ The selection **binding** is required even when the file is absent. Preparation 
 
 ## Launch and interpret the result
 
-With those inputs prepared:
+With the estate and event definitions in place, the following starts the workflow. Admission alone does not supply the populated upstream records described above:
 
 ```bash
 multidriver-swg /absolute/path/to/run_configuration.toml
@@ -131,15 +128,17 @@ Use [run lifecycle](workflows/run-lifecycle.md) for the handoff from preparation
 | Task | Read |
 | --- | --- |
 | Understand what exists and which subsystem owns a responsibility | [System boundaries](architecture/system-boundaries.md) |
-| Run the synthetic example or inspect the optional deposit contract | [Worked example and input deposit](workflows/worked-example.md) |
+| Stage the synthetic fixture, diagnose the example's refusal, or inspect the optional deposit contract | [Worked example and input deposit](workflows/worked-example.md) |
 | Configure estate paths, launch resources, or repair a revision refusal | [Estate and revision](configuration/estate-and-revision.md) |
 | Supply model choices or understand a selection-absent run | [Model selection](configuration/model-selection.md) |
 | Understand covered days, source alignment, and observed-record inputs | [Observed record assembly](concepts/observed-record.md) |
 | Trace rainfall/surge event selection and independence | [Combined event selection](concepts/event-selection.md) |
 | Configure a univariate fit, read `exceedance_fits.json`, or choose a fitted return level | [Univariate event-frequency assessment](concepts/event-frequency-assessment.md) |
+| Label observed and realized events, interpret grouped labels, or compare target interval forms | [Event-frequency labels and target intervals](workflows/event-frequency-labelling.md) |
 | Fit or accept event-statistic marginals, or prepare copula input and lag supports | [Marginal distribution fitting](concepts/marginal-distribution-fitting.md) |
 | Read fit inputs, fit or sample a vine, or estimate joint exceedance | [Joint dependence modelling](concepts/dependence-modelling.md) |
 | Compare candidate settings, interpret calibration, select a joint model or validate draws | [Dependence diagnostics and generator validation](concepts/dependence-diagnostics.md) |
+| Map a judgement to its evidence or render an offline decision view | [Decision evidence and offline report views](workflows/decision-views.md) |
 | Build annual occurrence records, simulate counts, assign slots, or supply candidates | [Event occurrence, slots, and candidate supply](concepts/event-occurrence.md) |
 | Check synthesis inputs, choose donor and lag routes, or compose storm tide | [Time-series synthesis, donor routes, and composition](concepts/timeseries-synthesis.md) |
 | Read a design-storm catalog, compose rainfall and coastal forcing, or replay an entry without new draws | [Compose and replay a catalog design storm](workflows/design-storm-composition.md) |

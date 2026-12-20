@@ -5,7 +5,7 @@ description: The versioned modelling-choice TOML contract, from marginal and joi
 tags: [configuration, selection, marginals, dependence, provenance]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-18T05:22:14.098Z
+    at: 2026-12-20T05:24:00.409Z
 sources:
   - id: openwiki-source-311eb5e8577b5019287e5d89
     resource: repo://src/multidriver_swg/dependence_modelling/selection_procedure.py
@@ -33,7 +33,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/Snakefile
   - id: openwiki-source-de9274ba9e42deec3d3631b9
     resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-18T05:22:14.098Z" }
+generated: { by: "omp", at: "2026-12-20T05:24:00.409Z" }
 ---
 
 # Model selection, frequency choices, and pooling rulings
@@ -123,7 +123,17 @@ The default `interactive` route preserves the person's choices. `judgement.autom
 
 The shipped `dependence_diagnostics` row writes an empty stub artifact. Its presence is not evidence that diagnostics are available: delegation refuses a file that is not valid JSON or does not contain a nonempty class mapping.
 
-`run_start.json` (`run-start:4`) carries configuration path, targets, nullable selection path and judgement, plus the compute-system tables, seed, side selection, mixed-version switch and the occurrence route's `known_issues` report. That report is the only field the reader may default when omitted. Path and target shape checks alone do not establish existence, graph membership or selection/judgement consistency.
+`run_start.json` (`run-start:4`) carries configuration path, targets, nullable selection path and one of four judgement states, plus the compute-system tables, seed, side selection, mixed-version switch, `procedure_outcome` and the occurrence route's `known_issues` report. Only the outcome mapping and known-issue report may be omitted on disk; the reader defaults them to empty. Path and target shape checks alone do not establish existence, graph membership or selection/judgement consistency.
+
+The `dependence` procedure outcome describes what preparation did, not what the selection contains:
+
+| Outcome | Meaning | Possible judgement |
+| --- | --- | --- |
+| `interactive` | No automatic procedure elected | `kept-absent`, `marginals-selected`, `present` |
+| `elected-not-called` | Procedure elected, but diagnostics are absent or the selection is already complete | `marginals-selected`, `present` |
+| `called` | Procedure ran and wrote its result | `delegated` |
+
+The `ids_dependence` row uses the outcome as a display input; absent outcomes mean `interactive`. Only `called` adds the prepared selection as a file input. A complete person-supplied document therefore does not by itself select procedure-result display.
 
 ## Errors and repair boundaries
 

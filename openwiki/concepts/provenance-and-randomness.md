@@ -5,7 +5,7 @@ description: How per-rule identity and seed origins become cumulative run proven
 tags: [provenance, randomness, workflow, reporting]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-18T05:22:14.098Z
+    at: 2026-12-20T05:24:00.409Z
 sources:
   - id: openwiki-source-032771d5644a544086219fbf
     resource: repo://src/multidriver_swg/boundary_condition_output/identity.py
@@ -25,6 +25,8 @@ sources:
     resource: repo://src/multidriver_swg/event_frequency_assessment/artifact.py
   - id: openwiki-source-1d1a67c887dbbd4b9eb92913
     resource: repo://src/multidriver_swg/event_frequency_assessment/fit.py
+  - id: openwiki-source-833513205ca6ee57d95ef779
+    resource: repo://src/multidriver_swg/event_frequency_assessment/pre_refactor.py
   - id: openwiki-source-3c408f5f548517cb55b2580a
     resource: repo://src/multidriver_swg/event_occurrence_modelling/candidate_supply.py
   - id: openwiki-source-f790ff775c8d4ccbf13b5c9a
@@ -55,7 +57,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/rule_runner.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
-generated: { by: "omp", at: "2026-12-18T05:22:14.098Z" }
+generated: { by: "omp", at: "2026-12-20T05:24:00.409Z" }
 ---
 
 # Producer identity, run provenance, reports, and seed contracts
@@ -92,6 +94,8 @@ An implementation identity describes a producer, not its data. For frequency ass
 
 `row_fingerprint()` is a separate `row-fingerprint:1` hash of non-file inputs: row name, the run-start seed, the row's own table, declared foreign fields, and any declared optional foreign tables (including their absence). The Snakefile binds it into `params` for both checkpoint and ordinary rows so the engine can rerun when those settings change. Candidate floors reach the fit through `observed_record.json`, a tracked file input, not through a duplicate fingerprint field.
 
+Rows with display inputs also fingerprint their declared decisions' procedure outcomes; a missing outcome means `interactive`. For example, `ids_dependence` declares the `dependence` outcome. The Snakefile passes that outcome to the runner and appends the prepared selection as a file input only when the procedure was `called`. The outcome tracks the display route; the file input tracks the result on that route.
+
 ## Completion persistence and report ownership
 
 The final record is the directory `end_of_run/record`. Under the normal workflow, `write_end_of_run_record()` receives working directory, targets, and run-start together, writes `provenance.json`, then conditionally writes divergence reports. Supplying only some of those three arguments raises `TypeError`; supplying none supports a divergence-only record without making a provenance claim.
@@ -100,7 +104,7 @@ The current `end-of-run-provenance:4` envelope contains `format`, `inputs`, `see
 
 Divergence text and HTML are written only when the side record selects at least one `pre_refactor` side. HTML escapes the text actually written inside a `pre` block. The closing step fills the pair registry and resolves the side selection saved in run-start, including configured overrides. This is a record of choices, not proof of function invocation.
 
-The final step writes report artifacts, not the engine's assembled report. The Snakefile flags declared report outputs using graph `report_items`, flags the final directory's HTML under `Divergence report`, and keeps the final rule local to the driver. `ReportItem` admits non-empty headings and case-sensitive `.html`, `.svg`, `.png`, `.jpg`, `.jpeg`, or `.gif` suffixes; the graph additionally requires each item to name its own declared output.
+The final step writes report artifacts, not the engine's assembled report. The Snakefile flags declared report outputs using graph `report_items`, flags the final directory's HTML under `Divergence report`, and keeps the final rule local to the driver. `ReportItem` requires a nonempty heading and a case-sensitive page-native suffix (`.html`, `.svg`, `.png`, `.jpg`, `.jpeg`, or `.gif`) on the file or on the entry page of a directory. The graph requires the item to name its own declared output. The `ids_*` view directories use `index.html` under `Decision views`.
 
 The graph flags `citation_section.html` under `Citation`, and `occurrence_figures.html` and `candidate_figures.html` under `Event occurrence`. The occurrence-count row can enter the target list at marginal-selection readiness once its observed-record and event-set inputs are admitted; the candidate row needs complete selection or delegation and its own input producers. Checkpoint pruning can still remove either row. Both occurrence rows are stubs: a report flag does not mean a scientific figure was rendered.
 
@@ -108,13 +112,15 @@ The graph flags `citation_section.html` under `Citation`, and `occurrence_figure
 
 Stochastic functions take a caller-owned `numpy.random.Generator` named `rng`, with no default or global generator. `require_seed()` checks the signature for presence and absence of a default, not annotations, body fallbacks, callsite propagation, or adoption by all random sites. The contract module does not create a generator or draw.
 
-`seed_keyring()` builds a job generator from the run seed and a two-integer spawn key derived from the rule name and canonical sorted wildcard JSON. Object streams append the digest of an object identifier to that same job key. Their stream derivation does not depend on construction order; a second request for the same identifier in one keyring is refused, while distinct identifiers with digest collisions are admitted.
+`seed_keyring()` builds a job generator from the run seed and a two-integer spawn key derived from the rule name and canonical sorted wildcard JSON. `object_generator()` appends the digest of an object identifier to that job key; `object_seed()` uses the same extended seed sequence and returns its first `uint32` for callers that need an integer seed. Derivation does not depend on construction order. Both methods share a registry: requesting the same identifier twice, even through different methods, is refused; distinct identifiers with digest collisions are admitted.
 
 `SeedOrigin` records `run_seed`, `spawn_key`, `wildcards`, `bit_generator`, and `extensions` (identifier/digest pairs in construction order). It records how to reconstruct a stream, not a generator's state after draws. `seeded_generator()` returns the job generator and an origin with no object extensions; a body using object streams snapshots its keyring after creating them and returns that origin to the runner.
 
 `event_frequency_fit` keys a bootstrap stream on each fit identifier. It returns its keyring's origin when it produces fits; if the frequency-assessment table is absent, it writes a no-fit artifact and returns `None`. An empty result likewise returns `None`, so neither case adds a fit seed to cumulative provenance.
 
 `marginal_distribution_fitting` uses the same per-object pattern: calibrated candidates draw from streams keyed by their fit identifiers. The rule writes `candidate_marginals.json` and reports an origin only when the keyring has object extensions, so an empty event set or the legacy screen adds no seed entry. The separate marginal-acceptance body draws nothing.
+
+On the pre-refactor target-interval route, `event_frequency_labelling` requests an integer seed per bootstrap replicate for its local legacy random state. It returns the keyring origin after writing the outputs only if extensions were recorded; a no-draw route adds no origin.
 
 ## Dependence-specific random streams
 

@@ -5,7 +5,7 @@ description: How local and SLURM launches bind resources, classify completion, r
 tags: [execution, slurm, recovery]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-18T05:22:14.098Z
+    at: 2026-12-20T05:24:00.409Z
 sources:
   - id: openwiki-source-642add6b4a8bd8436dd0bc71
     resource: repo://docs/usage.md
@@ -13,6 +13,8 @@ sources:
     resource: repo://src/multidriver_swg/boundary_condition_output/gate.py
   - id: openwiki-source-24b0845566d5fdd0475e171a
     resource: repo://src/multidriver_swg/boundary_condition_output/zarr_store.py
+  - id: openwiki-source-537855d51c8182373b454e4d
+    resource: repo://src/multidriver_swg/event_frequency_assessment/checkpoint.py
   - id: openwiki-source-5ecb7f1965f3f4ae30c4ac49
     resource: repo://src/multidriver_swg/event_occurrence_modelling/count_routes.py
   - id: openwiki-source-7030645839129425893ea6ad
@@ -45,7 +47,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/ruling_stop.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
-generated: { by: "omp", at: "2026-12-18T05:22:14.098Z" }
+generated: { by: "omp", at: "2026-12-20T05:24:00.409Z" }
 ---
 
 # Local and SLURM execution, exits, and recovery
@@ -84,6 +86,8 @@ Submission classification reads the last nonempty stdout candidate before an opt
 
 The default interactive route preserves the selection document. If `judgement.automatic_selection` names an unregistered route, preparation refuses before launch. The supported `lowest-bic-calibrated` procedure requires marginal choices first. A marginal-only document without the diagnostic file is not a failure: the run targets diagnostics and can be invoked again. Once diagnostics exist, an unreadable or empty diagnostic record or failed calibration prevents launch; repair the named input or choose a joint setting interactively. A successful delegation writes the completed selection during preparation, before the rerun-reach check and engine launch; a later refusal does not undo that document update.
 
+Preparation also refuses to launch if the initial target list includes `per_source_event_sets.json` or `event_set.json` but the configuration omits `[combined_event_identification]`. A later checkpoint cut cannot waive this preparation check.
+
 ### Occurrence route refusals and warnings
 
 An unregistered `[event_occurrence_modelling].count_route` is a preparation refusal (band `2`); omit it to use `resample_record_years`. Choosing the registered `independent_poisson` route instead warns that independent yearly draws lose dependence between event types. Preparation records the resolved route and its known issues in the run-start record, even for a route with no issues. The warning is not a refusal.
@@ -119,13 +123,15 @@ For parallel Zarr, a commit timeout waiting for active writers leaves the privat
 
 A checkpoint that reports missing rulings cuts its downstream targets without failing the invocation. Attribution and the closing record still describe the retained work. Supply the missing [pooling rulings or frequency choices](../configuration/model-selection.md), then invoke the same configuration again. Preparation rereads the selection and recomputes the initial targets; the engine reevaluates the checkpoint against the updated choices. Do not unlock for a ruling stop or force completed rows merely to supply a choice.
 
-An unreadable checkpoint artifact is different: the reader raises instead of returning missing entries. Diagnose the failed producer or repair its input before resuming.
+An unreadable checkpoint artifact is different. For example, when the fit checkpoint is reached, it parses `exceedance_fits.json` before looking for missing frequency choices. A missing or invalid artifact raises rather than returning a list that would let the workflow finish early. This is an engine failure (band `3` once started), not a shortened success. Diagnose the failed producer or its inputs before resuming.
 
 ## Selective rebuilds and mixed versions
 
 A newly declared checkout revision does not itself invalidate existing rule outputs; a change only to Python called by a rule may leave the outputs untouched. Set `[version_stacking].rerun_rules` to the graph names to rebuild. Direct launches and the allocation script both pass these names as `--forcerun`; an empty list adds no option.
 
 Changed settings can trigger reruns without `--forcerun`. Every rendered row exposes a fingerprint in Snakemake `params`, computed from the prepared run's seed and that row's declared compute settings. For `event_frequency_fit` this includes its own fit table, occurrence year settings and the optional combined-event table (including its absence). Candidate floors are already in the declared `observed_record.json` input and are tracked as file changes.
+
+Declared display outcomes are non-file inputs too. For `ids_dependence`, the procedure outcome participates in `params`; the prepared selection is an additional file input only on the `called` route. Editing a complete interactive selection does not make it a procedure result.
 
 Preparation refuses unknown names and checks rebuild reach over the **initial target set**. Snakemake replans after rebuilt checkpoints, so a producer rebuilt above a checkpoint may not trigger a targeted consumer below it. Preparation computes the stranded rows, including attribution when affected, and reports the exact additions in graph order. Add those names and reissue the command; the preflight does not add them silently or require rebuilding rows outside the target set.
 

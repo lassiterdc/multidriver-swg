@@ -5,7 +5,7 @@ description: How independent rain and surge candidates become paired, measured a
 tags: [event-selection, rainfall, storm-surge, statistics]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-18T05:22:14.098Z
+    at: 2026-12-20T05:24:00.409Z
 sources:
   - id: openwiki-source-e353ba71172ed7296a6cec0f
     resource: repo://src/multidriver_swg/combined_event_identification/commensurability.py
@@ -13,6 +13,8 @@ sources:
     resource: repo://src/multidriver_swg/combined_event_identification/configuration.py
   - id: openwiki-source-fc5903de3bd215ffb8f65ca4
     resource: repo://src/multidriver_swg/combined_event_identification/criterion.py
+  - id: openwiki-source-1df0e69fba6ae1edbac5cb55
+    resource: repo://src/multidriver_swg/combined_event_identification/event_set.py
   - id: openwiki-source-aa6ee90029ea96d75dc6d2bc
     resource: repo://src/multidriver_swg/combined_event_identification/independence.py
   - id: openwiki-source-afe2269d9e35f560da1161b1
@@ -23,6 +25,10 @@ sources:
     resource: repo://src/multidriver_swg/combined_event_identification/predicates.py
   - id: openwiki-source-ffd0b59a59a7070e05cf75b0
     resource: repo://src/multidriver_swg/combined_event_identification/rain_selection.py
+  - id: openwiki-source-ba103bf904a0e603a637b642
+    resource: repo://src/multidriver_swg/combined_event_identification/rules.py
+  - id: openwiki-source-4e0ad7a0e05bd81040e6de15
+    resource: repo://src/multidriver_swg/combined_event_identification/source_documents.py
   - id: openwiki-source-28094a838cd966a4574a59bc
     resource: repo://src/multidriver_swg/combined_event_identification/statistics.py
   - id: openwiki-source-44992947d8bed6b047a4e249
@@ -41,7 +47,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
-generated: { by: "omp", at: "2026-12-18T05:22:14.098Z" }
+generated: { by: "omp", at: "2026-12-20T05:24:00.409Z" }
 ---
 
 # Combined event selection, pairing, and typing
@@ -67,6 +73,14 @@ Both selection entry points check that the declared statistic durations are whol
 
 For the multi-duration route the floor is event depth in millimetres for rain and peak level in feet for surge. Rain trailing means remain rates, so the floor check converts a fitted rain rate to depth over its duration; surge thresholds and floor are already in feet. A level at or below the floor is refused. The caller supplies a covered-day calendar and one or more `LevelMap`s. The first refit supplies the selection criterion; the rate record reports that refit's realized rate, the across-refit rate band, the candidate rate, and per-statistic additions relative to the one-step statistic. Covered years are covered days divided by 365.25.
 
+## Workflow: source selection and assembled selection
+
+`per_source_event_selection` reads `pre_selection.json` and the run-start event definitions and side selection. Each surge product is processed once and its selection is shared across rain products; each rain product reads only its own rain series. A method with a candidate phase writes floor-gated events and the floor to `per_source_event_sets.json`, without reading fitted levels. Otherwise it writes kept events and their resolved criterion. When both products are already selected, the rain product's entry also includes their paired and typed events.
+
+`combined_event_identification` reads the merged `observed_record.json` and `exceedance_fits.json`. It rejects fits whose recorded identity differs from the observed record's identity before any selection or level lookup. For a candidate-phase variable it resolves levels from the fits and the run's frequency-method selection, then runs final selection on the assembled series. For a variable without a candidate phase it reuses the merged `selected_events` and their criterion without re-selecting. When both sides were selected per source, it takes the already paired and typed `merged_events`; otherwise it pairs and types the two results here.
+
+The written `event_set.json` carries event identifiers, spans, classes, measured statistics, record and fit references, criteria and diagnostic sections for missingness, omitted rain depth, rates, predicates, and commensurability. Its reader rejects duplicate event identifiers. The graph passes the event set to marginal fitting and acceptance, dependence fitting, and both occurrence rows. Both event-selection rules, the frequency-fit checkpoint and the two marginal rows have registered compute bodies. Pre-selection and observed-record assembly still produce stub inputs, the licence checkpoint uses its placeholder checkpoint body, and dependence fitting and both occurrence rows still use stubs. Registered selection bodies do not make this a complete run on delivered observations.
+
 ## Pairing and observed-event typing
 
 The current `event-combination` pair dispatches a named rule on one rain product's result and the surge result. `time_step_overlap` connects spans that overlap or touch, including transitive joins, without looking at peak timing. `surge_peak_within` starts a join only if the surge peak step's right edge is after the rain start and at or before the rain end; an undefined peak cannot start a join. Joined spans cover their members and unjoined events remain available as single-driver events. The pre-refactor side instead consumes the legacy time-series and summary frames.
@@ -84,8 +98,6 @@ Selection and typing operate on different inputs. Rain and surge selection finds
 The occurrence reader expects an already classified event set with a single `event_type` and an `event_start` per row. It uses those starts and the coverage calendar to count observed events, rather than labelling them again. By contrast, simulated candidate rows have no observed windows to select: `keep_by_predicate` removes rows with undefined statistics and asks a caller-supplied predicate for one type label per remaining vector. It keeps only the requested type. The candidate API does not implicitly invoke either side of the simulated-type pair or derive the observed thresholds.
 
 The joint-model fit consumes complete-event copula input, not the original selection result. Its missingness census reads the event set with event identifiers and observed statistics, checks that the complete events match the copula table's identifiers in order, and reports what the fit excludes. See [Joint dependence modelling](dependence-modelling.md).
-
-The declared `combined_event_identification` row reads `observed_record.json` and `exceedance_fits.json` and supplies `event_set.json` to later rows, including marginal fitting and acceptance, dependence fitting, and both occurrence rows. The frequency-fit checkpoint and both marginal rows have registered compute bodies, but combined identification, dependence fitting, and both occurrence rows still run stub bodies. The selection and pairing calls above are not wired into the installed Snakemake path.
 
 ## Commensurability
 
