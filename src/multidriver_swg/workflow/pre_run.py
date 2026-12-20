@@ -68,21 +68,18 @@ from multidriver_swg.dependence_modelling.selection_procedure import (
     DEFAULT_ROUTE,
     ROUTES,
     RouteFunction,
-    write_selection,
 )
 from multidriver_swg.event_frequency_assessment.checkpoint import read_event_definitions
 from multidriver_swg.event_occurrence_modelling import count_routes
 from multidriver_swg.marginal_distribution_fitting.chain_maps import ChainMapsError, refuse_rank_on_pre_refactor_side
 from multidriver_swg.run_configuration.main_configuration import (
-    PATH_KEY_KINDS,
     MainConfiguration,
     MainConfigurationError,
     require_registered_pairs,
 )
 from multidriver_swg.run_configuration.path_resolver import (
     PathResolutionError,
-    load_bindings,
-    resolve,
+    resolve_path_keys,
 )
 from multidriver_swg.run_configuration.revision_gate import (
     DeclaredRevision,
@@ -97,6 +94,7 @@ from multidriver_swg.run_configuration.selection_artifact import (
     SelectionArtifactError,
     load_selection,
 )
+from multidriver_swg.run_configuration.selection_update import update_selection
 from multidriver_swg.workflow.end_of_run import END_OF_RUN_RECORD
 from multidriver_swg.workflow.graph import (
     GRAPH,
@@ -482,7 +480,7 @@ def _delegate(
     document: dict[str, Any] = tomllib.loads(selection_path.read_text(encoding="utf-8"))
     diagnostics_evidence = ("/".join(_DIAGNOSTIC_RECORD), hashlib.sha256(raw).hexdigest())
     try:
-        completed = procedure(
+        replacements = procedure(
             records,
             document,
             accepted_marginals=run_output.joinpath(*_ACCEPTED_MARGINALS),
@@ -490,8 +488,8 @@ def _delegate(
             seed=configuration.seed,
             diagnostics_evidence=diagnostics_evidence,
         )
-        write_selection(selection_path, completed)
-    except (ValueError, OSError) as error:
+        update_selection(selection_path, replacements)
+    except (ValueError, OSError, SelectionArtifactError) as error:
         raise PreRunError(
             f"the procedure {route_name!r} could not complete the selection document {selection_path}: {error}"
         ) from error
@@ -501,15 +499,13 @@ def _delegate(
 def _resolved_keys(configuration: MainConfiguration) -> dict[str, Path]:
     """Load the binding document and resolve the three fixed keys, refusing a document or key that fails.
 
-    The document's reader covers the document's FORM; a missing document and a document that is not UTF-8
-    reach here as the operating system's and the codec's exceptions, so all three are caught and become
-    this step's one refusal naming the document.
+    The resolution is `resolve_path_keys`, the path resolver's own; this wraps its one refusal class in
+    this step's, naming the document.
     """
     bindings_path = Path(configuration.estate_root) / configuration.bindings
     try:
-        bindings = load_bindings(bindings_path)
-        keys = {kind: resolve(configuration.path_key(kind), bindings, bindings_path) for kind in PATH_KEY_KINDS}
-    except (PathResolutionError, OSError, UnicodeDecodeError) as error:
+        keys = resolve_path_keys(configuration)
+    except PathResolutionError as error:
         raise PreRunError(
             f"the binding document {bindings_path} cannot be read, or does not bind one of this project's "
             f"three path keys: {error}"

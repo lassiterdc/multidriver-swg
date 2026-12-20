@@ -44,6 +44,10 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path, PurePath
 from types import MappingProxyType
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from multidriver_swg.run_configuration.main_configuration import MainConfiguration
 
 
 class PathResolutionError(Exception):
@@ -538,3 +542,21 @@ def resolve(key: PathKey, bindings: PathBindings, document_path: str | Path) -> 
         f"binds are {bound_keys}. Add this key to that document, as a QUOTED dotted key under "
         "[paths] bound to an absolute path, to make it resolvable"
     )
+
+
+def resolve_path_keys(configuration: MainConfiguration) -> dict[str, Path]:
+    """Load the binding document `configuration` names and resolve its project's three fixed path keys.
+
+    The result maps each key's kind (`run_output`, `project_directory`, `selection`) to the path the document binds
+    it to. The document's reader covers the document's FORM; a missing document and a document that is not UTF-8
+    reach here as the operating system's and the codec's exceptions, so both become `PathResolutionError` naming
+    the document, and every refusal of the step is one class.
+
+    Not established: that any returned path exists on this machine.
+    """
+    bindings_path = Path(configuration.estate_root) / configuration.bindings
+    try:
+        bindings = load_bindings(bindings_path)
+        return {key.kind: resolve(key, bindings, bindings_path) for key in configuration.path_keys()}
+    except (OSError, UnicodeDecodeError) as error:
+        raise PathResolutionError(f"the binding document {bindings_path} cannot be read: {error}") from error
