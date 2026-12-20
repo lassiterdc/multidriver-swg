@@ -47,3 +47,5 @@ dependencies:
       # pip-only old codebase dependencies
       - noaa-coops
       - copulas
+      # test admission plugin: version pinned by the accepted-risk vetting record
+      - pytest-admission==0.7.0
