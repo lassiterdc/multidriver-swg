@@ -73,9 +73,13 @@ identity. `parse` is the one place a dotted spelling becomes an identifier, so n
 of its own, and `__str__` renders the spelling `parse` accepts, so every identifier round-trips through
 text.
 
-The DOCUMENT's contract is versioned by an exact literal. `modelled-selection:4` names eight
-top-level keys: `rule`, `pooling`, `selection`, `dependence`, `stamp`, `copula_input`, `frequency` and
-`lag_supports`. An unnamed key is refused rather than silently ignored. The older `:3` form names the same keys and
+The DOCUMENT's contract is versioned by an exact literal. `modelled-selection:4` names ten
+top-level keys: `rule`, `pooling`, `selection`, `dependence`, `stamp`, `copula_input`, `frequency`,
+`lag_supports`, `statistics` and `justifications`. `statistics` is a table of event class to a non-empty list
+of distinct statistic identifiers; `justifications` is a table keyed `{row key}.{choice key}` of entries that
+are exactly `writer`, `text` and `choice`, each non-empty text; both are optional and read through
+`SelectionArtifact.statistics` and `SelectionArtifact.justification`. An unnamed key is refused rather than
+silently ignored. The older `:3` form names the same keys and
 five-key seed origins, and is admitted only with neither a `selection` nor a `dependence` block, because its
 dependence entries named `structure` and `copula_families`, from which no `fit_setting` is inferred. The
 older `:2` form names only the first five keys and is admitted only without a marginal selection; its stamp
@@ -389,7 +393,14 @@ _FOUR_KEY_SELECTION_RULE = "modelled-selection:2"
 # is chosen. Whether it is present, and what it holds, is a content question its own helper answers; only
 # its NAME is a key-set question.
 _DOCUMENT_KEYS = ("rule", "pooling", "selection", "dependence", "stamp")
-_CURRENT_DOCUMENT_KEYS = (*_DOCUMENT_KEYS, "copula_input", "frequency", "lag_supports")
+_CURRENT_DOCUMENT_KEYS = (
+    *_DOCUMENT_KEYS,
+    "copula_input",
+    "frequency",
+    "lag_supports",
+    "statistics",
+    "justifications",
+)
 
 # The stamp's three sections, and the four fields an identity carries. Both are closed sets in the
 # document's form, so both are stated once here and read by the refusal that names them. The identity's
@@ -424,6 +435,7 @@ _FREQUENCY_FIELDS = ("family", "method")
 _FREQUENCY_METHODS = ("annual-maxima", "peaks-over-threshold")
 _LAG_SUPPORT_REQUIRED_FIELDS = ("key", "class", "statistic")
 _LAG_SUPPORT_FIELDS = (*_LAG_SUPPORT_REQUIRED_FIELDS, "fit_identifier")
+_JUSTIFICATION_FIELDS = ("writer", "text", "choice")
 
 
 def _require_named_keys(document: Mapping[str, object]) -> None:
@@ -976,6 +988,78 @@ class LagSupportRequest:
     fit_identifier: FitIdentifier | None = None
 
 
+# A justification is held as a read-only mapping of `writer`, `text` and `choice`, not a class of its own: the
+# three fields are the whole entry, and the module's public names stay as they were.
+
+
+def _parse_statistics(document: Mapping[str, object]) -> dict[str, tuple[str, ...]]:
+    """Read the optional `statistics` table: event class to a non-empty list of distinct statistic identifiers."""
+    if "statistics" not in document:
+        return {}
+    declared = document["statistics"]
+    if not isinstance(declared, dict):
+        raise SelectionArtifactError(
+            f"selection document's 'statistics' is {declared!r}: the table is keyed by event class, "
+            "each value a list of statistic identifiers"
+        )
+    result: dict[str, tuple[str, ...]] = {}
+    for event_class, identifiers in declared.items():
+        where = f"selection document's 'statistics' entry {event_class!r}"
+        if not _is_text(event_class):
+            raise SelectionArtifactError(f"{where} is keyed by blank text: the key is an event class name")
+        if not isinstance(identifiers, list) or not identifiers:
+            raise SelectionArtifactError(
+                f"{where} is {identifiers!r}: the value is a non-empty list of statistic identifiers"
+            )
+        for identifier in identifiers:
+            if not _is_text(identifier):
+                raise SelectionArtifactError(
+                    f"{where} carries the identifier {identifier!r}: every identifier is non-empty text"
+                )
+        if len(set(identifiers)) != len(identifiers):
+            repeated = sorted({name for name in identifiers if identifiers.count(name) > 1})
+            raise SelectionArtifactError(
+                f"{where} repeats the identifier(s) {', '.join(repr(name) for name in repeated)}: "
+                "the identifiers are distinct, so a repeat is refused rather than merged"
+            )
+        result[event_class] = tuple(identifiers)
+    return result
+
+
+def _parse_justifications(document: Mapping[str, object]) -> dict[str, Mapping[str, str]]:
+    """Read the optional `justifications` table keyed `{row key}.{choice key}`; each entry is exactly writer, text, choice."""
+    if "justifications" not in document:
+        return {}
+    declared = document["justifications"]
+    if not isinstance(declared, dict):
+        raise SelectionArtifactError(
+            f"selection document's 'justifications' is {declared!r}: the table is keyed "
+            "'{row key}.{choice key}', each value a table of writer, text and choice"
+        )
+    result: dict[str, Mapping[str, str]] = {}
+    for key, entry in declared.items():
+        where = f"selection document's 'justifications' entry {key!r}"
+        if not _is_text(key):
+            raise SelectionArtifactError(f"{where} is keyed by blank text: the key is '{{row key}}.{{choice key}}'")
+        if not isinstance(entry, dict):
+            raise SelectionArtifactError(
+                f"{where} is {entry!r}: every entry is a table of {', '.join(_JUSTIFICATION_FIELDS)}"
+            )
+        for field_name in entry:
+            if field_name not in _JUSTIFICATION_FIELDS:
+                raise SelectionArtifactError(
+                    f"{where} carries the field {field_name!r}: an entry is exactly "
+                    f"{', '.join(_JUSTIFICATION_FIELDS)}, so a field this form does not name is refused"
+                )
+        for field_name in _JUSTIFICATION_FIELDS:
+            if not _is_text(entry.get(field_name)):
+                raise SelectionArtifactError(
+                    f"{where} field {field_name!r} is {entry.get(field_name)!r}: it is required and is non-empty text"
+                )
+        result[key] = MappingProxyType({name: entry[name] for name in _JUSTIFICATION_FIELDS})
+    return result
+
+
 def _parse_lag_supports(document: Mapping[str, object]) -> tuple[LagSupportRequest, ...]:
     """Read the optional `lag_supports` array of tables; an absent table requests no support."""
     if "lag_supports" not in document:
@@ -1161,6 +1245,8 @@ class SelectionArtifact:
     copula_input: CopulaInput | None
     frequency: Mapping[tuple[str, str], FrequencySelection]
     lag_supports: tuple[LagSupportRequest, ...]
+    # `_statistics` and `_justifications` are deliberately not dataclass fields: they are the lookup tables behind
+    # `statistics()` and `justification()`, and a field would put them in the artifact's public field set.
     holds_frequency: bool
 
     def __init__(self, document: Mapping[str, object]) -> None:
@@ -1174,6 +1260,8 @@ class SelectionArtifact:
         pooling = _parse_pooling(document)
         frequency = _parse_frequency(document)
         lag_supports = _parse_lag_supports(document)
+        statistics = _parse_statistics(document)
+        justifications = _parse_justifications(document)
 
         # The stamp's rows. Presence and shape first, then content, then the record itself — because a
         # record assembled from a table that failed either of the first two would carry values nothing
@@ -1384,6 +1472,16 @@ class SelectionArtifact:
         object.__setattr__(self, "frequency", MappingProxyType(frequency))
         object.__setattr__(self, "holds_frequency", bool(frequency))
         object.__setattr__(self, "lag_supports", lag_supports)
+        object.__setattr__(self, "_statistics", MappingProxyType(statistics))
+        object.__setattr__(self, "_justifications", MappingProxyType(justifications))
+
+    def statistics(self, event_class: str) -> tuple[str, ...] | None:
+        """Return the statistic identifiers recorded for `event_class`, or `None` when the document records none."""
+        return self._statistics.get(event_class)
+
+    def justification(self, key: str) -> Mapping[str, str] | None:
+        """Return the justification recorded under `{row key}.{choice key}`, or `None` when there is none."""
+        return self._justifications.get(key)
 
     def frequency_selection(self, statistic: str, duration: str) -> FrequencySelection | None:
         """Return the choice for this statistic and duration, or None when no choice is recorded."""
