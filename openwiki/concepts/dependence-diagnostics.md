@@ -5,7 +5,7 @@ description: Candidate-grid diagnostics, bootstrap calibration, model selection,
 tags: [dependence, diagnostics, validation, statistics]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-18T05:22:14.098Z
+    at: 2026-12-20T05:24:00.409Z
 sources:
   - id: openwiki-source-d3d1000fc9a1ee02f232a7ee
     resource: repo://src/multidriver_swg/dependence_modelling/cvm.py
@@ -25,15 +25,19 @@ sources:
     resource: repo://src/multidriver_swg/generator_validation/figures.py
   - id: openwiki-source-38f344696798e1bcc39198d5
     resource: repo://src/multidriver_swg/generator_validation/shared_tests.py
+  - id: openwiki-source-cbe72cc984be72be9238163e
+    resource: repo://src/multidriver_swg/interactive_decision_support/views.py
   - id: openwiki-source-b27a2f93c215033e37aa355a
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-f0ef694cda92c207cdb31d2a
     resource: repo://src/multidriver_swg/workflow/pre_run.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
+  - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
+    resource: repo://src/multidriver_swg/workflow/Snakefile
   - id: openwiki-source-de9274ba9e42deec3d3631b9
     resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-18T05:22:14.098Z" }
+generated: { by: "omp", at: "2026-12-20T05:24:00.409Z" }
 ---
 
 # Dependence diagnostics and generator validation
@@ -58,9 +62,11 @@ The separate marginal screen is not applicable to rank pseudo-observations (unif
 
 ## Choosing a model
 
-`selection_procedure.lowest_bic_calibrated` ranks finite-BIC candidates per class, breaking ties by grid order. It refits and recomputes CvM with the calibration replicate count, taking the first candidate reaching the calibration threshold. If none qualify, it refuses and names the tried settings. It preserves the marginal choices, adds dependence entries, and records procedure identity and seed origin in the selection stamp. The alternative `interactive` route uses the person's document without calling an automatic procedure.
+`selection_procedure.lowest_bic_calibrated` ranks finite-BIC candidates per class, breaking ties by grid order. It refits and recomputes CvM with the calibration replicate count, taking the first candidate reaching the calibration threshold. It refuses if a selected class has no candidate records, no finite BIC, or no setting that calibrates. It preserves the marginal choices, adds dependence entries, and stamps the diagnostic path and digest, procedure identity, and seed origin. The alternative `interactive` route uses the person's document without calling an automatic procedure.
 
 Preparation invokes a named procedure only for a marginal-only selection with an existing diagnostic record. A complete selection bypasses the procedure, no marginal selection is refused, and an absent diagnostic record leaves the run at the diagnostic stage. If the file is present, preparation requires a nonempty class-keyed JSON object and passes the accepted marginals and copula input from the same run directory to the procedure. The workflow stub's empty file fails JSON parsing; it cannot complete the selection.
+
+Preparation records the dependence outcome as `interactive`, `elected-not-called`, or `called`. The `ids_dependence` report row declares the diagnostic record as evidence and receives the prepared selection as an extra input only on `called`. That row still runs a stub: the [decision-view engine](../workflows/decision-views.md) is separate from both the diagnostic calculation and the selection procedure.
 
 ## Legacy and manuscript comparisons
 

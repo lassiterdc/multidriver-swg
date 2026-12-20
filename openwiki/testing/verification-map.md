@@ -5,7 +5,7 @@ description: Configured CI checks, pinned test environments, generated documenta
 tags: [testing, ci, environments, evidence]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-18T05:22:14.098Z
+    at: 2026-12-20T05:24:00.409Z
 sources:
   - id: openwiki-source-4cd1f7cdaad0608a7dcfb6b8
     resource: repo://.github/workflows/anonymization-guard.yml
@@ -27,6 +27,8 @@ sources:
     resource: repo://docs/main-configuration.md
   - id: openwiki-source-761a518861295b5cd766aab7
     resource: repo://docs/tutorial.md
+  - id: openwiki-source-790678b0228405d401f13444
+    resource: repo://environment.yaml
   - id: openwiki-source-2ad8d46f963d4ae256e63884
     resource: repo://mkdocs_hooks.py
   - id: openwiki-source-757f2a5291d89612677f740d
@@ -51,7 +53,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/pre_run.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
-generated: { by: "omp", at: "2026-12-18T05:22:14.098Z" }
+generated: { by: "omp", at: "2026-12-20T05:24:00.409Z" }
 ---
 
 # Verification environments and available evidence
@@ -87,6 +89,9 @@ These are focused checks to select in a checkout containing the committed suite,
 | Fit row invalidation | Use `tests/workflow/test_row_fingerprint.py` to distinguish changed own-table or declared upstream settings from unrelated settings, which should not invalidate the row. |
 | Pairing and typing | Use `tests/combined_event_identification/test_pairing.py` for touching spans and routes that disagree when the surge peak lies outside the rain span. Use `test_predicates.py` for incomplete statistic vectors, criterion-based promotion and parity between observed and simulated labels given the same flags. |
 | Boundary-condition publication | Use `tests/boundary_condition_output/test_container.py` for root and group layout, replacement, and two-engine readback. Use `test_drift_gate.py` separately for downstream schema and census drift at a committed upstream revision, not for netCDF round trips. |
+| Event rules | `tests/combined_event_identification/test_rules.py` distinguishes candidate-only multi-duration sources from selected events and checks refusal of fits from another observed record. |
+| Event-frequency labelling | `tests/event_frequency_assessment/test_labelling.py` covers realised statistics, missing labels and interval behaviour; `tests/workflow/test_labelling_row.py` checks inactive output, active input refusal and reconciliation of label coverage. |
+| Interactive decision views | `tests/interactive_decision_support/test_view_rows.py` checks the judgement-to-rule and input boundary; `test_controller.py` drives the JavaScript under Node and parses emitted TOML fragments; `test_offline_report.py` drives the zipped report with an offline Chromium context. |
 
 The test group pins `h5netcdf` as the second netCDF reader for publication readback checks.
 
@@ -108,6 +113,8 @@ Python support starts at 3.11. Runtime dependencies include `lmoments3` for univ
 The whole-suite job installs hashed `requirements.txt`, installs the project editable without dependency resolution, then installs the test group. State check installs editable source with the test group directly. They share declarations but not identical installation procedures. Lock generation and release-byte checks are described in [release verification](../operations/release-verification.md).
 
 State check and whole suite now select Python 3.12; the documentation corpus uses Python 3.11 despite sharing the whole-suite installation command.
+
+Whole suite also provisions Node 24 and installs Chromium with its system dependencies via the test group's Playwright `1.65.3`. The documentation corpus shares the Python pip command, not those browser setup steps. `environment.yaml` is a separate Python 3.12 Conda development environment whose pip subsection pins `pytest-admission==0.7.0`; the CI `test` dependency group does not declare that plugin.
 
 ## Source import bootstrap
 
@@ -151,3 +158,5 @@ For distribution usability, use the install checks against built artifacts. For 
 - [Time-series synthesis](../concepts/timeseries-synthesis.md)
 - [Design-storm composition](../workflows/design-storm-composition.md)
 - [Worked example](../workflows/worked-example.md)
+- [Event-frequency labelling](../workflows/event-frequency-labelling.md)
+- [Interactive decision views](../workflows/decision-views.md)

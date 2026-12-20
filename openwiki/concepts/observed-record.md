@@ -1,14 +1,18 @@
 ---
 type: concept
 title: Observed inputs, coverage, and time alignment
-description: How delivered rainfall and water-level inputs are normalized, aligned and counted for coverage, and what the frequency-fit reader expects from an assembled record.
+description: How delivered rainfall and water-level inputs are normalized, aligned and counted for coverage, and how frequency fitting and event selection read the observed record.
 tags: [observed-record, rainfall, water-level, time-series]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-18T05:22:14.098Z
+    at: 2026-12-20T05:24:00.409Z
 sources:
   - id: openwiki-source-58d270f56db6b6279ab1d325
     resource: repo://_old_code_to_refactor/README.md
+  - id: openwiki-source-ba103bf904a0e603a637b642
+    resource: repo://src/multidriver_swg/combined_event_identification/rules.py
+  - id: openwiki-source-4e0ad7a0e05bd81040e6de15
+    resource: repo://src/multidriver_swg/combined_event_identification/source_documents.py
   - id: openwiki-source-ea9543ad3f08971dd655a07b
     resource: repo://src/multidriver_swg/divergence_ledger.toml
   - id: openwiki-source-fe24b01cf79121f927abed14
@@ -29,12 +33,12 @@ sources:
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
-generated: { by: "omp", at: "2026-12-18T05:22:14.098Z" }
+generated: { by: "omp", at: "2026-12-20T05:24:00.409Z" }
 ---
 
 # Observed inputs, coverage, and time alignment
 
-`observed_record_assembly` starts with delivered products. Acquisition and upstream processing belong to `hydro-fetch`; the library does not download observations. The installed workflow declares pre-selection, per-source selection, the licence checkpoint, and final assembly in that order, but none of those rows invokes the library APIs below. The licence row writes a checkpoint stub document; the other three rows write stub outputs.
+`observed_record_assembly` starts with delivered products. Acquisition and upstream processing belong to `hydro-fetch`; the library does not download observations. The installed workflow declares pre-selection, per-source selection, the licence checkpoint, and final assembly in that order. Pre-selection and final assembly still use ordinary stubs; the licence checkpoint writes a placeholder checkpoint document. Per-source selection has a registered body, but it consumes a prepared document rather than invoking the delivered-product normalization APIs below.
 
 ## Declare and normalize the delivered table
 
@@ -78,10 +82,18 @@ Observed-record assembly defines whether a day has readings; it does not decide 
 
 For correspondence comparisons, pass the registered legacy callable where the API accepts a gauge marker handler, water-level fill, gauge end handler, or nearest matcher. These are explicit choices: the defaults do not silently fall back to zero markers, unbounded carry, an extra zero at the end, or unlimited-distance matches. The two product-calendar sides are also independently callable.
 
-## What the frequency-fit row reads
+## Source and assembled document interfaces
+
+`per_source_event_selection` reads `pre_selection.json`, which carries rain and surge series by product key plus a joint covered-day calendar. It writes `per_source_event_sets.json`, with a candidate or selected entry per product. Those are the interfaces around the selection rule, not evidence that the pre-selection or assembly stub produces records from delivered observations.
+
+### Frequency-fit reader
 
 The graph routes `observed_record.json` from `observed_record_assembly` into the registered `event_frequency_fit` checkpoint. When fitting is configured, the reader expects `covered_day_calendar`, a nonempty list of unique joint-coverage dates in `YYYY-MM-DD` form, and `assembled_candidates`, with a group for each requested variable. Each group carries its selection floor (or `null`) and candidate events with identifiers, start/end times and statistic vectors. An absent group is an error, not a declaration of zero candidates.
 
 The assembly stub does not create that scientific record. An invocation without the frequency-assessment table can write a no-fit artifact by hashing the input bytes without reading these fields; that does not validate the input as an assembled record. See [Event frequency assessment](event-frequency-assessment.md) for fitting and checkpoint decisions.
+
+### Combined-event reader
+
+Combined event identification reads a different projection of the same `observed_record.json`: the schema name and version, merged `rain_series` and `surge_series`, and `selected_events` mapping variables to `{criterion, events}`. When both variables were selected per source, `merged_events` is required and its entries carry their source product. This reader does not consume the fit reader's coverage and candidate fields. The assembled event rule checks that the fits name the identity of this record before it uses the merged payload for selection. See [Event selection](event-selection.md) for the reuse and pairing branches.
 
 See [Legacy correspondence](legacy-correspondence.md), [System boundaries](../architecture/system-boundaries.md), and the [Worked example](../workflows/worked-example.md).

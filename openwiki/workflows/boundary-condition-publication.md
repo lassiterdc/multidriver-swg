@@ -5,7 +5,7 @@ description: Assemble and publish checked netCDF-4 or Zarr artifacts, compute st
 tags: [boundary-conditions, netcdf, identity, hhemt]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-18T05:22:14.098Z
+    at: 2026-12-20T05:24:00.409Z
 sources:
   - id: openwiki-source-a8cb4e7d8305f878b0a1a8f4
     resource: repo://src/multidriver_swg/boundary_condition_output/artifact_table.toml
@@ -55,14 +55,18 @@ sources:
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
-generated: { by: "omp", at: "2026-12-18T05:22:14.098Z" }
+  - id: openwiki-source-de9274ba9e42deec3d3631b9
+    resource: repo://src/multidriver_swg/workflow/stubs.py
+generated: { by: "omp", at: "2026-12-20T05:24:00.409Z" }
 ---
 
 # Publish and inspect boundary-condition artifacts
 
-## Callable library, not a workflow target
+## Workflow integration and library boundary
 
 `boundary_condition_output` is a library for callers with an assembled xarray dataset and optional tabular data. In the Snakemake graph, the row of the same name still consumes `synthetic_forcing.json` and writes a `boundary_conditions.json` stub. It does not call `write_file` or produce a netCDF publication.
+
+The separate `event_frequency_labelling` row does write netCDF-4: `univariate_labels.nc` contains `tables/labels_univariate`, and `multivariate_labels.nc` contains `tables/labels_multivariate`, currently with zero rows. It builds one `label_tables` publication per file, takes nullable columns from the label contract, and calls `write_file` with `NetCDF4Container` directly. This is workflow interchange, not a call to `gate.publish`; it does not get the gate's ordered checks or no-clobber commit. The labelling row checks its own coverage before writing active current-side univariate labels.
 
 ## Assemble the publication
 
@@ -128,3 +132,5 @@ The report distinguishes `conforms`, `departs`, and `declared-not-read`; it does
 - [Verification map](../testing/verification-map.md)
 - [Release verification](../operations/release-verification.md)
 - [Design-storm composition](design-storm-composition.md)
+- [Event-frequency labelling](event-frequency-labelling.md)
+- [Publication conformance](../testing/publication-conformance.md)

@@ -5,7 +5,7 @@ description: How frozen stormy source relates to import-time implementation pair
 tags: [legacy, correspondence, provenance, divergence]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-18T05:22:14.098Z
+    at: 2026-12-20T05:24:00.409Z
 sources:
   - id: openwiki-source-3bd4cb6c4bcb18e7402fe74b
     resource: repo://_old_code_to_refactor/LICENSE
@@ -31,6 +31,12 @@ sources:
     resource: repo://src/multidriver_swg/divergence_ledger.toml
   - id: openwiki-source-4454d8231da861a9d43fdabb
     resource: repo://src/multidriver_swg/divergence_report.py
+  - id: openwiki-source-f00a533552ba08fa8ae6866e
+    resource: repo://src/multidriver_swg/event_frequency_assessment/intervals.py
+  - id: openwiki-source-6b7dc4bbc5ca586e6157c8e7
+    resource: repo://src/multidriver_swg/event_frequency_assessment/labelling.py
+  - id: openwiki-source-833513205ca6ee57d95ef779
+    resource: repo://src/multidriver_swg/event_frequency_assessment/pre_refactor.py
   - id: openwiki-source-3a10c8a620aceddcc9ceacf7
     resource: repo://src/multidriver_swg/method_attribution/resolution.py
   - id: openwiki-source-f6a0a9a879630fb79950cd94
@@ -39,7 +45,7 @@ sources:
     resource: repo://src/multidriver_swg/side_record.py
   - id: openwiki-source-0a1a55ae1a1203be303d69b5
     resource: repo://src/multidriver_swg/workflow/end_of_run.py
-generated: { by: "omp", at: "2026-12-18T05:22:14.098Z" }
+generated: { by: "omp", at: "2026-12-20T05:24:00.409Z" }
 ---
 
 # Legacy corpus, paired implementations, and deliberate divergence
@@ -62,7 +68,7 @@ Licenses have separate scopes: the corpus `LICENSE` is MIT, while `pyproject.tom
 
 A stable pair identifier associates a `pre_refactor` function with its `current` replacement. `@pair_side(pair="...", side="...")` registers at module import and returns the original callable unchanged. Registration does not discover or import every implementation automatically. A second registration for the same pair/side raises `DuplicatePairRegistration`; invalid side names are refused. Literal decorator arguments support the source-scanning contract documented by the module.
 
-`EXPECTED_PAIR_COUNT` is **44**: six observed-record pairs, six combined-event-identification, two generator-validation, eight dependence-modelling, four event-occurrence, ten timeseries-synthesis, one boundary-condition-output, and seven marginal-distribution-fitting. The expected count is a coverage check, not an equivalence result. Both sides are declared in source; the live registry contains only what has been imported.
+`EXPECTED_PAIR_COUNT` is **46**: six observed-record pairs, six combined-event-identification, two generator-validation, eight dependence-modelling, four event-occurrence, ten timeseries-synthesis, one boundary-condition-output, seven marginal-distribution-fitting, and two event-frequency-assessment. The expected count is a coverage check, not an equivalence result. Both sides are declared in source; the live registry contains only what has been imported.
 
 `SideSelection` defaults to `current`, with per-pair overrides copied into an immutable mapping. Side spellings are validated at construction; registry membership is checked later because imports populate the registry. `side_for()` only resolves policy. `function_for()` consults the live registry and returns the selected callable. Unknown requested pairs or overrides raise `UnknownPairError`; a missing selected side raises `UnregisteredSideError`. **There is no fallback to the other implementation.** `selected_sides()` validates every registered pair and returns choices sorted by identifier.
 
@@ -81,13 +87,15 @@ The packaged `divergence_ledger.toml` distinguishes:
 - **Pair entries:** both implementations' callable/fingerprint descriptions, plus `diverges`. A true flag requires `changed`, `why`, and `judged_correct_when`; a false flag forbids those reason fields, making agreement explicit.
 - **Unpaired departure entries:** legacy unit/site, allowed kind (`licensed`, `finding-3`, or `finding-4`), register or triage grounds, replacement status, reason, and correctness criterion. Fingerprints may be added when replacement code is registered. `finding-4` requires a `future_pair`; other kinds cannot carry one.
 
-The packaged ledger has 44 pair entries and 35 top-level departure entries. Five pairs mark agreement (`diverges = false`): joint calendar, two-sample tests, empirical joint probability, CvM distance, and synthesis attempt reading. The other 39 mark intentional changes. For example, the current gauge adapter keeps a marked missing hour missing rather than replacing it with zero, and nearest surge alignment refuses a reading outside half the target step rather than matching at any distance.
+The packaged ledger has 46 pair entries and 35 top-level departure entries. Five pairs mark agreement (`diverges = false`): joint calendar, two-sample tests, empirical joint probability, CvM distance, and synthesis attempt reading. The other 41 mark intentional changes. For example, the current gauge adapter keeps a marked missing hour missing rather than replacing it with zero, and nearest surge alignment refuses a reading outside half the target step rather than matching at any distance.
 
 Departure records still mark duration-based reclassification and partial-overlap merging as `new_code = "not yet written"`. Density-product underflow is no longer a placeholder: the ledger now records summing log densities and the chain's log-derivative instead of multiplying densities. Other recorded changes include upper-tail refitting CvM, seeded copula sampling, and occurrence candidate filtering and seed isolation. Some entries, such as tide shift and tide year, retain the placeholder even with a fingerprint. Neither the status text nor a fingerprint alone establishes that a correction runs in the workflow.
 
 The later entries make three boundaries explicit: marginal acceptance matches identifier components and refuses incomplete or duplicate coverage instead of relying on substring matches and warnings; synthesis finalises per attempt and publishes only events that pass the gate rather than finalising and writing all events of a type in one pass; boundary-condition output uses the exact international-foot factor `0.3048` on the current side and the rounded reciprocal on the pre-refactor side. See [Marginal distribution fitting](marginal-distribution-fitting.md), [Timeseries synthesis](timeseries-synthesis.md), and [Boundary-condition publication](../workflows/boundary-condition-publication.md).
 
 Read `new_code` as the status recorded for that legacy site, not as a census of callable library behavior. For example, the simulated reclassification departure still says `not yet written`, while the `simulated-type` pair already documents and implements current typing by the two resolved criteria.
+
+The two univariate frequency pairs are deliberate divergences. `univariate-assignment` labels observed and generated events from a fitted law on the current side; the legacy side instead derives empirical return periods from generated rain depths and surge peaks only. `univariate-target-interval` uses stored fit replicates on the current side and resamples synthetic years on the pre-refactor side. Each empirical replicate has its own run-derived seed; a replicate drawing no event year contributes no row, and an all-empty bootstrap reports the interval as unavailable. See [Event frequency assessment](event-frequency-assessment.md).
 
 The original study's saved joint models are a distinct replay path. `pre_refactor_models` resolves estate path keys to the original vine JSON files and fitted-CDF input files, rather than embedding machine paths. It compares refits against saved models leaf by leaf and also reports differences in draws made with the original literal seed `[24]`. These legacy files are not the current joint-model artifact schema. See [Dependence diagnostics](dependence-diagnostics.md) for the distinctions between current, legacy and manuscript checks.
 

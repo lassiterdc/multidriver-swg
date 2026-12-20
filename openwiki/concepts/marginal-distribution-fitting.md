@@ -5,8 +5,10 @@ description: How event statistics become candidate fits, explicitly accepted mar
 tags: [marginals, model-selection, copula, bootstrap, lag-support]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-18T05:22:14.098Z
+    at: 2026-12-20T05:24:00.409Z
 sources:
+  - id: openwiki-source-1df0e69fba6ae1edbac5cb55
+    resource: repo://src/multidriver_swg/combined_event_identification/event_set.py
   - id: openwiki-source-ea9543ad3f08971dd655a07b
     resource: repo://src/multidriver_swg/divergence_ledger.toml
   - id: openwiki-source-a88c847960ca511076de24d3
@@ -25,14 +27,14 @@ sources:
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
-generated: { by: "omp", at: "2026-12-18T05:22:14.098Z" }
+generated: { by: "omp", at: "2026-12-20T05:24:00.409Z" }
 ---
 
 # Marginal fitting, acceptance, and copula inputs
 
 ## Workflow boundary
 
-The `marginal_distribution_fitting` row reads `event_set.json` and writes `candidate_marginals.json` without consulting model selection. `marginal_acceptance` reads the candidates and the same event set, takes the recorded [selection](../configuration/model-selection.md), and deterministically builds `accepted_marginals.json`, `copula_input.json`, and `lag_supports.json`. Both rows have registered compute bodies. The upstream [combined identification](event-selection.md) row still writes stub output; the candidate reader treats a zero-byte event set as empty, not as evidence that observed events were fitted.
+The `marginal_distribution_fitting` row reads `event_set.json` and writes `candidate_marginals.json` without consulting model selection. `marginal_acceptance` reads the candidates and the same event set, takes the recorded [selection](../configuration/model-selection.md), and deterministically builds `accepted_marginals.json`, `copula_input.json`, and `lag_supports.json`. Both rows have registered compute bodies. The upstream [combined identification](event-selection.md) rule writes the structured event set. The candidate reader uses the shared schema reader: an empty `events` list is valid, but a zero-byte or malformed file is refused.
 
 The accepted marginals and copula input feed [dependence diagnostics and fitting](dependence-modelling.md); joint fitting also reads the original event set. The synthesis row declares a reached read of `lag_supports.json`, rather than an unconditional input.
 
@@ -43,6 +45,8 @@ Candidate fitting uses the defined observations of each class and statistic, not
 Current fit metrics use real-space log-likelihood with the chain's log-Jacobian and count fitted chain constants in the information-criterion penalty. Calibration can cover all fitted candidates or only the configured finalists ranked by real-space BIC, with undefined BIC last. Neither ranking nor calibration selects the marginal.
 
 For `parametric-bootstrap`, each calibrated fit gets its own stream keyed by its fit identifier under the run and rule seed. The Cramér–von Mises bootstrap samples the truncated fit, applies the declared measurement quantizer if one exists, and refits the entire chain and family for each replicate. A failed refit counts as an exceedance; the p-value is `(1 + exceedances) / (B + 1)`. The record carries the seed, replicate and failure counts, Monte Carlo standard error, and measurement resolution information. `legacy-screen` records the old screen p-values separately; it does not provide the calibrated `p_value` acceptance requires.
+
+The candidate rule returns a seed origin only when calibration instantiated a random stream. An empty event set or a legacy-screen-only run records no seed origin for this row; acceptance draws no random numbers.
 
 ## Accept the recorded choice
 

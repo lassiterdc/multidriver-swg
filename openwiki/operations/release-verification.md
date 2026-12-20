@@ -5,7 +5,7 @@ description: Ordered tag and artifact gates, reproducible lock checks, release-s
 tags: [release, packaging, licensing, provenance]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-18T05:22:14.098Z
+    at: 2026-12-20T05:24:00.409Z
 sources:
   - id: openwiki-source-3c099d9af7cba6b30d6eaf07
     resource: repo://.gitattributes
@@ -41,6 +41,8 @@ sources:
     resource: repo://release_state.toml
   - id: openwiki-source-373640cd8a0886cee69db282
     resource: repo://requirements.txt
+  - id: openwiki-source-2e2bcdb6311fb5327581a802
+    resource: repo://scripts/check_licences.py
   - id: openwiki-source-7e5fb20040f8993f9cc07e0c
     resource: repo://scripts/check_release_tag.py
   - id: openwiki-source-97fe59b532a6e13e48839292
@@ -57,13 +59,15 @@ sources:
     resource: repo://src/multidriver_swg/boundary_condition_output/label_tables.toml
   - id: openwiki-source-5c3e43fed260b644fb71dec6
     resource: repo://src/multidriver_swg/boundary_condition_output/reconciliation.toml
-  - id: openwiki-source-82327c47052b42028bbdf2e8
-    resource: repo://src/multidriver_swg/boundary_condition_output/registry.py
+  - id: openwiki-source-2098a825fc812226a4ddfc20
+    resource: repo://src/multidriver_swg/interactive_decision_support/vendor/tabulator/manifest.json
+  - id: openwiki-source-cbe72cc984be72be9238163e
+    resource: repo://src/multidriver_swg/interactive_decision_support/views.py
   - id: openwiki-source-fe5a67bab82c8dd4de0e53a3
     resource: repo://src/multidriver_swg/timeseries_synthesis/patterns.py
   - id: openwiki-source-791e0e46b9654521e0ed0c20
     resource: repo://src/multidriver_swg/timeseries_synthesis/patterns/manifest.json
-generated: { by: "omp", at: "2026-12-18T05:22:14.098Z" }
+generated: { by: "omp", at: "2026-12-20T05:24:00.409Z" }
 ---
 
 # Release gates, distribution bytes, licensing, and identifiers
@@ -106,7 +110,7 @@ The `documentation-and-examples` system declares `examples/**` released under `A
 | --- | --- |
 | Git source archive | Committed `.gitattributes` controls `git archive`. It keeps the worked example and excludes `openwiki/`, tests, CI, legacy sources, corpus records, and refactor tools. |
 | sdist | Built from a checkout; `.gitattributes` does not govern it. `MANIFEST.in` includes `pylock.toml` and `requirements.txt` and prunes `tests/`. Check enumeration for actual contents, rather than assuming every source-archive exclusion applies. |
-| Wheel | `pyproject.toml` declares the divergence ledger, method register, Snakefile, `timeseries_synthesis/patterns/*`, and `boundary_condition_output/*.toml` as runtime package data. The worked-example installation instructions use a checkout, not the installed wheel. |
+| Wheel | `pyproject.toml` declares the divergence ledger, method register, Snakefile, `timeseries_synthesis/patterns/*`, `boundary_condition_output/*.toml`, the decision-view controller JavaScript and `interactive_decision_support/vendor/tabulator/*` as runtime package data. The worked-example installation instructions use a checkout, not the installed wheel. |
 
 The pattern glob covers the four NRCS 24-hour CSVs (Types I, IA, II, and III) and their `manifest.json`. At runtime the pattern loader reads these as package resources and checks a selected CSV's SHA-256 against the manifest before parsing it. The boundary-condition glob covers the attribute registry, artifact table, drift register and drift pin, plus the publication checks, reconciliation and label-table declarations. These declarations describe intended inclusion; consult the post-build release enumeration for what a particular wheel actually contains.
 
@@ -128,6 +132,10 @@ Python 3.11 is the minimum. A library installation can use the released distribu
 
 Project metadata and citation declare `AGPL-3.0-or-later`. README scopes the MIT legacy corpora in `_old_code_to_refactor/` and `_old_code_to_refactor_flood_frequency/`, as well as MIT-licensed test extractions, separately; do not flatten that into one repository-wide licence. The release licence gate compares artifact `License-Expression`, covering licences, README distribution statements, and citation terms against declared release classes. Source-tree licensing and admissible release contents are distinct questions.
 
+The decision-view renderer copies its controller alongside the vendored Tabulator JavaScript, CSS and MIT `LICENSE`. The vendor manifest records version `6.7.1`, upstream and the three file digests. The release-state `tabulator` class matches `*vendor/tabulator/*` under the different archive and wheel prefixes; it is released as MIT with `*vendor/tabulator/LICENSE` as its covering file, not under the project root licence.
+
+For each enumerated byte set that carries this class, the licence gate requires exactly one matching licence member in that set. It reads the covering text in built distributions and compares the source archive's covering digest with a built copy. The declaration and licence check do not prove every expected asset shipped or that the report works: member enumeration, fresh install/import, and the separate whole-suite job answer different questions. The suite installs Node 24 and Playwright Chromium on top of the Python test environment for the offline report test.
+
 ## Identifiers after deposit
 
 `record-identifiers.yml` is manually dispatched after deposit and archival services have seen the release. It resolves the tag's commit, not the dispatch branch head. The script requests archival saving, looks up Software Heritage revision/directory locators and Zenodo version/concept DOIs, and retrieves the Release enumeration whose digest must appear in its notes. Missing remote prerequisites refuse before file writing.
@@ -142,3 +150,4 @@ The resulting citation identifiers and `releases/<tag>/release-enumeration.json`
 - [Design-storm composition](../workflows/design-storm-composition.md)
 - [Boundary-condition publication](../workflows/boundary-condition-publication.md)
 - [Worked example](../workflows/worked-example.md)
+- [Interactive decision views](../workflows/decision-views.md)

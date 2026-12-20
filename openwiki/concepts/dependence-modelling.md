@@ -5,7 +5,7 @@ description: Complete-event copula input, per-class vine fitting and persistence
 tags: [dependence, copula, modelling, sampling]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-18T05:22:14.098Z
+    at: 2026-12-20T05:24:00.409Z
 sources:
   - id: openwiki-source-eaa7c87e315eeef87b542a2e
     resource: repo://src/multidriver_swg/dependence_modelling/__init__.py
@@ -25,8 +25,6 @@ sources:
     resource: repo://src/multidriver_swg/dependence_modelling/query.py
   - id: openwiki-source-faee293e2efa16283be28693
     resource: repo://src/multidriver_swg/dependence_modelling/sampling.py
-  - id: openwiki-source-fe24b01cf79121f927abed14
-    resource: repo://src/multidriver_swg/event_frequency_assessment/artifact.py
   - id: openwiki-source-537855d51c8182373b454e4d
     resource: repo://src/multidriver_swg/event_frequency_assessment/checkpoint.py
   - id: openwiki-source-3c408f5f548517cb55b2580a
@@ -39,7 +37,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
-generated: { by: "omp", at: "2026-12-18T05:22:14.098Z" }
+generated: { by: "omp", at: "2026-12-20T05:24:00.409Z" }
 ---
 
 # Joint dependence modelling
@@ -55,6 +53,8 @@ The registered marginal acceptance body builds each copula table from events wit
 Do not substitute `exceedance_fits.json` for either input. The upstream `event_frequency_fit` checkpoint fits univariate laws by statistic and method for return-level choices used in event selection. The dependence rows instead read the outputs of `marginal_acceptance`; the final fit also reads `event_set.json`. A successful frequency checkpoint does not produce an accepted marginal table, copula input, or joint model.
 
 `census.build_census` checks the ordered row identifiers against the complete events in the event set. Per class it reports total and fitted event counts, their ratio (variance inflation factor), missingness counts per statistic and exact two-sample KS comparisons of observed values in the complete and incomplete groups where possible. These comparisons cannot establish ignorability of missing values. Neither the reader nor census imputes, reweights or deletes events from the published input.
+
+The census uses the shared event-set reader: a statistic omitted from an event and a statistic recorded as null both count as missing. It refuses a class with no complete events or a copula table whose event IDs differ in membership or order.
 
 ## Fitting and saved models
 

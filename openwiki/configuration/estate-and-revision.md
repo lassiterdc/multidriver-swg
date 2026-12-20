@@ -5,7 +5,7 @@ description: Flat and layered TOML, pointer bases, machine and project ownership
 tags: [configuration, estate, paths, reproducibility]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-18T05:22:14.098Z
+    at: 2026-12-20T05:24:00.409Z
 sources:
   - id: openwiki-source-b98a31da6c93ba1cdb628ccb
     resource: repo://docs/main-configuration.md
@@ -41,7 +41,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/run_start.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
-generated: { by: "omp", at: "2026-12-18T05:22:14.098Z" }
+generated: { by: "omp", at: "2026-12-20T05:24:00.409Z" }
 ---
 
 # Estate forms, project binding, and revision admission
@@ -101,7 +101,7 @@ Preparation resolves an omitted `count_route` to `resample_record_years`. It rec
 
 `[event_frequency_assessment]` is optional. If present it must declare `members`, `methods`, `plotting_convention`, and `min_valid_replicate_share`; the loader resolves defaults for other fit settings. Omitting it does not choose a default fit: the fit row writes `exceedance_fits.json` with no fits. If any member is enabled, the row requires `[combined_event_identification]` for the variable's separation and inactive level.
 
-`[combined_event_identification]` is optional at load time, where it is accepted as a table. Preparation validates a supplied table through the event-definition reader, using the selection-method and route registries and the fit schedule's modelled durations. The same reader is shared with the fit body and checkpoint. Supplying it is not equivalent to enabling a fit.
+`[combined_event_identification]` is optional at load time, where it is accepted as a table. Preparation validates a supplied table through the event-definition reader, using the selection-method and route registries and the fit schedule's modelled durations. The same reader is shared with the fit body and checkpoint. After computing the initial target list, preparation refuses an absent table if the targets include `per_source_event_sets.json` or `event_set.json`. This check runs before checkpoint pruning. Supplying the table is not equivalent to enabling a fit.
 
 `[timeseries_synthesis]` is optional at load time. The loader checks the shape of the named decision tables, including `pattern_resampling`, `huff_derivation`, `surge_shape_derivation`, `surge_source`, `acceptance_policy`, and `window`, and the ordered `lag_supply.methods` list. It checks route text, not registry membership. Named route tables take `route` and optional `parameters`. A file that supplies `[timeseries_synthesis]` must supply `[reconciliation]` with explicit finite, non-negative `rtol` and `atol` for each registered reconciliation pair.
 
@@ -114,6 +114,8 @@ The catalog reader separately validates the JSON catalog, including its pattern 
 `[version_stacking]` defaults to no `rerun_rules` and `allow_mixed_versions = false`. Preparation validates rerun names and refuses checkpoint-crossing lists that would leave stale outputs; the launcher passes accepted names to Snakemake via `--forcerun`. The mixed-version switch controls completion, not which rules run. See [run provenance](../concepts/provenance-and-randomness.md).
 
 `run-start:4` snapshots compute-system tables (required marginal fitting and occurrence, plus synthesis, frequency assessment, combined event identification, and reconciliation when present), seed, side selection and the mixed-version switch, but not the rerun list. Closing provenance copies the compute-system tables from the snapshot rather than rereading TOML. The run-start reader accepts an omitted `known_issues` field as an empty report.
+
+Preparation also records the dependence procedure outcome separately from judgement readiness: `interactive`, `elected-not-called` (already complete or awaiting diagnostics), or `called` (the procedure wrote the selection). A reader of a record without the outcome treats it as interactive for display routing.
 
 ## Binding document and logical keys
 
