@@ -481,6 +481,21 @@ _FIXTURE_MARGINALS = _MARGINALS_ONLY_SELECTION.replace(
 )
 
 
+def _stand_in_replacements(document: dict) -> dict:
+    """The replacements a stand-in route returns: one dependence entry per class of `document`'s selection, named `stand-in`."""
+    fit_setting = tomllib.loads(VALID_SELECTION)["dependence"][0]["fit_setting"]
+    marginals: dict[str, list[str]] = {}
+    for spelling in document["selection"]:
+        marginals.setdefault(spelling.split(".")[0], []).append(spelling)
+    return {
+        ("dependence",): [
+            {"event_class": name, "marginals": held, "fit_setting": dict(fit_setting)}
+            for name, held in marginals.items()
+        ],
+        ("stamp", "identities", "swg", "implementation"): "stand-in",
+    }
+
+
 @pytest.fixture(scope="module")
 def diagnostic_record():
     """One record per grid setting of each fixture class, at a small B so the module runs in seconds."""
@@ -767,21 +782,18 @@ def test_a_complete_document_is_used_as_it_stands_and_the_procedure_is_not_calle
 def test_a_route_added_to_the_registry_is_called_with_the_record_and_the_document_and_prepares_a_delegated_run(
     tmp_path: Path, toolkit_copy: ToolkitCopy, monkeypatch: pytest.MonkeyPatch, diagnostic_record
 ) -> None:
-    """Property: a function registered in `ROUTES` alone is the procedure `prepare_run` calls, and its completed document is the one the run reads.
+    """Property: a function registered in `ROUTES` alone is the procedure `prepare_run` calls, and the document completed by its replacements is the one the run reads.
 
-    Class: a stand-in that returns the complete fixture document with its own name in the stamp.
+    Class: a stand-in that returns the replacements that complete the fixture document, with its own name in the stamp.
     Why it is required: adding a route must take only its code and its registry entry.
-    What kills it: a second list of names in the entrance, or a call that ignores the returned document.
-    Second correct implementation: the entrance writing the returned mapping itself or the route writing it;
-    the same document on disk.
+    What kills it: a second list of names in the entrance, or a call that ignores the returned replacements.
+    Second correct implementation: any writer that applies the replacements; the same document on disk.
     """
     received = {}
 
     def stand_in(records, document, **inputs):
         received.update(records=records, document=document, inputs=inputs)
-        completed = tomllib.loads(VALID_SELECTION)
-        completed["stamp"]["identities"]["swg"]["implementation"] = "stand-in"
-        return completed
+        return _stand_in_replacements(document)
 
     monkeypatch.setitem(selection_procedure.ROUTES, "stand-in", stand_in)
     assert "stand-in" in selection_procedure.PROCEDURES
@@ -870,9 +882,7 @@ def test_the_rendered_route_hands_ids_dependence_its_outcome_and_takes_the_selec
     elif mode == "called":
 
         def stand_in(records, document, **inputs):
-            completed = tomllib.loads(VALID_SELECTION)
-            completed["stamp"]["identities"]["swg"]["implementation"] = "stand-in"
-            return completed
+            return _stand_in_replacements(document)
 
         monkeypatch.setitem(selection_procedure.ROUTES, "stand-in", stand_in)
         estate.selection.write_text(_FIXTURE_MARGINALS, encoding="utf-8")
