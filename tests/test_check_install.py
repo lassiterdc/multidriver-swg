@@ -457,7 +457,7 @@ def test_an_unrecognized_resolution_is_a_usage_error(tmp_path):
 
 
 def test_the_runtime_declaration_names_the_imports_and_the_test_group_pins_the_versions_they_run_under():
-    """The declaration names `lmoments3`, `matplotlib`, `numpy`, `pandas`, `pyvinecopulib`, `scikit-learn`, `scipy` and `snakemake`, and the test group pins each floor's version.
+    """The declaration names `lmoments3`, `matplotlib`, `netCDF4`, `numpy`, `pandas`, `pyvinecopulib`, `scikit-learn`, `scipy`, `snakemake`, `tomlkit`, `xarray` and `zarr`, and the test group pins each floor's version.
 
     Class: REGRESSION -- red on the tree the observed-record assembly's first module starts from, whose
     declaration is `["numpy>=2,<3", "snakemake==9.15.0"]` and whose pandas and matplotlib imports it forbids.
@@ -472,12 +472,16 @@ def test_the_runtime_declaration_names_the_imports_and_the_test_group_pins_the_v
     assert project["project"]["dependencies"] == [
         "lmoments3>=1.0.8,<2",
         "matplotlib>=3.11.2,<4",
+        "netCDF4>=1.7.5.1.post1,<2",
         "numpy>=2,<3",
         "pandas>=2.3.3,<3",
         "pyvinecopulib==1.0.1",
         "scikit-learn==1.9.1",
         "scipy==1.17.1",
         "snakemake==9.15.0",
+        "tomlkit>=0.13,<1",
+        "xarray>=2026.9.0,<2027",
+        "zarr>=3.1.5,<4; python_version >= '3.12'",
     ], project["project"]["dependencies"]
     group = " ".join(project["dependency-groups"]["test"])
     for named in ("matplotlib==", "pandas==", "xarray=="):
