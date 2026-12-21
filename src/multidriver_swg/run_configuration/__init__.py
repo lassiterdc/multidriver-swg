@@ -65,6 +65,12 @@ interface through a fresh keyring. `SeedOrigin.from_document` is the one origin 
 and provenance files require five keys, while a `modelled-selection:2` stamp selects the four-key
 decoder explicitly, so a containing form cannot silently lose object-stream information.
 
+The selection document has one writer, re-exported from `selection_update`: `update_selection` sets or deletes key
+paths with every other byte kept and validates the result with `load_selection` before it renames the file, and
+`update_address` replaces one address with its dependent addresses, evidence records and justification. Both are
+staged first by `stage_selection` and `stage_address`, which return a `StagedWrite` to commit or discard.
+`resolve_path_keys`, re-exported from `path_resolver`, resolves a configuration's three fixed path keys.
+
 Deliberately NOT re-exported are each module's constants — the version literals, the component-name
 tuples and the configuration key sets — matching how `BINDING_RULE` and `SEED_PARAMETER` are treated in
 their own modules: a constant a caller compares against is the module's, and a package-level alias would
@@ -92,6 +98,7 @@ from multidriver_swg.run_configuration.path_resolver import (
     estate_root,
     load_bindings,
     resolve,
+    resolve_path_keys,
 )
 from multidriver_swg.run_configuration.provenance import (
     IdentityDeclaration,
@@ -145,6 +152,14 @@ from multidriver_swg.run_configuration.selection_artifact import (
     load_selection,
     render_lag_supports,
 )
+from multidriver_swg.run_configuration.selection_update import (
+    StagedWrite,
+    canonical_choice,
+    stage_address,
+    stage_selection,
+    update_address,
+    update_selection,
+)
 
 __all__ = [
     "ComputeSystemTables",
@@ -183,9 +198,11 @@ __all__ = [
     "SelectionArtifact",
     "SelectionArtifactError",
     "SlurmConfiguration",
+    "StagedWrite",
     "UnboundPathKeyError",
     "UnstampedSelectionError",
     "UnsupportedSelectionVersionError",
+    "canonical_choice",
     "capture",
     "estate_root",
     "load_bindings",
@@ -202,9 +219,14 @@ __all__ = [
     "require_revision_gate",
     "require_seed",
     "resolve",
+    "resolve_path_keys",
     "resolve_package_versions",
     "running_package_directory",
     "running_revision",
     "seed_keyring",
     "seeded_generator",
+    "stage_address",
+    "stage_selection",
+    "update_address",
+    "update_selection",
 ]

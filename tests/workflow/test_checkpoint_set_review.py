@@ -60,7 +60,7 @@ def test_a_second_checkpoint_is_asked_when_the_first_reports_nothing_and_the_joi
     assert asked == ["cp1", "cp2"]
 
 
-# --- the merged tree: the licence body reads the mapping through the checkpoint writer ---
+# --- the merged tree: a licence row that holds no registered body writes the mapping through the checkpoint writer ---
 
 import json  # noqa: E402
 from pathlib import Path  # noqa: E402
@@ -70,7 +70,7 @@ import pytest  # noqa: E402
 import multidriver_swg.workflow.rule_bodies as rule_bodies  # noqa: E402
 import multidriver_swg.workflow.stubs as stubs  # noqa: E402
 from multidriver_swg.run_configuration.provenance import ImplementationIdentity  # noqa: E402
-from multidriver_swg.workflow.rule_bodies import LICENCE_RULE, RULE_BODIES, RuleContext  # noqa: E402
+from multidriver_swg.workflow.rule_bodies import LICENCE_RULE, RULE_BODIES, RuleContext, body_for  # noqa: E402
 from multidriver_swg.workflow.ruling_stop import REQUIRED_ENTRIES_KEY  # noqa: E402
 
 
@@ -94,8 +94,9 @@ def test_the_licence_body_writes_the_document_the_mapping_holds_for_its_own_row(
     (body calls `write_stub_outputs(context)` then `write_checkpoint_stub(context.rule_name, context.outputs[0])`) directly.
     What kills it: writing from a module constant, keying on another name, or writing to another output path.
     """
+    monkeypatch.delitem(RULE_BODIES, LICENCE_RULE)
     context = _licence_context(tmp_path)
-    body = RULE_BODIES[LICENCE_RULE].run
+    body = body_for(LICENCE_RULE).run
     target = context.outputs[0]
 
     body(context)

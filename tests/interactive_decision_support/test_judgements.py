@@ -58,7 +58,7 @@ SEED_ROWS = {
         "pooling.{statistic}",
     ),
     "exclusion": (
-        ("missing-data measure",),
+        ("event_set.json",),
         "main configuration exclusions",
         "exclusions.percent_missing, exclusions.events",
         "that system's table update",
@@ -191,7 +191,7 @@ def test_the_package_exports_only_the_designed_names() -> None:
         "THIRD_PARTY_PACKAGES",
         "resolve_adapter",
     }
-    assert ids.THIRD_PARTY_PACKAGES == ()
+    assert ids.THIRD_PARTY_PACKAGES == ("matplotlib", "numpy", "scipy")
 
 
 def test_candidate_and_comparison_unit_are_frozen() -> None:
@@ -214,8 +214,11 @@ def test_a_comparison_unit_accepts_one_or_two_members(members: tuple[str, ...]) 
     assert ComparisonUnit(members=members, figure_inputs={}).members == members
 
 
-def test_resolve_adapter_returns_none_for_a_row_without_an_adapter() -> None:
-    assert all(resolve_adapter(row) is None for row in JUDGEMENTS)
+def test_only_the_statistics_row_has_an_adapter_and_every_other_row_resolves_to_none() -> None:
+    from multidriver_swg.interactive_decision_support.adapters.statistics import ADAPTER
+
+    for row in JUDGEMENTS:
+        assert resolve_adapter(row) is (ADAPTER if row.key == "statistics" else None), row.key
 
 
 def test_resolve_adapter_imports_the_named_object_on_call(monkeypatch: pytest.MonkeyPatch) -> None:

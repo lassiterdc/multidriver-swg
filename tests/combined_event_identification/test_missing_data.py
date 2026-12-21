@@ -231,7 +231,7 @@ def test_ac_k5_2_a_run_that_configures_no_exclusion_keeps_every_event():
     """With nothing configured, no event is excluded and the kept set is the result's own identifiers."""
     result, statistics, first_id, second_id = _selection_material()
 
-    kept, record = apply_exclusions(result.events, _measures(result), statistics, _read(_document()))
+    kept, record = apply_exclusions(result.events, _measures(result), statistics, _read(_document()), "rain", "radar")
 
     assert kept == (first_id, second_id)
     assert len(record) == 0
@@ -243,7 +243,7 @@ def test_ac_k5_2_the_threshold_excludes_only_a_measure_above_it():
     result, statistics, first_id, second_id = _selection_material()
     measures = {first_id: MissingMeasure(missing_steps=1, span_steps=20), second_id: MissingMeasure(1, 10)}
 
-    kept, record = apply_exclusions(result.events, measures, statistics, _excluded(percent_missing=5))
+    kept, record = apply_exclusions(result.events, measures, statistics, _excluded(percent_missing=5), "rain", "radar")
 
     assert kept == (first_id,)
     assert record.excluded() == (second_id,)
@@ -252,14 +252,16 @@ def test_ac_k5_2_the_threshold_excludes_only_a_measure_above_it():
     # A measure at exactly the threshold is kept, and the one step in ten case is the one floating point gets wrong:
     # 1/10 is 0.1 and a hundredth of it is 10.000000000000002, which would read as above a threshold of ten.
     assert measures[second_id].percent == 10.0
-    kept, record = apply_exclusions(result.events, measures, statistics, _excluded(percent_missing=10))
+    kept, record = apply_exclusions(result.events, measures, statistics, _excluded(percent_missing=10), "rain", "radar")
 
     assert kept == (first_id, second_id)
     assert len(record) == 0
     # A threshold written as a decimal is the number its writer meant, so 101 of 1000 steps — 10.1 percent — is kept
     # under a threshold of 10.1, though the float that threshold is stored in lies a hair below the decimal.
     decimal = {first_id: MissingMeasure(missing_steps=101, span_steps=1000), second_id: MissingMeasure(102, 1000)}
-    kept, record = apply_exclusions(result.events, decimal, statistics, _excluded(percent_missing=10.1))
+    kept, record = apply_exclusions(
+        result.events, decimal, statistics, _excluded(percent_missing=10.1), "rain", "radar"
+    )
 
     assert kept == (first_id,)
     assert record.reason(second_id) == "percent-missing"
@@ -271,7 +273,7 @@ def test_ac_k5_2_a_listed_identifier_excludes_its_event_with_reason_listed():
     measures = {first_id: MissingMeasure(1, 20), second_id: MissingMeasure(1, 20)}
 
     kept, record = apply_exclusions(
-        result.events, measures, statistics, _excluded(percent_missing=5, events=[first_id])
+        result.events, measures, statistics, _excluded(percent_missing=5, events=[first_id]), "rain", "radar"
     )
 
     assert kept == (second_id,)
@@ -293,10 +295,14 @@ def test_ac_k5_3_an_identifier_built_under_one_long_event_treatment_names_no_eve
 
     assert whole_id != cut_id
     assert (cut.start, cut.end) == (START + 12 * HOUR, START + 60 * HOUR)
-    kept, record = apply_exclusions(((cut_id, cut.start, cut.end),), measures, statistics, _read(_document()))
+    kept, record = apply_exclusions(
+        ((cut_id, cut.start, cut.end),), measures, statistics, _read(_document()), "rain", "radar"
+    )
     assert kept == (cut_id,)
     with pytest.raises(UnmatchedExclusionError, match=whole_id):
-        apply_exclusions(((cut_id, cut.start, cut.end),), measures, statistics, _excluded(events=[whole_id]))
+        apply_exclusions(
+            ((cut_id, cut.start, cut.end),), measures, statistics, _excluded(events=[whole_id]), "rain", "radar"
+        )
     assert cut_id not in record.excluded()
 
 
@@ -304,7 +310,7 @@ def test_ac_k5_4_the_selection_keeps_the_result_unchanged_and_reports_both_measu
     """A selection holds the method's result whole, the kept identifiers in its order, and both events' measures."""
     result, statistics, first_id, second_id = _selection_material()
     measures = {first_id: MissingMeasure(missing_steps=1, span_steps=20), second_id: MissingMeasure(1, 10)}
-    kept, record = apply_exclusions(result.events, measures, statistics, _excluded(percent_missing=5))
+    kept, record = apply_exclusions(result.events, measures, statistics, _excluded(percent_missing=5), "rain", "radar")
 
     selection = Selection(result=result, kept=kept, report=MissingDataReport(measures=measures, exclusions=record))
 
@@ -327,7 +333,7 @@ def test_dr_11_an_exclusion_publishes_the_statistics_the_gap_left_undefined():
     events = ((first_id, first.start, first.end), (second_id, second.start, second.end))
     measures = {first_id: MissingMeasure(1, 10), second_id: MissingMeasure(0, 10)}
 
-    kept, record = apply_exclusions(events, measures, statistics, _excluded(percent_missing=5))
+    kept, record = apply_exclusions(events, measures, statistics, _excluded(percent_missing=5), "rain", "radar")
 
     assert kept == (second_id,)
     undefined = record.undefined(first_id)
@@ -342,7 +348,12 @@ def test_dr_11_the_exclusion_refuses_an_identifier_no_event_of_the_run_names():
 
     with pytest.raises(UnmatchedExclusionError, match="wind:radar:2020-01-01T00:00:00"):
         apply_exclusions(
-            result.events, _measures(result), statistics, _excluded(events=["wind:radar:2020-01-01T00:00:00"])
+            result.events,
+            _measures(result),
+            statistics,
+            _excluded(events=["wind:radar:2020-01-01T00:00:00"]),
+            "wind",
+            "radar",
         )
     with pytest.raises(KeyError, match="names no excluded event"):
         ExclusionRecord(records={}).reason(first_id)
@@ -355,7 +366,7 @@ def test_dr_11_the_exclusion_refuses_an_event_set_the_statistics_do_not_state():
     statistics = event_statistics(_series(START - 5 * HOUR, 25), (event,), (HOUR,), variable="rain", aggregation="mean")
 
     with pytest.raises(ValueError, match="state 1 event"):
-        apply_exclusions(result.events, _measures(result), statistics, _read(_document()))
+        apply_exclusions(result.events, _measures(result), statistics, _read(_document()), "rain", "radar")
 
 
 def test_dr_11_the_exclusion_refuses_a_measure_that_names_no_event_and_an_event_it_never_measured():
@@ -364,13 +375,15 @@ def test_dr_11_the_exclusion_refuses_a_measure_that_names_no_event_and_an_event_
     measures = _measures(result)
 
     with pytest.raises(ValueError, match=f"no measure of {second_id!r}"):
-        apply_exclusions(result.events, {first_id: measures[first_id]}, statistics, _read(_document()))
+        apply_exclusions(result.events, {first_id: measures[first_id]}, statistics, _read(_document()), "rain", "radar")
     with pytest.raises(ValueError, match="name no event of the selection"):
         apply_exclusions(
             result.events,
             {**measures, event_identifier("rain", "gauge", START): MissingMeasure(0, 10)},
             statistics,
             _read(_document()),
+            "rain",
+            "radar",
         )
 
 
@@ -398,7 +411,7 @@ def test_dr_11_the_selection_refuses_a_kept_set_the_result_and_the_report_do_not
             kept=(first_id,),
             report=MissingDataReport(measures={first_id: measures[first_id]}, exclusions=record),
         )
-    _, excluded = apply_exclusions(result.events, measures, statistics, _excluded(events=[first_id]))
+    _, excluded = apply_exclusions(result.events, measures, statistics, _excluded(events=[first_id]), "rain", "radar")
     with pytest.raises(ValueError, match="kept and excluded"):
         Selection(
             result=result,
@@ -473,8 +486,8 @@ def test_t1_the_identifier_the_measure_publishes_is_the_form_the_configuration_r
 # ── the module's surface ───────────────────────────────────────────────────────────────────────────────────────────
 
 
-def test_the_package_public_surface_holds_the_eight_names_of_the_module():
-    """The subpackage exports the eight names the design's name table assigns this chunk, and no more of this module."""
+def test_the_package_public_surface_holds_the_names_of_the_module():
+    """The subpackage exports the names this module states, and no more of this module."""
     module = combined_event_identification.missing_data
 
     assert set(module.__all__) == {
@@ -484,6 +497,7 @@ def test_the_package_public_surface_holds_the_eight_names_of_the_module():
         "Selection",
         "UnmatchedExclusionError",
         "apply_exclusions",
+        "check_exclusion_scopes",
         "event_identifier",
         "missing_measure",
     }

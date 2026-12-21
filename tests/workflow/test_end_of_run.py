@@ -42,9 +42,17 @@ from multidriver_swg.workflow.end_of_run import (
     write_end_of_run_record,
 )
 from multidriver_swg.workflow.pre_run import prepare_run
-from multidriver_swg.workflow.report_items import CITATION, DECISION_VIEWS, DIVERGENCE
+from multidriver_swg.workflow.report_items import CITATION, DECISION_VIEWS, DIVERGENCE, SELECTIONS
 from multidriver_swg.workflow.run_start import RunStart
-from tests.workflow.conftest import ToolkitCopy, configuration_text, install_stub_documents
+from tests.workflow.conftest import ToolkitCopy, assembly_binding_lines, configuration_text, install_stub_documents
+from tests.workflow.test_ruling_stop import stubbed_merge_row
+
+
+@pytest.fixture
+def toolkit_copy(toolkit_copy: ToolkitCopy) -> ToolkitCopy:
+    """The committed copy with the merge row's registered body removed, so the fit samples the shared stub record's candidates."""
+    return stubbed_merge_row(toolkit_copy)
+
 
 PROJECT = "smoke.run"
 
@@ -109,7 +117,8 @@ def _estate(tmp_path: Path, toolkit: ToolkitCopy) -> _Estate:
                 f'"{PROJECT}.selection" = "{selection}"',
             ]
         )
-        + "\n",
+        + "\n"
+        + assembly_binding_lines(project_directory),
         encoding="utf-8",
     )
 
@@ -353,8 +362,9 @@ def test_the_report_shows_the_divergence_only_after_the_record_holds_one(
     record_directory = estate.run_output / END_OF_RUN_RECORD
     assert record_directory.is_dir()
     before = _report_categories(report)
-    assert set(before) == {CITATION, DECISION_VIEWS}
-    kept_views = ("ids_thresholds", "ids_pooling", "ids_exclusion", "ids_statistics", "ids_frequency")
+    assert set(before) == {CITATION, DECISION_VIEWS, SELECTIONS}
+    # The statistics view reads the event set, which the shortened list does not build, so it is not reported here.
+    kept_views = ("ids_thresholds", "ids_pooling", "ids_exclusion", "ids_frequency")
     assert sorted(path for paths in before[DECISION_VIEWS].values() for path in paths) == sorted(
         f"{row}/{row}_view/index.html" for row in kept_views
     )
@@ -365,7 +375,7 @@ def test_the_report_shows_the_divergence_only_after_the_record_holds_one(
 
     assert rebuilt.returncode == 0, rebuilt.stderr
     after = _report_categories(report)
-    assert set(after) == {CITATION, DECISION_VIEWS, DIVERGENCE}
+    assert set(after) == {CITATION, DECISION_VIEWS, DIVERGENCE, SELECTIONS}
     assert after[DECISION_VIEWS] == before[DECISION_VIEWS]
     shown = [path for paths in after[DIVERGENCE].values() for path in paths]
     assert shown == [f"{END_OF_RUN_RECORD}/{DIVERGENCE_HTML}"]

@@ -66,7 +66,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from multidriver_swg.workflow.report_items import CITATION, DECISION_VIEWS, OCCURRENCE, ReportItem
+from multidriver_swg.workflow.report_items import CITATION, DECISION_VIEWS, OCCURRENCE, SELECTIONS, ReportItem
 
 # The two artifact classes, copied verbatim from the estate register's `Name` column. A declared output
 # and an identity file are different KINDS of artifact, so the class is a property of the kind and is
@@ -196,6 +196,11 @@ class RuleSpec:
       outcome, each a `DisplayInput` pairing its source with the decision whose outcome unlocks it. The field is
       kept out of `reads`, `downstream_of`, the evidence set and the fragment header: it declares what a view body
       shows beside the candidates, not an artifact the graph orders on.
+    - `selection_document_input` — whether the row reads the run's selection document as an engine input whenever the
+      run-start record names one. The document is written by people and by the apply command, and no other row digests
+      it, so a row that shows what it holds names it here and the engine reruns the row after any rewrite of the
+      document. Kept out of `reads`, `downstream_of` and the evidence set for the reason `display_inputs` is: it
+      declares what a body shows, not an artifact the graph orders on.
 
     Frozen, so a table a consumer holds cannot be edited into a graph no reader checked. A row with no
     declared output is refused, because a rule that writes nothing cannot be a step another rule reads;
@@ -228,6 +233,7 @@ class RuleSpec:
     optional_configuration_tables: tuple[str, ...] = ()
     reached_reads: tuple[ReachedRead, ...] = ()
     display_inputs: tuple[DisplayInput, ...] = ()
+    selection_document_input: bool = False
 
     @property
     def checkpoint(self) -> bool:
@@ -262,6 +268,10 @@ class RuleSpec:
         object.__setattr__(self, "reached_reads", _reached_read_tuple(self.reached_reads, self.name))
         object.__setattr__(self, "display_inputs", _display_input_tuple(self.display_inputs, self.name))
         _configuration_table(self.configuration_table, self.name)
+        if not isinstance(self.selection_document_input, bool):
+            raise GraphLookupError(
+                f"rule {self.name!r} carries selection_document_input {self.selection_document_input!r}: it is true or false"
+            )
         _configuration_reads(self.configuration_reads, self.name)
         for table in self.optional_configuration_tables:
             _configuration_table(table, self.name)
@@ -459,10 +469,9 @@ def _configuration_reads(values: tuple[str, ...], rule: str) -> None:
             )
 
 
-# The reader the licence checkpoint names until the system that owns that row publishes its own: a row's
-# owning system re-points that field when its plan writes the artifact's real form. A private name, so this
-# module's public surface is unchanged and no plan is told a stub path is an interface.
-_STUB_CHECKPOINT_READER = "multidriver_swg.workflow.ruling_stop:stub_checkpoint_reader"
+# The reader the licence checkpoint names: the observed-record-assembly system's own, which reads the licence the row
+# wrote and answers the rejected statistics the run's selection holds no `pool` ruling for.
+_LICENCE_CHECKPOINT_READER = "multidriver_swg.observed_record_assembly.pooling_licence:licence_checkpoint_reader"
 
 # The reader the fit checkpoint names: the event-frequency-assessment system's own, which reads the fits artifact
 # the row wrote and answers the fitted statistics the run's selection holds no frequency choice for.
@@ -476,7 +485,8 @@ GRAPH: tuple[RuleSpec, ...] = (
     RuleSpec(
         name="observed_record_pre_selection",
         system="observed-record-assembly",
-        outputs=("pre_selection.json",),
+        outputs=("pre_selection.json", "pre_selection_status.json"),
+        configuration_table="observed_record_assembly",
     ),
     RuleSpec(
         name="per_source_event_selection",
@@ -486,19 +496,23 @@ GRAPH: tuple[RuleSpec, ...] = (
         configuration_table="combined_event_identification",
     ),
     # The run's first checkpoint: the engine evaluates the rows after it only once this row has run, and the
-    # workflow file's target function asks this row's reader whether the run stops here.
+    # workflow file's target function asks this row's reader whether the run stops here. The reader is the
+    # licence's own, which stops the run on every statistic the licence rejects and the selection does not
+    # release with a `pool` ruling.
     RuleSpec(
         name="observed_record_licence",
         system="observed-record-assembly",
-        reads=("per_source_event_sets.json",),
-        outputs=("licence.json",),
-        checkpoint_reader=_STUB_CHECKPOINT_READER,
+        reads=("pre_selection.json", "pre_selection_status.json", "per_source_event_sets.json"),
+        outputs=("licence.json", "licence_pairs.json"),
+        configuration_table="observed_record_assembly",
+        checkpoint_reader=_LICENCE_CHECKPOINT_READER,
     ),
     RuleSpec(
         name="observed_record_assembly",
         system="observed-record-assembly",
-        reads=("licence.json",),
-        outputs=("observed_record.json",),
+        reads=("licence.json", "pre_selection.json", "per_source_event_sets.json"),
+        outputs=("observed_record.json", "assembly_manifest.json"),
+        configuration_table="observed_record_assembly",
     ),
     # The run's SECOND checkpoint: the merge row has written the record a fit is judged on, and the reader
     # this row names decides whether the run stops before the event set exists. The settings a fit reads are
@@ -523,7 +537,7 @@ GRAPH: tuple[RuleSpec, ...] = (
     RuleSpec(
         name="combined_event_identification",
         system="combined-event-identification",
-        reads=("observed_record.json", "exceedance_fits.json"),
+        reads=("observed_record.json", "exceedance_fits.json", "per_source_event_sets.json"),
         outputs=("event_set.json",),
         selection_stage="marginals",
         configuration_table="combined_event_identification",
@@ -585,9 +599,19 @@ GRAPH: tuple[RuleSpec, ...] = (
         outputs=("ids_exclusion_view",),
         report_items=(ReportItem("ids_exclusion_view", DECISION_VIEWS, htmlindex="index.html"),),
     ),
+    # The statistic evidence: the event set's statistics ranked and correlated under every registry row, the record the
+    # statistics view is decided on. The view also reads `event_set.json`, for the values its figures plot beside the positions;
+    # that record is not evidence of the decision and the page does not list it.
+    RuleSpec(
+        name="ids_statistic_evidence",
+        system="interactive-decision-support",
+        reads=("event_set.json",),
+        outputs=("statistic_evidence.json",),
+    ),
     RuleSpec(
         name="ids_statistics",
         system="interactive-decision-support",
+        reads=("statistic_evidence.json", "event_set.json"),
         outputs=("ids_statistics_view",),
         report_items=(ReportItem("ids_statistics_view", DECISION_VIEWS, htmlindex="index.html"),),
     ),
@@ -619,6 +643,17 @@ GRAPH: tuple[RuleSpec, ...] = (
         reads=("exceedance_fits.json",),
         outputs=("ids_frequency_view",),
         report_items=(ReportItem("ids_frequency_view", DECISION_VIEWS, htmlindex="index.html"),),
+    ),
+    # The run report's account of each choice in force with its matching note (DR-16). The row reads no artifact: its
+    # inputs are the main configuration's event-definition table, which the row's fingerprint digests, and the selection
+    # document, which the workflow file appends when the run-start record names one.
+    RuleSpec(
+        name="selection_summary",
+        system="workflow-orchestration",
+        outputs=("selection_summary.html",),
+        report_items=(ReportItem("selection_summary.html", SELECTIONS),),
+        configuration_table="combined_event_identification",
+        selection_document_input=True,
     ),
     RuleSpec(
         name="dependence_modelling",

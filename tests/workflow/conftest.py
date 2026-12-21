@@ -19,6 +19,7 @@ record is a value a test varies per call rather than a resource with a lifetime.
 from __future__ import annotations
 
 import datetime
+import hashlib
 import json
 import os
 import re
@@ -29,9 +30,13 @@ import tomllib
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import Any
 
+import pandas as pd
 import pytest
 
+from multidriver_swg.combined_event_identification.statistics import StatisticKey
+from multidriver_swg.observed_record_assembly.pooling_licence import pooling_key
 from multidriver_swg.run_configuration.main_configuration import ComputeSystemTables
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -132,6 +137,20 @@ BASELINE_TABLES: dict[str, str] = {
         "confidence_level = 0.95\n"
         'unmodelled_count = "re_resolve"\n'
     ),
+    "observed_record_assembly": (
+        "[observed_record_assembly]\n"
+        "n_bootstrap = 20\n"
+        "n_per_sample = 10\n"
+        "alpha = 0.05\n"
+        "\n[observed_record_assembly.products.radar]\n"
+        'legacy_product = "radar_rainfall"\n'
+        "priority = 1\n"
+        f'path_key = "{PROJECT}.radar_rainfall"\n'
+        "\n[observed_record_assembly.products.water_level]\n"
+        'legacy_product = "water_level_hourly"\n'
+        "priority = 2\n"
+        f'path_key = "{PROJECT}.water_level_hourly"\n'
+    ),
 }
 
 # The shared pre-selection series: five hourly days, with one overlapping burst pair.
@@ -222,19 +241,155 @@ BASELINE_STUB_DOCUMENTS: dict[str, str] = {
 _STUB_REQUIRED_ENTRIES_LINE = re.compile(r"^STUB_REQUIRED_ENTRIES:.*$", re.MULTILINE)
 _STUB_DOCUMENTS_LINE = re.compile(r"^STUB_DOCUMENTS:.*$", re.MULTILINE)
 
+# The compute-system tables a record carries. The assembly table is the one the pre-selection row reads its products
+# and draw settings from.
 _COMPUTE_SYSTEM_TABLE_NAMES = (
     "marginal_distribution_fitting",
     "event_occurrence_modelling",
     "event_frequency_assessment",
     "combined_event_identification",
+    "observed_record_assembly",
+)
+
+# The two legacy product files the assembly table names, keyed by product key, with the file each is written to
+# under the project directory's `products` directory.
+_ASSEMBLY_PRODUCT_FILES = {"radar": "radar_rainfall.csv", "water_level": "water_level_hourly.csv"}
+_ASSEMBLY_PRODUCT_PATH_KEYS = {"radar": f"{PROJECT}.radar_rainfall", "water_level": f"{PROJECT}.water_level_hourly"}
+
+
+# Which series the product files hold. The default is the five-day pre-selection series, which the rows after the
+# merge never read because the merge row is stubbed with the shared record. A check that runs the genuine merge asks
+# for the `real_route` fixture, which switches this to the production series below.
+_PRODUCT_SOURCE = {"production": False}
+
+# The production series: six full calendar years, one 24-hour rain burst and one overlapping 12-hour surge burst per
+# year, each year's burst a different size and every one above the configured candidate floors (12.7 rain, 0.5 surge).
+# One product per variable, so the licence rejects nothing and no pooling ruling is incurred. The bursts are separated
+# by months, far beyond the 12-hour event separation, and every day is covered, so every record year is fit-eligible.
+PRODUCTION_YEARS = 6
+_PRODUCTION_START = "2018-01-01T00:00:00"
+
+
+def _production_series() -> tuple[list[float], list[float]]:
+    """Return the hourly rain rate (mm/hr) and surge height (ft) of `PRODUCTION_YEARS` years from `_PRODUCTION_START`."""
+    first = pd.Timestamp(_PRODUCTION_START)
+    hours = int((pd.Timestamp(year=first.year + PRODUCTION_YEARS, month=1, day=1) - first) / pd.Timedelta(hours=1))
+    rain = [0.0] * hours
+    surge = [0.0] * hours
+    for index in range(PRODUCTION_YEARS):
+        burst = int((pd.Timestamp(year=first.year + index, month=3, day=15) - first) / pd.Timedelta(hours=1)) + 6
+        for hour in range(burst, burst + 24):
+            rain[hour] = 25.0 + 4.0 * index
+        for hour in range(burst + 10, burst + 22):
+            surge[hour] = 2.0 + 0.5 * index
+    return rain, surge
+
+
+def _product_series() -> tuple[list[float], list[float], str]:
+    """Return the rain values, the surge values and the start of the series the product files hold."""
+    if _PRODUCT_SOURCE["production"]:
+        rain, surge = _production_series()
+        return rain, surge, _PRODUCTION_START
+    return list(_RAIN_SERIES["values"]), list(_SURGE_SERIES["values"]), _START
+
+
+@pytest.fixture
+def real_route(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make the product files the production series, so the genuine pre-selection, licence and merge rows feed the fit."""
+    monkeypatch.setitem(_PRODUCT_SOURCE, "production", True)
+
+
+def assert_merge_fed_the_fit(run_output: Path) -> None:
+    """Assert the genuine merge fed the real fit: the fit artifact holds fits and names the merge record's own bytes.
+
+    The consumer-visible check of a production-route run. A merge that produced a record the fit did not read, a fit
+    that read another record, or one that fitted nothing fails here although every row still ran.
+    """
+    from multidriver_swg.event_frequency_assessment import artifact
+
+    record = run_output / "observed_record_assembly" / "observed_record.json"
+    fits = artifact.read(run_output / "event_frequency_fit" / "exceedance_fits.json")
+    assert fits.fits
+    assert fits.record == hashlib.sha256(record.read_bytes()).hexdigest()
+
+
+# The pooling keys the licence rejects when the production series is joined by a second rain product at a much higher
+# rate (the two rain statistics it compares: the 24-hour mean and the peak), and the selection text that rules them.
+POOLING_KEYS = (
+    pooling_key("rain", StatisticKey.parse("trailing_mean@24h")),
+    pooling_key("rain", StatisticKey.parse("peak")),
+)
+POOL_RULINGS = "".join(
+    f'\n[pooling.{key}]\ndecision = "pool"\nwriter = "reviewer"\njustification = "Retain both product histories."\n'
+    for key in POOLING_KEYS
 )
 
 
-def baseline_compute_system_tables() -> dict[str, object]:
-    """Return the baseline compute-system tables in their run-start document form."""
-    parsed: dict[str, object] = {}
+def add_second_rain_product(project_directory: Path, bindings: Path, configuration: Path) -> None:
+    """Write a second radar product (the production storms at 2.8 times the rate), bind its path key and add it to the configuration.
+
+    With it the real licence rejects pooling each of `POOLING_KEYS`, so the run needs a `pool` ruling for each.
+    """
+    rain, _surge, start = _product_series()
+    other = project_directory / "products" / "second.csv"
+    other.parent.mkdir(parents=True, exist_ok=True)
+    pd.DataFrame(
+        {"rain_mean": [value * 2.8 for value in rain for _ in range(12)], "bias_corrected": 1.0},
+        index=pd.date_range(start, periods=len(rain) * 12, freq="5min", name="time"),
+    ).to_csv(other)
+    with bindings.open("a", encoding="utf-8") as handle:
+        handle.write(f'"{PROJECT}.second" = "{other}"\n')
+    with configuration.open("a", encoding="utf-8") as handle:
+        handle.write(
+            '\n[observed_record_assembly.products.second]\nlegacy_product = "radar_rainfall"\n'
+            f'priority = 3\npath_key = "{PROJECT}.second"\n'
+        )
+
+
+def write_assembly_products(project_directory: Path) -> dict[str, Path]:
+    """Write the two legacy product files of the baseline assembly table under `project_directory` and return their paths by product key.
+
+    The radar file holds the shared series' rain on the radar step (twelve rows per hour) with every status present,
+    and the water-level file holds the shared series' surge hourly. Writing is idempotent, so a caller that needs the
+    paths twice gets the same bytes.
+    """
+    rain, surge, start = _product_series()
+    directory = project_directory / "products"
+    directory.mkdir(parents=True, exist_ok=True)
+    paths = {key: directory / name for key, name in _ASSEMBLY_PRODUCT_FILES.items()}
+    radar = pd.DataFrame(
+        {"rain_mean": [value for value in rain for _ in range(12)], "bias_corrected": 1.0},
+        index=pd.date_range(start, periods=len(rain) * 12, freq="5min", name="time"),
+    )
+    radar.to_csv(paths["radar"])
+    water_level = pd.DataFrame(
+        {"waterlevel_ft": surge, "tide_ft": 0.0, "surge_ft": surge},
+        index=pd.date_range(start, periods=len(surge), freq="1h", name="date_time"),
+    )
+    water_level.to_csv(paths["water_level"])
+    return paths
+
+
+def assembly_binding_lines(project_directory: Path) -> str:
+    """Write the product files and return the binding-document lines that bind their path keys to them."""
+    paths = write_assembly_products(project_directory)
+    return "".join(f'"{_ASSEMBLY_PRODUCT_PATH_KEYS[key]}" = "{path}"\n' for key, path in paths.items())
+
+
+def baseline_compute_system_tables(products: Mapping[str, Path] | None = None) -> dict[str, object]:
+    """Return the baseline compute-system tables in their run-start document form.
+
+    With `products`, each assembly product carries the `resolved_path` and `sha256` the pre-run step would have
+    written for that file; without it the document is the unprepared form.
+    """
+    parsed: dict[str, Any] = {}
     for name in _COMPUTE_SYSTEM_TABLE_NAMES:
         parsed.update(tomllib.loads(BASELINE_TABLES[name]))
+    if products is not None:
+        entries = parsed["observed_record_assembly"]["products"]
+        for key, path in products.items():
+            entries[key]["resolved_path"] = str(path)
+            entries[key]["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
     return ComputeSystemTables.from_document(parsed, "workflow test baseline").to_document()
 
 
@@ -370,7 +525,7 @@ def write_record(
         "targets": list(targets),
         "selection": None if selection_path is None else str(selection_path),
         "judgement": judgement,
-        "compute_system_tables": baseline_compute_system_tables(),
+        "compute_system_tables": baseline_compute_system_tables(write_assembly_products(estate.project_directory)),
         "seed": seed,
         "side_selection": side_selection or {"default_side": "current", "per_pair": {}},
         "allow_mixed_versions": allow_mixed_versions,
@@ -380,17 +535,15 @@ def write_record(
     return path
 
 
-def install_stub_documents(
+def commit_stub_documents(
     toolkit: ToolkitCopy,
-    estate: Estate,
     requirements: Mapping[str, tuple[str, ...]] | None = None,
     overlay: Mapping[str, str] | None = None,
 ) -> ToolkitCopy:
-    """Write the shared stub documents and checkpoint requirements into `toolkit`'s copy, commit, and point `estate` at it.
+    """Write the shared stub documents and checkpoint requirements into `toolkit`'s copy and commit them.
 
     `requirements` sets `STUB_REQUIRED_ENTRIES`, and `overlay` replaces entries of the shared `STUB_DOCUMENTS`
-    baseline key by key. The copy's `toolkit_revision.toml` is updated to the new commit, and the mutation is
-    visible through the returned copy.
+    baseline key by key. The mutation is visible through the returned copy, whose `commit` is the new commit.
     """
     stubs_file = toolkit.package / "workflow" / "stubs.py"
     current = stubs_file.read_text(encoding="utf-8")
@@ -407,6 +560,20 @@ def install_stub_documents(
     if text != current:
         stubs_file.write_text(text, encoding="utf-8")
         toolkit.commit = commit_all(toolkit.root, "install stub documents")
+    return toolkit
+
+
+def install_stub_documents(
+    toolkit: ToolkitCopy,
+    estate: Estate,
+    requirements: Mapping[str, tuple[str, ...]] | None = None,
+    overlay: Mapping[str, str] | None = None,
+) -> ToolkitCopy:
+    """Write the shared stub documents and checkpoint requirements into `toolkit`'s copy, commit, and point `estate` at it.
+
+    The copy's `toolkit_revision.toml` is updated to the new commit, as `commit_stub_documents` returns it.
+    """
+    commit_stub_documents(toolkit, requirements, overlay)
     (estate.project_directory / "toolkit_revision.toml").write_text(
         f'rule = "toolkit-revision:1"\ncommit = "{toolkit.commit}"\n', encoding="utf-8"
     )
@@ -440,12 +607,12 @@ def advance_commit(toolkit: ToolkitCopy, estate: Estate) -> ToolkitCopy:
 
 
 def bind_three_keys(estate: Estate, selection: Path) -> None:
-    """Rewrite the estate's binding document so it binds the three keys the pre-run step resolves."""
+    """Rewrite the estate's binding document so it binds the three keys the pre-run step resolves and the assembly products' path keys."""
     estate.bindings.write_text(
         'rule = "path-bindings:1"\n\n[paths]\n'
         f'"{PROJECT}.project_directory" = "{estate.project_directory}"\n'
         f'"{PROJECT}.run_output" = "{estate.run_output}"\n'
-        f'"{PROJECT}.selection" = "{selection}"\n',
+        f'"{PROJECT}.selection" = "{selection}"\n' + assembly_binding_lines(estate.project_directory),
         encoding="utf-8",
     )
 

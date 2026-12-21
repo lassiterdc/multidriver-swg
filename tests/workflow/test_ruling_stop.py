@@ -14,6 +14,7 @@ file to change the requirement, so a copy edit is the only way a test reaches th
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import subprocess
@@ -26,6 +27,9 @@ from pathlib import Path
 import pytest
 
 import multidriver_swg.workflow.pre_run as pre_run
+from multidriver_swg.event_frequency_assessment import artifact
+from multidriver_swg.event_frequency_assessment.artifact import assembled_candidates
+from multidriver_swg.observed_record_assembly.pooling_licence import read_licence
 from multidriver_swg.run_configuration.main_configuration import MainConfiguration
 from multidriver_swg.run_configuration.selection_artifact import SelectionArtifact
 from multidriver_swg.workflow.end_of_run import END_OF_RUN_RECORD
@@ -43,8 +47,10 @@ from multidriver_swg.workflow.ruling_stop import (
 )
 from tests.workflow.conftest import (
     BASELINE_STUB_DOCUMENTS,
+    PRODUCTION_YEARS,
     Estate,
     ToolkitCopy,
+    assembly_binding_lines,
     install_stub_documents,
     run_engine,
 )
@@ -52,42 +58,105 @@ from tests.workflow.conftest import (
 CHECKPOINT = next(rule for rule in GRAPH if rule.checkpoint)
 
 # The registered bodies these checks replace with the stub: the marginal-distribution-fitting rows, whose bodies fit
-# and accept the marginals of a real event set and refuse with none, and the event_frequency_labelling row, whose body
+# and accept the marginals of a real event set and refuse with none; the event_frequency_labelling row, whose body
 # is the event-frequency-assessment system's second real implementation and would sit beside the fit row's at a
-# differing identity in a graph these checks run entirely over stubs. The marginal rows are read from the registry, so
-# a row that gains a body is covered without an edit here.
+# differing identity in a graph these checks run entirely over stubs; the interactive-decision-support rows that
+# hold a body (the statistic evidence and the statistics view), which would sit beside the stubbed view rows of the
+# same system at a differing identity and fail the exercised-set check as mixed versions; and the licence and merge
+# rows, whose bodies read the legacy product files of the run and whose documents here are the shared stub documents
+# (the merge row's carrying the assembled candidates a fit samples, the licence row's the requirement the checks
+# set). The rows are read from the registry, so a row that gains a body is covered without an edit here.
+LICENCE_ROW = "observed_record_licence"
+MERGE_ROW = "observed_record_assembly"
 BODY_ROWS = tuple(
     rule.name
     for rule in GRAPH
     if rule.name in RULE_BODIES
-    and (rule.system == "marginal-distribution-fitting" or rule.name == "event_frequency_labelling")
+    and (
+        rule.system in ("marginal-distribution-fitting", "interactive-decision-support")
+        or rule.name in ("event_frequency_labelling", LICENCE_ROW, MERGE_ROW)
+    )
 )
 
+# The reader a stubbed licence row names in the copy: the stub licence document holds only `required_entries`, which
+# the licence's own reader refuses as outside its four-key form, so the copy's table names the stub reader for the row.
+_STUB_READER = "multidriver_swg.workflow.ruling_stop:stub_checkpoint_reader"
 
-def drop_registered_bodies(package: Path) -> None:
-    """Append to the copy's `rule_bodies.py` the lines that remove the registered bodies of `BODY_ROWS`, so those rows run the stub.
+
+def _drop_bodies(package: Path, rows: tuple[str, ...], *, stub_licence_reader: bool = False) -> None:
+    """Append to the copy's `rule_bodies.py` the lines that remove the registered bodies of `rows`, so those rows run the stub.
 
     The copy's own text is extended instead of matched against, so a change to how the table is written cannot leave
     the removal silently unapplied: a row the registry does not hold raises `KeyError` when the copy's engine imports it.
+    With `stub_licence_reader` the copy's `graph.py` is extended to name the stub reader on the licence row.
     """
-    assert BODY_ROWS
+    assert rows
     bodies = package / "workflow" / "rule_bodies.py"
     bodies.write_text(
-        bodies.read_text(encoding="utf-8") + f"\n\nfor _row in {BODY_ROWS!r}:\n    del RULE_BODIES[_row]\n",
+        bodies.read_text(encoding="utf-8") + f"\n\nfor _row in {rows!r}:\n    del RULE_BODIES[_row]\n",
         encoding="utf-8",
     )
+    if stub_licence_reader:
+        graph_file = package / "workflow" / "graph.py"
+        graph_file.write_text(
+            graph_file.read_text(encoding="utf-8") + "\n\nimport dataclasses as _dataclasses\n\nGRAPH = tuple(\n"
+            f"    _dataclasses.replace(_row, checkpoint_reader={_STUB_READER!r}) if _row.name == {LICENCE_ROW!r} else _row\n"
+            "    for _row in GRAPH\n)\n",
+            encoding="utf-8",
+        )
 
 
-def stubbed_bodies(toolkit: ToolkitCopy) -> ToolkitCopy:
-    """Return `toolkit` after a commit that makes the rows of `BODY_ROWS` run the stub, for an estate built from it."""
+# The rows a real-route copy drops: the same set without the licence and merge rows, so those two run their
+# registered bodies over the estate's product files.
+REAL_ASSEMBLY_BODY_ROWS = tuple(name for name in BODY_ROWS if name not in (LICENCE_ROW, MERGE_ROW))
+
+
+def drop_registered_bodies(package: Path, *, real_assembly: bool = False) -> None:
+    """Remove the registered bodies of `BODY_ROWS` from the copy, and name the stub reader on the licence row.
+
+    With `real_assembly` only the marginal and labelling rows' bodies are removed and the licence row keeps its own reader.
+    """
+    if real_assembly:
+        _drop_bodies(package, REAL_ASSEMBLY_BODY_ROWS)
+    else:
+        _drop_bodies(package, BODY_ROWS, stub_licence_reader=True)
+
+
+def stubbed_bodies(toolkit: ToolkitCopy, *, real_assembly: bool = False) -> ToolkitCopy:
+    """Return `toolkit` after a commit that makes the rows of `BODY_ROWS` run the stub, for an estate built from it.
+
+    STUB HELPER. It replaces the licence and merge bodies with the stub documents, which is right for a check of
+    workflow wiring (targets, stops, resumes, identities, reports), where the licence's requirement is set by the
+    check and a fit samples the shared stub record's candidates. A check that claims to run the production route
+    takes `real_assembly=True` (through the `real_route` fixture), which keeps the licence and merge rows real and
+    drops only the marginal and labelling rows; its product files are then the production series.
+    """
+    if real_assembly:
+        _drop_bodies(toolkit.package, REAL_ASSEMBLY_BODY_ROWS)
+        return replace(toolkit, commit=_commit(toolkit.root, "run the stub for the marginal and labelling rows"))
     drop_registered_bodies(toolkit.package)
     return replace(toolkit, commit=_commit(toolkit.root, "run the stub for the registered rows these checks stub"))
 
 
+def stubbed_merge_row(toolkit: ToolkitCopy) -> ToolkitCopy:
+    """Return `toolkit` after a commit that makes only the merge row run the stub, so a fit samples the shared stub record.
+
+    STUB HELPER, for checks of workflow wiring that need a fit to run and nothing of the merge's own output: it removes
+    the merge body so the shared stub record (eight years of candidates) stands in for it. The pre-selection, per-source
+    and licence rows keep their registered bodies and run over the estate's product files. A check of the production
+    route does not use it; see `stubbed_bodies(real_assembly=True)`.
+    """
+    _drop_bodies(toolkit.package, (MERGE_ROW,))
+    return replace(toolkit, commit=_commit(toolkit.root, "run the stub for the merge row"))
+
+
 @pytest.fixture
-def toolkit_copy(toolkit_copy: ToolkitCopy) -> ToolkitCopy:
-    """The committed copy with the registered bodies of `BODY_ROWS` removed, so the whole graph runs over stubs."""
-    return stubbed_bodies(toolkit_copy)
+def toolkit_copy(toolkit_copy: ToolkitCopy, request: pytest.FixtureRequest) -> ToolkitCopy:
+    """The committed copy with the registered bodies of `BODY_ROWS` removed, so the whole graph runs over stubs.
+
+    A check that requests the `real_route` fixture keeps the real licence and merge rows instead.
+    """
+    return stubbed_bodies(toolkit_copy, real_assembly="real_route" in request.fixturenames)
 
 
 def _lacking(*names: str) -> Callable[[RuleSpec], tuple[str, ...]]:
@@ -107,7 +176,7 @@ STOPPED_DIRECTORIES = {
     "observed_record_licence",
     "ids_thresholds",
     "ids_exclusion",
-    "ids_statistics",
+    "selection_summary",
     "method_attribution",
 }
 
@@ -412,7 +481,7 @@ def test_the_table_holds_two_checkpoints_the_licence_and_the_fit_in_that_order()
     checkpoints = [rule for rule in GRAPH if rule.checkpoint]
 
     assert [rule.name for rule in checkpoints] == ["observed_record_licence", "event_frequency_fit"]
-    assert checkpoints[0].outputs == (LICENCE_FILE,)
+    assert checkpoints[0].outputs == (LICENCE_FILE, "licence_pairs.json")
     assert checkpoints[1].outputs == ("exceedance_fits.json",)
 
 
@@ -473,7 +542,7 @@ def _bind_three_keys(estate: Estate, selection: Path) -> None:
         'rule = "path-bindings:1"\n\n[paths]\n'
         f'"smoke.run.project_directory" = "{estate.project_directory}"\n'
         f'"smoke.run.run_output" = "{estate.run_output}"\n'
-        f'"smoke.run.selection" = "{selection}"\n',
+        f'"smoke.run.selection" = "{selection}"\n' + assembly_binding_lines(estate.project_directory),
         encoding="utf-8",
     )
 
@@ -504,7 +573,6 @@ def _built(estate: Estate) -> set[str]:
                 "observed_record_licence",
                 "ids_thresholds",
                 "ids_exclusion",
-                "ids_statistics",
             ),
             "observed_record_assembly",
             id="licence",
@@ -517,7 +585,6 @@ def _built(estate: Estate) -> set[str]:
                 "observed_record_licence",
                 "ids_thresholds",
                 "ids_exclusion",
-                "ids_statistics",
                 "observed_record_assembly",
                 "event_frequency_fit",
                 "ids_pooling",
@@ -570,7 +637,8 @@ def test_a_licence_requirement_no_ruling_covers_ends_the_run_after_the_licence_a
     )
 
     assert first.returncode == 0, first.stderr
-    assert _built(estate) == set(preserved_rows) | {"method_attribution"}
+    # The summary row has no input but the selection document, so the resumed run rebuilds it and it is not a preserved row.
+    assert _built(estate) == set(preserved_rows) | {"selection_summary", "method_attribution"}
     assert not (estate.run_output / next_row).exists()
     preserved_mtimes = {
         path: path.stat().st_mtime_ns
@@ -586,6 +654,7 @@ def test_a_licence_requirement_no_ruling_covers_ends_the_run_after_the_licence_a
         "interactive-decision-support",
         "method-attribution",
         "observed-record-assembly",
+        "workflow-orchestration",
     ]
     if checkpoint == "event_frequency_fit":
         expected_systems.insert(1, "event-frequency-assessment")
@@ -608,15 +677,17 @@ def test_a_licence_requirement_no_ruling_covers_ends_the_run_after_the_licence_a
 
 
 def test_the_shipped_empty_requirement_runs_the_full_graph(
-    tmp_path: Path, toolkit_copy: ToolkitCopy, estate: Estate, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, toolkit_copy: ToolkitCopy, estate: Estate, monkeypatch: pytest.MonkeyPatch, real_route: None
 ) -> None:
-    """Property: with the shipped constant empty and a selection present, the run builds every row, the licence among them, and exits 0.
+    """Property: over the production route, with a selection present, the run builds every row, the licence and merge among them, and exits 0; the genuine merge supplies the candidates the real fit read.
 
-    Class: the unedited copy, a present selection, the full target list.
-    Why it is required: the shipped graph never stops, so adding the checkpoint must leave today's full
-    run intact; a post-checkpoint function that stopped on an empty requirement would shorten every run.
-    What kills it: treating an empty required list as a missing entry, or a licence stub that writes
-    a requirement by default.
+    Class: the copy with the real pre-selection, per-source, licence and merge rows, the production product files
+    (one product per variable), a present selection, the full target list.
+    Why it is required: the shipped graph never stops without a lack, so adding the checkpoint must leave today's full
+    run intact; a post-checkpoint function that stopped on an empty requirement would shorten every run, and a
+    stubbed merge would let a merge that produced no candidate pass.
+    What kills it: treating an empty required list as a missing entry, a licence that requires a ruling for a
+    single product, or a merge whose candidate groups the fit cannot read.
     Second correct implementation: a copy whose licence never carries the key; this check would then change.
     """
     selection_path = estate.project_directory / "selection.toml"
@@ -628,8 +699,15 @@ def test_the_shipped_empty_requirement_runs_the_full_graph(
 
     assert completed.returncode == 0, completed.stderr
     assert _built(estate) == {rule.name for rule in GRAPH}
-    licence = json.loads((estate.run_output / "observed_record_licence" / LICENCE_FILE).read_text(encoding="utf-8"))
-    assert licence == {REQUIRED_ENTRIES_KEY: []}
+    licence = read_licence(estate.run_output / "observed_record_licence" / LICENCE_FILE)
+    assert licence["required_entries"] == []
+    record = estate.run_output / "observed_record_assembly" / "observed_record.json"
+    candidates = assembled_candidates(record)
+    for variable in ("rain", "surge"):
+        assert len(candidates[variable].events) == PRODUCTION_YEARS, variable
+    fits = artifact.read(estate.run_output / "event_frequency_fit" / "exceedance_fits.json")
+    assert fits.fits
+    assert fits.record == hashlib.sha256(record.read_bytes()).hexdigest()
 
 
 def test_the_stubbed_copy_drops_only_the_marginal_rows_and_the_labelling_row_and_keeps_every_graph_row(
@@ -640,7 +718,7 @@ def test_the_stubbed_copy_drops_only_the_marginal_rows_and_the_labelling_row_and
     Class: the stubbed copy read in its own interpreter, against the working tree's table.
     Why it is required: the fixture must replace the bodies that cannot run over stub inputs with the stub and
     nothing else; a table emptied wholesale, or a graph row removed, would leave these checks green while they
-    stopped exercising the real rows (the licence, attribution and fit rows keep their bodies here).
+    stopped exercising the real rows (the pre-selection, per-source, attribution and fit rows keep their bodies here).
     What kills it: a `BODY_ROWS` that grew to every registered row, a removal that deleted a graph row instead of
     its body, or a removal left unapplied.
     Second correct implementation: a copy whose table is rebuilt from a list of kept rows; the key sets would still agree.

@@ -49,6 +49,14 @@ from tests.workflow.conftest import (
     bind_three_keys,
     commit_all,
 )
+from tests.workflow.test_ruling_stop import stubbed_merge_row
+
+
+@pytest.fixture
+def toolkit_copy(toolkit_copy: ToolkitCopy) -> ToolkitCopy:
+    """The committed copy with the merge row's registered body removed, so the fit samples the shared stub record's candidates."""
+    return stubbed_merge_row(toolkit_copy)
+
 
 # The pair a run is asked to switch, and the side it runs instead. The identifier is the one the ledger
 # carries, so the divergence report the record holds describes a pair both sides know.

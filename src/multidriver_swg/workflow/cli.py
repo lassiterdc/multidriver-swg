@@ -15,6 +15,11 @@ The numbers are chosen so that "nothing ran" and "the run failed" cannot be conf
 requeues the command, or a wrapper that reads the exit, can tell a refusal from a failure without parsing
 a message.
 
+A SECOND COMMAND, `select apply FRAGMENT RUN_DIR`, applies one decision fragment a decision page emitted to the run's
+documents (`interactive_decision_support.apply`). It is reached only when the first two words are exactly `select apply`,
+so any other first word is the configuration path as before. It returns 0 when the choice is written, 2 when it refuses
+(nothing is written) and 1 (`EXIT_WRITE_FAILED`) when a write fails.
+
 THE ENVIRONMENT IS CONSTRUCTED, NOT INHERITED AS IS. The engine is started with a mapping built from this
 process's environment in which every variable whose name begins `SNAKEMAKE_` is removed, and with the three
 BLAS thread guards set to `1` where the operator left one unset or empty (an exported value is kept). The
@@ -74,6 +79,9 @@ from multidriver_swg.workflow.pre_run import PreRunError, prepare_run
 EXIT_COMPLETED = 0
 
 EXIT_ENGINE_FAILED = 3
+
+# The apply command's own band: its write did not complete. It is reached only by `select apply`, never by a run.
+EXIT_WRITE_FAILED = 1
 
 EXIT_REFUSED = 2
 
@@ -206,6 +214,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     inside `_run_engine`, which turns it into `_EngineInterruptedError` after the engine has been waited for or
     terminated, and `_run_command` maps that to band 3.
     """
+    words = list(sys.argv[1:] if argv is None else argv)
+    if words[:2] == ["select", "apply"]:
+        # Imported here, not at the top, because the apply module imports this one for the exit bands.
+        from multidriver_swg.interactive_decision_support.apply import select_apply
+
+        return select_apply(words[2:])
     arguments = _parser().parse_args(argv)
     try:
         return _run_command(arguments)

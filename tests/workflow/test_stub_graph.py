@@ -23,6 +23,14 @@ from multidriver_swg.run_configuration.provenance import read_identity
 from multidriver_swg.workflow.graph import GRAPH, IDENTITY_FILE
 from multidriver_swg.workflow.run_start import RUN_START_FILE
 from tests.workflow.conftest import Estate, ToolkitCopy, write_record
+from tests.workflow.test_ruling_stop import stubbed_merge_row
+
+
+@pytest.fixture
+def toolkit_copy(toolkit_copy: ToolkitCopy) -> ToolkitCopy:
+    """The committed copy with the merge row's registered body removed, so the fit samples the shared stub record's candidates."""
+    return stubbed_merge_row(toolkit_copy)
+
 
 # Every artifact the graph declares, in table order: the full target list a conforming run builds.
 ALL_TARGETS = tuple(f"{rule.name}/{output}" for rule in GRAPH for output in rule.outputs)
@@ -49,8 +57,12 @@ GENERATOR_VALIDATION_ANCESTORS = {
 
 # The rows whose body is not the stub, stated here as the expected names rather than read from the table: a
 # test that asked the table what the table holds would agree with a missing or misnamed entry.
+# The pre-selection and licence rows keep their registered `assembly-rules` bodies in this module's copy; only the
+# merge row is stubbed (see the `toolkit_copy` override), so it is the one assembly row that answers `stub`.
 EXPECTED_IMPLEMENTATIONS = {
     "method_attribution": "use-resolution",
+    "observed_record_pre_selection": "assembly-rules",
+    "observed_record_licence": "assembly-rules",
     "event_frequency_fit": "exceedance-fit",
     "per_source_event_selection": "event-rules",
     "combined_event_identification": "event-rules",
@@ -72,6 +84,7 @@ UNBUILT_BY_THAT_RUN = {
     "ids_lag_supports",
     "ids_dependence",
     "ids_frequency",
+    "selection_summary",
 }
 
 

@@ -25,7 +25,7 @@ import pytest
 
 import multidriver_swg.workflow.cli as cli
 import multidriver_swg.workflow.pre_run as pre_run
-from tests.workflow.conftest import Estate, ToolkitCopy
+from tests.workflow.conftest import Estate, ToolkitCopy, assembly_binding_lines
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CLI_SOURCE = Path(cli.__file__).resolve()
@@ -284,7 +284,8 @@ def _stuck_engine_run(
         'rule = "path-bindings:1"\n\n[paths]\n'
         f'"smoke.run.project_directory" = "{estate.project_directory}"\n'
         f'"smoke.run.run_output" = "{estate.run_output}"\n'
-        f'"smoke.run.selection" = "{estate.project_directory / "selection.toml"}"\n',
+        f'"smoke.run.selection" = "{estate.project_directory / "selection.toml"}"\n'
+        + assembly_binding_lines(estate.project_directory),
         encoding="utf-8",
     )
     monkeypatch.setattr(pre_run, "running_package_directory", lambda: toolkit_copy.package)

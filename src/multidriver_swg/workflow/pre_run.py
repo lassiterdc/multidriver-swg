@@ -65,7 +65,7 @@ from __future__ import annotations
 import hashlib
 import json
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -74,22 +74,23 @@ from multidriver_swg.dependence_modelling.selection_procedure import (
     DEFAULT_ROUTE,
     ROUTES,
     RouteFunction,
-    write_selection,
 )
 from multidriver_swg.event_frequency_assessment import multivariate
 from multidriver_swg.event_frequency_assessment.checkpoint import read_event_definitions
 from multidriver_swg.event_occurrence_modelling import count_routes
 from multidriver_swg.marginal_distribution_fitting.chain_maps import ChainMapsError, refuse_rank_on_pre_refactor_side
 from multidriver_swg.run_configuration.main_configuration import (
-    PATH_KEY_KINDS,
+    ComputeSystemTables,
     MainConfiguration,
     MainConfigurationError,
     require_registered_pairs,
 )
 from multidriver_swg.run_configuration.path_resolver import (
+    PathKey,
     PathResolutionError,
     load_bindings,
     resolve,
+    resolve_path_keys,
 )
 from multidriver_swg.run_configuration.revision_gate import (
     DeclaredRevision,
@@ -104,6 +105,7 @@ from multidriver_swg.run_configuration.selection_artifact import (
     SelectionArtifactError,
     load_selection,
 )
+from multidriver_swg.run_configuration.selection_update import update_selection
 from multidriver_swg.workflow.end_of_run import END_OF_RUN_RECORD
 from multidriver_swg.workflow.graph import (
     GRAPH,
@@ -360,7 +362,7 @@ def prepare_run(configuration: MainConfiguration, configuration_path: str | Path
         )
     selected_routes = (count_routes.resolve_route(count_route),)
 
-    tables = configuration.compute_system_tables()
+    tables = _prepare_assembly_products(configuration.compute_system_tables(), configuration)
     frequency_table = tables.event_frequency_assessment
     if frequency_table is not None:
         for field_name, registry in multivariate.REGISTRIES.items():
@@ -501,7 +503,7 @@ def _delegate(
     document: dict[str, Any] = tomllib.loads(selection_path.read_text(encoding="utf-8"))
     diagnostics_evidence = ("/".join(_DIAGNOSTIC_RECORD), hashlib.sha256(raw).hexdigest())
     try:
-        completed = procedure(
+        replacements = procedure(
             records,
             document,
             accepted_marginals=run_output.joinpath(*_ACCEPTED_MARGINALS),
@@ -509,8 +511,8 @@ def _delegate(
             seed=configuration.seed,
             diagnostics_evidence=diagnostics_evidence,
         )
-        write_selection(selection_path, completed)
-    except (ValueError, OSError) as error:
+        update_selection(selection_path, replacements)
+    except (ValueError, OSError, SelectionArtifactError) as error:
         raise PreRunError(
             f"the procedure {route_name!r} could not complete the selection document {selection_path}: {error}"
         ) from error
@@ -520,20 +522,54 @@ def _delegate(
 def _resolved_keys(configuration: MainConfiguration) -> dict[str, Path]:
     """Load the binding document and resolve the three fixed keys, refusing a document or key that fails.
 
-    The document's reader covers the document's FORM; a missing document and a document that is not UTF-8
-    reach here as the operating system's and the codec's exceptions, so all three are caught and become
-    this step's one refusal naming the document.
+    The resolution is `resolve_path_keys`, the path resolver's own; this wraps its one refusal class in
+    this step's, naming the document.
     """
     bindings_path = Path(configuration.estate_root) / configuration.bindings
     try:
-        bindings = load_bindings(bindings_path)
-        keys = {kind: resolve(configuration.path_key(kind), bindings, bindings_path) for kind in PATH_KEY_KINDS}
-    except (PathResolutionError, OSError, UnicodeDecodeError) as error:
+        keys = resolve_path_keys(configuration)
+    except PathResolutionError as error:
         raise PreRunError(
             f"the binding document {bindings_path} cannot be read, or does not bind one of this project's "
             f"three path keys: {error}"
         ) from error
     return keys
+
+
+def _prepare_assembly_products(tables: ComputeSystemTables, configuration: MainConfiguration) -> ComputeSystemTables:
+    """Return `tables` with each assembly product's `resolved_path` and `sha256` written, or `tables` when the run has none.
+
+    The path key of each product resolves through the binding document the run's three fixed keys resolve
+    through, and the digest is that of the file's bytes, so the run-start record states which file and which
+    bytes the pre-selection rule must read. A document that cannot be read, a key the document does not bind
+    and a file that cannot be read are refused naming the document or the product.
+    """
+    table = tables.observed_record_assembly
+    if table is None:
+        return tables
+    bindings_path = Path(configuration.estate_root) / configuration.bindings
+    try:
+        bindings = load_bindings(bindings_path)
+    except (PathResolutionError, OSError, UnicodeDecodeError) as error:
+        raise PreRunError(f"the binding document {bindings_path} cannot be read: {error}") from error
+    prepared = {}
+    for key, product in table.products.items():
+        where = f"observed_record_assembly.products.{key}"
+        try:
+            path = resolve(PathKey.parse(product.path_key), bindings, bindings_path)
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        except PathResolutionError as error:
+            raise PreRunError(
+                f"the path key {product.path_key!r} of field '{where}.path_key' is not bound by the binding "
+                f"document {bindings_path}: {error}"
+            ) from error
+        except OSError as error:
+            raise PreRunError(
+                f"the file the path key {product.path_key!r} of field '{where}.path_key' resolves to cannot be "
+                f"read: {error}"
+            ) from error
+        prepared[key] = replace(product, resolved_path=str(path), sha256=digest)
+    return replace(tables, observed_record_assembly=replace(table, products=prepared))
 
 
 def _selection_present(selection_path: Path) -> bool:

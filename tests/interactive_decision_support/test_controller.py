@@ -136,3 +136,89 @@ def test_every_produced_fragment_parses_with_tomllib() -> None:
         assert body["selected"] == row["selected"]
         assert body["justification"] == row["justification"]
         assert body["choice"] == dict(zip(judgement.choice_key, row["choice"], strict=True))
+
+
+_VARIANT_SCRIPT = """
+const fs = require("fs");
+const vm = require("vm");
+const source = fs.readFileSync(process.env.IDS_CONTROLLER_PATH, "utf8");
+const ids = vm.runInThisContext(source + "\\n;globalThis.IdsController;", { filename: "controller.js" });
+const unit = JSON.parse(process.env.IDS_UNIT_JSON);
+function element(tag) {
+  const listeners = {};
+  return {
+    tag, children: [], attributes: {}, value: "", textContent: "", className: "",
+    appendChild(child) { this.children.push(child); return child; },
+    setAttribute(name, value) { this.attributes[name] = value; },
+    addEventListener(type, handler) { (listeners[type] = listeners[type] || []).push(handler); },
+    dispatch(type) { (listeners[type] || []).forEach((handler) => handler({ type })); },
+  };
+}
+function find(node, tag) {
+  return node.children.flatMap((child) => (child.tag === tag ? [child] : []).concat(find(child, tag)));
+}
+const slot = ids.buildFigureSlot({ createElement: element }, unit);
+const [image] = find(slot, "img");
+const [select] = find(slot, "select");
+const sources = { initial: image.src, options: find(select, "option").map((option) => option.value) };
+for (const name of sources.options) {
+  select.value = name;
+  select.dispatch("change");
+  sources[name] = image.src;
+}
+process.stdout.write(JSON.stringify(sources));
+"""
+
+
+def test_the_variant_control_switches_a_real_statistics_page_between_figure_files_that_exist(tmp_path: Path) -> None:
+    from types import SimpleNamespace
+
+    from multidriver_swg.combined_event_identification.event_set import (
+        EventSetDocument,
+        EventSetEvent,
+        write_event_set,
+    )
+    from multidriver_swg.interactive_decision_support.statistic_evidence import (
+        PLOTTING_POSITIONS,
+        build_statistic_evidence,
+        write_statistic_evidence,
+    )
+    from multidriver_swg.interactive_decision_support.views import run_view
+
+    rows = [(1.0, 5.0), (2.0, 4.0), (3.0, 7.0), (4.0, 6.0)]
+    document = EventSetDocument(
+        events=tuple(
+            EventSetEvent(identifier=f"e{index}", event_class="rain", statistics={"a": a, "b": b})
+            for index, (a, b) in enumerate(rows)
+        )
+    )
+    event_set = tmp_path / "event_set.json"
+    write_event_set(event_set, document)
+    evidence = tmp_path / "statistic_evidence.json"
+    write_statistic_evidence(evidence, build_statistic_evidence(document))
+    context = SimpleNamespace(
+        rule_name="ids_statistics",
+        system="interactive-decision-support",
+        inputs=(evidence, event_set),
+        outputs=(tmp_path / "view",),
+        display={},
+    )
+    run_view(context)  # type: ignore[arg-type]
+    page = (tmp_path / "view" / "index.html").read_text("utf-8")
+    island = json.loads(page.split('id="ids-data">', 1)[1].split("</script>", 1)[0])
+    (unit,) = island["comparison_units"]
+
+    environment = dict(os.environ)
+    environment["IDS_CONTROLLER_PATH"] = str(CONTROLLER)
+    environment["IDS_UNIT_JSON"] = json.dumps(unit)
+    completed = subprocess.run(
+        [_node(), "-e", _VARIANT_SCRIPT], cwd=REPO_ROOT, env=environment, capture_output=True, text=True, timeout=120
+    )
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    sources = json.loads(completed.stdout)
+    variants = unit["figure_inputs"]["variants"]
+    assert sources["initial"] == variants["cunnane"]
+    assert sorted(sources["options"]) == sorted(PLOTTING_POSITIONS)
+    for name, relative in variants.items():
+        assert sources[name] == relative
+        assert (tmp_path / "view" / relative).is_file()

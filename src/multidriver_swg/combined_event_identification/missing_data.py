@@ -34,7 +34,7 @@ import this module.
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from fractions import Fraction
@@ -42,7 +42,10 @@ from types import MappingProxyType
 
 import pandas as pd
 
-from multidriver_swg.combined_event_identification.configuration import EventDefinitionConfiguration
+from multidriver_swg.combined_event_identification.configuration import (
+    EventDefinitionConfiguration,
+    read_exclusion_identifier,
+)
 from multidriver_swg.combined_event_identification.criterion import SelectionResult
 from multidriver_swg.combined_event_identification.statistics import EventStatistics, StatisticKey
 
@@ -53,6 +56,7 @@ __all__ = [
     "Selection",
     "UnmatchedExclusionError",
     "apply_exclusions",
+    "check_exclusion_scopes",
     "event_identifier",
     "missing_measure",
 ]
@@ -356,6 +360,8 @@ def apply_exclusions(
     measures: Mapping[str, MissingMeasure],
     statistics: EventStatistics,
     settings: EventDefinitionConfiguration,
+    variable: str,
+    product: str,
 ) -> tuple[tuple[str, ...], ExclusionRecord]:
     """The identifiers the configured exclusions keep, and the record of every event they removed.
 
@@ -364,13 +370,16 @@ def apply_exclusions(
     order the events were read, so a label is paired with its event by position: the label is the event's start instant
     on the current side and the pre-refactor frame's own label on the legacy side, and only the position identifies it on
     both. `settings` is the configuration, whose `exclusion_percent_missing` and `exclusion_identifiers` are the two
-    exclusions T1's `exclusions` table states.
+    exclusions T1's `exclusions` table states. `variable` and `product` are the selection's own scope: it reads only the
+    listed identifiers whose `(variable, product)` is that pair, because an identifier states the selection it names and
+    another selection of the same run reads it.
 
     An event is excluded when its measure's percentage exceeds the configured one and when a configured identifier names
     it. The comparison is exact rather than in floating point (`_above`), so an event at exactly the threshold is kept:
     the threshold is the largest percentage a kept event may hold. An identifier naming no event of `events` raises
-    `UnmatchedExclusionError`, because a listed exclusion no event of the run carries is a decision its writer believes is
-    live and no selection ever reads.
+    `UnmatchedExclusionError` when it is of this selection's scope, because a listed exclusion no event of the run
+    carries is a decision its writer believes is live and no selection ever reads. An identifier of another scope is
+    this selection's to ignore and `check_exclusion_scopes` is the one that refuses it when no selection holds it.
     """
     rows = tuple(_event_row(row) for row in events)
     identifiers = [identifier for identifier, _, _ in rows]
@@ -410,7 +419,13 @@ def apply_exclusions(
             "states the measure of the events the method returned"
         )
     threshold = _threshold(settings.exclusion_percent_missing)
-    listed = tuple(settings.exclusion_identifiers)
+    _require_text(variable, "the variable")
+    _require_text(product, "the product")
+    listed = tuple(
+        identifier
+        for identifier in settings.exclusion_identifiers
+        if read_exclusion_identifier(identifier)[:2] == (variable, product)
+    )
     unmatched = [identifier for identifier in listed if identifier not in set(identifiers)]
     if unmatched:
         raise UnmatchedExclusionError(
@@ -428,6 +443,25 @@ def apply_exclusions(
         else:
             kept.append(identifier)
     return tuple(kept), ExclusionRecord(records=records)
+
+
+def check_exclusion_scopes(identifiers: Iterable[str], scopes: Iterable[tuple[str, str]]) -> None:
+    """Refuse a listed identifier whose `(variable, product)` is the scope of no selection the run makes.
+
+    `apply_exclusions` reads only the identifiers of its own scope, so an identifier naming a product no selection runs
+    on would be read by none of them. The first row of the run that reads the list calls this with the identifiers the
+    configuration lists and the `(variable, product)` of every selection the run makes, so the identifier is refused
+    once, naming it, instead of passing unread. Scopes are compared as equal pairs. An identifier of a scope some
+    selection holds is that selection's to match against its events.
+    """
+    held = set(scopes)
+    unknown = [identifier for identifier in identifiers if read_exclusion_identifier(identifier)[:2] not in held]
+    if unknown:
+        known = ", ".join(f"{variable}:{product}" for variable, product in sorted(held))
+        raise UnmatchedExclusionError(
+            f"identifier(s) {', '.join(repr(name) for name in unknown)} name the scope of no selection of the run, whose "
+            f"selections are {known or 'none'}: an exclusion that names no selection is one the run never reads"
+        )
 
 
 def _above(measure: MissingMeasure, threshold: float) -> bool:

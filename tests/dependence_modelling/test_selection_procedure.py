@@ -1,14 +1,13 @@
-"""Tests of the automatic selection procedure `lowest-bic-calibrated` and of the writer that persists its document.
+"""Tests of the automatic selection procedure `lowest-bic-calibrated` and of the replacements it returns.
 
 The procedure ranks each class's settings by BIC, recomputes the Cramér-von Mises test for the first-ranked one and takes
 it when the p-value is at least 0.05. These tests drive it with a stand-in for the refit and the test, so that each
 setting's p-value is stated by the test and no vine is fitted: what they hold is the ranking, the p-value rule, the
-refusal that names every setting tried, and the stamp.
+refusal that names every setting tried, the stamp, and that the procedure's replacements complete a document in one write.
 """
 
 from __future__ import annotations
 
-import copy
 import json
 import tomllib
 from pathlib import Path
@@ -23,7 +22,7 @@ from multidriver_swg.dependence_modelling.selection_procedure import (
     SelectionProcedureError,
     lowest_bic_calibrated,
 )
-from multidriver_swg.run_configuration import FitSetting
+from multidriver_swg.run_configuration import FitSetting, load_selection, update_selection
 
 FIXTURES = Path(__file__).parent / "fixtures"
 VOCABULARY = json.loads((FIXTURES / "modelled_statistics.json").read_text(encoding="utf-8"))
@@ -116,7 +115,7 @@ def test_settings_are_tried_in_bic_order_with_ties_in_grid_order_and_a_non_numbe
 
     for name in CLASSES:
         assert [position for call_class, position in calibration["calls"] if call_class == name] == [4, 1]
-    entries = {entry["event_class"]: entry for entry in completed["dependence"]}
+    entries = {entry["event_class"]: entry for entry in completed[("dependence",)]}
     assert list(entries) == list(CLASSES)
     for name in CLASSES:
         assert entries[name]["fit_setting"] == {
@@ -140,10 +139,10 @@ def test_a_setting_is_taken_when_its_p_value_is_at_least_the_threshold_and_not_b
 
     completed = _run()
 
-    assert {entry["fit_setting"]["tree_criterion"] for entry in completed["dependence"]} == {
+    assert {entry["fit_setting"]["tree_criterion"] for entry in completed[("dependence",)]} == {
         GRID[chosen].tree_criterion
     }
-    assert {entry["fit_setting"]["parametric_method"] for entry in completed["dependence"]} == {
+    assert {entry["fit_setting"]["parametric_method"] for entry in completed[("dependence",)]} == {
         GRID[chosen].parametric_method
     }
     assert calibration["replicates"] == {(CALIBRATION_REPLICATES, 0.05)}
@@ -163,7 +162,7 @@ def test_a_failed_calibration_is_not_taken_and_the_next_setting_is_tried(calibra
 
     for name in CLASSES:
         assert [position for call_class, position in calibration["calls"] if call_class == name] == [4, 1]
-    assert {entry["fit_setting"]["selection_criterion"] for entry in completed["dependence"]} == {"bic"}
+    assert {entry["fit_setting"]["selection_criterion"] for entry in completed[("dependence",)]} == {"bic"}
 
 
 def test_when_no_setting_calibrates_the_refusal_names_every_setting_tried_in_bic_order(calibration):
@@ -207,171 +206,77 @@ def test_a_class_with_no_ranked_setting_is_refused_and_a_missing_record_is_refus
     assert calibration["calls"] == []
 
 
-def test_the_completed_document_names_the_procedure_in_the_stamp_and_leaves_the_input_unchanged(calibration):
-    """Property: the returned document keeps every marginal, carries the procedure's name as the `dependence-modelling` identity's implementation and its seed origin, and the document given is not edited.
+def test_the_replacements_name_the_procedure_in_the_stamp_and_leave_the_input_unchanged(calibration):
+    """Property: the replacements carry the procedure's name as the `dependence-modelling` identity's implementation, its seed origin and its evidence record, and the document given is not edited.
 
-    Class: the stamp contract of DR-10, which every route must meet.
+    Class: the stamp contract of the selection procedure, which every route must meet.
     Why it is required: the stamp is how a reader of the document tells which route chose, and a procedure that edited its input would change a document it only read.
-    Killed by: recording another name, leaving the stamp alone, or editing the input in place.
+    Killed by: recording another name, omitting the seed origin or the evidence digest, or editing the input in place.
     """
     calibration["p_values"] = {4: 0.5}
     document = _document()
-    before = copy.deepcopy(document)
+    before = json.loads(json.dumps(document))
 
-    completed = _run(document)
+    replacements = _run(document)
 
     assert document == before
-    identity = completed["stamp"]["identities"][selection_procedure.SYSTEM]
+    assert set(replacements) == {
+        ("dependence",),
+        ("stamp", "inputs", "dependence"),
+        ("stamp", "seeds", selection_procedure.SYSTEM),
+        ("stamp", "identities", selection_procedure.SYSTEM),
+    }
+    identity = replacements[("stamp", "identities", selection_procedure.SYSTEM)]
     assert identity["implementation"] == PROCEDURE_NAME == "lowest-bic-calibrated"
-    assert selection_procedure.SYSTEM in completed["stamp"]["seeds"]
-    assert completed["stamp"]["identities"]["swg"] == before["stamp"]["identities"]["swg"]
-    assert completed["stamp"]["inputs"]["dependence"] == {
+    assert replacements[("stamp", "inputs", "dependence")] == {
         "path": DIAGNOSTICS_EVIDENCE[0],
         "sha256": DIAGNOSTICS_EVIDENCE[1],
     }
-    assert completed["selection"] == before["selection"]
 
 
-def test_the_stamp_keeps_existing_inputs_and_records_the_dependence_evidence(calibration):
-    """Property: the completed document's `stamp.inputs` keeps the entries already present and records the dependence evidence's path and sha256 under `dependence`.
+_COMMENTED_MARGINALS = """# written by hand
+rule = "modelled-selection:4"
+selection = [
+__SELECTION__]
 
-    Class: a document whose stamp already holds an input entry, completed by the procedure.
-    Why it is required: the evidence record is how a view decides whether the procedure chose on the same diagnostics bytes, and the writer replaces the whole document, so an existing input entry must survive while the dependence record is added.
-    Killed by: replacing the inputs table, writing the evidence under another key, or omitting the digest.
+[copula_input]
+copula_input_values = "rank"
+
+[stamp.inputs]
+source = "test"  # the person's own entry
+
+[stamp.seeds]
+
+[stamp.identities.swg]
+system = "swg"
+implementation = "x"
+code_version = "0"
+package_versions = {}
+"""
+
+
+def test_the_replacements_complete_a_commented_document_in_one_write_and_keep_what_was_written(calibration, tmp_path):
+    """Property: writing the procedure's replacements gives a document `load_selection` reads at readiness `complete`, with one dependence entry per class, the stamp's existing input entry and every comment kept, and no staging file left.
+
+    Class: a hand-written marginals document with comments, completed for two classes in one `update_selection` call.
+    Why it is required: the delegated completion used to rewrite the whole document from a parsed copy, which dropped the person's comments and could leave a half-written file; the one writer keeps every byte the replacements do not name.
+    Killed by: rewriting the document from a mapping, merging the inputs table field by field, or writing in place.
     """
     calibration["p_values"] = {4: 0.5}
     document = _document()
-    document["stamp"]["inputs"] = {"source": "test"}
-    evidence = ("dependence_diagnostics/dependence_diagnostics.json", "b" * 64)
+    lines = "".join(f'  "{name}",  # kept as written\n' for name in document["selection"])
+    path = tmp_path / "selection.toml"
+    path.write_text(_COMMENTED_MARGINALS.replace("__SELECTION__", lines), encoding="utf-8")
 
-    completed = _run(document, diagnostics_evidence=evidence)
+    update_selection(path, _run(document))
 
-    assert completed["stamp"]["inputs"] == {
-        "source": "test",
-        "dependence": {"path": evidence[0], "sha256": evidence[1]},
-    }
-
-
-def test_the_writer_gives_text_the_reader_reads_back_for_any_string_the_document_holds():
-    """Property: the TOML the writer produces reads back to the mapping it was given, for strings with quotes, a backslash, a newline, accents and a character outside the basic plane.
-
-    Class: the free text of a document (a pooling ruling's justification), which the writer rewrites whole when a procedure completes the document.
-    Why it is required: the writer replaces the person's document, so text the reader then refuses would leave the run with no document it can read.
-    Killed by: an escape the reader does not accept (a surrogate pair for a character outside the basic plane).
-    """
-    texts = ['say "hi" \\ there', "line one\nline two\ttabbed", "café Δ 水", "rain \U0001f327 gauge"]
-    for text in texts:
-        document = {"rule": "modelled-selection:4", "pooling": {"x": {"decision": "d", "justification": text}}}
-        assert tomllib.loads(selection_procedure.dumps(document)) == document, text
-
-
-def test_the_writer_replaces_the_document_whole_and_leaves_no_partial_file(tmp_path):
-    """Property: writing replaces the file with the new text and leaves no staging file beside it.
-
-    Class: a document written over an existing one.
-    Why it is required: a half-written selection document would be read by the next preparation as the person's choice.
-    Killed by: writing in place, or leaving the `.partial` file.
-    """
-    target = tmp_path / "selection.toml"
-    target.write_text("rule = 'old'\n", encoding="utf-8")
-
-    selection_procedure.write_selection(target, {"rule": "modelled-selection:4", "selection": ["a.b.c.d"]})
-
-    assert tomllib.loads(target.read_text(encoding="utf-8")) == {
-        "rule": "modelled-selection:4",
-        "selection": ["a.b.c.d"],
-    }
-    assert [path.name for path in tmp_path.iterdir()] == ["selection.toml"]
-
-
-HARD_STRINGS = [
-    "",
-    "a\u2028b",
-    "a\u0085b",
-    "\ufeffstart",
-    "mid\ufeffdle",
-    "x" * 200_000 + '"' + "y" * 1000,
-    "".join(chr(code) for code in range(0x20)) + "\x7f",
-    "\U0001f327\U0010ffff\U00010000",
-    "ends with \\",
-    '"""',
-    "a\r\nb",
-]
-HARD_KEYS = ["a.b", "has space", "", "ünïcode", 'quo"te', "back\\slash", "a=b", "[x]", "new\nline", "\U0001f327"]
-
-
-@pytest.mark.parametrize("text", HARD_STRINGS, ids=range(len(HARD_STRINGS)))
-def test_the_writer_round_trips_separators_controls_a_bom_and_very_long_text(text):
-    """Property: strings the reader treats specially (separators, controls, a byte order mark, an empty or very long string, characters at the top of the range) read back unchanged.
-
-    Class: the characters a person's free text can hold beyond ordinary prose.
-    Why it is required: the writer escapes by hand, so a character it passes through or escapes wrongly is a document the reader refuses or reads differently.
-    Killed by: escaping too little (a raw control character) or too much (a changed value).
-    """
-    document = {"rule": "modelled-selection:4", "pooling": {"x": {"justification": text}}}
-    assert tomllib.loads(selection_procedure.dumps(document)) == document
-
-
-@pytest.mark.parametrize("key", HARD_KEYS, ids=range(len(HARD_KEYS)))
-def test_the_writer_round_trips_keys_that_are_not_bare(key):
-    """Property: a table key or an array-of-tables key with a dot, a space, a quote, a bracket, an equals sign, a newline, an accent, no characters or a character outside the basic plane reads back as the same key.
-
-    Class: the keys of a document's own tables (a statistic or a duration is a key of the pooling and frequency tables).
-    Why it is required: a key written bare or escaped wrongly changes the table's path or is refused.
-    Killed by: writing such a key bare, or escaping it with the value escape that the reader refuses.
-    """
-    document = {"rule": "r", key: {"inner": 1}, "list": [{key: 2}]}
-    assert tomllib.loads(selection_procedure.dumps(document)) == document
-
-
-def test_a_lone_surrogate_is_refused_and_not_written(tmp_path):
-    """Property: a string holding a lone surrogate (which no UTF-8 file can carry) is refused with the procedure's error and the file is left as it was.
-
-    Class: a value the reader could never hold.
-    Why it is required: writing it would replace the document with text the reader refuses or with an encoding error halfway.
-    Killed by: passing the character through to the file.
-    """
-    target = tmp_path / "selection.toml"
-    target.write_text("rule = 'old'\n", encoding="utf-8")
-
-    with pytest.raises(SelectionProcedureError, match="lone surrogate"):
-        selection_procedure.write_selection(target, {"rule": "r", "pooling": {"x": {"justification": "a\ud800b"}}})
-
-    assert target.read_text(encoding="utf-8") == "rule = 'old'\n"
-    assert [path.name for path in tmp_path.iterdir()] == ["selection.toml"]
-
-
-@pytest.mark.parametrize("mode", ["unparseable", "other values"])
-def test_a_text_that_does_not_read_back_to_the_document_never_replaces_the_file(tmp_path, monkeypatch, mode):
-    """Property: when the text the writer produced is not TOML, or reads back to other values than the document holds, the writer refuses, the existing file keeps its bytes and no staging file is left.
-
-    Class: the two ways the read-back check can fail.
-    Why it is required: the read-back check is the guarantee that a document the reader could read is never replaced by one it could not; a check that raised after replacing, or after staging a file, would not give it.
-    Killed by: replacing before the check, comparing nothing, or leaving the staged file on a refusal.
-    """
-    target = tmp_path / "selection.toml"
-    target.write_text("rule = 'old'\n", encoding="utf-8")
-    bad = "this is = = not toml\n" if mode == "unparseable" else 'rule = "other"\n'
-    monkeypatch.setattr(selection_procedure, "dumps", lambda document: bad)
-
-    with pytest.raises(SelectionProcedureError, match="left as it was"):
-        selection_procedure.write_selection(target, {"rule": "modelled-selection:4"})
-
-    assert target.read_bytes() == b"rule = 'old'\n"
-    assert [path.name for path in tmp_path.iterdir()] == ["selection.toml"]
-
-
-def test_a_document_with_text_outside_the_basic_plane_is_written_as_a_file_the_reader_loads(tmp_path):
-    """Property: writing a document holding such text puts a UTF-8 file in place that tomllib loads back to the document.
-
-    Class: the whole write, through the file, for the case that failed before the repair.
-    Why it is required: the dumps check does not cover the encoding of the file the writer replaces the document with.
-    Killed by: writing the file in another encoding.
-    """
-    target = tmp_path / "selection.toml"
-    document = {"rule": "modelled-selection:4", "pooling": {"x": {"justification": "rain \U0001f327 gauge"}}}
-
-    selection_procedure.write_selection(target, document)
-
-    with target.open("rb") as handle:
-        assert tomllib.load(handle) == document
+    written = path.read_text(encoding="utf-8")
+    assert "# written by hand" in written and "# kept as written" in written and "# the person's own entry" in written
+    completed = load_selection(path)
+    assert completed.readiness == "complete"
+    assert [entry.event_class for entry in completed.dependence] == list(CLASSES)
+    assert completed.stamp.inputs["source"] == "test"
+    assert completed.stamp.inputs["dependence"] == {"path": DIAGNOSTICS_EVIDENCE[0], "sha256": DIAGNOSTICS_EVIDENCE[1]}
+    assert completed.stamp.identities[selection_procedure.SYSTEM].implementation == PROCEDURE_NAME
+    assert tomllib.loads(written)["stamp"]["identities"]["swg"]["implementation"] == "x"
+    assert [entry.name for entry in tmp_path.iterdir()] == ["selection.toml"]

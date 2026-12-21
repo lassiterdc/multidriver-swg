@@ -17,8 +17,12 @@ import io
 import numpy
 import pandas
 import xarray
+from matplotlib.patches import Rectangle
+from scipy import stats
 
+from multidriver_swg.combined_event_identification import annual_events_figure
 from multidriver_swg.dispatch import SideSelection, function_for
+from multidriver_swg.generator_validation.shared_tests import two_sample_tests
 from multidriver_swg.observed_record_assembly import (
     OPERATIONS,
     RejectedPeriod,
@@ -36,6 +40,23 @@ from multidriver_swg.observed_record_assembly import (
 )
 from multidriver_swg.observed_record_assembly.alignment import DeclaredOperation
 from multidriver_swg.observed_record_assembly.alignment import apply as apply_operation
+from multidriver_swg.observed_record_assembly.figures import (
+    comparison_file_names,
+    distribution_pair_figure,
+    pair_description,
+    pvalue_distribution_figure,
+    sample_comparison_figure,
+    two_sample_title,
+)
+from multidriver_swg.observed_record_assembly.pooling_licence import (
+    annual_count_differences,
+    annual_event_counts,
+    compare_two_samples,
+    mean_is_zero_test,
+    resample_picks,
+    two_sample_verdict,
+)
+from multidriver_swg.observed_record_assembly.priority_merge import PrioritySource
 from multidriver_swg.observed_record_assembly.source_inputs import (
     DeliveredProduct,
     GapRepresentation,
@@ -44,6 +65,7 @@ from multidriver_swg.observed_record_assembly.source_inputs import (
 )
 from multidriver_swg.run_configuration.path_resolver import PathKey
 from tests.correspondence.binding import registers
+from tests.registrations.combined_event_identification import _legacy_table as _statistics_table
 
 RADAR_FIXTURE_KEY = PathKey.parse("fixture.radar.rainfall")
 GAUGE_FIXTURE_KEY = PathKey.parse("fixture.gauge.rainfall")
@@ -56,6 +78,7 @@ JOINT_CALENDAR_PAIR = "observed-record-assembly.joint-calendar"
 GAUGE_MISSING_HOUR_PAIR = "observed-record-assembly.gauge-missing-hour"
 WATER_LEVEL_FILL_PAIR = "observed-record-assembly.water-level-fill"
 GAUGE_END_PAD_PAIR = "observed-record-assembly.gauge-end-pad"
+PRIORITY_MERGE_PAIR = "observed-record-assembly.priority-merge"
 PRE_REFACTOR = SideSelection(default_side="pre_refactor")  # the equivalence tests compare the pre-refactor run
 
 REJECTED_PERIOD_FIGURE_FOLDER = "sim/plots/event_occurence_simulations/"  # the folder the legacy cells save into
@@ -459,4 +482,619 @@ def process_ncei_data(part, inputs):
             data[f"{case}__{name}__index"] = (f"{case}__{name}__time", numpy.asarray(series.index.to_numpy()))
             data[f"{case}__{name}__values"] = (f"{case}__{name}__time", series.to_numpy(dtype=float))
             data[f"{case}__{name}__name"] = ((), str(series.name))
+    return xarray.Dataset(data)
+
+
+def _overlapped_spans(
+    combined_series: pandas.DataFrame, preferred: pandas.DataFrame, source: str, added_source: str
+) -> list[tuple[str, pandas.Timestamp, pandas.Timestamp]]:
+    """The preferred events that a kept added event overlaps, as (source, first stamp, last stamp), in sorted order.
+
+    Read from the combined series, which says which added events were kept, and from the inputs, which give the
+    preferred events' original spans, so the key is a function of the callable's own inputs and outputs.
+    """
+    kept = []
+    for _identifier, added_event in combined_series[combined_series["rain_data_source"] == added_source].groupby(
+        "event_id"
+    ):
+        kept.append((added_event["date_time"].min(), added_event["date_time"].max()))
+    spans = set()
+    for _identifier, preferred_event in preferred.groupby("event_id"):
+        if preferred_event["rain_data_source"].iloc[0] != source:
+            continue
+        first, last = preferred_event["date_time"].min(), preferred_event["date_time"].max()
+        if any(first <= kept_last and last >= kept_first for kept_first, kept_last in kept):
+            spans.add((source, first, last))
+    return sorted(spans)
+
+
+def _split_overlapped(series: pandas.DataFrame, summaries: pandas.DataFrame, spans: list) -> tuple:
+    """The overlapped preferred event's rows of each table and the rest; a summary row is keyed by `event_start`."""
+    in_series = numpy.zeros(len(series), dtype=bool)
+    in_summaries = numpy.zeros(len(summaries), dtype=bool)
+    for source, first, last in spans:
+        in_series |= (
+            (series["rain_data_source"] == source) & (series["date_time"] >= first) & (series["date_time"] <= last)
+        )
+        in_summaries |= (summaries["rain_data_source"] == source) & (summaries["event_start"] == first)
+    return series[in_series], summaries[in_summaries], series[~in_series], summaries[~in_summaries]
+
+
+def _renumbered_by_start(series: pandas.DataFrame, summaries: pandas.DataFrame) -> tuple:
+    """`event_id` replaced by the event's rank by start time, the map taken from the series and applied to both tables."""
+    starts = series.groupby("event_id")["date_time"].min().sort_values(kind="stable")
+    ranks = {event_id: rank for rank, event_id in enumerate(starts.index)}
+    unmapped = sorted(set(summaries["event_id"]) - set(ranks))
+    if unmapped:
+        raise ValueError(f"the summary rows carry event ids their time series do not: {unmapped}")
+    return series.assign(event_id=series["event_id"].map(ranks)), summaries.assign(
+        event_id=summaries["event_id"].map(ranks)
+    )
+
+
+def _priority_merge_cases(inputs) -> tuple[dict, pandas.DataFrame]:
+    """The two merge cases packed as the lift packs them, and the full case's combined series.
+
+    Each case merges a radar and a reanalysis event set through the `pre_refactor` side of `priority-merge`, fetched
+    through the dispatcher, and splits each combined table into the overlapped radar event's rows and the rest, the
+    rest's ids renumbered by start time.
+    """
+    merge = function_for(PRIORITY_MERGE_PAIR, PRE_REFACTOR)
+    cases = {
+        "full": ("oea_wl_mrms_tseries", "oea_wl_aorc_tseries", "oea_wl_mrms_summary", "oea_wl_aorc_summary"),
+        "partial": (
+            "oea_partial_tseries_mrms",
+            "oea_partial_tseries_aorc",
+            "oea_partial_summary_mrms",
+            "oea_partial_summary_aorc",
+        ),
+    }
+    data: dict = {}
+    full_series = None
+    for case in ("partial", "full"):
+        series, added, summaries, added_summaries = (inputs[name] for name in cases[case])
+        combined_series, combined_summaries = merge(
+            [
+                PrioritySource("mrms", summaries.copy(), series.copy()),
+                PrioritySource("aorc", added_summaries.copy(), added.copy()),
+            ]
+        )
+        spans = _overlapped_spans(combined_series, series, "mrms", "aorc")
+        overlapped_series, overlapped_summaries, rest_series, rest_summaries = _split_overlapped(
+            combined_series, combined_summaries, spans
+        )
+        rest_series, rest_summaries = _renumbered_by_start(rest_series, rest_summaries)
+        _pack(data, f"{case}_tseries__overlapped", overlapped_series)
+        _pack(data, f"{case}_summaries__overlapped", overlapped_summaries)
+        _pack(data, f"{case}_tseries__rest", rest_series)
+        _pack(data, f"{case}_summaries__rest", rest_summaries)
+        if case == "full":
+            full_series = combined_series
+    return data, full_series
+
+
+@registers(unit="_utils.py:2075-2153")
+def combine_dataset_according_to_priority(part, inputs):
+    """The combined event series and summaries of a full-window and a partial-overlap merge of radar and reanalysis events.
+
+    The merge is the `pre_refactor` side of `priority-merge`, fetched through the dispatcher on a selection whose default
+    side is `pre_refactor`, and each returned table is split and renumbered the way the unit's lift splits and
+    renumbers it. Every component is this system's.
+    """
+    data, _full_series = _priority_merge_cases(inputs)
+    return xarray.Dataset(data)
+
+
+@registers(unit="_b3_event_analysis.py:135-220")
+def data_source_priority_cell(part, inputs):
+    """The same components as the priority combination function, and the full case's combined series on the time axis.
+
+    The cell calls the function on the two cases and ends with the series of the full case indexed by time stamp, which
+    the callable reproduces as the lift does. Every component is this system's.
+    """
+    data, full_series = _priority_merge_cases(inputs)
+    axis = full_series.set_index(["date_time"]).to_xarray()
+    data["axis__date_time"] = ("axis_row", numpy.asarray(axis["date_time"].to_numpy()))
+    for name in axis.data_vars:
+        values = axis[name].to_numpy()
+        data[f"axis__{name}"] = ("axis_row", values.astype(float) if values.dtype.kind in "fiu" else values.astype(str))
+    return xarray.Dataset(data)
+
+
+# ---- the pooling licence's units ----
+
+STATISTICS_PAIR = "combined-event-identification.event-statistics"
+ALPHA = 0.05  # the legacy script's own level (`_b2_event_selection.py`, line 14)
+FOLDER_REQUEST = repr(sorted({"parents": True, "exist_ok": True}.items()))  # what the legacy `Path.mkdir` was asked
+NO_KEYWORDS = repr(sorted({}.items()))  # the keywords `plt.savefig(path)` is called with
+SHOWN = ("<show>", "")  # a figure the legacy code showed and did not save: no path, no keywords
+EVENT_STATISTIC_DURATION_HOURS = (1, 2, 4, 8, 16, 24)  # `lst_time_durations_h_to_analyze` of the legacy statistics cell
+# The seed of every resample a value test draws: the draws only decide components those tests drop by name.
+RESAMPLE_SEED = 1607439588
+
+
+def _full_figure_record(figure) -> dict:
+    """What a figure holds, as every lift of the licence units records it: super title, caption texts and, for each axes, its contents.
+
+    An axes' bars are the (x, width, height) of its rectangles, its lines are each line's y data, and its legend, texts and
+    tick labels are their texts.
+    """
+    suptitle = figure._suptitle.get_text() if figure._suptitle is not None else ""
+    axes_records = []
+    for axes in figure.axes:
+        legend = axes.get_legend()
+        axes_records.append(
+            {
+                "title": axes.get_title(),
+                "xlabel": axes.get_xlabel(),
+                "ylabel": axes.get_ylabel(),
+                "ticks": [tick.get_text() for tick in axes.get_xticklabels()],
+                "xlim": [float(value) for value in axes.get_xlim()],
+                "bars": [
+                    (float(bar.get_x()), float(bar.get_width()), float(bar.get_height()))
+                    for bar in axes.patches
+                    if isinstance(bar, Rectangle)
+                ],
+                "lines": [
+                    [float(value) for value in numpy.asarray(line.get_ydata(), dtype=float)] for line in axes.lines
+                ],
+                "texts": [text.get_text() for text in axes.texts],
+                "legend": [] if legend is None else [text.get_text() for text in legend.get_texts()],
+            }
+        )
+    return {"suptitle": suptitle, "captions": [text.get_text() for text in figure.texts], "axes": axes_records}
+
+
+def _save(saved: list, figure, path: str, keywords: str = NO_KEYWORDS) -> None:
+    """Keep what `figure` holds under the path and keywords it is saved with, as the lifts keep a saved figure."""
+    saved.append((path, keywords, _full_figure_record(figure)))
+
+
+def _show(saved: list, figure) -> None:
+    """Keep what `figure` holds as a shown figure."""
+    saved.append((*SHOWN, _full_figure_record(figure)))
+
+
+def _bar_heights(axes_record: dict) -> list[float]:
+    """The heights of an axes' rectangles."""
+    return [height for _x, _width, height in axes_record["bars"]]
+
+
+def _comparison_figures(
+    saved: list,
+    folders: list,
+    first: pandas.Series,
+    second: pandas.Series,
+    dataset_name: str,
+    n_bootstrap: int,
+    n_per_sample: int,
+    *,
+    bins: int = 30,
+    include_kde: bool = True,
+    directory: str | None = None,
+    supplementary_text: str | None = None,
+    prefix: str | None = None,
+    bootstrap: bool = True,
+) -> None:
+    """The figures one legacy comparison of two distributions saves or shows, in its order, and the folder it asks for.
+
+    With `bootstrap` the p-value figure comes first and the histogram second; a `directory` is where both are saved,
+    named as the legacy comparison named them, and without one both are shown. The resamples draw from a generator
+    seeded with `RESAMPLE_SEED`.
+    """
+    description = pair_description(first, second)
+    pvalue_name, histogram_name = comparison_file_names(directory or "", dataset_name, description, prefix or "")
+    if directory is not None:
+        folders.append(f"{directory}|{FOLDER_REQUEST}")
+    if bootstrap:
+        comparison = compare_two_samples(
+            first,
+            second,
+            n_bootstrap=n_bootstrap,
+            n_per_sample=n_per_sample,
+            alpha=ALPHA,
+            rng=numpy.random.default_rng(RESAMPLE_SEED),
+        )
+        figure = pvalue_distribution_figure(
+            comparison.draw_table(),
+            ALPHA,
+            title=two_sample_title(dataset_name, first, second, n_bootstrap, n_per_sample, supplementary_text),
+        )
+        if directory is not None:
+            _save(saved, figure, pvalue_name)
+        else:
+            _show(saved, figure)
+        full = comparison.full_table()
+    else:
+        full = two_sample_tests(first, second, alpha=ALPHA)
+    figure = sample_comparison_figure(
+        first, second, dataset_name, full, bins=bins, include_kde=include_kde, supplementary_text=supplementary_text
+    )
+    if directory is not None:
+        _save(saved, figure, histogram_name)
+    else:
+        _show(saved, figure)
+
+
+def _pack_comparison_figures(data: dict, saved: list) -> None:
+    """The figures of a comparison unit's lift that never depend on the draw, then the draw-dependent components of a p-value figure.
+
+    A figure of several panels is a p-value figure: the test names do not depend on the draw, the panel titles and bars do
+    and are named with `draw`, which the test drops. Any other figure is a histogram, whose every component is kept.
+    Each unit packs its own bars, because the units' lifts pack them in different shapes.
+    """
+    for number, (path, keywords, record) in enumerate(saved):
+        tag = f"fig{number:02d}"
+        axes = record["axes"]
+        data[f"{tag}__path"] = ((), path)
+        data[f"{tag}__kwargs"] = ((), keywords)
+        data[f"{tag}__suptitle"] = ((), record["suptitle"])
+        data[f"{tag}__n_axes"] = ((), len(axes))
+        data[f"{tag}__xlabels"] = (f"{tag}__axis", numpy.asarray([a["xlabel"] for a in axes], dtype=str))
+        data[f"{tag}__ylabels"] = (f"{tag}__axis", numpy.asarray([a["ylabel"] for a in axes], dtype=str))
+        data[f"{tag}__xlims"] = ((f"{tag}__axis", "limit"), numpy.asarray([a["xlim"] for a in axes], dtype=float))
+
+
+@registers(unit="_utils.py:922-990")
+def pvalue_distribution_plot(part, inputs):
+    """The saved and the shown figure of the bootstrapped p-values of each test: paths, titles, axis labels, x limits, bars and legend.
+
+    `pvalue_distribution_figure` draws both figures from the lift's table of p-values, the first saved under the path the
+    lift names with the title it gives, the second shown. Every component is this system's.
+    """
+    results = inputs["ou_monte_carlo_results"].copy()
+    saved: list = []
+    _save(saved, pvalue_distribution_figure(results, ALPHA, title="Comparison of tests"), "plots/pvalues.png")
+    _show(saved, pvalue_distribution_figure(results, ALPHA))
+    data = {"n_figures": ((), len(saved)), "n_tests": ((), int(results["Test"].nunique()))}
+    for number, (path, keywords, record) in enumerate(saved):
+        tag = f"fig{number:02d}"
+        axes = record["axes"]
+        data[f"{tag}__path"] = ((), path)
+        data[f"{tag}__kwargs"] = ((), keywords)
+        data[f"{tag}__suptitle"] = ((), record["suptitle"])
+        data[f"{tag}__captions"] = (f"{tag}__caption", numpy.asarray(record["captions"], dtype=str))
+        data[f"{tag}__titles"] = (f"{tag}__axis", numpy.asarray([a["title"] for a in axes], dtype=str))
+        data[f"{tag}__labels"] = (
+            f"{tag}__label",
+            numpy.asarray([x for a in axes for x in (a["xlabel"], a["ylabel"])], dtype=str),
+        )
+        data[f"{tag}__xlims"] = ((f"{tag}__axis", "limit"), numpy.asarray([a["xlim"] for a in axes], dtype=float))
+        data[f"{tag}__bars"] = (f"{tag}__bar", numpy.asarray([h for a in axes for h in _bar_heights(a)], dtype=float))
+        data[f"{tag}__legend"] = (f"{tag}__entry", numpy.asarray([x for a in axes for x in a["legend"]], dtype=str))
+    return xarray.Dataset(data)
+
+
+@registers(unit="_utils.py:991-1055")
+def two_distribution_comparison(part, inputs):
+    """The figures and folders of two comparisons of two samples, or the row picks of the comparison's resamples.
+
+    The value part runs the comparison the lift runs: one with its bootstrap saved under a folder, and one with the
+    histogram alone, shown. The figures are `pvalue_distribution_figure` and `sample_comparison_figure`, the folder is the
+    one the comparison would ask for, and the samples' means and medians are read from the inputs, as the lift reads them.
+    What depends on the resamples' draws is packed in components named with `draw`.
+
+    The draw-law part is the new resampling routine's picks: `resample_picks` for the number of draws the test asks,
+    seeded from a generator built from the seed the test passes, as two arrays of row picks, one for each sample.
+    """
+    first, second = inputs["ou_two_samples_a"], inputs["ou_two_samples_b"]
+    if part == "draw-law":
+        per_resample = 100
+        return resample_picks(
+            numpy.random.default_rng(int(inputs["seed"])),
+            len(first),
+            len(second),
+            int(inputs["draws"]) // per_resample,
+            per_resample,
+        )
+    first, second = first.copy(), second.copy()
+    saved: list = []
+    folders: list = []
+    _comparison_figures(
+        saved,
+        folders,
+        first,
+        second,
+        "depth_mm",
+        6,
+        12,
+        bins=10,
+        directory="plots/compare/",
+        supplementary_text="(threshold = 55.0mm)",
+        prefix="threshold_55mm",
+    )
+    _comparison_figures(saved, folders, first, second, "depth_mm", 6, 12, bins=10, include_kde=False, bootstrap=False)
+    data = {
+        "n_figures": ((), len(saved)),
+        "folders": ("folder", numpy.asarray(folders, dtype=str)),
+        "first_mean": ((), float(first.mean())),
+        "second_mean": ((), float(second.mean())),
+        "first_median": ((), float(first.median())),
+        "second_median": ((), float(second.median())),
+    }
+    _pack_comparison_figures(data, saved)
+    for number, (_path, _keywords, record) in enumerate(saved):
+        tag = f"fig{number:02d}"
+        axes = record["axes"]
+        if len(axes) > 1:
+            data[f"{tag}__test_names"] = (
+                f"{tag}__axis",
+                numpy.asarray([a["title"].split("\n")[0] for a in axes], dtype=str),
+            )
+            data[f"{tag}__draw_titles"] = (f"{tag}__axis", numpy.asarray([a["title"] for a in axes], dtype=str))
+            data[f"{tag}__draw_bars"] = (
+                (f"{tag}__draw_axis", f"{tag}__draw_bar"),
+                numpy.asarray(
+                    [[position, height] for position, a in enumerate(axes) for height in _bar_heights(a)],
+                    dtype=float,
+                ).reshape(-1, 2),
+            )
+        else:
+            data[f"{tag}__title"] = ((), axes[0]["title"])
+            data[f"{tag}__bars"] = (f"{tag}__bar", numpy.asarray(_bar_heights(axes[0]), dtype=float))
+    return xarray.Dataset(data)
+
+
+@registers(unit="_utils.py:2017-2025")
+def single_test_comparator(part, inputs):
+    """The p-value and the verdict of two scipy two-sample tests, on differing samples, identical samples and a loose level.
+
+    `two_sample_verdict` runs each test the lift names on the lift's samples. Every component is this system's.
+    """
+    first, second = inputs["ou_two_samples_a"].copy(), inputs["ou_two_samples_b"].copy()
+    data = {}
+    for name, x, y, alpha in (
+        ("ranksums_differ", first, second, 0.05),
+        ("cvm_differ", first, second, 0.05),
+        ("ranksums_identical", first, first, 0.05),
+        ("ranksums_loose", first, second, 0.99),
+    ):
+        test = stats.cramervonmises_2samp if name.startswith("cvm") else stats.ranksums
+        p_value, verdict = two_sample_verdict(test, x, y, alpha)
+        data[f"{name}__pvalue"] = ((), float(p_value))
+        data[f"{name}__result"] = ((), str(verdict))
+    return xarray.Dataset(data)
+
+
+def _distribution_pair(saved: list, first: pandas.Series, second: pandas.Series, title: str, path: str | None) -> tuple:
+    """The Cramer-von Mises and the rank-sum verdicts of two samples and, with a `path`, the figure the legacy chart saved there.
+
+    The saved figure is kept with the keywords the legacy chart saved with. The verdicts are those of
+    `two_sample_verdict` at the legacy level, which are the legacy function's two returns.
+    """
+    cvm = two_sample_verdict(stats.cramervonmises_2samp, first, second, ALPHA)
+    ranksum = two_sample_verdict(stats.ranksums, first, second, ALPHA)
+    if path is not None:
+        _save(saved, distribution_pair_figure(first, second, title, cvm, ranksum), path, LEGACY_SAVE_KEYWORDS)
+    return cvm[1], ranksum[1]
+
+
+def _pack_pair_figures(data: dict, saved: list) -> None:
+    """The figures of the pair-chart units' lifts: path, keywords, super title, captions and each panel's title."""
+    for number, (path, keywords, record) in enumerate(saved):
+        tag = f"fig{number:02d}"
+        data[f"{tag}__path"] = ((), path)
+        data[f"{tag}__kwargs"] = ((), keywords)
+        data[f"{tag}__suptitle"] = ((), record["suptitle"])
+        data[f"{tag}__captions"] = (f"{tag}__caption", numpy.asarray(record["captions"], dtype=str))
+        data[f"{tag}__titles"] = (f"{tag}__axis", numpy.asarray([a["title"] for a in record["axes"]], dtype=str))
+
+
+@registers(unit="_utils.py:2026-2059")
+def two_sample_chart_function(part, inputs):
+    """The two verdicts of the two-sample chart function and the data of the figure it saves.
+
+    `two_sample_verdict` gives the verdicts of the Cramer-von Mises and rank-sum tests and `distribution_pair_figure` draws
+    the chart, saved under the path the lift names with the keywords the legacy chart saved with; the second call asks for
+    no chart and leaves none. Every component is this system's.
+    """
+    first, second = inputs["ou_two_samples_a"].copy(), inputs["ou_two_samples_b"].copy()
+    saved: list = []
+    data = {}
+    for case, path in (("saved", "plots/distributions/mrms_vs_aorc_depth_mm.png"), ("open", None)):
+        cvm_result, ranksum_result = _distribution_pair(saved, first, second, "Comparison of event totals", path)
+        data[f"{case}__cmv_result"] = ((), str(cvm_result))
+        data[f"{case}__ranksum_result"] = ((), str(ranksum_result))
+    data["n_figures"] = ((), len(saved))
+    _pack_pair_figures(data, saved)
+    for number, (_path, _keywords, record) in enumerate(saved):
+        data[f"fig{number:02d}__bars"] = (
+            (f"fig{number:02d}__axis", f"fig{number:02d}__bar"),
+            numpy.asarray([_bar_heights(a) for a in record["axes"]], dtype=float),
+        )
+    return xarray.Dataset(data)
+
+
+@registers(unit="_b2_event_selection.py:393-405")
+def mean_is_zero_function(part, inputs):
+    """The verdict of the test whether a mean is zero, for a clear mean, no mean, and no mean at a looser level.
+
+    `mean_is_zero_test` gives each verdict. Every component is this system's.
+    """
+    clear_mean = numpy.asarray([4, 5, 3, 6, 4, 5, 7, 4], dtype=float)
+    no_mean = numpy.asarray([2, -3, 1, -1, 3, -2, 0, 1], dtype=float)
+    return xarray.Dataset(
+        {
+            "clear_mean": ((), mean_is_zero_test(clear_mean, 0.05)[1]),
+            "no_mean": ((), mean_is_zero_test(no_mean, 0.05)[1]),
+            "no_mean_loose": ((), mean_is_zero_test(no_mean, 0.9)[1]),
+        }
+    )
+
+
+def _mean_test_line(differences: numpy.ndarray, alpha: float) -> str:
+    """The line the legacy test function printed for `differences`: its p-value and whether the mean differs from zero."""
+    p_value, verdict = mean_is_zero_test(differences, alpha)
+    if verdict == "reject":
+        return f"The mean is significantly different from zero (reject H0). p-value = {p_value}"
+    return f"The mean is not significantly different from zero (fail to reject H0). p-value = {p_value}"
+
+
+@registers(unit="_b2_event_selection.py:386-392,406-411")
+def annual_event_counts_cells(part, inputs):
+    """The yearly event counts of three sources, the count differences of two pairs, and the lines the mean test printed.
+
+    `annual_event_counts` counts each source's event start years and `annual_count_differences` differences them over
+    the years both hold an event; the printed lines are the p-value and verdict `mean_is_zero_test` gives for each
+    difference at the legacy level. Every component is this system's.
+    """
+    sources = {name: inputs[f"ora_events_{name}"] for name in ("mrms", "aorc", "ncei")}
+    counts = {
+        name: annual_event_counts(summary["rain_event_start"], f"{name}_counts") for name, summary in sources.items()
+    }
+    data = {}
+    for name, series in counts.items():
+        data[f"{name}_years"] = (f"{name}_year", numpy.asarray(series.index.to_numpy(), dtype=int))
+        data[f"{name}_counts"] = (f"{name}_year", numpy.asarray(series.to_numpy(), dtype=int))
+        data[f"{name}_series_name"] = ((), str(series.name))
+    versus_aorc = annual_count_differences(counts["mrms"], counts["aorc"])
+    versus_ncei = annual_count_differences(counts["mrms"], counts["ncei"])
+    data["differences_mrms_vs_aorc"] = ("diff_aorc", numpy.asarray(versus_aorc, dtype=float))
+    data["differences_mrms_vs_ncei"] = ("diff_ncei", numpy.asarray(versus_ncei, dtype=float))
+    printed = [_mean_test_line(versus_aorc, ALPHA), _mean_test_line(versus_ncei, ALPHA)]
+    data["printed"] = ("line", numpy.asarray(printed, dtype=str))
+    return xarray.Dataset(data)
+
+
+@registers(unit="_b2_event_selection.py:348-385")
+def event_source_comparison_cell(part, inputs):
+    """The eleven figures of the event-source comparison cell and the folders it asks for, split into what does and does not depend on the draw.
+
+    The three charts of events per year are `annual_events_figure` of combined-event-identification, which owns that chart,
+    saved under the cell's paths with the keywords the legacy chart saved with; the cell's rates are the events selected
+    over the years of the series. The four comparisons are this system's: for each of two statistics, the mrms events
+    against the gauge events and against the reanalysis events, each a figure of bootstrapped p-values and a histogram.
+    """
+    summaries = {name: inputs[f"ora_events_{name}"].copy() for name in ("mrms", "aorc", "ncei")}
+    series = {name: inputs[f"ora_series_{name}"].copy() for name in summaries}
+    directory = "plots/selected/"
+    threshold = 55.0
+    saved: list = []
+    folders: list = []
+    for name, title, stem in (
+        ("mrms", "MRMS Events", "mrms"),
+        ("aorc", "AORC Events", "aorc"),
+        ("ncei", "NCEI Hourly Events", "ncei_hrly"),
+    ):
+        rate = len(summaries[name]) / len(series[name].index.year.unique())
+        starts = summaries[name][[column for column in summaries[name].columns if "event_start" in column][0]]
+        figure = annual_events_figure(starts, series[name], threshold, rate, title=title)
+        _save(saved, figure, f"{directory}rain_event_nstorms_per_year_{stem}.png", LEGACY_SAVE_KEYWORDS)
+    for dataset in ("max_1hr_mean_mm_per_hr", "depth_mm"):
+        first = summaries["mrms"][dataset].rename("mrms")
+        for source, name in (("ncei", "ncei_hrly"), ("aorc", "aorc")):
+            second = summaries[source][dataset].rename(name)
+            _comparison_figures(
+                saved,
+                folders,
+                first,
+                second,
+                dataset,
+                1000,
+                len(summaries["mrms"]),
+                directory=directory,
+                supplementary_text=f"(threshold = {threshold}mm)",
+                prefix=f"threshold_{threshold}mm",
+            )
+    data = {"folders": ("folder", numpy.asarray(folders, dtype=str)), "n_figures": ((), len(saved))}
+    _pack_comparison_figures(data, saved)
+    for number, (_path, _keywords, record) in enumerate(saved):
+        tag = f"fig{number:02d}"
+        data[f"{tag}__captions"] = (f"{tag}__caption", numpy.asarray(record["captions"], dtype=str))
+        axes = record["axes"]
+        if len(axes) > 1:
+            data[f"{tag}__test_names"] = (
+                f"{tag}__axis",
+                numpy.asarray([a["title"].split("\n")[0] for a in axes], dtype=str),
+            )
+            data[f"{tag}__draw_titles"] = (f"{tag}__axis", numpy.asarray([a["title"] for a in axes], dtype=str))
+            data[f"{tag}__draw_bars"] = (
+                (f"{tag}__draw_bar", "bar_field"),
+                numpy.asarray([bar for a in axes for bar in a["bars"]], dtype=float).reshape(-1, 3),
+            )
+        else:
+            only = axes[0]
+            data[f"{tag}__title"] = ((), only["title"])
+            data[f"{tag}__ticks"] = (f"{tag}__tick", numpy.asarray(only["ticks"], dtype=str))
+            data[f"{tag}__bars"] = (
+                (f"{tag}__bar", "bar_field"),
+                numpy.asarray(only["bars"], dtype=float).reshape(-1, 3),
+            )
+            data[f"{tag}__lines"] = (
+                (f"{tag}__line", f"{tag}__point"),
+                numpy.asarray(only["lines"], dtype=float).reshape(len(only["lines"]), -1)
+                if only["lines"]
+                else numpy.zeros((0, 0)),
+            )
+            data[f"{tag}__texts"] = (f"{tag}__text", numpy.asarray(only["texts"], dtype=str))
+            data[f"{tag}__legend"] = (f"{tag}__entry", numpy.asarray(only["legend"], dtype=str))
+    return xarray.Dataset(data)
+
+
+def _pack_table(data: dict, name: str, table: pandas.DataFrame) -> None:
+    """Add a table to `data` as one variable per column on its own row dimension, its index first; dates stay dates, numbers numbers, anything else text."""
+    dimension = f"{name}__row"
+    table = table.reset_index()
+    for column in table.columns:
+        values = table[column]
+        kind = pandas.api.types.infer_dtype(values, skipna=True)
+        if kind in ("datetime64", "datetime"):
+            data[f"{name}__{column}"] = (dimension, pandas.to_datetime(values).to_numpy())
+        elif kind in ("integer", "floating", "mixed-integer-float", "decimal"):
+            data[f"{name}__{column}"] = (dimension, values.to_numpy(dtype=float))
+        elif kind == "boolean":
+            data[f"{name}__{column}"] = (dimension, values.to_numpy(dtype=bool))
+        else:
+            data[f"{name}__{column}"] = (dimension, values.astype(str).to_numpy())
+
+
+@registers(unit="_b3_event_analysis.py:228-261,270-296")
+def event_statistics_comparison_cells(part, inputs):
+    """The statistics tables of three sources, the fourteen figures of their comparison and the lines the cells printed.
+
+    The per-event rain statistics tables are combined-event-identification's: the pre-refactor side of its statistics
+    pair, fetched through the dispatcher, over the durations the legacy cell analysed. The comparisons are this system's:
+    `two_sample_verdict` for the verdicts and `distribution_pair_figure` for each chart, saved under the paths the cells
+    name with the keywords the legacy chart saved with. The line a cell printed when both tests reject is written as the
+    legacy cell wrote it.
+    """
+    statistics = function_for(STATISTICS_PAIR, PRE_REFACTOR)
+    durations = tuple(pandas.Timedelta(hours=hours) for hours in EVENT_STATISTIC_DURATION_HOURS)
+    summaries = {name: inputs[f"oea_summary_{name}"].copy() for name in ("mrms", "aorc", "ncei")}
+    tables = {}
+    for name in ("mrms", "aorc", "ncei"):
+        series = inputs[f"oea_tseries_{name}"].copy().dropna().drop(columns=["rain_data_source"])
+        tables[name] = _statistics_table(
+            statistics(series, None, durations, variable="rain", aggregation="mean"), "mm_per_hr", "mean", "event_id"
+        )
+    directory = "plots/distributions/"
+    saved: list = []
+    printed: list[str] = []
+    first = summaries["mrms"]["depth_mm"].rename("mrms_depth_mm")
+    for source, stem in (("ncei", "ncei_hrly"), ("aorc", "aorc")):
+        second = summaries[source]["depth_mm"].rename(f"{stem}_depth_mm")
+        _distribution_pair(
+            saved, first, second, "Comparison of event totals", f"{directory}mrms_vs_{stem}_depth_mm.png"
+        )
+    for hours in EVENT_STATISTIC_DURATION_HOURS:
+        stat = f"max_{hours}hr_mean_mm_per_hr"
+        title = f"Comparison of {stat}"
+        first = tables["mrms"][stat].dropna().rename(f"mrms_{stat}")
+        for source, stem, label in (("ncei", "ncei_hrly", "NCEI"), ("aorc", "aorc", "AORC")):
+            second = tables[source][stat].dropna().rename(f"{stem}_{stat}")
+            cvm_result, ranksum_result = _distribution_pair(saved, first, second, title, None)
+            if cvm_result == ranksum_result and cvm_result == "reject":
+                printed.append(
+                    f"According to both the cmv and ranksum tests, {stat} in {label} and MRMS do not come from the same distribution"
+                )
+            _distribution_pair(saved, first, second, title, f"{directory}mrms_vs_{stem}_{stat}.png")
+    data = {"printed": ("line", numpy.asarray(printed, dtype=str)), "n_figures": ((), len(saved))}
+    for name, table_name in (("mrms", "mrms"), ("aorc", "aorc"), ("ncei", "ncei_hrly")):
+        _pack_table(data, f"stats_{table_name}", tables[name])
+    _pack_pair_figures(data, saved)
+    for number, (_path, _keywords, record) in enumerate(saved):
+        data[f"fig{number:02d}__bars"] = (
+            f"fig{number:02d}__bar",
+            numpy.asarray([value for a in record["axes"] for bar in a["bars"] for value in bar], dtype=float),
+        )
     return xarray.Dataset(data)
