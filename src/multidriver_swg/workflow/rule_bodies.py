@@ -92,6 +92,7 @@ from multidriver_swg.run_configuration.seed_propagation import SeedKeyring, Seed
 from multidriver_swg.run_configuration.selection_artifact import load_selection
 from multidriver_swg.workflow.graph import ENTRY_FILE, GraphLookupError, rule_named
 from multidriver_swg.workflow.run_start import RUN_START_FILE, RunStart, read_run_start
+from multidriver_swg.workflow.selection_summary import write_selection_summary
 from multidriver_swg.workflow.stubs import write_checkpoint_stub, write_stub_outputs
 
 LICENCE_RULE = "observed_record_licence"
@@ -102,6 +103,7 @@ COMBINED_EVENT_RULE = "combined_event_identification"
 CANDIDATE_FITTING_RULE = "marginal_distribution_fitting"
 ACCEPTANCE_RULE = "marginal_acceptance"
 LABELLING_RULE = "event_frequency_labelling"
+SELECTION_SUMMARY_RULE = "selection_summary"
 
 
 @dataclass(frozen=True)
@@ -725,6 +727,16 @@ def event_frequency_labelling_body(context: RuleContext) -> SeedOrigin | None:
     return origin if origin.extensions else None
 
 
+def selection_summary_body(context: RuleContext) -> None:
+    """Write `selection_summary.html`: each choice in force of the run, with the note its author wrote when the note matches.
+
+    The body reads the run-start record the engine's working directory holds, the main configuration it names and, when the
+    record names a selection document, that document, which the row takes as its one input. It draws no random number.
+    """
+    (output,) = context.outputs
+    write_selection_summary(output, read_run_start(output.parent.parent / RUN_START_FILE))
+
+
 #: The rules whose body is not the stub. The licence row writes its document, and the attribution row renders
 #: the run's citation record and section; a compute system's plan adds its own when it replaces its stub, and
 #: `body_for` needs no edit for that. The attribution body is given the toolkit's own version here because the
@@ -741,6 +753,7 @@ RULE_BODIES: dict[str, RuleBody] = {
     CANDIDATE_FITTING_RULE: RuleBody("marginal-fitting", candidate_fitting_body),
     ACCEPTANCE_RULE: RuleBody("marginal-fitting", marginal_acceptance_body),
     LABELLING_RULE: RuleBody("labelling", event_frequency_labelling_body),
+    SELECTION_SUMMARY_RULE: RuleBody("selection-summary", selection_summary_body),
 }
 
 

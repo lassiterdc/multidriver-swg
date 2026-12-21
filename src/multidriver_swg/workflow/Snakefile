@@ -124,6 +124,8 @@ def rendered_inputs(spec):
     carries, so a run that does not reach the artifact has no input for it and the engine does not wait on it.
     The run-start record's selection document is appended for a display input whose decision's outcome is
     `called`, so a row reads the procedure's result only when the preparation called it.
+    A row that names the selection document as an input (`selection_document_input`) takes it whenever the record names one, so
+    the engine reruns the row after any rewrite of the document, a note-only update included; a record naming none adds no input.
     """
     if spec.name == "method_attribution":
         return attribution_inputs(spec)
@@ -132,6 +134,8 @@ def rendered_inputs(spec):
     for entry in spec.display_inputs:
         if RUN_START.procedure_outcome.get(entry.decision, PROCEDURE_OUTCOMES[0]) == "called":
             inputs.append(RUN_START.selection)
+    if spec.selection_document_input and RUN_START.selection is not None:
+        inputs.append(RUN_START.selection)
     return inputs
 
 
