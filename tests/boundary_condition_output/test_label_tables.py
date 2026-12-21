@@ -305,8 +305,13 @@ def test_contract_states_the_keys_and_row_class_absences_of_the_master() -> None
     assert "n_synthetic_years" in univariate_contract.nullable_columns("current_observed")
     assert "n_synthetic_years" not in univariate_contract.nullable_columns("current_generated")
     assert "exceedance_rate" in univariate_contract.nullable_columns("current_generated")
-    assert set(multivariate_contract.nullable_columns("pre_refactor")) == {"event_rate", "n_event_rate_years"}
-    assert multivariate_contract.nullable_columns("current_generated") == ()
+    assert set(multivariate_contract.nullable_columns("pre_refactor")) == {
+        "event_rate",
+        "n_event_rate_years",
+        "interval_lower",
+        "interval_upper",
+    }
+    assert multivariate_contract.nullable_columns("current_generated") == ("interval_lower", "interval_upper")
     with pytest.raises(LabelTableError, match="no row class"):
         univariate_contract.nullable_columns("not_a_class")
 

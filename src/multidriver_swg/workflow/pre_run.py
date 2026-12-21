@@ -45,6 +45,12 @@ registry does not hold is refused before any rule runs and before the selection 
 run selected is then passed to `known_issue_report`, which emits one warning per known issue of the route and returns
 the consolidated report; the run-start record carries that report, so the warning and the report come from one set.
 
+Each multivariate return-period selector of `[event_frequency_assessment]` is checked here in the same way:
+`multivariate_marginal_source`, `multivariate_interval_method`, `multivariate_subset_rule`,
+`multivariate_unresolved_policy` and `multivariate_rate_record` name entries of the event-frequency-assessment
+system's own registries in `multivariate.py`, and a value no registry holds is refused naming the field, the value
+and the registered names, before any row runs.
+
 Nothing here prompts, sleeps or waits: the step either finishes with a record or raises, and the command
 turns the raise into its refusal band. Every refusal is a `PreRunError` naming the file or field its
 repair acts on, because the command's report is the operator's only channel.
@@ -69,6 +75,7 @@ from multidriver_swg.dependence_modelling.selection_procedure import (
     ROUTES,
     RouteFunction,
 )
+from multidriver_swg.event_frequency_assessment import multivariate
 from multidriver_swg.event_frequency_assessment.checkpoint import read_event_definitions
 from multidriver_swg.event_occurrence_modelling import count_routes
 from multidriver_swg.marginal_distribution_fitting.chain_maps import ChainMapsError, refuse_rank_on_pre_refactor_side
@@ -299,7 +306,8 @@ def prepare_run(configuration: MainConfiguration, configuration_path: str | Path
     `judgement.automatic_selection` names a route the registry does not hold, or a procedure whose preconditions are
     unmet (a document with no marginal selection, an empty diagnostic record, a selection the procedure cannot make);
     a configuration whose `[event_occurrence_modelling].count_route` names a count route the occurrence system's
-    registry does not hold;
+    registry does not hold, and an `[event_frequency_assessment]` multivariate selector that names no entry of the
+    event-frequency-assessment system's own registry, naming the field, the value and the registered names;
     a `pre_refactor_pairs` override naming a pair the registry does
     not hold, which the configuration module refuses and this step re-raises under its own class so the
     command reports one band; a `version_stacking.rerun_rules` name the rule table does not hold; a
@@ -351,6 +359,17 @@ def prepare_run(configuration: MainConfiguration, configuration_path: str | Path
     selected_routes = (count_routes.resolve_route(count_route),)
 
     tables = configuration.compute_system_tables()
+    frequency_table = tables.event_frequency_assessment
+    if frequency_table is not None:
+        for field_name, registry in multivariate.REGISTRIES.items():
+            selected = getattr(frequency_table, field_name)
+            if selected not in registry:
+                raise PreRunError(
+                    f"the configuration's [event_frequency_assessment].{field_name} is {selected!r}, which names no "
+                    f"registered multivariate route: it is one of "
+                    f"{', '.join(repr(name) for name in registry)}; remove the field to run the default route, "
+                    f"{next(iter(registry))!r}"
+                )
     event_definitions = tables.combined_event_identification
     if event_definitions is not None:
         try:

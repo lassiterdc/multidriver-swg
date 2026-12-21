@@ -675,6 +675,7 @@ GRAPH: tuple[RuleSpec, ...] = (
             "synthetic_forcing.json",
             "synthesis_statistics.json",
             "joint_model.json",
+            "accepted_marginals.json",
             "observed_occurrence.json",
             "simulated_occurrence.json",
         ),

@@ -62,7 +62,7 @@ columns = [
     "n_event_rate_years",
     "n_synthetic_years",
 ]
-conditional = []
+conditional = ["interval_lower", "interval_upper"]
 
 [tables.labels_multivariate.row_classes.current_observed]
 absent = ["n_synthetic_years"]

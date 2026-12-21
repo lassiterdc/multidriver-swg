@@ -1,0 +1,100 @@
+def analyze_bootstrapped_samples(
+    lst_files_processed: list[str | Path],
+    colname_event_idx: str,
+    lst_idx: list[str],
+    df_event_all_stats: pd.DataFrame,
+    fld_rtrn_pd_alpha: float,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Aggregate bootstrapped sample CSVs into confidence interval summaries.
+
+    Parameters
+    ----------
+    lst_files_processed:
+        Paths to per-sample CSV files produced by ``bs_samp_of_univar_event_return_period``
+        or ``bs_samp_of_multivar_event_return_period``.
+    colname_event_idx:
+        Column name encoding the event multi-index as a dot-separated string
+        (e.g. ``"event_type.year.event_id"``).
+    lst_idx:
+        Index column names in the CSV files
+        (e.g. ``["bs_id", "formulation", "event_stat", "return_period_yrs"]``).
+    df_event_all_stats:
+        DataFrame of event statistic values (non-CDF, non-return-period columns)
+        indexed by the weather event multi-index.
+    fld_rtrn_pd_alpha:
+        Significance level for confidence intervals (e.g. 0.1 for 90% CI).
+        Quantiles computed at ``alpha/2``, ``0.5``, ``1 - alpha/2``.
+
+    Returns
+    -------
+    df_return_pd_cis:
+        Confidence interval quantiles per formulation / event_stat / return_period_yrs.
+    df_unique_events:
+        All unique events that were selected across bootstrap samples, with
+        their associated event statistic values (q1, q2, q3).
+    """
+    df_bs = pd.concat(
+        [pd.read_csv(f, index_col=lst_idx) for f in lst_files_processed]
+    )
+    mask_non_dups = ~df_bs.reset_index().duplicated()
+    df_bs = df_bs[mask_non_dups.values]
+    ds_bs = df_bs.to_xarray()
+
+    # Value-only columns for event stats
+    cols_vals = [
+        c for c in df_event_all_stats.columns
+        if ("emp_cdf" not in c) and ("return_pd" not in c)
+    ]
+    df_event_stats = df_event_all_stats.loc[:, cols_vals]
+
+    formulations = ds_bs["formulation"].values
+    lst_df_cis: list[pd.DataFrame] = []
+    lst_df_unique: list[pd.DataFrame] = []
+
+    for form in formulations:
+        df_ci = (
+            ds_bs.sel(formulation=form)[f"{form}_og"]
+            .quantile(
+                [fld_rtrn_pd_alpha / 2, 0.5, 1 - fld_rtrn_pd_alpha / 2],
+                dim="bs_id",
+                method="linear",
+            )
+            .to_dataframe()
+        )
+        lst_df_cis.append(df_ci)
+
+        df_unique = (
+            ds_bs.sel(formulation=form)[colname_event_idx]
+            .to_dataframe()
+            .reset_index()
+            .drop(columns=["bs_id"])
+            .drop_duplicates()
+            .reset_index(drop=True)
+        )
+        event_ids = df_unique[colname_event_idx].apply(
+            lambda x: pd.Series(x.split("."), index=colname_event_idx.split("."))
+        )
+        df_unique = pd.concat(
+            [df_unique.drop(columns=colname_event_idx), event_ids], axis=1
+        )
+        event_stats = cast(
+            pd.DataFrame,
+            df_unique.apply(
+                _return_vars_associated_with_event_stat,
+                df_event_stats=df_event_stats,
+                axis=1,
+            ),
+        )
+        df_unique = pd.concat([df_unique, event_stats], axis=1)
+        lst_df_unique.append(df_unique)
+
+    df_return_pd_cis = pd.concat(lst_df_cis, axis=1).sort_index()
+    df_unique_events = (
+        pd.concat(lst_df_unique, axis=0)
+        .set_index(["formulation", "return_period_yrs", "event_stat"])
+        .sort_index()
+        .dropna(axis=1, how="all")
+    )
+    return df_return_pd_cis, df_unique_events
+
+

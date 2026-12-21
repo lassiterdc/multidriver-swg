@@ -318,6 +318,17 @@ _EVENT_FREQUENCY_ASSESSMENT_KEYS = (
     "pre_refactor_duplicate_values_max_return",
     "pre_refactor_interval_alpha",
     "pre_refactor_bootstrap_samples",
+    "multivariate_max_subset_size",
+    "joint_query_points",
+    "joint_query_replicates",
+    "joint_query_replicate_points",
+    "multivariate_bootstrap_replicates",
+    "multivariate_draw_budget",
+    "multivariate_marginal_source",
+    "multivariate_interval_method",
+    "multivariate_subset_rule",
+    "multivariate_unresolved_policy",
+    "multivariate_rate_record",
 )
 
 _EVENT_FREQUENCY_ASSESSMENT_REQUIRED_KEYS = (
@@ -355,6 +366,46 @@ _DEFAULT_INTERVAL_METHOD = "record_year_bootstrap"
 # is the measure registry's test, so the value is text here and a name the registry does not hold is refused where the
 # ranking is made, not here.
 _DEFAULT_RANKING_MEASURE = "tail_weighted_quantile_rmse"
+
+# The multivariate return-period defaults and lower bounds the design's config-keys table states, each written
+# into the value when a file omits the key, so the run-start record carries the choice the run made. The
+# registry keys' values are checked as non-empty text here only; `pre_run.py` checks them against
+# `multivariate.py`'s registry, because this module imports no compute system.
+_DEFAULT_MULTIVARIATE_MAX_SUBSET_SIZE = 3
+
+_MIN_MULTIVARIATE_MAX_SUBSET_SIZE = 2
+
+_DEFAULT_JOINT_QUERY_POINTS = 1_000_000
+
+_MIN_JOINT_QUERY_POINTS = 1
+
+# The joint query's `MIN_REPLICATES` (query.py:52) is 8; this module imports no compute system, so the
+# bound is restated here and matches the query library's refusal.
+_DEFAULT_JOINT_QUERY_REPLICATES = 8
+
+_MIN_JOINT_QUERY_REPLICATES = 8
+
+_DEFAULT_JOINT_QUERY_REPLICATE_POINTS = 10_000
+
+_MIN_JOINT_QUERY_REPLICATE_POINTS = 1
+
+_DEFAULT_MULTIVARIATE_BOOTSTRAP_REPLICATES = 199
+
+_MIN_MULTIVARIATE_BOOTSTRAP_REPLICATES = 1
+
+_DEFAULT_MULTIVARIATE_DRAW_BUDGET = 100_000_000_000
+
+_MIN_MULTIVARIATE_DRAW_BUDGET = 1
+
+_DEFAULT_MULTIVARIATE_MARGINAL_SOURCE = "accepted-marginal"
+
+_DEFAULT_MULTIVARIATE_INTERVAL_METHOD = "record_year_bootstrap"
+
+_DEFAULT_MULTIVARIATE_SUBSET_RULE = "size-range"
+
+_DEFAULT_MULTIVARIATE_UNRESOLVED_POLICY = "report"
+
+_DEFAULT_MULTIVARIATE_RATE_RECORD = "observed"
 
 # `MM-DD`: two ASCII digits, a dash, two ASCII digits. `str.isdigit` and `int` admit signs, spaces and
 # other scripts' digits, so the shape is matched here before any number is read.
@@ -1091,6 +1142,39 @@ class EventFrequencyAssessmentConfiguration:
     pre_refactor_bootstrap_samples: int | None = None
     """The legacy bootstrap's resample count, a positive integer; Read by the pre-refactor side of a univariate pair; absent is refused by the active labelling row."""
 
+    multivariate_max_subset_size: int = _DEFAULT_MULTIVARIATE_MAX_SUBSET_SIZE
+    """The largest subset of the class's member statistics the joint query combines: an integer at least 2, `3` when absent."""
+
+    joint_query_points: int = _DEFAULT_JOINT_QUERY_POINTS
+    """The number of joint draws one point query makes: an integer at least 1, `1000000` when absent."""
+
+    joint_query_replicates: int = _DEFAULT_JOINT_QUERY_REPLICATES
+    """The number of replicate query draws one joint estimate makes: an integer at least `MIN_REPLICATES` (8), `8` when absent."""
+
+    joint_query_replicate_points: int = _DEFAULT_JOINT_QUERY_REPLICATE_POINTS
+    """The number of joint draws each replicate query makes: an integer at least 1, `10000` when absent."""
+
+    multivariate_bootstrap_replicates: int = _DEFAULT_MULTIVARIATE_BOOTSTRAP_REPLICATES
+    """The number of record-year bootstrap replicates the multivariate interval draws: an integer at least 1, `199` when absent."""
+
+    multivariate_draw_budget: int = _DEFAULT_MULTIVARIATE_DRAW_BUDGET
+    """The most joint vectors one run may draw: an integer at least 1, `100000000000` when absent."""
+
+    multivariate_marginal_source: str = _DEFAULT_MULTIVARIATE_MARGINAL_SOURCE
+    """The registry value selecting the marginal source: non-empty text, `accepted-marginal` when absent."""
+
+    multivariate_interval_method: str = _DEFAULT_MULTIVARIATE_INTERVAL_METHOD
+    """The registry value selecting the interval method: non-empty text, `record_year_bootstrap` when absent."""
+
+    multivariate_subset_rule: str = _DEFAULT_MULTIVARIATE_SUBSET_RULE
+    """The registry value selecting the subset rule: non-empty text, `size-range` when absent."""
+
+    multivariate_unresolved_policy: str = _DEFAULT_MULTIVARIATE_UNRESOLVED_POLICY
+    """The registry value selecting the unresolved-count policy: non-empty text, `report` when absent."""
+
+    multivariate_rate_record: str = _DEFAULT_MULTIVARIATE_RATE_RECORD
+    """The registry value selecting the annualising record: non-empty text, `observed` when absent."""
+
     def __post_init__(self) -> None:
         """Refuse a declaration whose halves disagree, and a value outside the form its field takes."""
         members = _member_flags_value(self.members)
@@ -1167,6 +1251,56 @@ class EventFrequencyAssessmentConfiguration:
             _positive_integer_value(
                 self.pre_refactor_bootstrap_samples, "event_frequency_assessment.pre_refactor_bootstrap_samples"
             )
+        _integer_at_least_value(
+            self.multivariate_max_subset_size,
+            _MIN_MULTIVARIATE_MAX_SUBSET_SIZE,
+            "event_frequency_assessment.multivariate_max_subset_size",
+        )
+        _integer_at_least_value(
+            self.joint_query_points,
+            _MIN_JOINT_QUERY_POINTS,
+            "event_frequency_assessment.joint_query_points",
+        )
+        _integer_at_least_value(
+            self.joint_query_replicates,
+            _MIN_JOINT_QUERY_REPLICATES,
+            "event_frequency_assessment.joint_query_replicates",
+        )
+        _integer_at_least_value(
+            self.joint_query_replicate_points,
+            _MIN_JOINT_QUERY_REPLICATE_POINTS,
+            "event_frequency_assessment.joint_query_replicate_points",
+        )
+        _integer_at_least_value(
+            self.multivariate_bootstrap_replicates,
+            _MIN_MULTIVARIATE_BOOTSTRAP_REPLICATES,
+            "event_frequency_assessment.multivariate_bootstrap_replicates",
+        )
+        _integer_at_least_value(
+            self.multivariate_draw_budget,
+            _MIN_MULTIVARIATE_DRAW_BUDGET,
+            "event_frequency_assessment.multivariate_draw_budget",
+        )
+        _text_value(
+            self.multivariate_marginal_source,
+            "event_frequency_assessment.multivariate_marginal_source",
+        )
+        _text_value(
+            self.multivariate_interval_method,
+            "event_frequency_assessment.multivariate_interval_method",
+        )
+        _text_value(
+            self.multivariate_subset_rule,
+            "event_frequency_assessment.multivariate_subset_rule",
+        )
+        _text_value(
+            self.multivariate_unresolved_policy,
+            "event_frequency_assessment.multivariate_unresolved_policy",
+        )
+        _text_value(
+            self.multivariate_rate_record,
+            "event_frequency_assessment.multivariate_rate_record",
+        )
 
     def to_document(self) -> dict[str, object]:
         """Return this table as the document the run-start record carries; every field is written."""
@@ -1192,6 +1326,17 @@ class EventFrequencyAssessmentConfiguration:
             "pre_refactor_duplicate_values_max_return": self.pre_refactor_duplicate_values_max_return,
             "pre_refactor_interval_alpha": self.pre_refactor_interval_alpha,
             "pre_refactor_bootstrap_samples": self.pre_refactor_bootstrap_samples,
+            "multivariate_max_subset_size": self.multivariate_max_subset_size,
+            "joint_query_points": self.joint_query_points,
+            "joint_query_replicates": self.joint_query_replicates,
+            "joint_query_replicate_points": self.joint_query_replicate_points,
+            "multivariate_bootstrap_replicates": self.multivariate_bootstrap_replicates,
+            "multivariate_draw_budget": self.multivariate_draw_budget,
+            "multivariate_marginal_source": self.multivariate_marginal_source,
+            "multivariate_interval_method": self.multivariate_interval_method,
+            "multivariate_subset_rule": self.multivariate_subset_rule,
+            "multivariate_unresolved_policy": self.multivariate_unresolved_policy,
+            "multivariate_rate_record": self.multivariate_rate_record,
         }
         return document
 
@@ -2041,6 +2186,30 @@ def _event_frequency_assessment_value(
         ),
         pre_refactor_interval_alpha=cast("float | None", table.get("pre_refactor_interval_alpha")),
         pre_refactor_bootstrap_samples=cast("int | None", table.get("pre_refactor_bootstrap_samples")),
+        multivariate_max_subset_size=cast(
+            "int", table.get("multivariate_max_subset_size", _DEFAULT_MULTIVARIATE_MAX_SUBSET_SIZE)
+        ),
+        joint_query_points=cast("int", table.get("joint_query_points", _DEFAULT_JOINT_QUERY_POINTS)),
+        joint_query_replicates=cast("int", table.get("joint_query_replicates", _DEFAULT_JOINT_QUERY_REPLICATES)),
+        joint_query_replicate_points=cast(
+            "int", table.get("joint_query_replicate_points", _DEFAULT_JOINT_QUERY_REPLICATE_POINTS)
+        ),
+        multivariate_bootstrap_replicates=cast(
+            "int",
+            table.get("multivariate_bootstrap_replicates", _DEFAULT_MULTIVARIATE_BOOTSTRAP_REPLICATES),
+        ),
+        multivariate_draw_budget=cast("int", table.get("multivariate_draw_budget", _DEFAULT_MULTIVARIATE_DRAW_BUDGET)),
+        multivariate_marginal_source=cast(
+            "str", table.get("multivariate_marginal_source", _DEFAULT_MULTIVARIATE_MARGINAL_SOURCE)
+        ),
+        multivariate_interval_method=cast(
+            "str", table.get("multivariate_interval_method", _DEFAULT_MULTIVARIATE_INTERVAL_METHOD)
+        ),
+        multivariate_subset_rule=cast("str", table.get("multivariate_subset_rule", _DEFAULT_MULTIVARIATE_SUBSET_RULE)),
+        multivariate_unresolved_policy=cast(
+            "str", table.get("multivariate_unresolved_policy", _DEFAULT_MULTIVARIATE_UNRESOLVED_POLICY)
+        ),
+        multivariate_rate_record=cast("str", table.get("multivariate_rate_record", _DEFAULT_MULTIVARIATE_RATE_RECORD)),
     )
 
 
@@ -2064,6 +2233,20 @@ def _positive_integer_value(value: object, field_name: str) -> int:
         raise MainConfigurationError(
             f"field {field_name!r} is {value!r}: it is a positive integer — at least 1 — and a boolean, a "
             "text value, a float or a number below one is not a limit any scheduler can honour"
+        )
+    return value
+
+
+def _integer_at_least_value(value: object, minimum: int, field_name: str) -> int:
+    """Return `value` as an integer at least `minimum`, refusing a boolean, another kind or a value below it.
+
+    A boolean is refused BEFORE the integer test because `bool` is an `int` subclass here: `True` is `1`,
+    so a bare integer check would admit a boolean as a draw count or subset size.
+    """
+    if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
+        raise MainConfigurationError(
+            f"field {field_name!r} is {value!r}: it is an integer at least {minimum}, and a boolean, a "
+            f"text value, a float or a number below {minimum} names a setting outside the range the form states"
         )
     return value
 

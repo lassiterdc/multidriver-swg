@@ -38,7 +38,7 @@ from __future__ import annotations
 import functools
 import json
 import math
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -48,11 +48,13 @@ import xarray as xr
 
 import multidriver_swg
 from multidriver_swg.boundary_condition_output.container import NetCDF4Container
-from multidriver_swg.boundary_condition_output.label_tables import load_label_contracts
+from multidriver_swg.boundary_condition_output.label_tables import check_table_keys, load_label_contracts
+from multidriver_swg.boundary_condition_output.tables import read_table as read_statistics_table
 from multidriver_swg.boundary_condition_output.writer import GateInputs, Publication, write_file
 from multidriver_swg.combined_event_identification.configuration import (
     RAIN,
     SURGE,
+    ConfigurationError,
     EventDefinitionConfiguration,
     VariableDefinition,
 )
@@ -65,9 +67,23 @@ from multidriver_swg.combined_event_identification.source_documents import (
     read_pre_selection,
     write_per_source_event_sets,
 )
-from multidriver_swg.combined_event_identification.statistics import TRAILING_MEAN, StatisticKey
+from multidriver_swg.combined_event_identification.statistics import (
+    PEAK,
+    TRAILING_MEAN,
+    StatisticKey,
+    event_statistics,
+)
+from multidriver_swg.dependence_modelling.artifact import ArtifactError as JointModelArtifactError
+from multidriver_swg.dependence_modelling.fit import read_joint_models
 from multidriver_swg.dispatch import function_for, side_for
-from multidriver_swg.event_frequency_assessment import artifact, intervals, labelling, pre_refactor
+from multidriver_swg.event_frequency_assessment import (
+    artifact,
+    intervals,
+    labelling,
+    multivariate,
+    pre_refactor,
+    pre_refactor_multivariate,
+)
 from multidriver_swg.event_frequency_assessment.checkpoint import read_event_definitions
 from multidriver_swg.event_frequency_assessment.fit import FAMILIES, FittedStatistic, fit_identifier, fit_statistic
 from multidriver_swg.event_frequency_assessment.generated import GeneratedEvent, assigned_events
@@ -77,7 +93,10 @@ from multidriver_swg.event_frequency_assessment.sample import (
     annual_maxima_sample,
     peaks_over_threshold_sample,
 )
-from multidriver_swg.event_occurrence_modelling.occurrence_record import read_occurrence_record
+from multidriver_swg.event_occurrence_modelling.occurrence_record import (
+    OccurrenceRecordError,
+    read_occurrence_record,
+)
 from multidriver_swg.event_occurrence_modelling.record_years import CALENDAR_COLUMNS, FIRST_DAY, LAST_DAY, record_years
 from multidriver_swg.marginal_distribution_fitting.acceptance import run_acceptance
 from multidriver_swg.marginal_distribution_fitting.candidate_fitting import fit_candidates, write_candidate_record
@@ -90,6 +109,7 @@ from multidriver_swg.run_configuration.main_configuration import (
 from multidriver_swg.run_configuration.provenance import ImplementationIdentity
 from multidriver_swg.run_configuration.seed_propagation import SeedKeyring, SeedOrigin, seed_keyring
 from multidriver_swg.run_configuration.selection_artifact import load_selection
+from multidriver_swg.timeseries_synthesis.candidate_table import ASSIGNED
 from multidriver_swg.workflow.graph import ENTRY_FILE, GraphLookupError, rule_named
 from multidriver_swg.workflow.run_start import RUN_START_FILE, RunStart, read_run_start
 from multidriver_swg.workflow.selection_summary import write_selection_summary
@@ -436,10 +456,13 @@ class LabellingRowError(ValueError):
 
 @dataclass(frozen=True)
 class _ObservedEvent:
-    """One observed event of `event_set.json`: its identifier and the statistic values it states."""
+    """One observed event of `event_set.json`: its identifier, statistic values, class and either start or year."""
 
     identifier: str
     values: Mapping[str, float | None]
+    event_class: str | None = None
+    start: str | None = None
+    year: int | None = None
 
 
 def _read_observed_events(path: Path) -> tuple[_ObservedEvent, ...]:
@@ -470,6 +493,22 @@ def _read_observed_events(path: Path) -> tuple[_ObservedEvent, ...]:
         if identifier in seen:
             raise LabellingRowError(f"the event set {str(path)!r} repeats event {identifier!r} in field 'id'")
         seen.add(identifier)
+        event_class = item.get("class")
+        if event_class is not None and (not isinstance(event_class, str) or not event_class):
+            raise LabellingRowError(
+                f"the event set {str(path)!r} event {identifier!r} field 'class' is {event_class!r}: "
+                "it is non-empty text or absent"
+            )
+        start = item.get("start")
+        if start is not None and not isinstance(start, str):
+            raise LabellingRowError(
+                f"the event set {str(path)!r} event {identifier!r} field 'start' is {start!r}: it is text or absent"
+            )
+        year = item.get("year")
+        if year is not None and (isinstance(year, bool) or not isinstance(year, int)):
+            raise LabellingRowError(
+                f"the event set {str(path)!r} event {identifier!r} field 'year' is {year!r}: it is a whole number or absent"
+            )
         raw_statistics = item.get("statistics")
         if not isinstance(raw_statistics, dict):
             raise LabellingRowError(
@@ -491,7 +530,7 @@ def _read_observed_events(path: Path) -> tuple[_ObservedEvent, ...]:
                 )
             else:
                 values[name] = float(value)
-        events.append(_ObservedEvent(identifier, values))
+        events.append(_ObservedEvent(identifier, values, event_class, start, year))
     return tuple(events)
 
 
@@ -514,7 +553,7 @@ def _write_label_file(
     table_name: str,
     frame: pd.DataFrame,
     *,
-    attributes: Mapping[str, str] | None = None,
+    attributes: Mapping[str, Any] | None = None,
 ) -> None:
     """Write `frame` as the table `table_name` of the NetCDF-4 file at `path`, with its root attributes."""
     contract = load_label_contracts()[table_name]
@@ -593,12 +632,12 @@ def _pre_refactor_options(table: EventFrequencyAssessmentConfiguration) -> dict[
         raise LabellingRowError(
             "field(s) "
             + ", ".join(f"'{name}'" for name in missing)
-            + " are required when a run selects a pre_refactor side of a univariate pair, and are absent"
+            + " are required when a run selects a pre_refactor side of a pair, and are absent"
         )
     plotting = getattr(table, "plotting_convention", None)
     if plotting is None or len(plotting) != 2:
         raise LabellingRowError(
-            "field 'plotting_convention' is required when a run selects a pre_refactor side of a univariate pair"
+            "field 'plotting_convention' is required when a run selects a pre_refactor side of a pair"
         )
     alpha, beta = plotting
     return {
@@ -610,17 +649,314 @@ def _pre_refactor_options(table: EventFrequencyAssessmentConfiguration) -> dict[
     }
 
 
+def _read_joint_models_or_empty(path: Path) -> dict[str, Any]:
+    """The joint models of `joint_model.json` keyed by class; an absent or zero-byte file holds none."""
+    try:
+        size = path.stat().st_size
+    except FileNotFoundError:
+        return {}
+    except OSError as error:
+        raise LabellingRowError(f"the joint model {str(path)!r} cannot be read: {error}") from error
+    if size == 0:
+        return {}
+    try:
+        return read_joint_models(path)
+    except (JointModelArtifactError, OSError, ValueError, json.JSONDecodeError) as error:
+        raise LabellingRowError(f"the joint model {str(path)!r} cannot be read: {error}") from error
+
+
+def _read_accepted_marginals_document(path: Path) -> dict[str, Any]:
+    """The `accepted_marginals.json` document, refused naming the file when it is absent, empty or not an object."""
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as error:
+        raise LabellingRowError(f"the accepted marginals {str(path)!r} cannot be read: {error}") from error
+    if not text.strip():
+        raise LabellingRowError(f"the accepted marginals {str(path)!r} is empty: a current multivariate row reads it")
+    try:
+        document = json.loads(text)
+    except json.JSONDecodeError as error:
+        raise LabellingRowError(f"the accepted marginals {str(path)!r} is not JSON: {error}") from error
+    if not isinstance(document, dict):
+        raise LabellingRowError(
+            f"the accepted marginals {str(path)!r} holds a JSON {type(document).__name__}: it is the object "
+            "`accepted_marginals.json` writes"
+        )
+    return document
+
+
+def _read_observed_occurrence_record(path: Path) -> Any:
+    """The observed occurrence record at `path`, refused naming the file when absent, empty or unreadable."""
+    try:
+        size = path.stat().st_size
+    except OSError as error:
+        raise LabellingRowError(f"the observed occurrence record {str(path)!r} cannot be read: {error}") from error
+    if size == 0:
+        raise LabellingRowError(
+            f"the observed occurrence record {str(path)!r} is empty: a current multivariate label row reads its "
+            "event rate and record-year count"
+        )
+    try:
+        return read_occurrence_record(path)
+    except (OSError, OccurrenceRecordError, ValueError) as error:
+        raise LabellingRowError(f"the observed occurrence record {str(path)!r} cannot be read: {error}") from error
+
+
+def _multivariate_members(
+    model: Any, event_class: str, table: EventFrequencyAssessmentConfiguration
+) -> dict[str, bool]:
+    """The membership flag of each statistic `model` holds, read from the run's `members` declaration."""
+    statistics = tuple(model.statistics)
+    declared = table.members
+    if any(name in declared for name in statistics):
+        return {name: bool(declared.get(name, False)) for name in statistics}
+    if event_class in declared:
+        return {name: bool(declared[event_class]) for name in statistics}
+    flags: dict[str, bool] = {}
+    for name in statistics:
+        for variable in (RAIN, SURGE):
+            if name.startswith(f"{variable}_") and variable in declared:
+                flags[name] = bool(declared[variable])
+                break
+        else:
+            flags[name] = True
+    return flags
+
+
+def _registry_function(registry: Mapping[str, Any], name: str, field_name: str) -> Callable[..., Any]:
+    """The function of the registered route `name`, refusing an unregistered name listing the registered routes."""
+    entry = registry.get(name)
+    if entry is None:
+        raise LabellingRowError(
+            f"the configuration's [event_frequency_assessment].{field_name} is {name!r}, which names no registered "
+            f"route: it is one of {', '.join(repr(key) for key in registry)}"
+        )
+    return entry.function
+
+
+def _selection_copula_route(selection: Any) -> str:
+    """The selection's copula-input route value, defaulting to `fitted-marginal` when the document names none."""
+    copula = getattr(selection, "copula_input", None)
+    route = getattr(copula, "copula_input_values", None)
+    return route if isinstance(route, str) and route else "fitted-marginal"
+
+
+def _class_fit_setting(selection: Any, event_class: str, model: Any) -> Any:
+    """The class's FitSetting when the joint model records none, else None so the artifact's own setting is read."""
+    recorded = getattr(model, "fit_setting", None)
+    if recorded:
+        return None
+    for entry in getattr(selection, "dependence", ()):
+        if getattr(entry, "event_class", None) == event_class:
+            return getattr(entry, "fit_setting", None)
+    return None
+
+
+def _events_placeable_for_refit(events: Iterable[Mapping[str, Any]], model: Any) -> bool:
+    """Whether every complete observed event states the start or year a record-year refit places it by."""
+    for event in events:
+        values = event.get("statistics") or {}
+        complete = all(
+            values.get(name) is not None and not (isinstance(values.get(name), float) and math.isnan(values[name]))
+            for name in model.statistics
+        )
+        if complete and event.get("start") is None and event.get("year") is None:
+            return False
+    return True
+
+
+def _statistic_key_and_variable(
+    name: str, event_class: str, event_type: str | None
+) -> tuple[str | None, StatisticKey | None]:
+    """The variable and `StatisticKey` a joint-model statistic name states, or `(None, None)` for another name."""
+    candidates: list[tuple[str, str | None]] = [(name, None)]
+    for variable in (RAIN, SURGE):
+        prefix = f"{variable}_"
+        if name.startswith(prefix):
+            candidates.append((name[len(prefix) :], variable))
+    for text, prefix_variable in candidates:
+        for parser in (StatisticKey.from_segment, StatisticKey.parse):
+            try:
+                key = parser(text)
+            except (ConfigurationError, ValueError):
+                continue
+            variable = prefix_variable
+            if variable is None:
+                if event_class in (RAIN, SURGE):
+                    variable = event_class
+                elif event_type in (RAIN, SURGE):
+                    variable = event_type
+            return variable, key
+    return None, None
+
+
+def _series_for_variable(series: Mapping[str, pd.Series], variable: str) -> pd.Series | None:
+    """The published series of `variable` in a generated event's series mapping, or `None` when it carries none."""
+    names = ("rain", "rainfall") if variable == RAIN else ("surge", "storm_tide", "boundary")
+    for name in names:
+        if name in series:
+            return series[name]
+    return None
+
+
+def _generated_event_statistics(
+    event: GeneratedEvent,
+    names: tuple[str, ...],
+    realized: Mapping[str, float | None],
+) -> dict[str, float | None]:
+    """Each named statistic of one generated event, from the statistics table's realized value or its series."""
+    values: dict[str, float | None] = {}
+    grouped: dict[str, list[tuple[str, StatisticKey]]] = {}
+    for name in names:
+        if name in realized:
+            values[name] = realized[name]
+            continue
+        variable, key = _statistic_key_and_variable(name, event.event_type, event.event_type)
+        if key is not None and variable is not None:
+            grouped.setdefault(variable, []).append((name, key))
+    for variable, entries in grouped.items():
+        series = _series_for_variable(event.series, variable)
+        if series is None:
+            continue
+        if len(series) < 2:
+            if len(series) == 1:
+                raw = series.iloc[0]
+                if not pd.isna(raw):
+                    for name, key in entries:
+                        if key.name == PEAK and key.duration is None:
+                            values[name] = float(raw)
+            continue
+        durations = tuple(dict.fromkeys(key.duration for _, key in entries if key.duration is not None))
+        try:
+            statistics = event_statistics(series, [event.span], durations, variable=variable, aggregation="mean")
+        except (ValueError, TypeError, KeyError):
+            continue
+        for name, key in entries:
+            value = statistics.value(event.span.start, key)
+            if value is not None:
+                values[name] = float(value)
+    return values
+
+
+def _read_realized_statistics(path: Path, names: Iterable[str]) -> dict[str, dict[str, float | None]]:
+    """The realized statistic values of the table's assigned rows, keyed by emission identity, when it holds them."""
+    try:
+        size = path.stat().st_size
+    except FileNotFoundError:
+        return {}
+    except OSError as error:
+        raise LabellingRowError(f"the synthesis statistics {str(path)!r} cannot be read: {error}") from error
+    if size == 0:
+        return {}
+    try:
+        frame = read_statistics_table(path, "statistics")
+    except Exception as error:  # noqa: BLE001 -- xarray raises several file-format errors, all naming the file
+        raise LabellingRowError(f"the synthesis statistics {str(path)!r} cannot be read: {error}") from error
+    if "candidate_outcome" not in frame.columns or "emission_identity" not in frame.columns:
+        return {}
+    columns = {name: f"{name}__realized" for name in names if f"{name}__realized" in frame.columns}
+    mapping: dict[str, dict[str, float | None]] = {}
+    for row in frame.to_dict("records"):
+        if row.get("candidate_outcome") != ASSIGNED:
+            continue
+        identity = row.get("emission_identity")
+        if not isinstance(identity, str) or not identity:
+            continue
+        values: dict[str, float | None] = {}
+        for name, column in columns.items():
+            raw = row.get(column)
+            if raw is None or pd.isna(raw):
+                continue
+            values[name] = float(raw)
+        mapping[identity] = values
+    return mapping
+
+
+def _multivariate_events(
+    observed: tuple[_ObservedEvent, ...],
+    generated: tuple[GeneratedEvent, ...],
+    event_class: str,
+    statistics: tuple[str, ...],
+    realized: Mapping[str, Mapping[str, float | None]],
+) -> list[dict[str, Any]]:
+    """The class's observed and generated events in the form the multivariate label function reads."""
+    events: list[dict[str, Any]] = []
+    for event in observed:
+        if event.event_class != event_class:
+            continue
+        events.append(
+            {
+                "event": event.identifier,
+                "statistics": dict(event.values),
+                "row_class": multivariate.CURRENT_OBSERVED,
+                "event_class": event.event_class,
+                "start": event.start,
+                "year": event.year,
+            }
+        )
+    for event in generated:
+        if event.event_type != event_class:
+            continue
+        events.append(
+            {
+                "event": event.identity,
+                "statistics": _generated_event_statistics(event, statistics, realized.get(event.identity, {})),
+                "row_class": multivariate.CURRENT_GENERATED,
+                "event_class": event_class,
+                "year": event.year,
+            }
+        )
+    return events
+
+
+def _collect_multivariate_table(
+    result: Any,
+    rows: list[dict[str, Any]],
+    unlabelled: list[dict[str, Any]],
+    unresolved: list[dict[str, Any]],
+) -> None:
+    """Append one label table's rows and entries to the row's combined lists, refusing a value without its rows."""
+    table_rows = getattr(result, "rows", None)
+    if table_rows is None:
+        raise LabellingRowError(f"the multivariate label function returned {result!r}: it carries no 'rows'")
+    rows.extend(dict(row) for row in table_rows)
+    unlabelled.extend(dict(entry) for entry in getattr(result, "unlabelled", ()))
+    unresolved.extend(dict(entry) for entry in getattr(result, "unresolved", ()))
+
+
+def _multivariate_label_frame(rows: Sequence[Mapping[str, Any]]) -> pd.DataFrame:
+    """The multivariate label table with its contract's columns, its text columns as text, and its key checked."""
+    contract = load_label_contracts()["labels_multivariate"]
+    columns = [*contract.key, *contract.columns]
+    text_columns = {"event", "statistic_subset", "kind", "method"}
+    data: dict[str, list[Any]] = {column: [] for column in columns}
+    for row in rows:
+        for column in columns:
+            data[column].append(row.get(column))
+    frame = pd.DataFrame(data)
+    for column in columns:
+        if column in text_columns:
+            frame[column] = frame[column].astype(object)
+        else:
+            frame[column] = pd.to_numeric(frame[column], errors="coerce").astype("float64")
+    frame = frame.loc[:, columns]
+    check_table_keys(contract, frame)
+    return frame
+
+
 def event_frequency_labelling_body(context: RuleContext) -> SeedOrigin | None:
     """Label the observed and generated events from the selected fits and write the label tables and target intervals.
 
     An inactive run (no `[event_frequency_assessment]` table, or an artifact with no fit) reads no selection, no event
     and no occurrence record, writes both label tables with zero rows and the inactive target-interval document, and
     returns `None`. An active run refuses a table without `target_return_periods` before computing, refuses a table
-    missing a legacy-only field when either univariate pair's selected side is `pre_refactor`, calls the
-    selection-totality check before reading any event, routes the univariate assignment and target-interval calls
-    through `dispatch.function_for`, checks that every event and fitted key has either a row or an `unlabelled` entry
-    on a current-side assignment run, writes the three outputs, and returns the seed origin when a pre-refactor
-    replicate drew from its keyed stream (else `None`).
+    missing a legacy-only field when any of the four pair sides is `pre_refactor`, calls the selection-totality check
+    before reading any event, routes the univariate and multivariate assignment and target-interval calls through
+    `dispatch.function_for`, refuses a multivariate draw plan above `multivariate_draw_budget` before any draw, checks
+    that every event and fitted key has either a row or an `unlabelled` entry on a current-side assignment run, writes
+    the three outputs, and returns the seed origin when a pre-refactor replicate drew from its keyed stream (else
+    `None`). The multivariate label table carries the rows its selected assignment side returns and the four attributes
+    `unlabelled`, `unresolved`, `joint_query_points` and `joint_query_replicates`.
     """
     row = rule_named(context.rule_name)
     inputs = dict(zip(row.reads, context.inputs, strict=True))
@@ -647,7 +983,15 @@ def event_frequency_labelling_body(context: RuleContext) -> SeedOrigin | None:
     intervals.published_forms(table)
     assignment_side = side_for(pre_refactor.PAIR_ASSIGNMENT, run.side_selection)
     interval_side = side_for(intervals.PAIR_ID, run.side_selection)
-    legacy_options = _pre_refactor_options(table) if PRE_REFACTOR in (assignment_side, interval_side) else None
+    multivariate_assignment_side = side_for(pre_refactor_multivariate.PAIR_ASSIGNMENT, run.side_selection)
+    multivariate_interval_side = side_for(multivariate.PAIR_TARGET_INTERVAL, run.side_selection)
+    pre_refactor_selected = (
+        assignment_side,
+        interval_side,
+        multivariate_assignment_side,
+        multivariate_interval_side,
+    )
+    legacy_options = _pre_refactor_options(table) if PRE_REFACTOR in pre_refactor_selected else None
     alpha = None if legacy_options is None else legacy_options["alpha"]
     beta = None if legacy_options is None else legacy_options["beta"]
     assign_dup = None if legacy_options is None else legacy_options["assign_dup_vals_max_return"]
@@ -671,6 +1015,41 @@ def event_frequency_labelling_body(context: RuleContext) -> SeedOrigin | None:
         raise LabellingRowError(
             f"the occurrence record {str(inputs['simulated_occurrence.json'])!r} is empty: field 'year_count' is "
             "required for a generated label row's synthetic-year count"
+        )
+    joint_models = _read_joint_models_or_empty(inputs["joint_model.json"])
+    multivariate_members: dict[str, dict[str, bool]] = {}
+    subsets_by_class: dict[str, tuple[tuple[str, ...], ...]] = {}
+    events_by_class: dict[str, list[Any]] = {}
+    for class_name, model in joint_models.items():
+        flags = _multivariate_members(model, class_name, table)
+        multivariate_members[class_name] = flags
+        subsets_by_class[class_name] = multivariate.subsets(flags, table.multivariate_max_subset_size)
+        observed_of_class = [item for item in observed if item.event_class == class_name]
+        generated_of_class = [item for item in generated if item.event_type == class_name]
+        events_by_class[class_name] = [*observed_of_class, *generated_of_class]
+    planned = multivariate.planned_work(
+        tuple(joint_models),
+        subsets_by_class,
+        events_by_class,
+        table.joint_query_points,
+        table.joint_query_replicate_points,
+        table.multivariate_bootstrap_replicates,
+        table.joint_query_replicates,
+        multivariate_assignment_side,
+        multivariate_interval_side,
+    )
+    if planned > table.multivariate_draw_budget:
+        factors = "; ".join(
+            f"class {name!r} has {len(events_by_class[name])} event(s) and {len(subsets_by_class[name])} subset(s)"
+            for name in joint_models
+        )
+        raise LabellingRowError(
+            f"the multivariate draw plan is {planned} vectors, above the configured multivariate_draw_budget "
+            f"{table.multivariate_draw_budget}: assignment side {multivariate_assignment_side!r}, target-interval side "
+            f"{multivariate_interval_side!r}, joint_query_points={table.joint_query_points}, "
+            f"joint_query_replicate_points={table.joint_query_replicate_points}, "
+            f"multivariate_bootstrap_replicates={table.multivariate_bootstrap_replicates}, "
+            f"joint_query_replicates={table.joint_query_replicates}; classes: {factors or 'none'}"
         )
     assignment = _selected_side_function(pre_refactor.PAIR_ASSIGNMENT, run.side_selection, labelling)
     labels = assignment(
@@ -715,13 +1094,154 @@ def event_frequency_labelling_body(context: RuleContext) -> SeedOrigin | None:
             "result": list(interval_function(selected, targets, **interval_kwargs)),
         }
     target_document = intervals.active_document(selected, table, pair=pair_entry)
+    multivariate_rows: list[dict[str, Any]] = []
+    multivariate_unlabelled: list[dict[str, Any]] = []
+    multivariate_unresolved: list[dict[str, Any]] = []
+    multivariate_assignment = _selected_side_function(multivariate.PAIR_ASSIGNMENT, run.side_selection, multivariate)
+    multivariate_target = _selected_side_function(multivariate.PAIR_TARGET_INTERVAL, run.side_selection, multivariate)
+    accepted_document: dict[str, Any] | None = None
+    observed_record: Any = None
+    copula_route = _selection_copula_route(selection)
+    realized: dict[str, dict[str, float | None]] = {}
+    if multivariate_assignment_side == CURRENT and joint_models:
+        accepted_document = _read_accepted_marginals_document(inputs["accepted_marginals.json"])
+        observed_record = _read_observed_occurrence_record(inputs["observed_occurrence.json"])
+        if generated:
+            realized = _read_realized_statistics(
+                inputs["synthesis_statistics.json"],
+                {name for model in joint_models.values() for name in model.statistics},
+            )
+    shared_multivariate_kwargs: dict[str, Any] = {
+        "max_subset_size": table.multivariate_max_subset_size,
+        "joint_query_points": table.joint_query_points,
+        "joint_query_replicates": table.joint_query_replicates,
+        "joint_query_replicate_points": table.joint_query_replicate_points,
+        "multivariate_bootstrap_replicates": table.multivariate_bootstrap_replicates,
+        "subset_rule": table.multivariate_subset_rule,
+        "unresolved_policy": table.multivariate_unresolved_policy,
+        "interval_method": table.multivariate_interval_method,
+        "keyring": keyring,
+        "n_synthetic_years": n_synthetic_years,
+        "n_years": None,
+        "generated": generated,
+        "observed": observed,
+        "rain_durations": rain_durations,
+        "alpha": alpha,
+        "beta": beta,
+        "assign_dup_vals_max_return": assign_dup,
+        "interval_alpha": interval_alpha,
+        "bootstrap_samples": bootstrap_samples,
+    }
+    if multivariate_assignment_side == CURRENT and joint_models:
+        assert accepted_document is not None and observed_record is not None
+        marginal_function = _registry_function(
+            multivariate.MARGINAL_SOURCE_ROUTES,
+            table.multivariate_marginal_source,
+            "multivariate_marginal_source",
+        )
+        rate_function = _registry_function(
+            multivariate.RATE_RECORD_ROUTES,
+            table.multivariate_rate_record,
+            "multivariate_rate_record",
+        )
+        for class_name, model in joint_models.items():
+            maps_result = marginal_function(accepted_document, class_name)
+            maps, m_out = maps_result.maps, maps_result.m_out
+            rate = rate_function(observed_record, class_name)
+            events = _multivariate_events(observed, generated, class_name, tuple(model.statistics), realized)
+            flags = multivariate_members[class_name]
+            fit_events = [event for event in events if event["row_class"] == multivariate.CURRENT_OBSERVED]
+            class_fit_setting = _class_fit_setting(selection, class_name, model)
+            has_fit_setting = bool(getattr(model, "fit_setting", None)) or class_fit_setting is not None
+            with_interval = (
+                multivariate_interval_side == CURRENT
+                and bool(fit_events)
+                and has_fit_setting
+                and _events_placeable_for_refit(fit_events, model)
+            )
+            kwargs = dict(shared_multivariate_kwargs)
+            kwargs.update(
+                members=flags,
+                min_valid_replicate_share=table.min_valid_replicate_share if with_interval else None,
+                accepted_marginals=accepted_document if with_interval else None,
+                record=observed_record if with_interval else None,
+                fit_setting=class_fit_setting if with_interval else None,
+                copula_input_route=copula_route if with_interval else None,
+                fit_events=fit_events if with_interval else (),
+                event_rate_years=None,
+                row_class=multivariate.CURRENT_OBSERVED,
+            )
+            result = multivariate_assignment(model, maps, m_out, rate, events, **kwargs)
+            _collect_multivariate_table(result, multivariate_rows, multivariate_unlabelled, multivariate_unresolved)
+    elif multivariate_assignment_side == PRE_REFACTOR:
+        kwargs = dict(shared_multivariate_kwargs)
+        kwargs.update(
+            members=None,
+            min_valid_replicate_share=None,
+            accepted_marginals=None,
+            record=None,
+            fit_setting=None,
+            copula_input_route=None,
+            fit_events=(),
+            event_rate_years=None,
+            row_class=multivariate.CURRENT_OBSERVED,
+        )
+        result = multivariate_assignment(None, {}, {}, 0, (), **kwargs)
+        _collect_multivariate_table(result, multivariate_rows, multivariate_unlabelled, multivariate_unresolved)
+    multivariate_rows.sort(
+        key=lambda item: (str(item.get("event")), str(item.get("statistic_subset")), str(item.get("kind")))
+    )
+    multivariate_unlabelled.sort(
+        key=lambda item: (
+            str(item.get("event")),
+            str(item.get("statistic_subset")),
+            str(item.get("kind")),
+            str(item.get("reason")),
+        )
+    )
+    multivariate_unresolved.sort(
+        key=lambda item: (
+            str(item.get("event")),
+            str(item.get("statistic_subset")),
+            str(item.get("kind")),
+            str(item.get("reason")),
+        )
+    )
+    target_multivariate_kwargs = dict(shared_multivariate_kwargs)
+    target_multivariate_kwargs.update(
+        artifact=None,
+        maps=None,
+        m_out=None,
+        rate=None,
+        events=(),
+        members=None,
+        min_valid_replicate_share=None,
+        accepted_marginals=None,
+        record=None,
+        fit_setting=None,
+        copula_input_route=None,
+        fit_events=(),
+        event_rate_years=None,
+        row_class=multivariate.CURRENT_OBSERVED,
+    )
+    multivariate_target(tuple(multivariate_rows), targets, **target_multivariate_kwargs)
     _write_label_file(
         univariate_path,
         "labels_univariate",
         labels.rows,
         attributes={"unlabelled": labels.unlabelled_json()},
     )
-    _write_label_file(multivariate_path, "labels_multivariate", labelling.empty_label_frame("labels_multivariate"))
+    _write_label_file(
+        multivariate_path,
+        "labels_multivariate",
+        _multivariate_label_frame(multivariate_rows),
+        attributes={
+            "unlabelled": json.dumps(multivariate_unlabelled, allow_nan=False),
+            "unresolved": json.dumps(multivariate_unresolved, allow_nan=False),
+            "joint_query_points": table.joint_query_points,
+            "joint_query_replicates": table.joint_query_replicates,
+        },
+    )
     intervals.write_target_intervals(intervals_path, target_document)
     origin = keyring.origin()
     return origin if origin.extensions else None
