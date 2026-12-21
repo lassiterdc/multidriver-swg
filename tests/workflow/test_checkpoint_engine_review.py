@@ -32,13 +32,14 @@ def toolkit_copy(toolkit_copy: ToolkitCopy) -> ToolkitCopy:
 
 
 REQUIREMENTS = {"observed_record_licence": ("compound.rainfall_depth",)}
+# The statistics view reads the statistic evidence, which reads the event set, so it is built only once the combined
+# events are identified, after the fit's stopping point, and is not in either stopping set.
 UP_TO_LICENCE = (
     "observed_record_pre_selection",
     "per_source_event_selection",
     "observed_record_licence",
     "ids_thresholds",
     "ids_exclusion",
-    "ids_statistics",
 )
 UP_TO_FIT = (*UP_TO_LICENCE, "observed_record_assembly", "event_frequency_fit", "ids_pooling")
 

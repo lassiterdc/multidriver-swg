@@ -66,9 +66,10 @@ def toolkit_copy(toolkit_copy: ToolkitCopy) -> ToolkitCopy:
 ALL_TARGETS = tuple(f"{rule.name}/{output}" for rule in GRAPH for output in rule.outputs)
 
 # The rules a run with no selection builds: the four rows that neither read the selection nor sit below a
-# reader, the fit the run judges before the event set exists, the five view rows whose reads or absence of
-# reads keep them in the shortened list, and the attribution row. Written out by hand from the table's
-# `selection_stage` fields and the producers each row's reads name.
+# reader, the fit the run judges before the event set exists, the four view rows whose reads or absence of
+# reads keep them in the shortened list, and the attribution row. The statistics view is not among them: it reads
+# the statistic evidence, which reads the event set, so it sits below the identification row. Written out by hand
+# from the table's `selection_stage` fields and the producers each row's reads name.
 KEPT_RULES = (
     "observed_record_pre_selection",
     "per_source_event_selection",
@@ -78,7 +79,6 @@ KEPT_RULES = (
     "ids_thresholds",
     "ids_pooling",
     "ids_exclusion",
-    "ids_statistics",
     "ids_frequency",
     "selection_summary",
     "method_attribution",
@@ -976,7 +976,6 @@ def test_an_admitted_rerun_list_rebuilds_every_row_below_it(
             "ids_thresholds",
             "ids_pooling",
             "ids_exclusion",
-            "ids_statistics",
             "selection_summary",
         }
     else:
@@ -1103,9 +1102,9 @@ def test_rerunning_the_merge_row_is_refused_by_default_recorded_under_the_overri
         assert versions_by_rule[rule] == first_commit
     assert versions_by_rule["observed_record_assembly"] == toolkit.commit
     assert versions_by_rule["combined_event_identification"] == toolkit.commit
-    for rule in ("ids_thresholds", "ids_pooling", "ids_exclusion", "ids_statistics", "selection_summary"):
+    for rule in ("ids_thresholds", "ids_pooling", "ids_exclusion", "selection_summary"):
         assert versions_by_rule[rule] == first_commit
-    for rule in ("ids_marginals", "ids_lag_supports", "ids_dependence", "ids_frequency"):
+    for rule in ("ids_statistics", "ids_marginals", "ids_lag_supports", "ids_dependence", "ids_frequency"):
         assert versions_by_rule[rule] == toolkit.commit
     versions = _versions_by_system(document)
     assert versions["observed-record-assembly"] == toolkit.commit
