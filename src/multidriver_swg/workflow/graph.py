@@ -523,7 +523,7 @@ GRAPH: tuple[RuleSpec, ...] = (
     RuleSpec(
         name="combined_event_identification",
         system="combined-event-identification",
-        reads=("observed_record.json", "exceedance_fits.json"),
+        reads=("observed_record.json", "exceedance_fits.json", "per_source_event_sets.json"),
         outputs=("event_set.json",),
         selection_stage="marginals",
         configuration_table="combined_event_identification",

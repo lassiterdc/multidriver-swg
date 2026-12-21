@@ -62,7 +62,9 @@ from multidriver_swg.combined_event_identification.event_set import EventSetDocu
 from multidriver_swg.combined_event_identification.independence import Event
 from multidriver_swg.combined_event_identification.missing_data import (
     ExclusionRecord,
+    MissingMeasure,
     Selection,
+    check_exclusion_scopes,
     event_identifier,
     missing_measure,
 )
@@ -161,8 +163,14 @@ def compose_per_source_event_sets(
     _require_configuration(configuration)
     _require_side_selection(side_selection)
 
+    rain_name = _method_name(configuration, RAIN, RAIN_METHODS)
     surge_name = _method_name(configuration, SURGE, SURGE_METHODS)
+    rain_candidates = _has_candidate_phase(RAIN_METHODS, rain_name)
     surge_candidates = _has_candidate_phase(SURGE_METHODS, surge_name)
+    # The first row of the run that reads the exclusion list refuses an identifier no selection of the run holds (DR-17).
+    check_exclusion_scopes(
+        configuration.exclusion_identifiers, _selection_scopes(pre_selection, rain_candidates, surge_candidates)
+    )
     surge_calendar: pd.Series | None = None
     if not surge_candidates and CALENDAR in set(SURGE_METHODS.inputs(surge_name)):
         surge_calendar = _calendar_from_dates(pre_selection.covered_day_calendar)
@@ -183,6 +191,7 @@ def compose_per_source_event_sets(
             surge_entries[product] = SelectedEntry(
                 criterion=selection.result.criterion,
                 events=_event_entries(selection, SURGE),
+                measures=selection.report.measures,
             )
             surge_sources[product] = (series_document, selection)
 
@@ -233,6 +242,7 @@ def compose_product_event_set(
     rain_entry = SelectedEntry(
         criterion=selection.result.criterion,
         events=_event_entries(selection, RAIN),
+        measures=selection.report.measures,
     )
     if not surge_sources:
         return rain_entry
@@ -266,6 +276,7 @@ def compose_product_event_set(
         criterion=rain_entry.criterion,
         events=rain_entry.events,
         combined_events=tuple(combined_entries),
+        measures=rain_entry.measures,
     )
 
 
@@ -276,6 +287,7 @@ def compose_event_set(
     side_selection: SideSelection,
     fits: ExceedanceFits,
     selection: SelectionArtifact | None = None,
+    per_source_event_sets: PerSourceEventSets | None = None,
 ) -> EventSetDocument:
     """Compose `event_set.json` from the observed record, the fits, the selection and the configuration.
 
@@ -290,7 +302,9 @@ def compose_event_set(
     them. A variable whose method carries no candidate phase is read from `selected_events` and its selection
     result is rebuilt without re-selecting. When both variables were selected per-source, `merged_events` is read as
     already paired and typed; otherwise the two selections are paired and typed here with both resolved criteria.
-    The returned `EventSetDocument` carries the events and the record sections of DR-3.
+    `per_source_event_sets` is the `per_source_event_sets.json` document: the measures of a variable selected per-source
+    are read from its entries, because the merged payload carries none, and a variable selected here publishes its own
+    selection's report (DR-15). The returned `EventSetDocument` carries the events and the record sections of DR-3.
     """
     if not isinstance(observed_record, ObservedRecordMerged):
         raise ValueError(
@@ -324,6 +338,7 @@ def compose_event_set(
     fit_identifiers: list[str] = []
     rate_section: dict[str, Any] = {}
     exclusion_records: list[ExclusionRecord] = []
+    selection_measures: dict[str, Mapping[str, MissingMeasure]] = {}
     outputs: list[_OutputEvent] = []
 
     if not rain_candidate and not surge_candidate:
@@ -354,6 +369,7 @@ def compose_event_set(
             fit_identifiers,
             rate_section,
             exclusion_records,
+            selection_measures,
         )
         surge_result, surge_criterion = _assembled_variable_result(
             observed_record,
@@ -368,6 +384,7 @@ def compose_event_set(
             fit_identifiers,
             rate_section,
             exclusion_records,
+            selection_measures,
         )
         combined = combine_events(rain_result, surge_result, rule=configuration.combination_rule)
         durations = _criterion_durations(rain_criterion, surge_criterion)
@@ -382,6 +399,10 @@ def compose_event_set(
         outputs = [_output_from_record(record) for record in table.records]
         rain_observed_spans = tuple((start, end) for _, start, end in rain_result.events)
         surge_observed_spans = tuple((start, end) for _, start, end in surge_result.events)
+
+    for variable, candidate in ((RAIN, rain_candidate), (SURGE, surge_candidate)):
+        if not candidate:
+            selection_measures[variable] = _per_source_measures(per_source_event_sets, variable)
 
     event_documents = tuple(
         EventSetEvent(
@@ -415,6 +436,7 @@ def compose_event_set(
         observed_record.surge_series,
         configuration,
         _collect_exclusions(exclusion_records),
+        selection_measures,
     )
     rain_durations = _variable_durations(
         RAIN_METHODS,
@@ -466,6 +488,7 @@ def _assembled_variable_result(
     fit_identifiers: list[str],
     rate_section: dict[str, Any],
     exclusion_records: list[ExclusionRecord],
+    selection_measures: dict[str, Mapping[str, MissingMeasure]],
 ) -> tuple[SelectionResult, Criterion]:
     """One variable's assembled selection result and its resolved criterion.
 
@@ -502,6 +525,7 @@ def _assembled_variable_result(
     if record is not None:
         rate_section[variable] = _rate_entry(record, maps)
     exclusion_records.append(chosen.report.exclusions)
+    selection_measures[variable] = chosen.report.measures
     return _kept_result(chosen, variable), chosen.result.criterion
 
 
@@ -693,8 +717,13 @@ def _missing_data_section(
     surge_document: SeriesDocument,
     configuration: EventDefinitionConfiguration,
     exclusions: Mapping[str, Mapping[str, object]],
+    selection_measures: Mapping[str, Mapping[str, MissingMeasure]],
 ) -> dict[str, object]:
-    """Each event's missing-data measure per variable, and the exclusion record of the selections that ran."""
+    """Each event's missing-data measure per variable, every selection's measures, and the exclusion record.
+
+    `selections` is `{variable: {identifier: {missing_steps, span_steps, fraction}}}`: every event a variable's selection
+    returned, the ones pairing or an exclusion dropped included, so the identifiers an exclusion can name are published.
+    """
     measures: dict[str, dict[str, dict[str, object]]] = {}
     for output in outputs:
         per_variable: dict[str, dict[str, object]] = {}
@@ -709,7 +738,56 @@ def _missing_data_section(
                 "fraction": float(measure.fraction),
             }
         measures[output.identifier] = per_variable
-    return {"events": measures, "exclusions": dict(exclusions)}
+    selections = {
+        variable: {
+            identifier: {
+                "missing_steps": int(measure.missing_steps),
+                "span_steps": int(measure.span_steps),
+                "fraction": float(measure.fraction),
+            }
+            for identifier, measure in selection_measures.get(variable, {}).items()
+        }
+        for variable in (RAIN, SURGE)
+    }
+    return {"events": measures, "exclusions": dict(exclusions), "selections": selections}
+
+
+def _per_source_measures(
+    per_source_event_sets: PerSourceEventSets | None, variable: str
+) -> Mapping[str, MissingMeasure]:
+    """The measures of every event `variable`'s per-source selections returned, each product's entry merged.
+
+    An identifier names its product, so no two products' measures share a key. A variable with a candidate phase has no
+    selected entry, and a run read without the per-source document has none to merge.
+    """
+    merged: dict[str, MissingMeasure] = {}
+    if per_source_event_sets is None:
+        return merged
+    entries = per_source_event_sets.rain if variable == RAIN else per_source_event_sets.surge
+    for entry in entries.values():
+        if isinstance(entry, SelectedEntry):
+            merged.update(entry.measures)
+    return merged
+
+
+def _selection_scopes(
+    pre_selection: PreSelectionDocument, rain_candidate: bool, surge_candidate: bool
+) -> set[tuple[str, str]]:
+    """The `(variable, product)` of every selection the run makes, which an exclusion identifier names one of.
+
+    A variable selected per-source selects once on each product the pre-selection document holds; a variable with a
+    candidate phase selects once in the assembled rule, on the merged record under `ASSEMBLED_PRODUCT`.
+    """
+    scopes: set[tuple[str, str]] = set()
+    for variable, candidate, products in (
+        (RAIN, rain_candidate, pre_selection.rain),
+        (SURGE, surge_candidate, pre_selection.surge),
+    ):
+        if candidate:
+            scopes.add((variable, ASSEMBLED_PRODUCT))
+        else:
+            scopes.update((variable, product) for product in products)
+    return scopes
 
 
 def _omitted_depth_section(
