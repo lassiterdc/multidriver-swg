@@ -103,7 +103,7 @@ def read_event_definitions(tables: ComputeSystemTables) -> EventDefinitionConfig
         variable: _Modelled(
             (
                 StatisticKey(TRAILING_MEAN, duration)
-                for duration in ({} if fit is None else fit.methods.get(variable, {}))
+                for duration in ({} if fit is None or not fit.members.get(variable) else fit.methods.get(variable, {}))
             ),
             _EVENT_MEASURED[variable],
         )

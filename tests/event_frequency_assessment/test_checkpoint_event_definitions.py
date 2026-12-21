@@ -73,3 +73,14 @@ def test_a_multi_duration_method_over_a_duration_the_fit_does_not_model_is_refus
 def test_a_multi_duration_method_is_refused_by_a_run_that_fits_nothing() -> None:
     with pytest.raises(ConfigurationError, match="does not model"):
         read_event_definitions(_tables(BASELINE_TABLES["combined_event_identification"], fitted=False))
+
+
+def test_durations_listed_for_a_variable_the_fit_does_not_flag_a_member_are_not_modelled() -> None:
+    """The fit row fits only flagged members, so an unflagged variable's listed durations model nothing."""
+    document = baseline_compute_system_tables()
+    document["event_frequency_assessment"]["members"] = {"rain": False, "surge": True}
+    document.update(tomllib.loads(BASELINE_TABLES["combined_event_identification"]))
+    tables = ComputeSystemTables.from_document(document, "checkpoint event definitions test")
+
+    with pytest.raises(ConfigurationError, match=r"rain.*trailing_mean@24h"):
+        read_event_definitions(tables)
