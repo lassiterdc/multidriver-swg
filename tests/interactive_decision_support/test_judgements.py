@@ -191,7 +191,7 @@ def test_the_package_exports_only_the_designed_names() -> None:
         "THIRD_PARTY_PACKAGES",
         "resolve_adapter",
     }
-    assert ids.THIRD_PARTY_PACKAGES == ()
+    assert ids.THIRD_PARTY_PACKAGES == ("matplotlib", "numpy", "scipy")
 
 
 def test_candidate_and_comparison_unit_are_frozen() -> None:
