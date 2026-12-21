@@ -73,7 +73,11 @@ def population(root: Path) -> tuple[list[str], list[tuple[str, int, int]]]:
         if not isinstance(key, str) or not ledger.KEY_RE.match(key) or extent.resolve(key, root) is None:
             raise extraction.ExtractionError(f"{key!r}: a scope-in key that does not resolve through the extent rule")
         cited.update(_ranges(key))
-    return keys, sorted(cited)
+    for source in extraction.modern_sources(root):
+        for first, last in source["ranges"]:
+            cited.add((source["file"], first, last))
+            keys.append(f"{source['file']}:{first}-{last}")
+    return sorted(keys, key=str), sorted(cited)
 
 
 def _record_text(rows: list[dict]) -> str:
@@ -110,7 +114,7 @@ def generate(root: Path = REPO_ROOT) -> dict:
     file there, `LICENSE` included, is left alone.
     """
     keys, ranges = population(root)
-    owners = {file: extent.section_of(root, file)["name"] for file, _first, _last in ranges}
+    owners = {file: extraction.section_name(root, file) for file, _first, _last in ranges}
     cuts = [
         (owners[file], file, first, last, extraction.cut(root, owners[file], file, first, last))
         for file, first, last in ranges
