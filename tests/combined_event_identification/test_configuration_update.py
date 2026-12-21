@@ -222,3 +222,21 @@ def test_the_identifier_reader_refuses_what_the_loader_refuses(text: object) -> 
         read_exclusion_identifier(text)
     with pytest.raises(ConfigurationError):
         configuration._identifier(text, "exclusions.events[0]")
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "EVENT_DEFINITION_TABLE",
+        "read_exclusion_identifier",
+        "stage_event_definition_table",
+        "threshold_address",
+        "update_event_definition_table",
+    ],
+)
+def test_each_name_the_update_adds_is_published_by_the_module_and_the_package(name: str) -> None:
+    from multidriver_swg import combined_event_identification
+
+    assert name in configuration.__all__
+    assert name in combined_event_identification.__all__
+    assert getattr(combined_event_identification, name) is getattr(configuration, name)
