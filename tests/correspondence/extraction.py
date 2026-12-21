@@ -38,6 +38,8 @@ REPO_ROOT = corpus_record.REPO_ROOT
 # `.py` suffix on any file below it: a directory or file that looks like a module is picked up by
 # tools that classify paths by suffix, and a stored copy of legacy code must stay inert text.
 STORED_DIR = "tests/correspondence/extractions"
+MODERN_SOURCES = "tests/correspondence/ledger/modern/sources.toml"
+MODERN_RULE = "modern-extraction:1"
 
 CUT_RULE = "cut-lines"
 STORED_RULE = "stored-text"
@@ -48,8 +50,59 @@ class ExtractionError(ValueError):
     """Raised, naming the file or section at fault, when a range cannot be cut or a label or path cannot be made."""
 
 
-def _section_directory(root: Path, section: str) -> str:
-    """Return the directory of the corpus-record section named `section`, relative to `root`."""
+def modern_sources(root: Path) -> list[dict]:
+    """Return the recorded modern-port sources under `root`: their section, file, directory and cited ranges.
+
+    A modern-port excerpt is not a legacy corpus unit; it is kept beside this record in
+    `tests/correspondence/ledger/modern/` and cut by the same `cut` rule. Every record found under
+    `MODERN_SOURCES` names the section and file its excerpts are stored under, the directory that holds
+    the source, and one or more cited ranges. Absent file means no modern-port source is declared.
+    """
+    path = root / MODERN_SOURCES
+    if not path.is_file():
+        return []
+    data = tomllib.loads(path.read_text(encoding="utf-8"))
+    if data.get("rule") != MODERN_RULE:
+        raise ExtractionError(f"{MODERN_SOURCES}: rule {data.get('rule')!r} is not {MODERN_RULE!r}")
+    sources: list[dict] = []
+    for entry in data.get("source", []):
+        section, file, directory = entry.get("section"), entry.get("file"), entry.get("directory")
+        for what, value in (("section", section), ("file", file), ("directory", directory)):
+            if not isinstance(value, str) or not value or (what != "directory" and ("/" in value or "\\" in value)):
+                raise ExtractionError(f"{MODERN_SOURCES}: {what} {value!r} is not a usable source name")
+        stored = entry.get("path", f"{directory.rstrip('/')}/{file}")
+        if not isinstance(stored, str) or not stored or stored.startswith("/") or ".." in Path(stored).parts:
+            raise ExtractionError(f"{MODERN_SOURCES}: {file}: path {stored!r} is not a repository-relative path")
+        ranges: list[tuple[int, int]] = []
+        for item in entry.get("range", []):
+            if not isinstance(item, dict):
+                raise ExtractionError(f"{MODERN_SOURCES}: {file}: a range is not a table")
+            first, last = item.get("first"), item.get("last")
+            _check_range(first, last, file)
+            ranges.append((first, last))
+        if not ranges:
+            raise ExtractionError(f"{MODERN_SOURCES}: {file}: no cited range")
+        sources.append(
+            {
+                "section": section,
+                "file": file,
+                "directory": directory.rstrip("/"),
+                "path": stored,
+                "ranges": ranges,
+            }
+        )
+    return sources
+
+
+def _section_directory(root: Path, section: str, file: str | None = None) -> str:
+    """Return the directory of the section named `section`, relative to `root`.
+
+    A modern-port source with the same section and file takes precedence over the legacy corpus
+    record, which has no such file.
+    """
+    for source in modern_sources(root):
+        if source["section"] == section and (file is None or source["file"] == file):
+            return source["directory"]
     record_path = root / corpus_record.RECORD_NAME
     if not record_path.is_file():
         raise ExtractionError(
@@ -63,6 +116,31 @@ def _section_directory(root: Path, section: str) -> str:
                 raise ExtractionError(f"section {section!r}: the record gives it no directory")
             return directory.rstrip("/")
     raise ExtractionError(f"section {section!r}: not a section of {corpus_record.RECORD_NAME}")
+
+
+def _source_relative(root: Path, section: str, file: str) -> str:
+    """Return the repository-relative path cut for `file` of `section`, modern source first."""
+    for source in modern_sources(root):
+        if source["section"] == section and source["file"] == file:
+            return source["path"]
+    return f"{_section_directory(root, section, file)}/{file}"
+
+
+def section_name(root: Path, file: str) -> str:
+    """Return the section a stored extractions file belongs to, modern source first, then the corpus record."""
+    for source in modern_sources(root):
+        if source["file"] == file:
+            return source["section"]
+    record_path = root / corpus_record.RECORD_NAME
+    if not record_path.is_file():
+        raise ExtractionError(f"{corpus_record.RECORD_NAME}: absent under {root}, so {file!r} has no section")
+    sections = tomllib.loads(record_path.read_text(encoding="utf-8")).get("section", [])
+    for entry in sections:
+        if any(item.get("path") == file for item in entry.get("file", [])):
+            return entry["name"]
+    if sections and not any(section.get("file") for section in sections):
+        return sections[0]["name"]
+    raise ExtractionError(f"{file}: no section of {corpus_record.RECORD_NAME} lists it")
 
 
 def _check_range(first: int, last: int, what: str) -> None:
@@ -86,8 +164,7 @@ def cut(root: Path, section: str, file: str, first: int, last: int) -> bytes:
     refused too, so the failure reads as a refusal and not as an `OSError`.
     """
     _check_range(first, last, file)
-    directory = _section_directory(root, section)
-    relative = f"{directory}/{file}"
+    relative = _source_relative(root, section, file)
     if relative not in set(corpus_record.tracked_files(root)):
         raise ExtractionError(
             f"{file}: git does not track {relative}, and only a tracked file of section {section!r} is cut"

@@ -1,0 +1,35 @@
+# The stored excerpts of the flood toolkit's modern port that the multivariate pre-refactor pairs use as
+# their oracle. The modern port is not a legacy corpus unit: its source is kept beside this record and cut
+# by the same `extraction.cut` rule, so each cited range is recorded by `generate_extractions` like a legacy
+# unit's. The section and file names are those the stored excerpts already use.
+rule = "modern-extraction:1"
+
+[[source]]
+section = "flood-frequency-toolkit"
+file = "event_statistics.py"
+directory = "tests/correspondence/ledger/modern"
+path = "tests/correspondence/ledger/modern/event_statistics.py.txt"
+
+[[source.range]]
+first = 64
+last = 83
+
+[[source.range]]
+first = 233
+last = 317
+
+[[source.range]]
+first = 436
+last = 541
+
+[[source.range]]
+first = 684
+last = 821
+
+[[source.range]]
+first = 822
+last = 921
+
+[[source.range]]
+first = 922
+last = 961

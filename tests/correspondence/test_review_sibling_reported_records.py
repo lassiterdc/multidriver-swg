@@ -18,7 +18,11 @@ from tests.equivalence import test_recorded_rulings as rulings_check
 ROOT = known_defects.REPO_ROOT
 FIRST = "_old_code_to_refactor"
 LATE = "_old_code_to_refactor_flood_frequency"
-NOT_YET = "not yet written"
+BINDING_NEW_CODE = (
+    "The pre-refactor multivariate assignment side binds `n_years` to the simulated record's year count and "
+    "passes the same bound count to the second call of `empirical_multivariate_return_periods` in "
+    "`compute_all_multivariate_return_period_combinations`."
+)
 
 # (unit key, line, register kind, legacy directory, pattern the legacy line must match)
 EXPECTED = [
@@ -116,7 +120,7 @@ def test_the_year_count_binding_departure_binds_the_multivariate_pre_refactor_si
     key, line = BINDING["grounds"]
     assert departure["grounds"] == {"register": {"key": key, "line": line}}
     assert any(e["key"] == key and e["line"] == line and e["ruling"] == "LICENSED" for e in register_entries)
-    assert departure["new_code"] == NOT_YET
+    assert departure["new_code"] == BINDING_NEW_CODE
     assert BINDING["site"] in extent.resolve(BINDING["unit"], ROOT)
     assert re.search(
         r"empirical_multivariate_return_periods\(df_multivar, n_years\)", _line(LATE, BINDING["unit"], BINDING["site"])

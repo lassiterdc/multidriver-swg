@@ -80,6 +80,14 @@ PRE_REFACTOR_HELPERS = (
     ("pre_refactor.py", "compute_return_periods"),
 )
 
+# The helper of the multivariate pre-refactor side that carries the modern port's empirical multivariate
+# plotting-position denominators `(count - alpha) / (n_samples + 1 - alpha - beta)` and no `pair_side`
+# decorator of its own: it is the body the registered pre-refactor side `empirical_multivariate_labels` calls,
+# so `T-13` exempts the two divisions on the same terms as its legacy helpers.
+MULTIVARIATE_PRE_REFACTOR_HELPERS = (
+    ("event_frequency_assessment/pre_refactor_multivariate.py", "empirical_multivariate_return_periods"),
+)
+
 
 @dataclass(frozen=True)
 class Site:
@@ -779,7 +787,11 @@ def test_the_tree_holds_no_plotting_position_call_and_no_denominator_outside_the
     resolver that stops reading an import, and a recorded exception left behind by a shift.
     Second implementation: the exceptions are the ones `P_VALUE_DIVISIONS` states, so a repaired tree states them once.
     """
-    run = census(PACKAGE, exceptions=P_VALUE_DIVISIONS, legacy_helpers=LEGACY_HELPERS)
+    run = census(
+        PACKAGE,
+        exceptions=P_VALUE_DIVISIONS,
+        legacy_helpers=(*LEGACY_HELPERS, *MULTIVARIATE_PRE_REFACTOR_HELPERS),
+    )
     assert run.findings == [], run.line() + "; " + "; ".join(run.findings)
     assert [(site.module, site.owner) for site in run.calls] == [
         (VENDORED_RELATIVE, "calculate_positions"),
@@ -793,6 +805,7 @@ def test_the_tree_holds_no_plotting_position_call_and_no_denominator_outside_the
         ("generator_validation/routes.py", "percentile_only"),
     ]
     assert "dependence_modelling/legacy_fit_tests.py:empirical_multivariate_cdf" in run.exempt
+    assert "event_frequency_assessment/pre_refactor_multivariate.py:empirical_multivariate_return_periods" in run.exempt
     assert signature_findings() == []
     assert run.modules
 

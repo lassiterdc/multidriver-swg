@@ -1345,3 +1345,57 @@ last = 2328
 path = "tests/correspondence/extractions/stormy/_utils/2323-2328.txt"
 cut = "cut-lines:1:954f2d77d18a1826cc00422f31445af09a5746f2467e2eebdcbb139ee2d82fda"
 stored = "stored-text:1:954f2d77d18a1826cc00422f31445af09a5746f2467e2eebdcbb139ee2d82fda"
+
+[[extraction]]
+section = "flood-frequency-toolkit"
+file = "event_statistics.py"
+first = 64
+last = 83
+path = "tests/correspondence/extractions/flood-frequency-toolkit/event_statistics/64-83.txt"
+cut = "cut-lines:1:0b683df85d56d29b1df38651bf3eb5a8ba0fab6c421e9f5da5ecc18a58d6921b"
+stored = "stored-text:1:0b683df85d56d29b1df38651bf3eb5a8ba0fab6c421e9f5da5ecc18a58d6921b"
+
+[[extraction]]
+section = "flood-frequency-toolkit"
+file = "event_statistics.py"
+first = 233
+last = 317
+path = "tests/correspondence/extractions/flood-frequency-toolkit/event_statistics/233-317.txt"
+cut = "cut-lines:1:e3905747aadbd0fa6a1fb7b7b6434c2ab6ebca26c319ec0afe89d2e0fda667f6"
+stored = "stored-text:1:e3905747aadbd0fa6a1fb7b7b6434c2ab6ebca26c319ec0afe89d2e0fda667f6"
+
+[[extraction]]
+section = "flood-frequency-toolkit"
+file = "event_statistics.py"
+first = 436
+last = 541
+path = "tests/correspondence/extractions/flood-frequency-toolkit/event_statistics/436-541.txt"
+cut = "cut-lines:1:47aaa61691e90797dbfd8df1c29a6f11db84f6587a75aa2419f55a986314f442"
+stored = "stored-text:1:47aaa61691e90797dbfd8df1c29a6f11db84f6587a75aa2419f55a986314f442"
+
+[[extraction]]
+section = "flood-frequency-toolkit"
+file = "event_statistics.py"
+first = 684
+last = 821
+path = "tests/correspondence/extractions/flood-frequency-toolkit/event_statistics/684-821.txt"
+cut = "cut-lines:1:90ff00edfef0a503d0a3f132a0551244c063b46e848675944ef07fa928a3b67c"
+stored = "stored-text:1:90ff00edfef0a503d0a3f132a0551244c063b46e848675944ef07fa928a3b67c"
+
+[[extraction]]
+section = "flood-frequency-toolkit"
+file = "event_statistics.py"
+first = 822
+last = 921
+path = "tests/correspondence/extractions/flood-frequency-toolkit/event_statistics/822-921.txt"
+cut = "cut-lines:1:372afa444668bf09ca6109e7aa7f27d3452885d762fc85011698be4f0d2f8bd3"
+stored = "stored-text:1:372afa444668bf09ca6109e7aa7f27d3452885d762fc85011698be4f0d2f8bd3"
+
+[[extraction]]
+section = "flood-frequency-toolkit"
+file = "event_statistics.py"
+first = 922
+last = 961
+path = "tests/correspondence/extractions/flood-frequency-toolkit/event_statistics/922-961.txt"
+cut = "cut-lines:1:ba45fbf5fb930948a4fe5e5fc7362e2ab6607c3114169cc5d719cffd49ed5e05"
+stored = "stored-text:1:ba45fbf5fb930948a4fe5e5fc7362e2ab6607c3114169cc5d719cffd49ed5e05"
