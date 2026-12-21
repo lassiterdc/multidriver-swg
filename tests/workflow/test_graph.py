@@ -58,6 +58,7 @@ EXPECTED_SYSTEMS = (
     "interactive-decision-support",
     "interactive-decision-support",
     "interactive-decision-support",
+    "workflow-orchestration",
     "dependence-modelling",
     "event-occurrence-modelling",
     "timeseries-synthesis",
@@ -204,6 +205,13 @@ EXPECTED_ROWS = (
         ("ids_frequency_view",),
     ),
     (
+        "selection_summary",
+        "workflow-orchestration",
+        (),
+        "none",
+        ("selection_summary.html",),
+    ),
+    (
         "dependence_modelling",
         "dependence-modelling",
         ("accepted_marginals.json", "copula_input.json", "event_set.json"),
@@ -340,7 +348,7 @@ def test_the_table_carries_its_rows_over_the_twelve_systems() -> None:
     """
     assert tuple(rule.system for rule in GRAPH) == EXPECTED_SYSTEMS
     assert len(GRAPH) == len(EXPECTED_ROWS)
-    assert len(set(EXPECTED_SYSTEMS)) == 12
+    assert len(set(EXPECTED_SYSTEMS)) == 13
 
 
 def test_the_stub_view_rows_replace_the_retired_decision_support_row() -> None:

@@ -35,6 +35,9 @@ OCCURRENCE = "Event occurrence"
 # system, one directory per judgement row.
 DECISION_VIEWS = "Decision views"
 
+# The heading the run's choices in force appear under, each with the note its author wrote when the value matches.
+SELECTIONS = "Selections"
+
 # The suffixes a file can carry and still be shown IN the page: images and HTML. The suffix is compared
 # literally, with its case, because the file name a rule declares is the file name the engine records.
 IN_PAGE_SUFFIXES = (".html", ".svg", ".png", ".jpg", ".jpeg", ".gif")

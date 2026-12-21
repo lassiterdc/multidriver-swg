@@ -69,7 +69,7 @@ def test_both_stopping_points_lacking_a_ruling_stop_at_the_licence_then_the_fit_
     first = run_engine(toolkit, estate, cache_root=tmp_path / "cache")
 
     assert first.returncode == 0, first.stderr
-    assert _built(estate) == {*UP_TO_LICENCE, "method_attribution"}
+    assert _built(estate) == {*UP_TO_LICENCE, "selection_summary", "method_attribution"}
     assert not (estate.run_output / "event_frequency_fit").exists()
     assert (estate.run_output / END_OF_RUN_RECORD).is_dir()
     after_first = _mtimes(estate, UP_TO_LICENCE)
@@ -80,7 +80,7 @@ def test_both_stopping_points_lacking_a_ruling_stop_at_the_licence_then_the_fit_
     second = run_engine(toolkit, estate, cache_root=tmp_path / "cache")
 
     assert second.returncode == 0, second.stderr
-    assert _built(estate) == {*UP_TO_FIT, "method_attribution"}
+    assert _built(estate) == {*UP_TO_FIT, "selection_summary", "method_attribution"}
     assert not (estate.run_output / "combined_event_identification").exists()
     invoked = read_provenance(estate.run_output / END_OF_RUN_RECORD / PROVENANCE_FILE)["invocation_rules"]
     assert isinstance(invoked, list)
