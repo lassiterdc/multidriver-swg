@@ -2,18 +2,18 @@ unit = "_utils.py:2154-2197"
 
 [key]
 cuts = ["cut-lines:1:f70f3a06fadba2194207593c15180344d390ef9934ef10ee54dbcdccd55393a7"]
-fixtures = ["ids_combined_summaries=npz-bytes:1:32f800048554982914888329333846584074f4b6e4c158f370f5ce834ece956e"]
+fixtures = ["ids_combined_summaries=npz-bytes:1:937ab711affaf3e11aad28e17f6061c8f069013a224ab38dd36f73b75d434220"]
 lift = "lift:1:0c84b87f3a3cdcd875f3f1bb20b4011b23a7d40adb572ec3ea3fa110c951a6b0"
 environment = "UNCHARACTERIZED"
 
 [diagnostics]
 python = "3.12.16"
-numpy = "2.4.6"
+numpy = "2.5.5"
 pandas = "2.3.3"
-xarray = "2026.9.0"
+xarray = "2026.12.0"
 scipy = "1.17.1"
 pyvinecopulib = "1.0.1"
 
 [payload]
 file = "_utils.py_2154-2197.npz"
-digest = "npz-bytes:1:15c86c326f4639c1c72a00a529c89f7d579efa7540b983cc884e180d4a3a7cc7"
+digest = "npz-bytes:1:837d20b2eb04e3bf7fd29f46904701a758a2b91606dc813951935c711f800b9e"

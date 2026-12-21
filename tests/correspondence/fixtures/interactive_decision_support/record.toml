@@ -23,17 +23,17 @@ numpy = "2.4.6"
 
 [[fixture]]
 name = "ids_combined_summaries"
-digest = "npz-bytes:1:32f800048554982914888329333846584074f4b6e4c158f370f5ce834ece956e"
+digest = "npz-bytes:1:937ab711affaf3e11aad28e17f6061c8f069013a224ab38dd36f73b75d434220"
 generator = "ids_combined_summaries"
 seed = 5201
-numpy = "2.4.6"
+numpy = "2.5.5"
 
 [[fixture]]
 name = "ids_corr_listing"
-digest = "npz-bytes:1:0b02ee155a36f79c3cebf5f71e2c3a9962fd4578a603a21bea050b612d364d11"
+digest = "npz-bytes:1:c0299e8c493bb6155e82fa87bbeba88657179d89da8f118b100d4116d00d0c2e"
 generator = "ids_corr_listing"
 seed = 5501
-numpy = "2.4.6"
+numpy = "2.5.5"
 
 [[fixture]]
 name = "ids_fit_plain"
