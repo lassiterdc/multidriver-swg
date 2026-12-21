@@ -470,6 +470,7 @@ def test_the_runtime_declaration_names_the_imports_and_the_test_group_pins_the_v
     project = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))
 
     assert project["project"]["dependencies"] == [
+        "jsonschema>=4.26,<5",
         "lmoments3>=1.0.8,<2",
         "matplotlib>=3.11.2,<4",
         "netCDF4>=1.7.5.1.post1,<2",

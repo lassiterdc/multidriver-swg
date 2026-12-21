@@ -8,6 +8,7 @@ the top of the colour scale, the bars and the percentile text of the histogram p
 
 from __future__ import annotations
 
+import inspect
 import itertools
 import sys
 import textwrap
@@ -22,15 +23,18 @@ import numpy as np
 import pandas as pd
 import pytest
 import seaborn as sns
+from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
 from scipy.stats import gaussian_kde, kendalltau
 
 from multidriver_swg.combined_event_identification import TypingBasis, event_thresholds
 from multidriver_swg.dispatch import SideSelection, function_for
 from multidriver_swg.generator_validation import figures
+from multidriver_swg.generator_validation.routes import RouteSelectionError, resolve_routes
 from multidriver_swg.generator_validation.shared_tests import TauTestResult, pairwise_tau_test
 
 ROOT = Path(__file__).resolve().parents[2]
+FIXTURE_ROUTES = resolve_routes({"tau_statistic": "kendall_tau_b"})
 SIMULATED_TYPE_PAIR = "combined-event-identification.simulated-type"
 STORED = ROOT / "tests/correspondence/extractions/stormy"
 
@@ -225,11 +229,10 @@ def test_the_two_contour_panels_and_the_figure_title_equal_the_legacy_figure(leg
     """
     observed, simulated = _tables()
 
-    def facts_of(path, figure, options):
+    def facts_of(name, figure):
         """The facts a figure holds, read at the moment of saving (the stored cell clears the figure afterwards)."""
         return (
-            Path(path).name,
-            options,
+            name,
             figure._suptitle.get_text(),
             [(_axis_facts(a)["title"], _axis_facts(a)["xlim"], _axis_facts(a)["ylim"]) for a in figure.axes[:2]],
             [tuple(np.round(c.levels, 12)) for c in figure.axes[0].collections if hasattr(c, "levels")],
@@ -241,7 +244,7 @@ def test_the_two_contour_panels_and_the_figure_title_equal_the_legacy_figure(leg
     real_savefig = plt.savefig
 
     def record(path, **options):
-        legacy_facts.append(facts_of(path, plt.gcf(), options))
+        legacy_facts.append(facts_of(Path(path).stem, plt.gcf()))
 
     monkeypatch.setattr(plt, "savefig", record)
     np.random.seed(0)
@@ -281,56 +284,51 @@ def test_the_two_contour_panels_and_the_figure_title_equal_the_legacy_figure(leg
             title="observed vs. stochastically simualted rain",
             colour_top=top,
         )
-        new_facts.append(facts_of(figures.figure_path("x/", first, second), figure, figures.SAVE_OPTIONS))
+        new_facts.append(facts_of(f"contours_{first}_vs_{second}", figure))
     assert len(legacy_facts) == len(new_facts) == 3
     assert new_facts == legacy_facts
 
 
-def test_the_comparison_makes_the_folder_first_tests_every_pair_once_and_saves_one_figure_per_pair_without_pyplot():
-    """Property: folder request, per-pair save paths and options, result count and tau, and no pyplot figure left behind.
+def test_the_comparison_hands_one_figure_per_pair_to_the_caller_save_by_bare_name_and_writes_nothing(
+    tmp_path, monkeypatch
+):
+    """Property: each pair's figure reaches `save(figure, name)` in pair order with the bare name, and no path is chosen or written.
 
-    Why: the equivalence test records the calls; this pins them directly and checks the result is the shared test's.
-    Killed by: saving to the wrong folder, a missing parents or exist_ok option, saving before the folder is made, a pair
-    skipped or repeated, or a figure left open on the plotting library's global registry.
+    Why: the caller chooses the destination; the helper gives a figure and `contours_{first}_vs_{second}`, with
+    no directory, extension or keyword. The `save` below accepts exactly two positional arguments, so an added keyword
+    such as the legacy bounding-box option fails the call. Killed by: a name carrying a directory or `.png`, a save
+    keyword, a pair skipped or repeated, a figure left open on the plotting library's global registry, or a file or
+    folder created by the helper itself.
     """
+    monkeypatch.chdir(tmp_path)
     observed, simulated = _tables()
     calls: list[tuple] = []
 
-    class Folder:
-        def __init__(self, path):
-            self.path = path
-
-        def mkdir(self, **options):
-            calls.append(("mkdir", self.path, options))
-
-    def save(figure, path, **options):
-        calls.append(("save", path, options))
+    def save(figure, name):
+        calls.append((name, isinstance(figure, Figure)))
 
     before = set(plt.get_fignums())
     results = figures.pairwise_realspace_comparison(
         observed,
         simulated,
-        source="rain",
-        plot_directory="plots/",
         generator=np.random.default_rng(3),
         alpha=0.05,
         samples=40,
         title="t",
-        make_directory=Folder,
+        routes=FIXTURE_ROUTES,
         save=save,
     )
     assert set(plt.get_fignums()) == before
-    folder = "plots/pairwise_realspace_comp_rain/"
-    assert calls[0] == ("mkdir", folder, {"parents": True, "exist_ok": True})
-    assert [c[0] for c in calls] == ["mkdir", "save", "save", "save"]
+    assert list(tmp_path.iterdir()) == []
     pairs = list(itertools.combinations(observed.columns, 2))
-    assert [c[1] for c in calls[1:]] == [f"{folder}contours_{a}_vs_{b}.png" for a, b in pairs]
-    assert all(c[2] == {"bbox_inches": "tight"} for c in calls[1:])
+    assert calls == [(f"contours_{a}_vs_{b}", True) for a, b in pairs]
     assert [r.columns for r in results] == pairs
     for r in results:
         subset = observed[list(r.columns)].dropna()
         assert r.observed_tau == pytest.approx(kendalltau(subset.iloc[:, 0], subset.iloc[:, 1]).statistic)
-    again = pairwise_tau_test(observed, figures.bootstrap_draw(simulated), 40, 0.05, np.random.default_rng(3))
+    again = pairwise_tau_test(
+        observed, figures.bootstrap_draw(simulated), 40, 0.05, np.random.default_rng(3), routes=FIXTURE_ROUTES
+    )
     assert [(r.columns, r.observed_tau, r.p_value, r.result) for r in results] == [
         (r.columns, r.observed_tau, r.p_value, r.result) for r in again
     ]
@@ -338,15 +336,56 @@ def test_the_comparison_makes_the_folder_first_tests_every_pair_once_and_saves_o
         figures.pairwise_realspace_comparison(
             observed,
             simulated[["b", "a", "c"]],
-            source="rain",
-            plot_directory="plots/",
             generator=np.random.default_rng(3),
             alpha=0.05,
             samples=5,
             title="t",
-            make_directory=Folder,
+            routes=FIXTURE_ROUTES,
             save=save,
         )
+    assert len(calls) == len(pairs)
+
+
+def test_the_package_exports_no_function_that_composes_a_figure_path() -> None:
+    """The path helpers and the folder and save option constants are gone from the module and the package surface.
+
+    Killed by: a path helper kept for a caller, which makes the package choose a destination again.
+    """
+    import multidriver_swg.generator_validation as package
+
+    for name in ("pairwise_folder", "figure_path", "FOLDER_NAME", "FOLDER_OPTIONS", "SAVE_OPTIONS"):
+        assert not hasattr(figures, name), name
+        assert not hasattr(package, name), name
+        assert name not in package.__all__, name
+    signature = inspect.signature(figures.pairwise_realspace_comparison)
+    for name in ("source", "plot_directory", "make_directory"):
+        assert name not in signature.parameters, name
+
+
+def test_the_comparison_refuses_no_routes_before_it_saves_or_draws() -> None:
+    """A call without a route record refuses naming the tau decision and its three registered routes, drawing nothing.
+
+    Killed by: a figure helper that resolves a default tau route after the activation boundary, or refuses only after
+    a save or a draw.
+    """
+    observed, simulated = _tables()
+    calls = []
+
+    with pytest.raises(RouteSelectionError) as caught:
+        figures.pairwise_realspace_comparison(
+            observed,
+            simulated,
+            generator=np.random.default_rng(3),
+            alpha=0.05,
+            samples=5,
+            title="t",
+            save=lambda *args, **kwargs: calls.append(("save", args)),
+        )
+    message = str(caught.value)
+    assert "generator-validation.tau-statistic" in message
+    for name in ("kendall_tau_b", "kendall_tau_a_manuscript", "spearman_rho"):
+        assert name in message
+    assert calls == []
 
 
 # ---- the event labels -------------------------------------------------------------------------------------------------

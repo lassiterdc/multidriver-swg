@@ -1,0 +1,610 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Generator-validation validation results record",
+  "description": "The one JSON record a run's generator validation publishes. It holds one evidence row per result, either a test row or a statistic row, states its eligibility statements per comparison kind, and carries no run verdict over its cells.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_name",
+    "schema_version",
+    "carries_run_verdict",
+    "decision_rule",
+    "comparison_kinds",
+    "rows"
+  ],
+  "properties": {
+    "schema_name": {
+      "const": "generator-validation.validation-results"
+    },
+    "schema_version": {
+      "const": 1
+    },
+    "carries_run_verdict": {
+      "const": false,
+      "description": "A run carries no verdict over its cells; every field of the record publishes per-cell evidence for a reader's judgement."
+    },
+    "decision_rule": {
+      "const": "No run verdict is carried over the cells: every cell's evidence is published for a reader's judgement. No field of this record reads as a pass or a fail of the run, and no count of rejections is published without its denominator."
+    },
+    "comparison_kinds": {
+      "type": "object",
+      "description": "Each comparison kind's eligibility statement, stated once in the record.",
+      "additionalProperties": false,
+      "required": [
+        "statistic_distribution",
+        "pair_distribution",
+        "yearly_counts",
+        "synthesized_series"
+      ],
+      "properties": {
+        "statistic_distribution": {
+          "$ref": "#/$defs/eligibility_statement"
+        },
+        "pair_distribution": {
+          "$ref": "#/$defs/eligibility_statement"
+        },
+        "yearly_counts": {
+          "$ref": "#/$defs/eligibility_statement"
+        },
+        "synthesized_series": {
+          "$ref": "#/$defs/eligibility_statement"
+        }
+      }
+    },
+    "rows": {
+      "type": "array",
+      "description": "One evidence row per result, each a test row or a statistic row selected by its row_kind.",
+      "items": {
+        "type": "object",
+        "required": ["row_kind"],
+        "properties": {
+          "row_kind": {
+            "enum": ["test", "statistic"]
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "row_kind": {
+                  "const": "test"
+                }
+              },
+              "required": ["row_kind"]
+            },
+            "then": {
+              "$ref": "#/$defs/test_row"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "row_kind": {
+                  "const": "statistic"
+                }
+              },
+              "required": ["row_kind"]
+            },
+            "then": {
+              "$ref": "#/$defs/statistic_row"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "eligibility_statement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "population",
+        "replication_unit",
+        "exposure",
+        "reuse",
+        "null_calibration",
+        "descriptive"
+      ],
+      "properties": {
+        "population": {
+          "type": "string",
+          "minLength": 1
+        },
+        "replication_unit": {
+          "type": "string",
+          "minLength": 1
+        },
+        "exposure": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reuse": {
+          "type": "string",
+          "minLength": 1
+        },
+        "null_calibration": {
+          "type": "string",
+          "minLength": 1
+        },
+        "descriptive": {
+          "type": "boolean"
+        }
+      }
+    },
+    "method_identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["side", "divergences"],
+      "properties": {
+        "side": {
+          "enum": ["current", "pre_refactor"]
+        },
+        "divergences": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "statistic_method_identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["side", "divergences"],
+      "properties": {
+        "side": {
+          "enum": ["current", "pre_refactor"]
+        },
+        "divergences": {
+          "type": "array",
+          "maxItems": 0
+        }
+      }
+    },
+    "p_value_bound": {
+      "type": "array",
+      "description": "The [lower, upper] bound a library applied to the p-value.",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "number"
+      }
+    },
+    "sample_sizes": {
+      "type": "object",
+      "description": "The sample sizes behind the result, by the name the test gives each (for example observed_size, reference_size, n_1, n_2).",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "replicate_design": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["description", "conditional_independence", "one_rejection_probability"],
+      "properties": {
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "conditional_independence": {
+          "type": "boolean"
+        },
+        "one_rejection_probability": {
+          "type": "boolean"
+        }
+      }
+    },
+    "replication_summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["attempted", "tested", "eligible", "replicate_design", "target", "precision"],
+      "properties": {
+        "attempted": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tested": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "eligible": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "replicate_design": {
+          "$ref": "#/$defs/replicate_design"
+        },
+        "target": {
+          "type": "string",
+          "minLength": 1
+        },
+        "precision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "rejection_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rate": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "rate_interval": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "eligible": {
+                "const": 0
+              }
+            },
+            "required": ["eligible"]
+          },
+          "then": {
+            "required": ["reason"],
+            "properties": {
+              "rate": {"not": {}},
+              "rate_interval": {"not": {}}
+            }
+          },
+          "else": {
+            "required": ["rejection_count", "rate"],
+            "properties": {
+              "reason": {"not": {}}
+            }
+          }
+        },
+        {
+          "if": {
+            "required": ["rate_interval"]
+          },
+          "then": {
+            "properties": {
+              "replicate_design": {
+                "properties": {
+                  "conditional_independence": {
+                    "const": true
+                  },
+                  "one_rejection_probability": {
+                    "const": true
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "test_row": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "row_kind",
+        "comparison_kind",
+        "event_class",
+        "statistic",
+        "cell_id",
+        "method_identity",
+        "test",
+        "null_hypothesis",
+        "decision_rule",
+        "reuse_qualification",
+        "status",
+        "statistic_value",
+        "sample_sizes",
+        "replicate_count"
+      ],
+      "properties": {
+        "row_kind": {
+          "const": "test"
+        },
+        "comparison_kind": {
+          "enum": [
+            "statistic_distribution",
+            "pair_distribution",
+            "yearly_counts",
+            "synthesized_series"
+          ]
+        },
+        "event_class": {
+          "type": "string",
+          "minLength": 1
+        },
+        "statistic": {
+          "type": "string",
+          "minLength": 1
+        },
+        "paired_statistic": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cell_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "method_identity": {
+          "$ref": "#/$defs/method_identity"
+        },
+        "test": {
+          "type": "string",
+          "minLength": 1
+        },
+        "null_hypothesis": {
+          "type": "string",
+          "minLength": 1
+        },
+        "decision_rule": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reuse_qualification": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "enum": ["tested", "not tested"]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "statistic_value": {
+          "type": ["number", "null"]
+        },
+        "p_value": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "p_value_bound": {
+          "$ref": "#/$defs/p_value_bound"
+        },
+        "percentile": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "legacy_score": {
+          "type": "number"
+        },
+        "calibration": {
+          "enum": ["matched", "nominal"]
+        },
+        "level": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "decision": {
+          "enum": ["reject", "fail to reject", "fail_to_reject"]
+        },
+        "sample_sizes": {
+          "$ref": "#/$defs/sample_sizes"
+        },
+        "replicate_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "replication_summary": {
+          "$ref": "#/$defs/replication_summary"
+        }
+      },
+      "dependentRequired": {
+        "level": ["decision"],
+        "decision": ["level"],
+        "p_value_bound": ["p_value"]
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "comparison_kind": {
+                "const": "pair_distribution"
+              }
+            },
+            "required": ["comparison_kind"]
+          },
+          "then": {
+            "required": ["paired_statistic"]
+          },
+          "else": {
+            "properties": {
+              "paired_statistic": {"not": {}}
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "tested"
+              }
+            },
+            "required": ["status"]
+          },
+          "then": {
+            "properties": {
+              "statistic_value": {
+                "type": "number"
+              },
+              "reason": {"not": {}}
+            }
+          },
+          "else": {
+            "required": ["reason"],
+            "properties": {
+              "level": {"not": {}},
+              "decision": {"not": {}},
+              "p_value": {"not": {}},
+              "p_value_bound": {"not": {}}
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "reuse_qualification": {
+                "const": "descriptive"
+              }
+            },
+            "required": ["reuse_qualification"]
+          },
+          "then": {
+            "properties": {
+              "p_value": {"not": {}},
+              "p_value_bound": {"not": {}},
+              "level": {"not": {}},
+              "decision": {"not": {}}
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "calibration": {
+                "const": "nominal"
+              }
+            },
+            "required": ["calibration"]
+          },
+          "then": {
+            "properties": {
+              "level": {"not": {}},
+              "decision": {"not": {}}
+            }
+          }
+        }
+      ]
+    },
+    "statistic_row": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "row_kind",
+        "comparison_kind",
+        "event_class",
+        "statistic",
+        "cell_id",
+        "method_identity",
+        "reuse_qualification",
+        "status",
+        "unit",
+        "counts"
+      ],
+      "properties": {
+        "row_kind": {
+          "const": "statistic"
+        },
+        "comparison_kind": {
+          "enum": [
+            "statistic_distribution",
+            "pair_distribution",
+            "yearly_counts",
+            "synthesized_series"
+          ]
+        },
+        "event_class": {
+          "type": "string",
+          "minLength": 1
+        },
+        "statistic": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cell_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "method_identity": {
+          "$ref": "#/$defs/statistic_method_identity"
+        },
+        "reuse_qualification": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "enum": ["computed", "not computed"]
+        },
+        "value": {
+          "type": ["number", "null"]
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1
+        },
+        "counts": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "bound": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "number"
+          }
+        },
+        "outside_bound": {
+          "type": "boolean"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "computed"
+              }
+            },
+            "required": ["status"]
+          },
+          "then": {
+            "required": ["value"],
+            "properties": {
+              "value": {
+                "type": "number"
+              },
+              "reason": {"not": {}}
+            }
+          },
+          "else": {
+            "required": ["reason"],
+            "properties": {
+              "value": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

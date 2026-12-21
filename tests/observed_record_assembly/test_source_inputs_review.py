@@ -248,10 +248,11 @@ def test_the_radar_figure_returns_a_figure_and_registers_nothing_with_pyplot():
 def test_every_module_importing_a_plotting_library_is_a_drawing_module():
     """Every module that imports a plotting library is one of the drawing modules the design names.
 
-    The seven are the record's figure module, the combined-event package's two chart modules, the three modules of the
+    The nine are the record's figure module, the combined-event package's two chart modules, the three modules of the
     dependence-modelling package that draw (the legacy fit checks' figures, the legacy source comparison's figures and the
-    current source comparison's) and the generator-validation package's pairwise comparison figures, and each is named by its path under the package, which tells two modules of one
-    basename apart. A module of another name importing a plotting
+    current source comparison's), and the generator-validation package's three figure modules (the battery helper, the
+    pairwise comparison figures and the series figures), and each is named by its path under the package, which tells two
+    modules of one basename apart. A module of another name importing a plotting
     library is refused, and the scan asserts it reached at least one drawing module so a path or parse that found
     nothing cannot pass as agreement.
     """
@@ -275,6 +276,8 @@ def test_every_module_importing_a_plotting_library_is_a_drawing_module():
         "dependence_modelling/legacy_fit_tests.py",
         "dependence_modelling/source_comparison.py",
         "generator_validation/figures.py",
+        "generator_validation/comparison_figures.py",
+        "generator_validation/series_figures.py",
     }
 
 
@@ -289,6 +292,7 @@ def test_no_computing_module_of_the_subpackage_imports_dispatch_or_a_star():
 
 def test_the_runtime_declaration_names_the_expected_runtime_distributions():
     expected = [
+        "jsonschema",
         "lmoments3",
         "matplotlib",
         "netCDF4",

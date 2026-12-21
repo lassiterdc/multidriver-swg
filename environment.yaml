@@ -35,6 +35,7 @@ dependencies:
   # refactored architecture dependencies
   - pydantic>=2
   - pyyaml
+  - jsonschema>=4.26,<5
   - scikit-learn
   - tomlkit
   - pre-commit

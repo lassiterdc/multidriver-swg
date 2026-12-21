@@ -56,6 +56,7 @@ table the form does not name is refused rather than ignored.
         - event_frequency_assessment
         - combined_event_identification
         - reconciliation
+        - generator_validation
 
 ::: multidriver_swg.run_configuration.main_configuration.MarginalDistributionFittingConfiguration
     options:

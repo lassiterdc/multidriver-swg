@@ -1,12 +1,11 @@
-"""The pairwise rank-correlation comparison of a source's simulated events with its observed ones, and the figures it saves.
+"""The pairwise rank-correlation comparison of a source's simulated events with its observed ones, and its figures.
 
 For one source of events, the comparison tests every pair of statistics: the observed Kendall's tau of the pair against the
-tau of tables the simulated events resample into (`shared_tests.pairwise_tau_test` with `bootstrap_draw`), and it
-saves one figure for each pair into a folder of the source's own. `pairwise_realspace_comparison` does both and returns
-the test's results.
+tau of tables the simulated events resample into (`shared_tests.pairwise_tau_test` with `bootstrap_draw`), and it hands
+one figure for each pair to the caller's save. `pairwise_realspace_comparison` does both and returns the test's results.
 
-THE FOLDER of a source is `{plot_directory}pairwise_realspace_comp_{source}/`, created with its parents and without
-complaint when it exists. A figure is saved as `{folder}contours_{first}_vs_{second}.png` with a tight bounding box.
+Each figure is handed to the caller's save as `save(figure, name)` with the name `contours_{first}_vs_{second}` and no
+directory, so the module chooses no path and the caller chooses the destination.
 
 THE FIGURE of a pair has three panels under a title naming the pair. The first draws the density of the observed pair as
 filled contours with the observations over it, the second the density of the simulated pair on the same scale, and each
@@ -15,9 +14,8 @@ tables gave, with the region where the test rejects shaded, the observed tau as 
 beside it. The two density panels share one colour scale, whose top is the 98th percentile of the density values of every pair of
 the source, so figures of different pairs of one source can be read against each other.
 
-A figure is built without the plotting library's global state: it is a `matplotlib.figure.Figure` made here and saved
-through the caller's `save`, which defaults to the figure's own `savefig`. `make_directory` makes a folder from its path
-and defaults to `pathlib.Path`; a caller that must write nothing passes a stand-in for either.
+A figure is built without the plotting library's global state: it is a `matplotlib.figure.Figure` made here and handed
+to the caller's save.
 
 Not established: that a figure is readable at any size of table; the contours need at least three observations of a pair
 that are not on a line, which the density estimate refuses otherwise.
@@ -28,8 +26,6 @@ from __future__ import annotations
 import itertools
 import textwrap
 from collections.abc import Callable
-from pathlib import Path
-from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -38,27 +34,15 @@ from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
 from scipy import stats
 
+from multidriver_swg.generator_validation.routes import ValidationRoutes, resolve_routes
 from multidriver_swg.generator_validation.shared_tests import TauTestResult, bootstrap_draw, pairwise_tau_test
 
-FOLDER_NAME = "pairwise_realspace_comp_{source}/"
-FOLDER_OPTIONS = {"parents": True, "exist_ok": True}
-SAVE_OPTIONS = {"bbox_inches": "tight"}
 STATISTIC_NAME = "Kendall Tau"
 COLOUR_SCALE_PERCENTILE = 98
 CONTOUR_LEVELS = 20
 GRID_POINTS = 100
 HISTOGRAM_BINS = 30
 PANELS = 3
-
-
-def pairwise_folder(plot_directory: str, source: str) -> str:
-    """The folder `source`'s figures are saved in, under `plot_directory` (which ends in its separator)."""
-    return f"{plot_directory}{FOLDER_NAME.format(source=source)}"
-
-
-def figure_path(folder: str, first: str, second: str) -> str:
-    """The file the figure of the pair `first`, `second` is saved to."""
-    return f"{folder}contours_{first}_vs_{second}.png"
 
 
 def _pair_density(observed: pd.DataFrame, simulated: pd.DataFrame, first: str, second: str):
@@ -99,8 +83,22 @@ def _ordinal_suffix(percentile: float) -> str:
     return "th"
 
 
-def _histogram_panel(axis, result: TauTestResult, alpha: float, observations: int, samples: int, title: str) -> None:
-    """The third panel: the histogram of resampled taus, the rejection regions, the observed tau and its percentile."""
+def _histogram_panel(
+    axis,
+    result: TauTestResult,
+    alpha: float,
+    observations: int,
+    samples: int,
+    title: str,
+    draw_kind: str = "bootstrap",
+) -> None:
+    """The third panel: the histogram of resampled taus, the rejection regions, the observed tau and its percentile.
+
+    `draw_kind` names the draw the histogram charts: `monte_carlo` for a fitted-copula draw, `bootstrap` for a
+    resample. The title states the matching legacy wording.
+    """
+    if draw_kind not in ("monte_carlo", "bootstrap"):
+        raise ValueError(f"draw_kind is {draw_kind!r}: use 'monte_carlo' or 'bootstrap'")
     taus = result.simulated_taus
     observed_tau = result.observed_tau
     axis.hist(taus, bins=HISTOGRAM_BINS)
@@ -113,9 +111,12 @@ def _histogram_panel(axis, result: TauTestResult, alpha: float, observations: in
     axis.set_xlim((taus.min(), taus.max()))
     axis.axvline(x=observed_tau, color="blue", linestyle="--")
     heading = textwrap.fill(title, width=80)
+    if draw_kind == "monte_carlo":
+        source = f"{samples} {observations}-sample Monte-Carlo Simulations"
+    else:
+        source = f"{samples} n={observations} bootstrapped samples"
     axis.set_title(
-        f"{heading}\n{STATISTIC_NAME} Distribution from\n{samples} n={observations} bootstrapped samples\n"
-        f"{result.result} at significance = {alpha}",
+        f"{heading}\n{STATISTIC_NAME} Distribution from\n{source}\n{result.result} at significance = {alpha}",
         fontsize=12,
     )
     percentile = result.p_value * 100
@@ -144,8 +145,12 @@ def pair_figure(
     samples: int,
     title: str,
     colour_top: float,
+    draw_kind: str = "bootstrap",
 ) -> Figure:
-    """The three-panel figure of the pair `result` tests, for `observed` and `simulated` events and a shared colour scale."""
+    """The three-panel figure of the pair `result` tests, for `observed` and `simulated` events and a shared colour scale.
+
+    `draw_kind` is handed to the histogram panel: `monte_carlo` for a fitted-copula draw, `bootstrap` for a resample.
+    """
     first, second = result.columns
     x_grid, y_grid, z_obs, z_sim, subset, (x_min, x_max, y_min, y_max) = _pair_density(
         observed, simulated, first, second
@@ -172,57 +177,57 @@ def pair_figure(
     axes[1].set_xlim(x_limits)
     axes[1].set_ylim(y_limits)
     axes[1].set_title(f"Simulated Data (n={len(simulated)})\nKendall's Tau: {tau_sim:.2f}")
-    _histogram_panel(axes[2], result, alpha, len(subset), samples, title)
+    _histogram_panel(axes[2], result, alpha, len(subset), samples, title, draw_kind=draw_kind)
     figure.tight_layout()
     return figure
-
-
-def _default_save(figure: Figure, path: str, **options: Any) -> None:
-    figure.savefig(path, **options)
 
 
 def pairwise_realspace_comparison(
     observed: pd.DataFrame,
     simulated: pd.DataFrame,
     *,
-    source: str,
-    plot_directory: str,
     generator: np.random.Generator,
     alpha: float,
     samples: int,
     title: str,
-    make_directory: Callable[[str], Any] = Path,
-    save: Callable[..., None] = _default_save,
+    routes: ValidationRoutes | None = None,
+    save: Callable[[Figure, str], None],
 ) -> tuple[TauTestResult, ...]:
-    """Test every pair of `observed`'s statistics against `simulated`, saving each pair's figure into `source`'s folder.
+    """Test every pair of `observed`'s statistics against `simulated` and hand each pair's figure to `save`.
 
-    `observed` and `simulated` hold the same statistic columns. The folder is made with `make_directory(folder).mkdir(**FOLDER_OPTIONS)`
-    before the test runs, and each figure is handed to `save(figure, path, **SAVE_OPTIONS)` in the order of the pairs.
-    Returns the results `pairwise_tau_test` gave, one per pair.
+    `observed` and `simulated` hold the same statistic columns. Each figure is handed to `save(figure, name)` in the
+    order of the pairs, with the name `contours_{first}_vs_{second}` and no directory, so the caller chooses the
+    destination. `routes` is the caller's resolved `ValidationRoutes` record and is passed to `pairwise_tau_test`;
+    since the tau statistic requires an explicit selection, omitting it is refused before any draw. Returns the results
+    `pairwise_tau_test` gave, one per pair.
     """
     if list(observed.columns) != list(simulated.columns):
         raise ValueError(
             f"the observed events hold the statistics {list(observed.columns)} and the simulated ones "
             f"{list(simulated.columns)}: a pair is tested on the same two columns of both"
         )
-    folder = pairwise_folder(plot_directory, source)
-    make_directory(folder).mkdir(**FOLDER_OPTIONS)
-    results = pairwise_tau_test(observed, bootstrap_draw(simulated), samples, alpha, generator)
+    if routes is None:
+        resolve_routes()
+    results = pairwise_tau_test(observed, bootstrap_draw(simulated), samples, alpha, generator, routes=routes)
     colour_top = colour_scale_top(observed, simulated)
     for result in results:
         figure = pair_figure(
-            observed, simulated, result, alpha=alpha, samples=samples, title=title, colour_top=colour_top
+            observed,
+            simulated,
+            result,
+            alpha=alpha,
+            samples=samples,
+            title=title,
+            colour_top=colour_top,
+            draw_kind="bootstrap",
         )
-        save(figure, figure_path(folder, *result.columns), **SAVE_OPTIONS)
+        first, second = result.columns
+        save(figure, f"contours_{first}_vs_{second}")
     return results
 
 
 __all__ = [
-    "FOLDER_OPTIONS",
-    "SAVE_OPTIONS",
     "colour_scale_top",
-    "figure_path",
     "pair_figure",
-    "pairwise_folder",
     "pairwise_realspace_comparison",
 ]
