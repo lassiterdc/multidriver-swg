@@ -44,7 +44,15 @@ from multidriver_swg.workflow.end_of_run import (
 from multidriver_swg.workflow.pre_run import prepare_run
 from multidriver_swg.workflow.report_items import CITATION, DECISION_VIEWS, DIVERGENCE, SELECTIONS
 from multidriver_swg.workflow.run_start import RunStart
-from tests.workflow.conftest import ToolkitCopy, configuration_text, install_stub_documents
+from tests.workflow.conftest import ToolkitCopy, assembly_binding_lines, configuration_text, install_stub_documents
+from tests.workflow.test_ruling_stop import stubbed_merge_row
+
+
+@pytest.fixture
+def toolkit_copy(toolkit_copy: ToolkitCopy) -> ToolkitCopy:
+    """The committed copy with the merge row's registered body removed, so the fit samples the shared stub record's candidates."""
+    return stubbed_merge_row(toolkit_copy)
+
 
 PROJECT = "smoke.run"
 
@@ -109,7 +117,8 @@ def _estate(tmp_path: Path, toolkit: ToolkitCopy) -> _Estate:
                 f'"{PROJECT}.selection" = "{selection}"',
             ]
         )
-        + "\n",
+        + "\n"
+        + assembly_binding_lines(project_directory),
         encoding="utf-8",
     )
 

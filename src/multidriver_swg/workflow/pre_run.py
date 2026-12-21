@@ -65,7 +65,7 @@ from __future__ import annotations
 import hashlib
 import json
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -80,12 +80,16 @@ from multidriver_swg.event_frequency_assessment.checkpoint import read_event_def
 from multidriver_swg.event_occurrence_modelling import count_routes
 from multidriver_swg.marginal_distribution_fitting.chain_maps import ChainMapsError, refuse_rank_on_pre_refactor_side
 from multidriver_swg.run_configuration.main_configuration import (
+    ComputeSystemTables,
     MainConfiguration,
     MainConfigurationError,
     require_registered_pairs,
 )
 from multidriver_swg.run_configuration.path_resolver import (
+    PathKey,
     PathResolutionError,
+    load_bindings,
+    resolve,
     resolve_path_keys,
 )
 from multidriver_swg.run_configuration.revision_gate import (
@@ -358,7 +362,7 @@ def prepare_run(configuration: MainConfiguration, configuration_path: str | Path
         )
     selected_routes = (count_routes.resolve_route(count_route),)
 
-    tables = configuration.compute_system_tables()
+    tables = _prepare_assembly_products(configuration.compute_system_tables(), configuration)
     frequency_table = tables.event_frequency_assessment
     if frequency_table is not None:
         for field_name, registry in multivariate.REGISTRIES.items():
@@ -530,6 +534,42 @@ def _resolved_keys(configuration: MainConfiguration) -> dict[str, Path]:
             f"three path keys: {error}"
         ) from error
     return keys
+
+
+def _prepare_assembly_products(tables: ComputeSystemTables, configuration: MainConfiguration) -> ComputeSystemTables:
+    """Return `tables` with each assembly product's `resolved_path` and `sha256` written, or `tables` when the run has none.
+
+    The path key of each product resolves through the binding document the run's three fixed keys resolve
+    through, and the digest is that of the file's bytes, so the run-start record states which file and which
+    bytes the pre-selection rule must read. A document that cannot be read, a key the document does not bind
+    and a file that cannot be read are refused naming the document or the product.
+    """
+    table = tables.observed_record_assembly
+    if table is None:
+        return tables
+    bindings_path = Path(configuration.estate_root) / configuration.bindings
+    try:
+        bindings = load_bindings(bindings_path)
+    except (PathResolutionError, OSError, UnicodeDecodeError) as error:
+        raise PreRunError(f"the binding document {bindings_path} cannot be read: {error}") from error
+    prepared = {}
+    for key, product in table.products.items():
+        where = f"observed_record_assembly.products.{key}"
+        try:
+            path = resolve(PathKey.parse(product.path_key), bindings, bindings_path)
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        except PathResolutionError as error:
+            raise PreRunError(
+                f"the path key {product.path_key!r} of field '{where}.path_key' is not bound by the binding "
+                f"document {bindings_path}: {error}"
+            ) from error
+        except OSError as error:
+            raise PreRunError(
+                f"the file the path key {product.path_key!r} of field '{where}.path_key' resolves to cannot be "
+                f"read: {error}"
+            ) from error
+        prepared[key] = replace(product, resolved_path=str(path), sha256=digest)
+    return replace(tables, observed_record_assembly=replace(table, products=prepared))
 
 
 def _selection_present(selection_path: Path) -> bool:

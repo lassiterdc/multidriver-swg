@@ -79,7 +79,7 @@ EXPECTED_ROWS = (
         "observed-record-assembly",
         (),
         "none",
-        ("pre_selection.json",),
+        ("pre_selection.json", "pre_selection_status.json"),
     ),
     (
         "per_source_event_selection",
@@ -91,16 +91,16 @@ EXPECTED_ROWS = (
     (
         "observed_record_licence",
         "observed-record-assembly",
-        ("per_source_event_sets.json",),
+        ("pre_selection.json", "pre_selection_status.json", "per_source_event_sets.json"),
         "none",
-        ("licence.json",),
+        ("licence.json", "licence_pairs.json"),
     ),
     (
         "observed_record_assembly",
         "observed-record-assembly",
-        ("licence.json",),
+        ("licence.json", "pre_selection.json", "per_source_event_sets.json"),
         "none",
-        ("observed_record.json",),
+        ("observed_record.json", "assembly_manifest.json"),
     ),
     (
         "event_frequency_fit",

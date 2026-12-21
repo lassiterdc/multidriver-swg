@@ -160,14 +160,17 @@ def test_a_body_that_raises_writes_neither_record_and_the_runner_re_raises(
 def test_the_licence_row_writes_the_licence_document_through_the_runner(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
-    """Property: `observed_record_licence` run through the runner writes its declared output as the licence document.
+    """Property: `observed_record_licence` run through the runner, with no registered body, writes its declared output as the checkpoint document.
 
-    Class: the one table entry the shipped graph holds, reached by the name the table keys it on. Why: the
-    stop reads this document, so a runner that bypassed the table, or a table keyed by another name, would
-    write an empty file where the run expects a licence. Killed by: a table whose key disagrees with the row's
-    name, or a body the runner never calls.
+    Class: the table's answer for a checkpoint row that holds no registered body, reached by the name the table keys it on.
+    The licence row's registered body reads the run's product documents and has its own checks; this one removes the
+    entry so the runner's own derivation of the checkpoint body from the row is what runs. Why: the stop reads this
+    document, so a runner that bypassed the table, or a table keyed by another name, would write an empty file where
+    the run expects a licence. Killed by: a table whose key disagrees with the row's name, or a body the runner never
+    calls.
     """
     monkeypatch.chdir(tmp_path)
+    monkeypatch.delitem(rule_bodies.RULE_BODIES, "observed_record_licence")
 
     run_rule("observed_record_licence", "observed-record-assembly", [], ["observed_record_licence/licence.json"])
 

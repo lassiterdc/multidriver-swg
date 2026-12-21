@@ -24,7 +24,7 @@ from multidriver_swg.run_configuration.main_configuration import MainConfigurati
 from multidriver_swg.workflow.end_of_run import END_OF_RUN_RECORD
 from multidriver_swg.workflow.graph import IDENTITY_FILE
 from multidriver_swg.workflow.pre_run import PreRunError, prepare_run
-from tests.workflow.conftest import Estate, ToolkitCopy, run_engine
+from tests.workflow.conftest import Estate, ToolkitCopy, assembly_binding_lines, run_engine
 
 SOURCE = Path(pre_run.__file__).resolve()
 
@@ -189,7 +189,7 @@ def _bind_all_three_keys(estate: Estate, selection: Path) -> None:
         'rule = "path-bindings:1"\n\n[paths]\n'
         f'"smoke.run.project_directory" = "{estate.project_directory}"\n'
         f'"smoke.run.run_output" = "{estate.run_output}"\n'
-        f'"smoke.run.selection" = "{selection}"\n',
+        f'"smoke.run.selection" = "{selection}"\n' + assembly_binding_lines(estate.project_directory),
         encoding="utf-8",
     )
 
@@ -247,5 +247,10 @@ def test_the_record_the_step_writes_for_an_absent_selection_is_accepted_at_parse
 
     assert completed.returncode == 0, completed.stderr
     built = {path.name for path in estate.run_output.iterdir() if path.is_dir() and (path / IDENTITY_FILE).is_file()}
-    assert built == {target.split("/", 1)[0] for target in record.targets if target != END_OF_RUN_RECORD}
+    # The fit row is the second checkpoint and an absent selection holds no frequency ruling, so the engine stops
+    # the one row that reads the fits' artifact: `ids_frequency`. Every other compute target is built.
+    stopped_after_the_fit_checkpoint = {"ids_frequency"}
+    expected = {target.split("/", 1)[0] for target in record.targets if target != END_OF_RUN_RECORD}
+    assert stopped_after_the_fit_checkpoint <= expected
+    assert built == expected - stopped_after_the_fit_checkpoint
     assert (estate.run_output / END_OF_RUN_RECORD).is_dir()

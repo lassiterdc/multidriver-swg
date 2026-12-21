@@ -77,6 +77,12 @@ statistics table against its series under: one sub-table per registered reconcil
 that names `[timeseries_synthesis]` must carry it, and a pair it omits, a pair the registry does not hold and a pair
 missing either tolerance are each refused when the file is loaded, before any data is read.
 
+The optional table `[observed_record_assembly]` carries the observed-record-assembly system's run-level values: the
+bootstrap draw count `n_bootstrap`, the sample size `n_per_sample` and the significance level `alpha` of the pooling
+licence's two-sample tests, and `products`, one entry per product key stating its `legacy_product`, its `priority` rank
+and the logical `path_key` the estate binds. None of those fields has a default. Two further fields per product,
+`resolved_path` and `sha256`, are written by the pre-run step into the run-start record's copy and are refused in a file.
+
 `load` also reads the entry form. A file whose `rule` is `run-entry:1` holds three relative pointers —
 `estate`, the estate root relative to the entry; `machine`, the machine file relative to that root; and
 `run`, the run definition relative to the entry — and the loader composes the `main-configuration:1`
@@ -183,6 +189,7 @@ _TOP_LEVEL_KEYS = (
     "combined_event_identification",
     "generator_validation",
     "reconciliation",
+    "observed_record_assembly",
 )
 
 # The entry form composes `main-configuration:1` from three files, so each top-level key above is held
@@ -420,6 +427,7 @@ _OPTIONAL_COMPUTE_SYSTEM_TABLE_KEYS = (
     "combined_event_identification",
     "generator_validation",
     "reconciliation",
+    "observed_record_assembly",
 )
 
 # The closed key set of `[generator_validation]`: one key per decision generator-validation registers, and the
@@ -1342,6 +1350,121 @@ class EventFrequencyAssessmentConfiguration:
 
 
 @dataclass(frozen=True)
+class AssemblyProductConfiguration:
+    """One product of `[observed_record_assembly.products]`: which legacy file it is, its rank and where the estate binds it.
+
+    `resolved_path` and `sha256` are PREPARED fields: the pre-run step writes the absolute path the path key resolves
+    to and the digest of that file's bytes into the run-start record's copy of the table, so the pre-selection body
+    reads only the record. A main configuration file that states either is refused when it is loaded.
+    """
+
+    legacy_product: str
+    """The text of one `LegacyProduct` value; the assembly system checks it against that closed set."""
+
+    priority: int
+    """The priority rank, a positive integer; rank 1 is merged first, and two products of one run never share a rank."""
+
+    path_key: str
+    """The logical path key text the estate's binding document resolves, parsed as a `PathKey`."""
+
+    resolved_path: str | None = None
+    """The absolute path the key resolved to at preparation, or `None` before preparation."""
+
+    sha256: str | None = None
+    """The hex digest of the resolved file's bytes at preparation, or `None` before preparation."""
+
+    def __post_init__(self) -> None:
+        """Refuse a rank that is not a positive integer, text fields that are not text and a path key that does not parse."""
+        _text_value(self.legacy_product, "observed_record_assembly.products.legacy_product")
+        _positive_integer_value(self.priority, "observed_record_assembly.products.priority")
+        _text_value(self.path_key, "observed_record_assembly.products.path_key")
+        try:
+            PathKey.parse(self.path_key)
+        except PathResolutionError as error:
+            raise MainConfigurationError(
+                f"field 'observed_record_assembly.products.path_key' is {self.path_key!r}: {error}"
+            ) from error
+        for name in ("resolved_path", "sha256"):
+            value = getattr(self, name)
+            if value is not None:
+                _text_value(value, f"observed_record_assembly.products.{name}")
+
+    def to_document(self) -> dict[str, object]:
+        """Return this entry as the run-start record carries it; the two prepared fields are written once they are set."""
+        document: dict[str, object] = {
+            "legacy_product": self.legacy_product,
+            "priority": self.priority,
+            "path_key": self.path_key,
+        }
+        if self.resolved_path is not None:
+            document["resolved_path"] = self.resolved_path
+        if self.sha256 is not None:
+            document["sha256"] = self.sha256
+        return document
+
+
+@dataclass(frozen=True)
+class ObservedRecordAssemblyConfiguration:
+    """The `[observed_record_assembly]` table: the licence's draw settings and the products the record is assembled from.
+
+    OPTIONAL, like the other compute-system tables a run may not exercise. Every field is required when the table is
+    present and none has a default, because a draw count or a level nobody chose changes what the licence rejects.
+    The three rows `observed_record_pre_selection`, `observed_record_licence` and `observed_record_assembly` declare
+    it as their configuration table, so a change to any field changes those rows' fingerprints.
+
+    Not established: that a legacy product named here is the product the file at its path holds. The adaptor of that
+    product reads the file and refuses a form it does not recognise.
+    """
+
+    n_bootstrap: int
+    """The number of bootstrap resamples of each two-sample comparison; a positive integer."""
+
+    n_per_sample: int
+    """The number of rows each resample draws from each sample; a positive integer."""
+
+    alpha: float
+    """The significance level of every test of the licence; strictly between 0 and 1."""
+
+    products: Mapping[str, AssemblyProductConfiguration]
+    """One entry per product key, in the order the file states them; at least one."""
+
+    def __post_init__(self) -> None:
+        """Refuse a count that is not a positive integer, a level outside (0, 1), and an empty, repeated-rank or unnamed product set."""
+        _positive_integer_value(self.n_bootstrap, "observed_record_assembly.n_bootstrap")
+        _positive_integer_value(self.n_per_sample, "observed_record_assembly.n_per_sample")
+        _open_unit_number_value(self.alpha, "observed_record_assembly.alpha")
+        if not isinstance(self.products, Mapping) or not self.products:
+            raise MainConfigurationError(
+                f"field 'observed_record_assembly.products' is {self.products!r}: it is a non-empty table of one "
+                "entry per product, and a record assembled from no product has nothing to merge"
+            )
+        ranks: dict[int, str] = {}
+        for key, product in self.products.items():
+            _text_value(key, "observed_record_assembly.products key")
+            if not isinstance(product, AssemblyProductConfiguration):
+                raise MainConfigurationError(
+                    f"field 'observed_record_assembly.products.{key}' is {product!r}: each product is an "
+                    "AssemblyProductConfiguration, so a value of another kind states no product"
+                )
+            if product.priority in ranks:
+                raise MainConfigurationError(
+                    f"field 'observed_record_assembly.products' gives {ranks[product.priority]!r} and {key!r} the "
+                    f"priority {product.priority}: the merge orders products by rank, so a shared rank leaves "
+                    "their order unstated"
+                )
+            ranks[product.priority] = key
+
+    def to_document(self) -> dict[str, object]:
+        """Return this table as the document the run-start record and the provenance file carry."""
+        return {
+            "n_bootstrap": self.n_bootstrap,
+            "n_per_sample": self.n_per_sample,
+            "alpha": self.alpha,
+            "products": {key: product.to_document() for key, product in self.products.items()},
+        }
+
+
+@dataclass(frozen=True)
 class ComputeSystemTables:
     """Every compute-system table of one run, as the single value each reader of the run passes on.
 
@@ -1367,6 +1490,7 @@ class ComputeSystemTables:
     combined_event_identification: Mapping[str, object] | None = None
     generator_validation: GeneratorValidationConfiguration | None = None
     reconciliation: ReconciliationConfiguration | None = None
+    observed_record_assembly: ObservedRecordAssemblyConfiguration | None = None
 
     def to_document(self) -> dict[str, object]:
         """Return the tables as a one-level document mapping each table's name to its own fields.
@@ -1388,6 +1512,8 @@ class ComputeSystemTables:
             document["generator_validation"] = self.generator_validation.to_document()
         if self.reconciliation is not None:
             document["reconciliation"] = self.reconciliation.to_document()
+        if self.observed_record_assembly is not None:
+            document["observed_record_assembly"] = self.observed_record_assembly.to_document()
         return document
 
     @classmethod
@@ -1465,6 +1591,11 @@ class ComputeSystemTables:
                 reconciliation=(
                     _reconciliation_value(optional_declared["reconciliation"])
                     if "reconciliation" in optional_declared
+                    else None
+                ),
+                observed_record_assembly=(
+                    _observed_record_assembly_value(optional_declared["observed_record_assembly"], prepared=True)
+                    if "observed_record_assembly" in optional_declared
                     else None
                 ),
             )
@@ -1638,6 +1769,9 @@ class MainConfiguration:
     reconciliation: ReconciliationConfiguration | None = None
     """The `[reconciliation]` table, or `None` when the file omits it; a file that names `[timeseries_synthesis]` must carry it."""
 
+    observed_record_assembly: ObservedRecordAssemblyConfiguration | None = None
+    """The `[observed_record_assembly]` table, or `None` when the file omits it; a run that assembles no record names none of its values."""
+
     def __post_init__(self) -> None:
         """Refuse a value outside the form, then the fields the chosen mode requires but this one omits."""
         if self.rule != MAIN_CONFIGURATION_RULE:
@@ -1744,6 +1878,7 @@ class MainConfiguration:
             combined_event_identification=self.combined_event_identification,
             generator_validation=self.generator_validation,
             reconciliation=self.reconciliation,
+            observed_record_assembly=self.observed_record_assembly,
         )
 
     def _validated_project(self) -> None:
@@ -1814,6 +1949,14 @@ class MainConfiguration:
             raise MainConfigurationError(
                 f"field 'reconciliation' is {self.reconciliation!r}: the form's [reconciliation] table is a "
                 "ReconciliationConfiguration, so a value of another kind carries settings nothing reads"
+            )
+        if self.observed_record_assembly is not None and not isinstance(
+            self.observed_record_assembly, ObservedRecordAssemblyConfiguration
+        ):
+            raise MainConfigurationError(
+                f"field 'observed_record_assembly' is {self.observed_record_assembly!r}: the form's "
+                "[observed_record_assembly] table is an ObservedRecordAssemblyConfiguration, so a value of another "
+                "kind carries settings nothing reads"
             )
         if not isinstance(self.judgement, JudgementConfiguration):
             raise MainConfigurationError(
@@ -1958,6 +2101,7 @@ class MainConfiguration:
             ),
             generator_validation=_generator_validation_configuration(document),
             reconciliation=_reconciliation_configuration(document),
+            observed_record_assembly=_observed_record_assembly_configuration(document),
             pre_refactor_method=_optional_boolean(document, "pre_refactor_method", "pre_refactor_method"),
             pre_refactor_pairs=_pre_refactor_pairs(document),
         )
@@ -3186,6 +3330,77 @@ def _reconciliation_value(table: Mapping[str, object]) -> ReconciliationConfigur
             atol=_tolerance_value(entry["atol"], f"reconciliation.{pair}.atol"),
         )
     return ReconciliationConfiguration(tolerances)
+
+
+_OBSERVED_RECORD_ASSEMBLY_KEYS = ("n_bootstrap", "n_per_sample", "alpha", "products")
+_ASSEMBLY_PRODUCT_KEYS = ("legacy_product", "priority", "path_key")
+_ASSEMBLY_PREPARED_KEYS = ("resolved_path", "sha256")
+
+
+def _observed_record_assembly_configuration(
+    document: Mapping[str, object],
+) -> ObservedRecordAssemblyConfiguration | None:
+    """Return the `[observed_record_assembly]` table of a configuration file as a configuration, or `None` when it omits it."""
+    declared = _table(document, "observed_record_assembly", "observed_record_assembly")
+    return None if declared is None else _observed_record_assembly_value(declared, prepared=False)
+
+
+def _observed_record_assembly_value(
+    table: Mapping[str, object], *, prepared: bool
+) -> ObservedRecordAssemblyConfiguration:
+    """Return one `[observed_record_assembly]` table as a configuration, refusing an unnamed or absent field.
+
+    `prepared` says whether the table is the run-start record's copy, which may carry each product's two prepared
+    fields, or a configuration file's, which may not: a file that states `resolved_path` or `sha256` is refused,
+    because the pre-run step is the one place that resolves a path and digests a file.
+    """
+    _require_named_keys(table, _OBSERVED_RECORD_ASSEMBLY_KEYS, label="'observed_record_assembly' table")
+    for key in _OBSERVED_RECORD_ASSEMBLY_KEYS:
+        if key not in table:
+            raise MainConfigurationError(
+                f"field 'observed_record_assembly.{key}' is absent: this file is the only place the run's "
+                "configuration is stated, so a field it omits is one the run cannot read"
+            )
+    declared = table["products"]
+    if not isinstance(declared, Mapping):
+        raise MainConfigurationError(
+            f"field 'observed_record_assembly.products' is {declared!r}: it is a table of one entry per product"
+        )
+    allowed = (*_ASSEMBLY_PRODUCT_KEYS, *_ASSEMBLY_PREPARED_KEYS) if prepared else _ASSEMBLY_PRODUCT_KEYS
+    products: dict[str, AssemblyProductConfiguration] = {}
+    for key, entry in declared.items():
+        if not isinstance(entry, Mapping):
+            raise MainConfigurationError(
+                f"field 'observed_record_assembly.products.{key}' is {entry!r}: it is a table stating "
+                "legacy_product, priority and path_key"
+            )
+        for name in entry:
+            if name in _ASSEMBLY_PREPARED_KEYS and not prepared:
+                raise MainConfigurationError(
+                    f"field 'observed_record_assembly.products.{key}.{name}' is stated in the configuration: the "
+                    "pre-run step writes it into the run-start record, so a file that states it names a value "
+                    "the run would overwrite or trust unchecked"
+                )
+        _require_named_keys(entry, allowed, label=f"'observed_record_assembly.products.{key}' table")
+        for name in _ASSEMBLY_PRODUCT_KEYS:
+            if name not in entry:
+                raise MainConfigurationError(
+                    f"field 'observed_record_assembly.products.{key}.{name}' is absent: every product states "
+                    "its legacy product, its priority and its path key, and none has a default"
+                )
+        products[key] = AssemblyProductConfiguration(
+            legacy_product=cast("str", entry["legacy_product"]),
+            priority=cast("int", entry["priority"]),
+            path_key=cast("str", entry["path_key"]),
+            resolved_path=cast("str | None", entry.get("resolved_path")),
+            sha256=cast("str | None", entry.get("sha256")),
+        )
+    return ObservedRecordAssemblyConfiguration(
+        n_bootstrap=cast("int", table["n_bootstrap"]),
+        n_per_sample=cast("int", table["n_per_sample"]),
+        alpha=cast("float", table["alpha"]),
+        products=products,
+    )
 
 
 def _lag_methods_value(value: object, field_name: str) -> tuple[str, ...]:

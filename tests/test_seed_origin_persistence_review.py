@@ -43,6 +43,7 @@ from multidriver_swg.workflow.exercised_set import (
     write_provenance,
 )
 from multidriver_swg.workflow.graph import GRAPH, IDENTITY_FILE
+from multidriver_swg.workflow.rule_bodies import RULE_BODIES
 from multidriver_swg.workflow.run_start import RunStart
 
 SYSTEM = "observed-record-assembly"
@@ -423,8 +424,13 @@ def test_an_empty_identities_table_beside_a_selection_is_still_refused_and_an_ab
 
 
 def test_a_stub_writes_an_explicit_null_origin_and_the_file_reads_back_as_drawing_nothing(tmp_path: Path, monkeypatch):
-    """The stub's identity file carries `seed_origin` as a present null key, and the reader returns no origin for it."""
+    """The stub's identity file carries `seed_origin` as a present null key, and the reader returns no origin for it.
+
+    The pre-selection row's registered body is removed for this check, because the row now runs a real body over the
+    run's product files and a stub is what the table answers for a row that holds none.
+    """
     monkeypatch.chdir(tmp_path)
+    monkeypatch.delitem(RULE_BODIES, FIRST)
 
     rule_runner.run_rule(FIRST, SYSTEM, [], [f"{FIRST}/{OUTPUT_OF[FIRST]}"])
 

@@ -37,6 +37,14 @@ from multidriver_swg.workflow.run_start import (
     read_run_start,
 )
 from tests.workflow.conftest import Estate, ToolkitCopy, bind_three_keys
+from tests.workflow.test_ruling_stop import stubbed_merge_row
+
+
+@pytest.fixture
+def toolkit_copy(toolkit_copy: ToolkitCopy) -> ToolkitCopy:
+    """The committed copy with the merge row's registered body removed, so the fit samples the shared stub record's candidates."""
+    return stubbed_merge_row(toolkit_copy)
+
 
 # The tables a record built here carries, with values the estate's configuration does not hold: a round trip
 # that defaulted the record's field, or read the configuration instead, cannot reproduce them.

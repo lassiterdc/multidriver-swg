@@ -8,7 +8,9 @@ record and never the configuration.
 
 from __future__ import annotations
 
+import hashlib
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -20,7 +22,21 @@ from multidriver_swg.workflow.end_of_run import END_OF_RUN_RECORD
 from multidriver_swg.workflow.exercised_set import PROVENANCE_FILE, read_provenance
 from multidriver_swg.workflow.pre_run import prepare_run
 from multidriver_swg.workflow.run_start import RUN_START_FILE, RunStart, RunStartError, read_run_start
-from tests.workflow.conftest import Estate, ToolkitCopy, baseline_compute_system_tables, bind_three_keys
+from tests.workflow.conftest import (
+    Estate,
+    ToolkitCopy,
+    baseline_compute_system_tables,
+    bind_three_keys,
+    write_assembly_products,
+)
+from tests.workflow.test_ruling_stop import stubbed_merge_row
+
+
+@pytest.fixture
+def toolkit_copy(toolkit_copy: ToolkitCopy) -> ToolkitCopy:
+    """The committed copy with the merge row's registered body removed, so the fit samples the shared stub record's candidates."""
+    return stubbed_merge_row(toolkit_copy)
+
 
 _TABLES = ComputeSystemTables.from_document(
     {
@@ -90,8 +106,13 @@ def test_the_record_the_preparing_step_wrote_holds_the_configurations_tables_in_
     _prepare(monkeypatch, toolkit_copy, estate)
 
     document = json.loads((estate.run_output / RUN_START_FILE).read_text(encoding="utf-8"))
+    products = write_assembly_products(estate.project_directory)
 
     configured = MainConfiguration.load(estate.configuration).compute_system_tables().to_document()
+    # The preparing step resolves each product's path and records the digest of the file it names.
+    for key, entry in configured["observed_record_assembly"]["products"].items():
+        entry["resolved_path"] = str(products[key])
+        entry["sha256"] = hashlib.sha256(products[key].read_bytes()).hexdigest()
     assert document["compute_system_tables"] == configured
     keys = list(document)
     assert keys.index("compute_system_tables") == keys.index("judgement") + 1
@@ -223,13 +244,15 @@ def test_the_provenance_file_states_the_record_and_not_the_configuration(
     bind_three_keys(estate, estate.project_directory / "selection.toml")
     prepared = _prepare(monkeypatch, toolkit_copy, estate)
     record_path = estate.run_output / RUN_START_FILE
-    assert prepared.compute_system_tables != _TABLES
+    # The pre-selection row reads the products the preparing step resolved, so the replacement keeps that table.
+    tables = replace(_TABLES, observed_record_assembly=prepared.compute_system_tables.observed_record_assembly)
+    assert prepared.compute_system_tables != tables
     replaced = RunStart(
         main_configuration=prepared.main_configuration,
         targets=prepared.targets,
         selection=prepared.selection,
         judgement=prepared.judgement,
-        compute_system_tables=_TABLES,
+        compute_system_tables=tables,
         seed=prepared.seed,
         side_selection=prepared.side_selection,
         allow_mixed_versions=prepared.allow_mixed_versions,
@@ -242,5 +265,5 @@ def test_the_provenance_file_states_the_record_and_not_the_configuration(
     provenance = read_provenance(estate.run_output / END_OF_RUN_RECORD / PROVENANCE_FILE)
     inputs = provenance["inputs"]
     assert isinstance(inputs, dict)
-    assert inputs["compute_system_tables"] == _TABLES.to_document()
+    assert inputs["compute_system_tables"] == tables.to_document()
     assert set(inputs) >= {"main_configuration", "targets", "selection", "judgement", "compute_system_tables"}

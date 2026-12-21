@@ -37,19 +37,30 @@ from multidriver_swg.workflow.end_of_run import END_OF_RUN_RECORD
 from multidriver_swg.workflow.graph import GRAPH, RuleSpec
 from multidriver_swg.workflow.pre_run import PreRunError, compute_targets, prepare_run
 from multidriver_swg.workflow.run_start import RUN_START_FILE, read_run_start
-from tests.workflow.conftest import ToolkitCopy, commit_all, configuration_text
+from tests.workflow.conftest import (
+    ToolkitCopy,
+    assembly_binding_lines,
+    commit_all,
+    commit_stub_documents,
+    configuration_text,
+)
 from tests.workflow.test_ruling_stop import stubbed_bodies
 
 PROJECT = "smoke.run"
 
-# The paths an absent selection with the judgement kept builds: the four rows before the fit, the fit
-# itself, the five view rows whose reads the pre-selection rows already produce, the attribution rule, and
-# the end-of-run record last, in table order. Hand-computed from the table, not from the implementation.
+# The paths an absent selection with the judgement kept builds: the four rows before the fit (the pre-selection row
+# declares two outputs, the series document and its status document; the licence row two, the licence and its pairs;
+# the merge row two, the record and its manifest), the fit itself, the five view rows whose reads
+# the pre-selection rows already produce, the attribution rule, and the end-of-run record last, in table order.
+# Hand-computed from the table, not from the implementation.
 KEPT_TARGETS = (
     "observed_record_pre_selection/pre_selection.json",
+    "observed_record_pre_selection/pre_selection_status.json",
     "per_source_event_selection/per_source_event_sets.json",
     "observed_record_licence/licence.json",
+    "observed_record_licence/licence_pairs.json",
     "observed_record_assembly/observed_record.json",
+    "observed_record_assembly/assembly_manifest.json",
     "event_frequency_fit/exceedance_fits.json",
     "ids_thresholds/ids_thresholds_view",
     "ids_pooling/ids_pooling_view",
@@ -137,7 +148,7 @@ def _estate(
     ]
     if bind_selection:
         lines.append(f'"{PROJECT}.selection" = "{selection}"')
-    bindings.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    bindings.write_text("\n".join(lines) + "\n" + assembly_binding_lines(project_directory), encoding="utf-8")
 
     (project_directory / "toolkit_revision.toml").write_text(
         f'rule = "toolkit-revision:1"\ncommit = "{toolkit.commit}"\n', encoding="utf-8"
@@ -880,13 +891,31 @@ RULE_BODIES["ids_dependence"] = RuleBody("probe", _ids_view_probe)
 
 
 def _probe_toolkit(toolkit: ToolkitCopy) -> ToolkitCopy:
-    """Return `toolkit` with the marginal bodies stubbed and a probe registered for `ids_dependence`.
+    """Return `toolkit` with the marginal bodies stubbed, the shared stub documents installed, the fit checkpoint's reader stood in and a probe registered for `ids_dependence`.
 
     The probe writes the context's display mapping and input paths beside its directory output, so an
     engine run shows what the rendered `run_rule(..., params.display)` call actually handed the body.
+    The fit row's checkpoint reader is replaced by one that reports no lack: these runs check how a view row is
+    rendered, and the selections they use carry no frequency ruling, which the real reader would stop the run on
+    before the view row builds.
     """
-    toolkit = stubbed_bodies(toolkit)
-    bodies = toolkit.package / "workflow" / "rule_bodies.py"
+    toolkit = commit_stub_documents(stubbed_bodies(toolkit))
+    workflow = toolkit.package / "workflow"
+    (workflow / "no_lack_reader.py").write_text(
+        "def reader(path, selection):\n    return ()\n",
+        encoding="utf-8",
+    )
+    graph = workflow / "graph.py"
+    text = graph.read_text(encoding="utf-8")
+    real_reader = (
+        '_FIT_CHECKPOINT_READER = "multidriver_swg.event_frequency_assessment.checkpoint:fit_checkpoint_reader"'
+    )
+    assert real_reader in text
+    graph.write_text(
+        text.replace(real_reader, '_FIT_CHECKPOINT_READER = "multidriver_swg.workflow.no_lack_reader:reader"'),
+        encoding="utf-8",
+    )
+    bodies = workflow / "rule_bodies.py"
     bodies.write_text(bodies.read_text(encoding="utf-8") + _PROBE_BODY, encoding="utf-8")
     return replace(toolkit, commit=commit_all(toolkit.root, "register the ids dependence view probe"))
 

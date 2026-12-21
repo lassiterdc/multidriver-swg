@@ -5,8 +5,8 @@ records, the recording scope, the entry file, the identity file — is the same 
 the runner (DR-10). This module is the seam: `RULE_BODIES` is the one place a rule name resolves to the body
 that implements it, `body_for` answers a name or the stub, and `RuleContext` is the value a body receives.
 
-The table holds the licence row, whose body writes the stub outputs and then the licence document the run's
-stop reads, the attribution row, the fit row, whose body fits the run's member statistics and writes
+The table holds the pre-selection row and the licence row, whose bodies write the record's series and the pooling licence with
+its rain scatter, the attribution row, the fit row, whose body fits the run's member statistics and writes
 `exceedance_fits.json`, the two event rows, whose bodies compose `per_source_event_sets.json` and `event_set.json`
 from the run's event definitions, the candidate-fitting row, whose body fits every candidate to every statistic of the event
 set and writes `candidate_marginals.json`, and the acceptance row, whose body accepts one fit per modelled statistic
@@ -15,8 +15,7 @@ of the run's selection and writes `accepted_marginals.json`, `copula_input.json`
 reader it names is handed the file that body leaves. That rule is derived from the row rather than listed here, so a
 second checkpoint needs no second entry. A compute system's later plan replaces a stub by adding one entry here, and
 no other module changes. `RuleBody.implementation` is the name the rule's identity records, which is why the stub's is
-the literal `stub` and the licence's is too: a run of the graph says of every artifact that no compute system
-produced it.
+the literal `stub`: a run of the graph says of every artifact a stub wrote that no compute system produced it.
 
 A body receives PATHS, not the engine's objects: `inputs` and `outputs` are the paths the engine handed the
 rule, in the order it declared them, and `identity` is what the runner will persist beside those outputs.
@@ -105,6 +104,30 @@ from multidriver_swg.interactive_decision_support.statistic_evidence import (
 from multidriver_swg.marginal_distribution_fitting.acceptance import run_acceptance
 from multidriver_swg.marginal_distribution_fitting.candidate_fitting import fit_candidates, write_candidate_record
 from multidriver_swg.method_attribution.resolution import attribute_run
+from multidriver_swg.observed_record_assembly.manifest import write_manifest
+from multidriver_swg.observed_record_assembly.pooling_licence import read_licence, write_licence
+from multidriver_swg.observed_record_assembly.rules import (
+    GAUGE_END_PAD,
+    GAUGE_MISSING_HOUR,
+    JOINT_CALENDAR,
+    PRIORITY_MERGE,
+    PRODUCT_CALENDAR,
+    WATER_LEVEL_FILL,
+    LicenceRuleError,
+    PreSelectionError,
+    compose_assembly_manifest,
+    compose_licence_evidence,
+    compose_licence_pairs,
+    compose_observed_record,
+    compose_pre_selection,
+    read_pre_selection_status,
+    read_prepared_products,
+    require_pooling_rulings,
+    write_licence_pairs,
+    write_observed_record,
+    write_pre_selection,
+    write_pre_selection_status,
+)
 from multidriver_swg.pairs import CURRENT, PRE_REFACTOR, registered_pairs
 from multidriver_swg.run_configuration.main_configuration import (
     ComputeSystemTables,
@@ -119,7 +142,9 @@ from multidriver_swg.workflow.run_start import RUN_START_FILE, RunStart, read_ru
 from multidriver_swg.workflow.selection_summary import write_selection_summary
 from multidriver_swg.workflow.stubs import write_checkpoint_stub, write_stub_outputs
 
+PRE_SELECTION_RULE = "observed_record_pre_selection"
 LICENCE_RULE = "observed_record_licence"
+ASSEMBLY_RULE = "observed_record_assembly"
 ATTRIBUTION_RULE = "method_attribution"
 FIT_RULE = "event_frequency_fit"
 PER_SOURCE_RULE = "per_source_event_selection"
@@ -415,6 +440,107 @@ def _event_definitions(run: RunStart) -> EventDefinitionConfiguration:
             "event definitions from it"
         )
     return configuration
+
+
+def observed_record_pre_selection_body(context: RuleContext) -> None:
+    """Write `pre_selection.json` and `pre_selection_status.json` from the products the run-start record prepared.
+
+    The body reads the run-start record the engine's working directory holds and nothing else of the run's
+    configuration: each product's resolved path and recorded digest are the record's, written by the pre-run step, so
+    no main configuration and no binding document is opened here. A file whose bytes differ from the recorded digest
+    is refused. The body draws no random number.
+    """
+    row = rule_named(context.rule_name)
+    outputs = dict(zip(row.outputs, context.outputs, strict=True))
+    pre_selection_path = outputs["pre_selection.json"]
+    run = read_run_start(pre_selection_path.parent.parent / RUN_START_FILE)
+    table = run.compute_system_tables.observed_record_assembly
+    if table is None:
+        raise PreSelectionError(
+            "the run-start record carries no [observed_record_assembly] table: the pre-selection rule reads the "
+            "products and the draw settings of the run from it"
+        )
+    products = read_prepared_products(table, function_for(GAUGE_MISSING_HOUR, run.side_selection))
+    document, status = compose_pre_selection(
+        products,
+        table,
+        fill=function_for(WATER_LEVEL_FILL, run.side_selection),
+        end_handler=function_for(GAUGE_END_PAD, run.side_selection),
+        product_calendar=function_for(PRODUCT_CALENDAR, run.side_selection),
+        joint_calendar=function_for(JOINT_CALENDAR, run.side_selection),
+    )
+    write_pre_selection(pre_selection_path, document)
+    write_pre_selection_status(outputs["pre_selection_status.json"], status)
+
+
+def observed_record_licence_body(context: RuleContext) -> SeedOrigin | None:
+    """Write `licence.json` and `licence_pairs.json` from the pre-selection and per-source event documents.
+
+    The body reads the three documents its row declares as inputs and the run-start record the engine's working
+    directory holds, whose `[observed_record_assembly]` table gives the draw counts and the level. Every resample draws
+    from the stream the run's seed keys on this row, and the body returns the seed origin of that stream when it made a
+    comparison, and `None` when no variable holds two products and nothing was drawn.
+    """
+    row = rule_named(context.rule_name)
+    inputs = dict(zip(row.reads, context.inputs, strict=True))
+    outputs = dict(zip(row.outputs, context.outputs, strict=True))
+    licence_path = outputs["licence.json"]
+    run = read_run_start(licence_path.parent.parent / RUN_START_FILE)
+    table = run.compute_system_tables.observed_record_assembly
+    if table is None:
+        raise LicenceRuleError(
+            "the run-start record carries no [observed_record_assembly] table: the licence rule reads the draw "
+            "counts, the level and the products of the run from it"
+        )
+    pre_selection = read_pre_selection(inputs["pre_selection.json"])
+    status = read_pre_selection_status(inputs["pre_selection_status.json"])
+    per_source = read_per_source_event_sets(inputs["per_source_event_sets.json"])
+    keyring = seed_keyring(run.seed, context.rule_name, {})
+    document = compose_licence_evidence(per_source, table, rng=keyring.generator)
+    write_licence(licence_path, document)
+    write_licence_pairs(outputs["licence_pairs.json"], compose_licence_pairs(pre_selection, status, per_source, table))
+    return keyring.origin() if document["tests"] else None
+
+
+def observed_record_assembly_body(context: RuleContext) -> None:
+    """Write `observed_record.json` and `assembly_manifest.json` from the licence, the pre-selection and the event sets.
+
+    The body reads the three documents its row declares as inputs, the run-start record the engine's working directory
+    holds, and the selection document the record names when it names one. It pools a statistic the licence rejects only
+    on a `pool` ruling in that document's `pooling` table: with no ruling it raises `UnruledPoolingError`, and with any
+    other decision `PoolingRefusedError`, before it reads any other document, so the refusal holds when the body is called
+    outside the engine as it does when the licence checkpoint stops the run. It draws no random number.
+    """
+    row = rule_named(context.rule_name)
+    inputs = dict(zip(row.reads, context.inputs, strict=True))
+    outputs = dict(zip(row.outputs, context.outputs, strict=True))
+    record_path = outputs["observed_record.json"]
+    run = read_run_start(record_path.parent.parent / RUN_START_FILE)
+    table = run.compute_system_tables.observed_record_assembly
+    if table is None:
+        raise PreSelectionError(
+            "the run-start record carries no [observed_record_assembly] table: the merge rule reads the products and "
+            "their priority ranks from it"
+        )
+    licence = read_licence(inputs["licence.json"])
+    selection = None if run.selection is None else load_selection(run.selection)
+    rulings = require_pooling_rulings(licence, selection)
+    pre_selection = read_pre_selection(inputs["pre_selection.json"])
+    per_source = read_per_source_event_sets(inputs["per_source_event_sets.json"])
+    record = compose_observed_record(
+        pre_selection, per_source, table, merge=function_for(PRIORITY_MERGE, run.side_selection)
+    )
+    manifest = compose_assembly_manifest(
+        read_prepared_products(table, function_for(GAUGE_MISSING_HOUR, run.side_selection)),
+        table,
+        pre_selection,
+        licence,
+        rulings,
+    )
+    write_observed_record(record_path, record)
+    manifest_path = outputs["assembly_manifest.json"]
+    manifest_path.parent.mkdir(parents=True, exist_ok=True)
+    write_manifest(manifest_path, manifest)
 
 
 def per_source_event_selection_body(context: RuleContext) -> None:
@@ -1283,12 +1409,14 @@ def statistics_view_body(context: RuleContext) -> None:
     run_view(context)
 
 
-#: The rules whose body is not the stub. The licence row writes its document, and the attribution row renders
+#: The rules whose body is not the stub. The pre-selection row writes the record's series, calendar and radar status; the licence row writes its document, and the attribution row renders
 #: the run's citation record and section; a compute system's plan adds its own when it replaces its stub, and
 #: `body_for` needs no edit for that. The attribution body is given the toolkit's own version here because the
 #: subpackage it lives in may not import the package root, and this file may.
 RULE_BODIES: dict[str, RuleBody] = {
-    LICENCE_RULE: CHECKPOINT_BODY,
+    PRE_SELECTION_RULE: RuleBody("assembly-rules", observed_record_pre_selection_body),
+    LICENCE_RULE: RuleBody("assembly-rules", observed_record_licence_body),
+    ASSEMBLY_RULE: RuleBody("assembly-rules", observed_record_assembly_body),
     ATTRIBUTION_RULE: RuleBody(
         "use-resolution",
         functools.partial(attribute_run, entry_file=ENTRY_FILE, toolkit_version=multidriver_swg.__version__),

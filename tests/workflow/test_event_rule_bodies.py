@@ -13,6 +13,8 @@ import hashlib
 import re
 from dataclasses import replace
 
+import pytest
+
 from multidriver_swg.combined_event_identification.event_set import read_event_set
 from multidriver_swg.combined_event_identification.source_documents import read_per_source_event_sets
 from multidriver_swg.event_frequency_assessment import artifact
@@ -28,6 +30,14 @@ from tests.workflow.conftest import (
     configuration_text,
     write_record,
 )
+from tests.workflow.test_ruling_stop import stubbed_merge_row
+
+
+@pytest.fixture
+def toolkit_copy(toolkit_copy: ToolkitCopy) -> ToolkitCopy:
+    """The committed copy with the merge row's registered body removed, so the fit samples the shared stub record's candidates."""
+    return stubbed_merge_row(toolkit_copy)
+
 
 PER_SOURCE = f"{PER_SOURCE_RULE}/per_source_event_sets.json"
 EVENT_SET = f"{COMBINED_EVENT_RULE}/event_set.json"

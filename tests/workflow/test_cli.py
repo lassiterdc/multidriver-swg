@@ -41,7 +41,7 @@ from multidriver_swg.workflow.cli import (
     unlock_command,
 )
 from multidriver_swg.workflow.run_start import RUN_START_FILE
-from tests.workflow.conftest import ToolkitCopy, configuration_text
+from tests.workflow.conftest import ToolkitCopy, assembly_binding_lines, configuration_text
 
 PROJECT = "smoke.run"
 
@@ -84,7 +84,7 @@ def _estate(
     ]
     if bind_selection:
         lines.append(f'"{PROJECT}.selection" = "{selection}"')
-    bindings.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    bindings.write_text("\n".join(lines) + "\n" + assembly_binding_lines(project_directory), encoding="utf-8")
 
     (project_directory / "toolkit_revision.toml").write_text(
         f'rule = "toolkit-revision:1"\ncommit = "{toolkit.commit}"\n', encoding="utf-8"

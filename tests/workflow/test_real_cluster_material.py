@@ -22,6 +22,8 @@ from pathlib import Path
 import pytest
 
 import multidriver_swg.workflow.pre_run as pre_run
+from multidriver_swg.event_frequency_assessment.artifact import assembled_candidates
+from multidriver_swg.observed_record_assembly.pooling_licence import read_licence
 from multidriver_swg.run_configuration.main_configuration import (
     ComputeSystemTables,
     EventOccurrenceModellingConfiguration,
@@ -34,7 +36,19 @@ from multidriver_swg.workflow.cli import SNAKEFILE, engine_command
 from multidriver_swg.workflow.end_of_run import END_OF_RUN_RECORD
 from multidriver_swg.workflow.exercised_set import PROVENANCE_FILE, write_provenance
 from multidriver_swg.workflow.run_start import RUN_START_FILE, RunStart
-from tests.workflow.conftest import REPO_ROOT, ToolkitCopy, _git, configuration_text, install_stub_documents
+from tests.workflow.conftest import (
+    POOL_RULINGS,
+    POOLING_KEYS,
+    PRODUCTION_YEARS,
+    REPO_ROOT,
+    ToolkitCopy,
+    _git,
+    add_second_rain_product,
+    assembly_binding_lines,
+    assert_merge_fed_the_fit,
+    configuration_text,
+    install_stub_documents,
+)
 from tests.workflow.real_cluster import collect_measurement, launch_probe
 from tests.workflow.test_ruling_stop import drop_registered_bodies
 
@@ -112,7 +126,7 @@ class _Estate:
         self.project_directory = project_directory
 
 
-def _copy_with_material(destination: Path) -> ToolkitCopy:
+def _copy_with_material(destination: Path, *, real_assembly: bool = False) -> ToolkitCopy:
     """Copy the package and the measurement material into `destination`, commit them, and return the copy."""
     package = destination / "src" / "multidriver_swg"
     package.parent.mkdir(parents=True)
@@ -120,7 +134,7 @@ def _copy_with_material(destination: Path) -> ToolkitCopy:
     shutil.copytree(REPO_ROOT / "src" / "multidriver_swg", package, ignore=ignore)
     shutil.copytree(MATERIAL, destination / "tests" / "workflow" / "real_cluster", ignore=ignore)
     shutil.copyfile(REPO_ROOT / ".gitignore", destination / ".gitignore")
-    drop_registered_bodies(package)
+    drop_registered_bodies(package, real_assembly=real_assembly)
     _git(destination, "init", "-q")
     _git(destination, "add", "-A")
     _git(destination, "commit", "-q", "-m", "toolkit copy")
@@ -151,7 +165,8 @@ def _estate(tmp_path: Path, toolkit: ToolkitCopy, *, mode: str = "local") -> _Es
                 f'"{PROJECT}.selection" = "{project_directory / "selection.toml"}"',
             ]
         )
-        + "\n",
+        + "\n"
+        + assembly_binding_lines(project_directory),
         encoding="utf-8",
     )
     (project_directory / "toolkit_revision.toml").write_text(
@@ -222,6 +237,17 @@ def _report_categories(report: Path) -> dict[str, dict[str, list[str]]]:
     prefix = "var categories = "
     line = next(candidate for candidate in text.splitlines() if candidate.strip().startswith(prefix))
     return json.loads(line.strip().removeprefix(prefix).removesuffix(";"))
+
+
+@pytest.fixture
+def production_copy_and_estate(tmp_path: Path, real_route: None) -> tuple[ToolkitCopy, _Estate]:
+    """A copy that keeps the real licence and merge rows, over the production series with two rain products."""
+    toolkit = _copy_with_material(tmp_path / "toolkit", real_assembly=True)
+    estate = _estate(tmp_path, toolkit)
+    add_second_rain_product(
+        estate.project_directory, estate.configuration.parent / "paths_test.toml", estate.configuration
+    )
+    return toolkit, estate
 
 
 @pytest.fixture
@@ -477,7 +503,7 @@ def _licence_end_time(run_output: Path) -> float:
 
 
 def test_the_graph_checkpoint_arms_stop_the_real_graph_after_the_licence_and_resume_at_the_merge(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, copy_and_estate: tuple[ToolkitCopy, _Estate]
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, production_copy_and_estate: tuple[ToolkitCopy, _Estate]
 ) -> None:
     """Property: the no-ruling arm ends the toolkit's graph after its licence with exit 0, its report and its record; the resume arm over the same output builds the merge and the attribution row and leaves the licence as it was.
 
@@ -493,11 +519,11 @@ def test_the_graph_checkpoint_arms_stop_the_real_graph_after_the_licence_and_res
     Second correct implementation: a requirement passed through an environment variable the licence reads;
     the same directories exist and the same licence time is kept.
     """
-    toolkit, estate = copy_and_estate
+    toolkit, estate = production_copy_and_estate
     output = estate.run_output
     selection_path = tmp_path / "estate" / "projects" / "smoke" / "selection.toml"
     selection_source = tmp_path / "selection_present.toml"
-    selection_source.write_text(SELECTION, encoding="utf-8")
+    selection_source.write_text(SELECTION + POOL_RULINGS, encoding="utf-8")
 
     first = _launch(monkeypatch, tmp_path, toolkit, estate, "graph-checkpoint-noruling")
 
@@ -506,7 +532,7 @@ def test_the_graph_checkpoint_arms_stop_the_real_graph_after_the_licence_and_res
         "compound.rainfall_depth"
     ]
     licence = output / "observed_record_licence" / "licence.json"
-    assert json.loads(licence.read_text(encoding="utf-8")) == {"required_entries": ["compound.rainfall_depth"]}
+    assert sorted(read_licence(licence)["required_entries"]) == sorted(f"rain.{key}" for key in POOLING_KEYS)
     assert not (output / "observed_record_assembly").exists()
     assert (output / END_OF_RUN_RECORD).is_dir()
     assert not selection_path.exists()
@@ -516,8 +542,15 @@ def test_the_graph_checkpoint_arms_stop_the_real_graph_after_the_licence_and_res
     second = _launch(monkeypatch, tmp_path, toolkit, estate, "graph-checkpoint-resume", selection_from=selection_source)
 
     assert second == 0
-    assert selection_path.read_text(encoding="utf-8") == SELECTION
-    assert (output / "observed_record_assembly" / "observed_record.json").is_file()
+    assert selection_path.read_text(encoding="utf-8") == SELECTION + POOL_RULINGS
+    record = output / "observed_record_assembly" / "observed_record.json"
+    assert record.is_file()
+    assert (output / "observed_record_assembly" / "assembly_manifest.json").is_file()
+    candidates = assembled_candidates(record)
+    for variable in ("rain", "surge"):
+        assert len(candidates[variable].events) >= PRODUCTION_YEARS, variable
+    assert_merge_fed_the_fit(output)
+    assert (output / "event_frequency_fit" / "exceedance_fits.json").is_file()
     assert (output / "method_attribution" / "citation_section.html").is_file()
     assert _licence_end_time(output) == licence_end
 

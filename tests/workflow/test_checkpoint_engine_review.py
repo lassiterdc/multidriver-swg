@@ -7,10 +7,21 @@ from pathlib import Path
 
 import pytest
 
+from multidriver_swg.event_frequency_assessment.artifact import assembled_candidates
+from multidriver_swg.observed_record_assembly.pooling_licence import read_licence
 from multidriver_swg.workflow.end_of_run import END_OF_RUN_RECORD
 from multidriver_swg.workflow.exercised_set import PROVENANCE_FILE, read_provenance
 from multidriver_swg.workflow.graph import GRAPH
-from tests.workflow.conftest import Estate, ToolkitCopy, run_engine
+from tests.workflow.conftest import (
+    POOL_RULINGS,
+    POOLING_KEYS,
+    PRODUCTION_YEARS,
+    Estate,
+    ToolkitCopy,
+    add_second_rain_product,
+    assert_merge_fed_the_fit,
+    run_engine,
+)
 from tests.workflow.test_ruling_stop import (
     BOTH_FREQUENCY_CHOICES,
     POOLING_RULING,
@@ -26,9 +37,12 @@ from tests.workflow.test_ruling_stop import (
 
 
 @pytest.fixture
-def toolkit_copy(toolkit_copy: ToolkitCopy) -> ToolkitCopy:
-    """The committed copy with the marginal rows' registered bodies removed, so the whole graph runs over stubs."""
-    return stubbed_bodies(toolkit_copy)
+def toolkit_copy(toolkit_copy: ToolkitCopy, request: pytest.FixtureRequest) -> ToolkitCopy:
+    """The committed copy with the marginal rows' registered bodies removed, so the whole graph runs over stubs.
+
+    A check that requests the `real_route` fixture keeps the real licence and merge rows instead.
+    """
+    return stubbed_bodies(toolkit_copy, real_assembly="real_route" in request.fixturenames)
 
 
 REQUIREMENTS = {"observed_record_licence": ("compound.rainfall_depth",)}
@@ -104,22 +118,37 @@ def test_both_stopping_points_lacking_a_ruling_stop_at_the_licence_then_the_fit_
 
 
 def test_a_selection_ruling_both_stopping_points_builds_the_whole_graph_in_one_run(
-    tmp_path: Path, toolkit_copy: ToolkitCopy, estate: Estate, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, toolkit_copy: ToolkitCopy, estate: Estate, monkeypatch: pytest.MonkeyPatch, real_route: None
 ) -> None:
-    """Property: when the selection already rules every entry the two stopping points require, one run builds every row and exits 0.
+    """Property: when the selection already rules every entry the two stopping points require, one run builds every row over the genuine merge and exits 0.
 
-    Class: the copy whose mapping requires an entry at each stopping point, and a selection holding both rulings.
+    Class: the production route (real licence and merge rows), with a second rain product so the real licence requires
+    a pooling ruling for each rain statistic it rejects, and a selection holding those rulings and the fit's choices.
     Why it is required: the run must pass through a stopping point whose document is non-empty when its reader
-    answers nothing lacking, at the first and at the second, within one invocation.
-    What kills it: treating a non-empty requirement as a lack, or ending the run at the second point.
+    answers nothing lacking, at the first and at the second, within one invocation; the second reads the fits the
+    real fit wrote from the candidates the real merge assembled.
+    What kills it: treating a non-empty requirement as a lack, ending the run at the second point, or a merge that
+    supplies the fit no candidate.
     """
-    toolkit = _requiring(toolkit_copy, estate, REQUIREMENTS)
+    # The empty mapping only commits the shared stub documents and points the estate at that commit; the real licence
+    # row does not read the mapping.
+    toolkit = _requiring(toolkit_copy, estate, {})
     selection_path = estate.project_directory / "selection.toml"
-    selection_path.write_text(SELECTION + SURGE_POOLING_RULING + BOTH_FREQUENCY_CHOICES, encoding="utf-8")
+    selection_path.write_text(
+        SELECTION + SURGE_POOLING_RULING + POOL_RULINGS + BOTH_FREQUENCY_CHOICES, encoding="utf-8"
+    )
     _bind_three_keys(estate, selection_path)
+    add_second_rain_product(estate.project_directory, estate.bindings, estate.configuration)
     _prepare(estate, toolkit, monkeypatch)
 
     completed = run_engine(toolkit, estate, cache_root=tmp_path / "cache")
 
     assert completed.returncode == 0, completed.stderr
     assert _built(estate) == {rule.name for rule in GRAPH}
+    licence = read_licence(estate.run_output / "observed_record_licence" / "licence.json")
+    assert sorted(licence["required_entries"]) == sorted(f"rain.{key}" for key in POOLING_KEYS)
+    record = estate.run_output / "observed_record_assembly" / "observed_record.json"
+    candidates = assembled_candidates(record)
+    for variable in ("rain", "surge"):
+        assert len(candidates[variable].events) >= PRODUCTION_YEARS, variable
+    assert_merge_fed_the_fit(estate.run_output)

@@ -31,9 +31,11 @@ from multidriver_swg.run_configuration.revision_gate import running_revision
 from multidriver_swg.workflow import rule_bodies, rule_runner
 from multidriver_swg.workflow.graph import ENTRY_FILE, IDENTITY_FILE, output_classes
 from multidriver_swg.workflow.rule_bodies import (
+    ASSEMBLY_RULE,
     ATTRIBUTION_RULE,
     LABELLING_RULE,
     LICENCE_RULE,
+    PRE_SELECTION_RULE,
     RULE_BODIES,
     STUB_BODY,
     RuleBody,
@@ -280,9 +282,10 @@ def test_the_runner_creates_the_rule_directory_and_accepts_an_existing_one(
     assert (tmp_path / "fresh" / ENTRY_FILE).exists()
 
 
-def test_the_table_holds_the_licence_attribution_fit_candidate_fitting_acceptance_labelling_summary_and_decision_view_rows_and_every_other_name_is_the_stub():
-    """Property: the table's keys are the licence, attribution, fit, candidate-fitting, acceptance, labelling, selection-summary and statistic-view rows, and a name it does not hold answers the stub itself."""
+def test_the_table_holds_the_pre_selection_licence_merge_attribution_fit_candidate_fitting_acceptance_labelling_summary_and_decision_view_rows_and_every_other_name_is_the_stub():
+    """Property: the table's keys are the pre-selection, licence, merge, attribution, fit, per-source, combined-event, candidate-fitting, acceptance, labelling, selection-summary and statistic-view rows, and a name it does not hold answers the stub itself."""
     assert set(RULE_BODIES) == {
+        PRE_SELECTION_RULE,
         LICENCE_RULE,
         ATTRIBUTION_RULE,
         "event_frequency_fit",
@@ -290,6 +293,7 @@ def test_the_table_holds_the_licence_attribution_fit_candidate_fitting_acceptanc
         "combined_event_identification",
         "marginal_distribution_fitting",
         "marginal_acceptance",
+        ASSEMBLY_RULE,
         LABELLING_RULE,
         "selection_summary",
         "ids_statistic_evidence",
@@ -309,7 +313,9 @@ def test_the_table_holds_the_licence_attribution_fit_candidate_fitting_acceptanc
     assert LABELLING_RULE == "event_frequency_labelling"
     for rule in (LICENCE_RULE, ATTRIBUTION_RULE, LABELLING_RULE):
         assert rule in {row.name for row in graph.GRAPH}
-    assert RULE_BODIES[LICENCE_RULE].implementation == "stub"
+    assert RULE_BODIES[PRE_SELECTION_RULE].implementation == "assembly-rules"
+    assert RULE_BODIES[LICENCE_RULE].implementation == "assembly-rules"
+    assert RULE_BODIES[ASSEMBLY_RULE].implementation == "assembly-rules"
     assert RULE_BODIES[ATTRIBUTION_RULE].implementation == "use-resolution"
     assert body_for("no_such_rule") is STUB_BODY
     assert body_for("") is STUB_BODY

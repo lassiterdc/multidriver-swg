@@ -469,10 +469,9 @@ def _configuration_reads(values: tuple[str, ...], rule: str) -> None:
             )
 
 
-# The reader the licence checkpoint names until the system that owns that row publishes its own: a row's
-# owning system re-points that field when its plan writes the artifact's real form. A private name, so this
-# module's public surface is unchanged and no plan is told a stub path is an interface.
-_STUB_CHECKPOINT_READER = "multidriver_swg.workflow.ruling_stop:stub_checkpoint_reader"
+# The reader the licence checkpoint names: the observed-record-assembly system's own, which reads the licence the row
+# wrote and answers the rejected statistics the run's selection holds no `pool` ruling for.
+_LICENCE_CHECKPOINT_READER = "multidriver_swg.observed_record_assembly.pooling_licence:licence_checkpoint_reader"
 
 # The reader the fit checkpoint names: the event-frequency-assessment system's own, which reads the fits artifact
 # the row wrote and answers the fitted statistics the run's selection holds no frequency choice for.
@@ -486,7 +485,8 @@ GRAPH: tuple[RuleSpec, ...] = (
     RuleSpec(
         name="observed_record_pre_selection",
         system="observed-record-assembly",
-        outputs=("pre_selection.json",),
+        outputs=("pre_selection.json", "pre_selection_status.json"),
+        configuration_table="observed_record_assembly",
     ),
     RuleSpec(
         name="per_source_event_selection",
@@ -496,19 +496,23 @@ GRAPH: tuple[RuleSpec, ...] = (
         configuration_table="combined_event_identification",
     ),
     # The run's first checkpoint: the engine evaluates the rows after it only once this row has run, and the
-    # workflow file's target function asks this row's reader whether the run stops here.
+    # workflow file's target function asks this row's reader whether the run stops here. The reader is the
+    # licence's own, which stops the run on every statistic the licence rejects and the selection does not
+    # release with a `pool` ruling.
     RuleSpec(
         name="observed_record_licence",
         system="observed-record-assembly",
-        reads=("per_source_event_sets.json",),
-        outputs=("licence.json",),
-        checkpoint_reader=_STUB_CHECKPOINT_READER,
+        reads=("pre_selection.json", "pre_selection_status.json", "per_source_event_sets.json"),
+        outputs=("licence.json", "licence_pairs.json"),
+        configuration_table="observed_record_assembly",
+        checkpoint_reader=_LICENCE_CHECKPOINT_READER,
     ),
     RuleSpec(
         name="observed_record_assembly",
         system="observed-record-assembly",
-        reads=("licence.json",),
-        outputs=("observed_record.json",),
+        reads=("licence.json", "pre_selection.json", "per_source_event_sets.json"),
+        outputs=("observed_record.json", "assembly_manifest.json"),
+        configuration_table="observed_record_assembly",
     ),
     # The run's SECOND checkpoint: the merge row has written the record a fit is judged on, and the reader
     # this row names decides whether the run stops before the event set exists. The settings a fit reads are
