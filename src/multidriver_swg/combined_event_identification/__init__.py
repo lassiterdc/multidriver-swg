@@ -61,12 +61,17 @@ from multidriver_swg.combined_event_identification.commensurability import (
     modelled_statistics,
 )
 from multidriver_swg.combined_event_identification.configuration import (
+    EVENT_DEFINITION_TABLE,
     ConfigurationError,
     EventDefinitionConfiguration,
     LongEventTreatment,
     MissingStepTreatment,
     VariableDefinition,
     read_configuration,
+    read_exclusion_identifier,
+    stage_event_definition_table,
+    threshold_address,
+    update_event_definition_table,
 )
 from multidriver_swg.combined_event_identification.criterion import (
     MULTI_DURATION_DESCRIPTION,
@@ -189,6 +194,7 @@ __all__ = [
     "DuplicateMethodRegistration",
     "DurationCriteria",
     "DurationStepError",
+    "EVENT_DEFINITION_TABLE",
     "EXACT",
     "Event",
     "EventDefinitionConfiguration",
@@ -263,6 +269,7 @@ __all__ = [
     "modelled_statistics",
     "peak_kernel",
     "read_configuration",
+    "read_exclusion_identifier",
     "register_method",
     "require_whole_steps",
     "select_rain_events",
@@ -270,7 +277,10 @@ __all__ = [
     "simulated_type",
     "simulated_typing",
     "single_duration",
+    "stage_event_definition_table",
     "surge_histogram_figure",
     "surge_selection_report",
     "thin_sample",
+    "threshold_address",
+    "update_event_definition_table",
 ]

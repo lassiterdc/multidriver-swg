@@ -93,12 +93,17 @@ from tomlkit.exceptions import TOMLKitError
 from multidriver_swg.run_configuration.selection_update import StagedWrite
 
 __all__ = [
+    "EVENT_DEFINITION_TABLE",
     "ConfigurationError",
     "EventDefinitionConfiguration",
     "LongEventTreatment",
     "MissingStepTreatment",
     "VariableDefinition",
     "read_configuration",
+    "read_exclusion_identifier",
+    "stage_event_definition_table",
+    "threshold_address",
+    "update_event_definition_table",
 ]
 
 # The table of a main-configuration file these variables' event definitions are stated in.
