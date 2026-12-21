@@ -280,8 +280,8 @@ def test_the_runner_creates_the_rule_directory_and_accepts_an_existing_one(
     assert (tmp_path / "fresh" / ENTRY_FILE).exists()
 
 
-def test_the_table_holds_the_licence_attribution_fit_candidate_fitting_acceptance_and_labelling_rows_and_every_other_name_is_the_stub():
-    """Property: the table's keys are the licence, attribution, fit, candidate-fitting, acceptance and labelling rows, and a name it does not hold answers the stub itself."""
+def test_the_table_holds_the_licence_attribution_fit_candidate_fitting_acceptance_labelling_summary_and_decision_view_rows_and_every_other_name_is_the_stub():
+    """Property: the table's keys are the licence, attribution, fit, candidate-fitting, acceptance, labelling, selection-summary and statistic-view rows, and a name it does not hold answers the stub itself."""
     assert set(RULE_BODIES) == {
         LICENCE_RULE,
         ATTRIBUTION_RULE,
@@ -291,6 +291,9 @@ def test_the_table_holds_the_licence_attribution_fit_candidate_fitting_acceptanc
         "marginal_distribution_fitting",
         "marginal_acceptance",
         LABELLING_RULE,
+        "selection_summary",
+        "ids_statistic_evidence",
+        "ids_statistics",
     }
     assert RULE_BODIES["event_frequency_fit"].implementation == "exceedance-fit"
     assert RULE_BODIES["per_source_event_selection"].implementation == "event-rules"
@@ -298,6 +301,9 @@ def test_the_table_holds_the_licence_attribution_fit_candidate_fitting_acceptanc
     assert RULE_BODIES["marginal_distribution_fitting"].implementation == "marginal-fitting"
     assert RULE_BODIES["marginal_acceptance"].implementation == "marginal-fitting"
     assert RULE_BODIES[LABELLING_RULE].implementation == "labelling"
+    assert RULE_BODIES["selection_summary"].implementation == "selection-summary"
+    assert RULE_BODIES["ids_statistic_evidence"].implementation == "statistic-evidence"
+    assert RULE_BODIES["ids_statistics"].implementation == "view"
     assert LICENCE_RULE == "observed_record_licence"
     assert ATTRIBUTION_RULE == "method_attribution"
     assert LABELLING_RULE == "event_frequency_labelling"

@@ -354,7 +354,8 @@ def test_the_report_shows_the_divergence_only_after_the_record_holds_one(
     assert record_directory.is_dir()
     before = _report_categories(report)
     assert set(before) == {CITATION, DECISION_VIEWS, SELECTIONS}
-    kept_views = ("ids_thresholds", "ids_pooling", "ids_exclusion", "ids_statistics", "ids_frequency")
+    # The statistics view reads the event set, which the shortened list does not build, so it is not reported here.
+    kept_views = ("ids_thresholds", "ids_pooling", "ids_exclusion", "ids_frequency")
     assert sorted(path for paths in before[DECISION_VIEWS].values() for path in paths) == sorted(
         f"{row}/{row}_view/index.html" for row in kept_views
     )

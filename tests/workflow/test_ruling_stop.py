@@ -52,15 +52,20 @@ from tests.workflow.conftest import (
 CHECKPOINT = next(rule for rule in GRAPH if rule.checkpoint)
 
 # The registered bodies these checks replace with the stub: the marginal-distribution-fitting rows, whose bodies fit
-# and accept the marginals of a real event set and refuse with none, and the event_frequency_labelling row, whose body
+# and accept the marginals of a real event set and refuse with none, the event_frequency_labelling row, whose body
 # is the event-frequency-assessment system's second real implementation and would sit beside the fit row's at a
-# differing identity in a graph these checks run entirely over stubs. The marginal rows are read from the registry, so
-# a row that gains a body is covered without an edit here.
+# differing identity in a graph these checks run entirely over stubs, and the interactive-decision-support rows that
+# hold a body (the statistic evidence and the statistics view), which would sit beside the stubbed view rows of the
+# same system at a differing identity and fail the exercised-set check as mixed versions. The rows are read from the
+# registry, so a row that gains a body is covered without an edit here.
 BODY_ROWS = tuple(
     rule.name
     for rule in GRAPH
     if rule.name in RULE_BODIES
-    and (rule.system == "marginal-distribution-fitting" or rule.name == "event_frequency_labelling")
+    and (
+        rule.system in ("marginal-distribution-fitting", "interactive-decision-support")
+        or rule.name == "event_frequency_labelling"
+    )
 )
 
 

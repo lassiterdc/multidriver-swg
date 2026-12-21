@@ -88,6 +88,15 @@ MULTIVARIATE_PRE_REFACTOR_HELPERS = (
     ("event_frequency_assessment/pre_refactor_multivariate.py", "empirical_multivariate_return_periods"),
 )
 
+# Defensible plotting-position conventions held as registry rows, each a function that calls scipy's
+# `plotting_positions` on purpose. The hydrology registry's standing rule is that every defensible convention is a row
+# whose `(alpha, beta)` the operator names rather than a default: the statistic-evidence view's `scipy` tie rule is the
+# row for scipy's own order of tied values, which only scipy's call reproduces (a stable or input-order rank would
+# change the positions of tied values, so the vendored module cannot stand in for it). The `alpha` and `beta` it passes
+# are its arguments, drawn from the view's `PLOTTING_POSITIONS` table. The exemption covers that function's own body
+# and nothing else, and a row naming no function is a finding.
+CONVENTION_ROWS = (("interactive_decision_support/statistic_evidence.py", "_scipy_positions"),)
+
 
 @dataclass(frozen=True)
 class Site:
@@ -301,6 +310,7 @@ def census(
     calibration: tuple[str, str] = CALIBRATION,
     exceptions: tuple[tuple[str, int], ...] = (),
     legacy_helpers: tuple[tuple[str, str], ...] = (),
+    convention_rows: tuple[tuple[str, str], ...] = (),
 ) -> Census:
     """Run `T-13` over the modules under `root`: the plotting-position call arm and the denominator arm."""
     run = Census()
@@ -317,7 +327,9 @@ def census(
         bound = _imports(tree, _module_name(relative))
         functions = _functions(tree)
         pre = {name for name, node in functions.items() if any(_is_pre_refactor(d) for d in node.decorator_list)}
-        helpers = {name for module, name in legacy_helpers if module == relative and name in functions}
+        helpers = {
+            name for module, name in (*legacy_helpers, *convention_rows) if module == relative and name in functions
+        }
         matched_helpers.update((relative, name) for name in helpers)
         run.exempt.extend(f"{relative}:{name}" for name in sorted(pre | helpers))
         pre |= helpers
@@ -348,7 +360,7 @@ def census(
     )
     run.findings.extend(
         f"{relative}:{name}: a recorded legacy helper matches no function, so the exception is stale"
-        for relative, name in legacy_helpers
+        for relative, name in (*legacy_helpers, *convention_rows)
         if (relative, name) not in matched_helpers
     )
     return run
@@ -791,10 +803,12 @@ def test_the_tree_holds_no_plotting_position_call_and_no_denominator_outside_the
         PACKAGE,
         exceptions=P_VALUE_DIVISIONS,
         legacy_helpers=(*LEGACY_HELPERS, *MULTIVARIATE_PRE_REFACTOR_HELPERS),
+        convention_rows=CONVENTION_ROWS,
     )
     assert run.findings == [], run.line() + "; " + "; ".join(run.findings)
     assert [(site.module, site.owner) for site in run.calls] == [
         (VENDORED_RELATIVE, "calculate_positions"),
+        *CONVENTION_ROWS,
         *LEGACY_HELPERS,
     ]
     assert sorted({(site.module, site.line) for site in run.excepted}) == sorted(P_VALUE_DIVISIONS)
