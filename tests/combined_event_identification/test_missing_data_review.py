@@ -91,6 +91,8 @@ def test_an_event_whose_percent_missing_equals_the_threshold_is_kept(material):
                 {material.first_id: MissingMeasure(missing, span)},
                 material.single,
                 _configuration(percent_missing=threshold),
+                "rain",
+                "radar",
             )
             assert kept == (material.first_id,), f"{missing} of {span} steps is {threshold} percent, not above it"
             assert len(record) == 0
@@ -117,6 +119,8 @@ def test_a_selection_refuses_an_exclusion_of_an_event_its_result_does_not_state(
         {material.first_id: MissingMeasure(1, 10)},
         material.single,
         _configuration(percent_missing=5),
+        "rain",
+        "radar",
     )
     assert record.excluded() == (material.first_id,)
     renamed = ExclusionRecord(records={foreign: record.records[material.first_id]})
@@ -137,6 +141,8 @@ def test_an_event_at_a_decimal_threshold_is_kept(material):
             {material.first_id: MissingMeasure(missing, span)},
             material.single,
             _configuration(percent_missing=threshold),
+            "rain",
+            "radar",
         )
         assert kept == (material.first_id,), f"{missing} of {span} steps is {threshold} percent, not above it"
         assert len(record) == 0

@@ -62,6 +62,14 @@ bears on an event boundary: `INACTIVE` reads it as inactive for the separation, 
 rule of that variable did, and `NEITHER` makes it neither active nor inactive, so a stretch of missing steps does not count
 toward the separation.
 
+The file's own edit lives here too, because this module states the keys it writes. `stage_event_definition_table` sets one
+variable's threshold at `threshold_address` (the key path that variable's selected method states it at) and replaces the
+whole `exclusions` table, in the `[combined_event_identification]` table of a main-configuration file, keeping every other
+byte; the caller injects the validator that checks the proposed file, so this system imports no other compute system. Its
+handle is `run_configuration.selection_update.StagedWrite`, the one handle both owners of an edited file return.
+`read_exclusion_identifier` is the one statement of the identifier grammar the loader, a selection's scope match and the
+interactive candidate reader share.
+
 The run's production caller of `read_configuration` is the fit row's body in `workflow.rule_bodies`. It reads the
 `[combined_event_identification]` table the run-start record carries as the plain mapping the main configuration
 stored, with the two variables' method registries, so each variable's separation and inactive level reach a fit
@@ -71,19 +79,35 @@ sample through this reader and no second reading of the table exists.
 from __future__ import annotations
 
 import enum
+import shutil
+import tomllib
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
 
 import pandas as pd
+import tomlkit
+from tomlkit.exceptions import TOMLKitError
+
+from multidriver_swg.run_configuration.selection_update import StagedWrite
 
 __all__ = [
+    "EVENT_DEFINITION_TABLE",
     "ConfigurationError",
     "EventDefinitionConfiguration",
     "LongEventTreatment",
     "MissingStepTreatment",
     "VariableDefinition",
     "read_configuration",
+    "read_exclusion_identifier",
+    "stage_event_definition_table",
+    "threshold_address",
+    "update_event_definition_table",
 ]
+
+# The table of a main-configuration file these variables' event definitions are stated in.
+EVENT_DEFINITION_TABLE = "combined_event_identification"
 
 RAIN = "rain"
 SURGE = "surge"
@@ -677,34 +701,174 @@ def _identifiers(value: object, path: str) -> tuple[str, ...]:
     return tuple(_identifier(entry, f"{path}[{index}]") for index, entry in enumerate(value))
 
 
-def _identifier(value: object, path: str) -> str:
-    """Return `value` as the identifier it spells, refusing text that is not `{variable}:{product}:{start ISO 8601}`.
+def read_exclusion_identifier(text: object, *, path: str = f"{EXCLUSIONS}.events") -> tuple[str, str, str]:
+    """Return the `(variable, product, start)` an exclusion identifier spells, refusing text that is not that form.
 
     The form is the one `event_identifier` writes, stated once in that function: a variable, the source product, and the
-    instant the event starts, each separated by a colon and the last read as an instant. This module reads the form and
-    does not build it, because a configuration may name an event this run's record no longer states, which is a
-    selection's refusal to make rather than this reader's.
+    instant the event starts, each separated by a colon and the last read as an ISO 8601 instant. The variable is the text
+    before the first colon, the product the text before the second, and the start is the rest, so an identifier whose rest
+    holds another colon is read as one start and refused when that text is no instant. The loader, a selection's scope
+    match and the interactive candidate reader all parse an identifier here, so no second statement of the grammar exists.
+    This function reads the form and does not build it, because a configuration may name an event this run's record no
+    longer states, which is a selection's refusal to make rather than this reader's. `path` is the key the refusal names.
     """
-    if not isinstance(value, str):
+    if not isinstance(text, str):
         raise ConfigurationError(
-            f"key {path!r} is {value!r}: an identifier is text of the form '<variable>:<product>:<start>', and a value "
+            f"key {path!r} is {text!r}: an identifier is text of the form '<variable>:<product>:<start>', and a value "
             "of another kind names no event"
         )
-    parts = value.split(":", 2)
+    parts = text.split(":", 2)
     if len(parts) != 3 or not parts[0] or not parts[1]:
         raise ConfigurationError(
-            f"key {path!r} is {value!r}: an identifier states a variable, a product and an instant separated by colons, "
+            f"key {path!r} is {text!r}: an identifier states a variable, a product and an instant separated by colons, "
             "and this text does not"
         )
+    variable, product, start = parts
     try:
-        instant = pd.Timestamp(parts[2])
+        instant = pd.Timestamp(start)
     except (TypeError, ValueError) as error:
         raise ConfigurationError(
-            f"key {path!r} is {value!r}: its start {parts[2]!r} is no ISO 8601 instant, so it names no event of any record"
+            f"key {path!r} is {text!r}: its start {start!r} is no ISO 8601 instant, so it names no event of any record"
         ) from error
     if pd.isna(instant):
-        raise ConfigurationError(f"key {path!r} is {value!r}: its start states no instant, so it names no event")
-    return value
+        raise ConfigurationError(f"key {path!r} is {text!r}: its start states no instant, so it names no event")
+    return variable, product, start
+
+
+def _identifier(value: object, path: str) -> str:
+    """Return `value` as the identifier it spells, refusing text `read_exclusion_identifier` does not read."""
+    read_exclusion_identifier(value, path=path)
+    return str(value)
+
+
+def threshold_address(mapping: Mapping[str, object], variable: str) -> tuple[str, ...]:
+    """The key path, within the event-definition table `mapping`, of the threshold `variable`'s selected method states.
+
+    A threshold is the one number of a stop rule that selects on a level: `rain.methods.single_duration.threshold` and
+    `surge.methods.peak_threshold.threshold` are examples, and which key path it is depends on the method the variable's
+    `method` key names, so the answer is read from the table and not restated per method. The method must be named, its
+    table must be stated, and that table must state `threshold`: a method that stops on a count (`target_events_per_year`,
+    `events_per_year`) or on a return-period table states no threshold, and is refused naming the key path that is absent.
+    """
+    if variable not in _VARIABLE_NAMES:
+        closed = ", ".join(repr(name) for name in _VARIABLE_NAMES)
+        raise ConfigurationError(f"variable {variable!r} is not one of {closed}: only these have a threshold to set")
+    table = _table_at(mapping, variable, prefix="")
+    if "method" not in table:
+        raise ConfigurationError(
+            f"key {f'{variable}.method'!r} is absent: a threshold belongs to the method a variable selects"
+        )
+    method = table["method"]
+    if not isinstance(method, str) or not method:
+        raise ConfigurationError(
+            f"key {f'{variable}.method'!r} is {method!r}: a method is named by its registered name"
+        )
+    methods = _table_at(table, "methods", prefix=variable)
+    method_table = _table_at(methods, method, prefix=f"{variable}.methods")
+    if "threshold" not in method_table:
+        raise ConfigurationError(
+            f"key {f'{variable}.methods.{method}.threshold'!r} is absent: the {variable} method {method!r} states no "
+            "threshold, so there is none to set"
+        )
+    return (variable, "methods", method, "threshold")
+
+
+def stage_event_definition_table(
+    path: str | Path,
+    *,
+    threshold: tuple[str, object] | None = None,
+    exclusions: Mapping[str, object] | None = None,
+    validate: Callable[[Path], object],
+) -> StagedWrite:
+    """Write and validate the `.partial` file of one main-configuration edit and return its handle; `path` is unchanged.
+
+    `threshold` is `(variable, value)`: the variable's threshold is set at `threshold_address` in the file's
+    `[combined_event_identification]` table, to a finite number. `exclusions` replaces the whole `exclusions` table with
+    the mapping given, so a key it omits (`percent_missing` when only `events` is given) is no longer stated; the mapping is
+    read by this module's own `exclusions` reader before anything is written. Either or both may be given, and one edit
+    states at least one. Every other byte of the file stays as it was, comments and layout included, because the edit is
+    made on the parsed document and the result is read back and compared with the original at the changed key paths alone.
+
+    `validate` is the caller's check of the proposed file (`validate(staged_path)`), supplied by the caller so that this
+    system imports no other compute system. Whatever it raises is raised here after the `.partial` file is removed. The
+    handle's `commit()` renames the file over `path` and `discard()` removes it.
+    """
+    target = Path(path)
+    if threshold is None and exclusions is None:
+        raise ConfigurationError(
+            "an edit of the event-definition table states a threshold, exclusions or both, and this one states neither"
+        )
+    original = target.read_bytes().decode("utf-8")
+    table = _table_at(tomllib.loads(original), EVENT_DEFINITION_TABLE, prefix="")
+    replacements: dict[tuple[str, ...], object] = {}
+    if threshold is not None:
+        variable, value = threshold
+        address = threshold_address(table, variable)
+        replacements[(EVENT_DEFINITION_TABLE, *address)] = _number(value, ".".join(address))
+    if exclusions is not None:
+        _exclusions({EXCLUSIONS: exclusions})
+        replacements[(EVENT_DEFINITION_TABLE, EXCLUSIONS)] = _plain_table(exclusions)
+    staged = target.with_name(target.name + ".partial")
+    try:
+        staged.write_bytes(_edited(original, replacements, target).encode("utf-8"))
+        shutil.copymode(target, staged)
+        validate(staged)
+    except BaseException:
+        staged.unlink(missing_ok=True)
+        raise
+    return StagedWrite(target, staged)
+
+
+def update_event_definition_table(
+    path: str | Path,
+    *,
+    threshold: tuple[str, object] | None = None,
+    exclusions: Mapping[str, object] | None = None,
+    validate: Callable[[Path], object],
+) -> None:
+    """Stage the edit `stage_event_definition_table` states and commit it, or change nothing when it is refused."""
+    stage_event_definition_table(path, threshold=threshold, exclusions=exclusions, validate=validate).commit()
+
+
+def _plain_table(value: Mapping[str, object]) -> dict[str, object]:
+    """`value` as plain dicts and lists, so the document stores no object it did not make."""
+    return {
+        key: _plain_table(item)
+        if isinstance(item, Mapping)
+        else list(item)
+        if isinstance(item, Sequence) and not isinstance(item, str)
+        else item
+        for key, item in value.items()
+    }
+
+
+def _edited(original: str, replacements: Mapping[tuple[str, ...], object], target: Path) -> str:
+    """The text of `original` with each key path of `replacements` set, read back and checked against `original`."""
+    where = ", ".join(".".join(key_path) for key_path in replacements)
+    expected = tomllib.loads(original)
+    try:
+        document = tomlkit.parse(original)
+        for key_path, value in replacements.items():
+            held: Any = document
+            wanted: Any = expected
+            for segment in key_path[:-1]:
+                held, wanted = held[segment], wanted[segment]
+            held[key_path[-1]] = value
+            wanted[key_path[-1]] = value
+        text = document.as_string()
+        crlf = original.count("\r\n")
+        if crlf > original.count("\n") - crlf:
+            text = text.replace("\r\n", "\n").replace("\n", "\r\n")
+        read_back = tomllib.loads(text)
+    except (TOMLKitError, tomllib.TOMLDecodeError, TypeError, ValueError, KeyError) as error:
+        raise ConfigurationError(
+            f"the edit of {where} cannot be written into {target}, which is left as it was: {error}"
+        ) from error
+    if read_back != expected:
+        raise ConfigurationError(
+            f"the edit of {where} reads back as other values than it states, so {target} is left as it was"
+        )
+    return text
 
 
 def _table_at(mapping: Mapping[str, object], key: str, *, prefix: str) -> Mapping[str, object]:

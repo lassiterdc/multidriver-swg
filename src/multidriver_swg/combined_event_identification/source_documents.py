@@ -27,7 +27,8 @@ entry per water-level product key). Each entry carries a `phase`:
   `criterion` is the resolved criterion in the criterion document form of `criterion.py` (`write_criterion` writes it and
   `read_criterion` reads it back), and each event carries its span and statistic vector. When both variables were selected
   per-source, the entry also carries `combined_events`: the paired, typed combined events the entry's rain product was
-  paired into.
+  paired into. The entry carries `measures` when its selection measured any event: a mapping from the identifier of
+  every event the selection returned, the excluded ones included, to its `{missing_steps, span_steps}`.
 
 An event entry is `{event, start, end, statistics}`: `event` is the event's identifier, `start` and `end` are ISO
 naive-UTC timestamps bounding its span, and `statistics` maps each statistic's text form (for example
@@ -57,10 +58,10 @@ import datetime
 import json
 import math
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from types import MappingProxyType
-from typing import Any
+from typing import Any, cast
 
 import pandas as pd
 
@@ -72,6 +73,7 @@ from multidriver_swg.combined_event_identification.criterion import (
     read_criterion,
     write_criterion,
 )
+from multidriver_swg.combined_event_identification.missing_data import MissingMeasure
 
 __all__ = [
     "CANDIDATE_PHASE",
@@ -261,14 +263,20 @@ class CandidateEntry:
 
 @dataclass(frozen=True)
 class SelectedEntry:
-    """One variable product's selected-phase entry: the resolved criterion, the selected events and any combined ones."""
+    """One variable product's selected-phase entry: the resolved criterion, the selected events and any combined ones.
+
+    `measures` holds the missing-data measure of every event the product's selection returned, keyed by identifier: the
+    kept events and the ones an exclusion removed, so a consumer reads the measure of an identifier an exclusion can
+    name. It is empty where the entry was not built from a selection's report.
+    """
 
     criterion: Pair | AnyOf | AllOf
     events: tuple[EventEntry, ...]
     combined_events: tuple[CombinedEventEntry, ...] = ()
+    measures: Mapping[str, MissingMeasure] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
-        """Refuse a criterion that is no resolved node, a malformed event list and a malformed combined-event list."""
+        """Refuse a criterion that is no resolved node, a malformed event list, combined-event list or measure table."""
         object.__setattr__(self, "criterion", _require_criterion(self.criterion, "selected entry.criterion"))
         object.__setattr__(self, "events", _event_tuple(self.events, "selected entry.events"))
         object.__setattr__(
@@ -276,6 +284,7 @@ class SelectedEntry:
             "combined_events",
             _combined_tuple(self.combined_events, "selected entry.combined_events"),
         )
+        object.__setattr__(self, "measures", _measure_map(self.measures, "selected entry.measures"))
 
     @property
     def phase(self) -> str:
@@ -630,6 +639,26 @@ def _statistics_map(value: object, path: str) -> Mapping[str, float | None]:
     return MappingProxyType(statistics)
 
 
+def _measure_map(value: object, path: str) -> Mapping[str, MissingMeasure]:
+    """Return `value` as a read-only mapping of event identifier to its `MissingMeasure`."""
+    if not isinstance(value, Mapping):
+        raise SourceDocumentError(
+            f"{path} is {value!r}, a {type(value).__name__}: it maps each measured event's identifier to its measure"
+        )
+    measures: dict[str, MissingMeasure] = {}
+    for identifier, measure in value.items():
+        if not isinstance(identifier, str) or not identifier:
+            raise SourceDocumentError(
+                f"{path} names event {identifier!r}: a measure is keyed by a non-empty identifier"
+            )
+        if not isinstance(measure, MissingMeasure):
+            raise SourceDocumentError(
+                f"{path}.{identifier} is {measure!r}, a {type(measure).__name__}: it is a MissingMeasure"
+            )
+        measures[identifier] = measure
+    return MappingProxyType(measures)
+
+
 def _member_tuple(value: object, path: str) -> tuple[str, ...]:
     """Return `value` as the tuple of non-empty member identifiers it lists."""
     if isinstance(value, str | bytes) or not isinstance(value, Sequence):
@@ -875,7 +904,34 @@ def _read_entry(value: object, path: str) -> CandidateEntry | SelectedEntry:
         combined_events = _read_combined_events(
             value["combined_events"], f"{path}.combined_events", require_product=False
         )
-    return SelectedEntry(criterion=criterion, events=events, combined_events=combined_events)
+    measures: Mapping[str, MissingMeasure] = {}
+    if "measures" in value:
+        measures = _read_measures(value["measures"], f"{path}.measures")
+    return SelectedEntry(criterion=criterion, events=events, combined_events=combined_events, measures=measures)
+
+
+def _read_measures(value: object, path: str) -> Mapping[str, MissingMeasure]:
+    """One entry's `measures` object read at `path`: each event's `{missing_steps, span_steps}` by identifier."""
+    if not isinstance(value, Mapping):
+        raise SourceDocumentError(
+            f"{path} is {value!r}, a {type(value).__name__}: it maps each measured event's identifier to its measure"
+        )
+    measures: dict[str, MissingMeasure] = {}
+    for identifier, entry in value.items():
+        where = f"{path}.{identifier}"
+        if not isinstance(entry, Mapping):
+            raise SourceDocumentError(
+                f"{where} is {entry!r}, a {type(entry).__name__}: a measure is an object of 'missing_steps' and "
+                "'span_steps'"
+            )
+        # MissingMeasure refuses a count that is not a whole number of steps, which is the refusal this reader re-raises.
+        missing_steps = cast("int", _require_field(entry, "missing_steps", where))
+        span_steps = cast("int", _require_field(entry, "span_steps", where))
+        try:
+            measures[identifier] = MissingMeasure(missing_steps=missing_steps, span_steps=span_steps)
+        except ValueError as error:
+            raise SourceDocumentError(f"{where}: {error}") from error
+    return measures
 
 
 def _read_entry_map(value: object, path: str) -> Mapping[str, CandidateEntry | SelectedEntry]:
@@ -961,4 +1017,9 @@ def _entry_payload(entry: CandidateEntry | SelectedEntry) -> dict[str, Any]:
     }
     if entry.combined_events:
         payload["combined_events"] = [_combined_payload(event) for event in entry.combined_events]
+    if entry.measures:
+        payload["measures"] = {
+            identifier: {"missing_steps": measure.missing_steps, "span_steps": measure.span_steps}
+            for identifier, measure in entry.measures.items()
+        }
     return payload

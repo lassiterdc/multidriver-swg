@@ -52,15 +52,20 @@ from tests.workflow.conftest import (
 CHECKPOINT = next(rule for rule in GRAPH if rule.checkpoint)
 
 # The registered bodies these checks replace with the stub: the marginal-distribution-fitting rows, whose bodies fit
-# and accept the marginals of a real event set and refuse with none, and the event_frequency_labelling row, whose body
+# and accept the marginals of a real event set and refuse with none, the event_frequency_labelling row, whose body
 # is the event-frequency-assessment system's second real implementation and would sit beside the fit row's at a
-# differing identity in a graph these checks run entirely over stubs. The marginal rows are read from the registry, so
-# a row that gains a body is covered without an edit here.
+# differing identity in a graph these checks run entirely over stubs, and the interactive-decision-support rows that
+# hold a body (the statistic evidence and the statistics view), which would sit beside the stubbed view rows of the
+# same system at a differing identity and fail the exercised-set check as mixed versions. The rows are read from the
+# registry, so a row that gains a body is covered without an edit here.
 BODY_ROWS = tuple(
     rule.name
     for rule in GRAPH
     if rule.name in RULE_BODIES
-    and (rule.system == "marginal-distribution-fitting" or rule.name == "event_frequency_labelling")
+    and (
+        rule.system in ("marginal-distribution-fitting", "interactive-decision-support")
+        or rule.name == "event_frequency_labelling"
+    )
 )
 
 
@@ -107,7 +112,7 @@ STOPPED_DIRECTORIES = {
     "observed_record_licence",
     "ids_thresholds",
     "ids_exclusion",
-    "ids_statistics",
+    "selection_summary",
     "method_attribution",
 }
 
@@ -504,7 +509,6 @@ def _built(estate: Estate) -> set[str]:
                 "observed_record_licence",
                 "ids_thresholds",
                 "ids_exclusion",
-                "ids_statistics",
             ),
             "observed_record_assembly",
             id="licence",
@@ -517,7 +521,6 @@ def _built(estate: Estate) -> set[str]:
                 "observed_record_licence",
                 "ids_thresholds",
                 "ids_exclusion",
-                "ids_statistics",
                 "observed_record_assembly",
                 "event_frequency_fit",
                 "ids_pooling",
@@ -570,7 +573,8 @@ def test_a_licence_requirement_no_ruling_covers_ends_the_run_after_the_licence_a
     )
 
     assert first.returncode == 0, first.stderr
-    assert _built(estate) == set(preserved_rows) | {"method_attribution"}
+    # The summary row has no input but the selection document, so the resumed run rebuilds it and it is not a preserved row.
+    assert _built(estate) == set(preserved_rows) | {"selection_summary", "method_attribution"}
     assert not (estate.run_output / next_row).exists()
     preserved_mtimes = {
         path: path.stat().st_mtime_ns
@@ -586,6 +590,7 @@ def test_a_licence_requirement_no_ruling_covers_ends_the_run_after_the_licence_a
         "interactive-decision-support",
         "method-attribution",
         "observed-record-assembly",
+        "workflow-orchestration",
     ]
     if checkpoint == "event_frequency_fit":
         expected_systems.insert(1, "event-frequency-assessment")

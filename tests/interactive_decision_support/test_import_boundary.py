@@ -14,6 +14,12 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = REPO_ROOT / "src" / "multidriver_swg" / "interactive_decision_support"
 ALLOWED_PROJECT_PACKAGES = frozenset({"interactive_decision_support", "workflow"})
+# The two modules that write to and read from the other systems' published surfaces (the staged table updates and their
+# loaders, the event-set and identifier readers) may import those systems; no page module may.
+APPLY_MODULE_PACKAGES = frozenset({"run_configuration", "combined_event_identification", "event_frequency_assessment"})
+APPLY_MODULES = frozenset({"apply.py", "candidates.py"})
+# The statistic evidence ranks and correlates the published event statistics with scipy's own routines; it fits and samples nothing.
+SCIPY_STATS_MODULES = frozenset({"statistic_evidence.py"})
 FORBIDDEN_MODULE_PREFIXES = (
     "numpy.random",
     "scipy.stats",
@@ -48,16 +54,21 @@ def test_no_module_imports_another_project_system_or_a_fitting_or_sampling_surfa
             if module.startswith("."):
                 continue
             for prefix in FORBIDDEN_MODULE_PREFIXES:
+                if prefix == "scipy.stats" and path.name in SCIPY_STATS_MODULES:
+                    continue
                 if module == prefix or module.startswith(prefix + "."):
                     violations.append(f"{path.relative_to(REPO_ROOT)} imports {module}")
             if module == "numpy" and imported == "random":
                 violations.append(f"{path.relative_to(REPO_ROOT)} imports numpy.random")
-            if module == "scipy" and imported == "stats":
+            if module == "scipy" and imported == "stats" and path.name not in SCIPY_STATS_MODULES:
                 violations.append(f"{path.relative_to(REPO_ROOT)} imports scipy.stats")
             if module == "multidriver_swg" or module.startswith("multidriver_swg."):
                 parts = module.split(".")
                 system = parts[1] if len(parts) > 1 else ""
-                if system not in ALLOWED_PROJECT_PACKAGES:
+                allowed = ALLOWED_PROJECT_PACKAGES | (
+                    APPLY_MODULE_PACKAGES if path.name in APPLY_MODULES else frozenset()
+                )
+                if system not in allowed:
                     violations.append(
                         f"{path.relative_to(REPO_ROOT)} imports {module}, outside "
                         "interactive_decision_support and multidriver_swg.workflow"

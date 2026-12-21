@@ -66,9 +66,10 @@ def toolkit_copy(toolkit_copy: ToolkitCopy) -> ToolkitCopy:
 ALL_TARGETS = tuple(f"{rule.name}/{output}" for rule in GRAPH for output in rule.outputs)
 
 # The rules a run with no selection builds: the four rows that neither read the selection nor sit below a
-# reader, the fit the run judges before the event set exists, the five view rows whose reads or absence of
-# reads keep them in the shortened list, and the attribution row. Written out by hand from the table's
-# `selection_stage` fields and the producers each row's reads name.
+# reader, the fit the run judges before the event set exists, the four view rows whose reads or absence of
+# reads keep them in the shortened list, and the attribution row. The statistics view is not among them: it reads
+# the statistic evidence, which reads the event set, so it sits below the identification row. Written out by hand
+# from the table's `selection_stage` fields and the producers each row's reads name.
 KEPT_RULES = (
     "observed_record_pre_selection",
     "per_source_event_selection",
@@ -78,8 +79,8 @@ KEPT_RULES = (
     "ids_thresholds",
     "ids_pooling",
     "ids_exclusion",
-    "ids_statistics",
     "ids_frequency",
+    "selection_summary",
     "method_attribution",
 )
 
@@ -448,6 +449,7 @@ def test_the_provenance_file_round_trips_and_carries_the_side_record_unaltered(t
         "interactive-decision-support",
         "method-attribution",
         "observed-record-assembly",
+        "workflow-orchestration",
     ]
     assert document["invocation_rules"] == ["observed_record_assembly"]
     assert document["seeds"] == {}
@@ -765,6 +767,7 @@ def test_a_full_run_names_the_twelve_systems_with_the_copys_commit(
         "use-resolution",
         "exceedance-fit",
         "event-rules",
+        "selection-summary",
     }
     assert {entry["code_version"] for entry in identities.values()} == {toolkit_copy.commit}
     assert set(document["side_record"].values()) <= {"current"}  # type: ignore[attr-defined]
@@ -774,10 +777,10 @@ def test_a_full_run_names_the_twelve_systems_with_the_copys_commit(
     assert inputs["compute_system_tables"] == _COMPUTE_SYSTEM_TABLES.to_document()
 
 
-def test_a_kept_absent_run_names_exactly_the_five_systems_of_its_list(
+def test_a_kept_absent_run_names_exactly_the_six_systems_of_its_list(
     toolkit_copy: ToolkitCopy, estate: Estate, engine
 ) -> None:
-    """Property: an engine run over the kept-absent list writes a provenance file naming exactly the five systems of that list.
+    """Property: an engine run over the kept-absent list writes a provenance file naming exactly the six systems of that list.
 
     Class: the shortened list, the judgement stage kept.
     Why it is required: a run that stops early must claim only what it built; a twelve-system claim would
@@ -797,8 +800,9 @@ def test_a_kept_absent_run_names_exactly_the_five_systems_of_its_list(
         "interactive-decision-support",
         "method-attribution",
         "observed-record-assembly",
+        "workflow-orchestration",
     ]
-    assert len(document["exercised_systems"]) == 5  # type: ignore[arg-type]
+    assert len(document["exercised_systems"]) == 6  # type: ignore[arg-type]
     assert not (estate.run_output / "dependence_modelling").exists()
 
 
@@ -972,7 +976,7 @@ def test_an_admitted_rerun_list_rebuilds_every_row_below_it(
             "ids_thresholds",
             "ids_pooling",
             "ids_exclusion",
-            "ids_statistics",
+            "selection_summary",
         }
     else:
         bind_three_keys(estate, estate.project_directory / "selection.toml")
@@ -1098,9 +1102,9 @@ def test_rerunning_the_merge_row_is_refused_by_default_recorded_under_the_overri
         assert versions_by_rule[rule] == first_commit
     assert versions_by_rule["observed_record_assembly"] == toolkit.commit
     assert versions_by_rule["combined_event_identification"] == toolkit.commit
-    for rule in ("ids_thresholds", "ids_pooling", "ids_exclusion", "ids_statistics"):
+    for rule in ("ids_thresholds", "ids_pooling", "ids_exclusion", "selection_summary"):
         assert versions_by_rule[rule] == first_commit
-    for rule in ("ids_marginals", "ids_lag_supports", "ids_dependence", "ids_frequency"):
+    for rule in ("ids_statistics", "ids_marginals", "ids_lag_supports", "ids_dependence", "ids_frequency"):
         assert versions_by_rule[rule] == toolkit.commit
     versions = _versions_by_system(document)
     assert versions["observed-record-assembly"] == toolkit.commit
