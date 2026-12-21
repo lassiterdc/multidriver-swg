@@ -46,6 +46,7 @@ def test_repointed_readers_and_no_retired_name() -> None:
         "synthetic_forcing.json",
         "synthesis_statistics.json",
         "joint_model.json",
+        "accepted_marginals.json",
         "observed_occurrence.json",
         "simulated_occurrence.json",
     }

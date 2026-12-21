@@ -1,0 +1,20 @@
+def _shorten_rain_stat_name(varname: str) -> str:
+    """Convert a rainfall statistic column name to a compact label.
+
+    Examples
+    --------
+    ``"max_24hr_0min_mm"``  →  ``"24hr"``
+    ``"max_0hr_5min_mm"``   →  ``"5min"``
+    """
+    # Strip leading "max_" and trailing "_mm"
+    core = varname
+    if core.startswith("max_"):
+        core = core[4:]
+    if core.endswith("_mm"):
+        core = core[:-3]
+    # Collapse "0hr_Xmin" → "Xmin" and "Xhr_0min" → "Xhr"
+    if core.startswith("0hr_"):
+        core = core[4:]   # e.g. "5min"
+    elif core.endswith("_0min"):
+        core = core[:-5]  # e.g. "24hr"
+    return core

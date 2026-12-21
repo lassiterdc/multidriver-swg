@@ -2,17 +2,23 @@
 
 from __future__ import annotations
 
+import dataclasses
+import json
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
+import pyvinecopulib as pv
+import xarray as xr
 
 from multidriver_swg import divergence_ledger, divergence_report, pairs
 from multidriver_swg.boundary_condition_output.label_tables import read_label_table
 from multidriver_swg.dispatch import SideSelection
-from multidriver_swg.event_frequency_assessment import artifact, intervals, labelling, pre_refactor
+from multidriver_swg.event_frequency_assessment import artifact, intervals, labelling, multivariate, pre_refactor
 from multidriver_swg.event_frequency_assessment.generated import assigned_events
+from multidriver_swg.event_frequency_assessment.multivariate import MultivariateLabelTable
+from multidriver_swg.event_occurrence_modelling.occurrence_record import OccurrenceRecord, write_occurrence_record
 from multidriver_swg.run_configuration.main_configuration import (
     ComputeSystemTables,
     EventFrequencyAssessmentConfiguration,
@@ -270,7 +276,11 @@ def test_a_pre_refactor_method_run_writes_empirical_rows_empirical_interval_and_
 
     assert origin is not None
     extension_ids = [identifier for identifier, _ in origin.extensions]
-    assert sorted(extension_ids) == sorted(f"{PAIR_TARGET}:{bs_id}" for bs_id in range(BOOTSTRAP_SAMPLES))
+    expected_extensions = [
+        *(f"{PAIR_TARGET}:{bs_id}" for bs_id in range(BOOTSTRAP_SAMPLES)),
+        *(f"mv-bs/{bs_id}" for bs_id in range(BOOTSTRAP_SAMPLES)),
+    ]
+    assert sorted(extension_ids) == sorted(expected_extensions)
 
     labels = read_label_table(outputs["univariate_labels.nc"], "labels_univariate")
     assert len(labels) == len(expected_rows)
@@ -393,3 +403,209 @@ def test_a_current_side_run_never_reads_the_legacy_only_fields(tmp_path: Path) -
     assert set(labels["method"]) == {"annual_maxima"}
     document = intervals.read_target_intervals(outputs["univariate_target_intervals.json"])
     assert document["pair"]["side"] == pairs.CURRENT
+
+
+MV_STATISTICS = ("trailing_mean_1h", "peak")
+MV_FIT_SETTING = {
+    "selection_criterion": "loglik",
+    "parametric_method": "mle",
+    "tree_criterion": "tau",
+    "select_trunc_lvl": False,
+}
+
+
+def _mv_table():
+    return dataclasses.replace(
+        _table(legacy=False),
+        joint_query_points=200,
+        joint_query_replicate_points=50,
+        multivariate_bootstrap_replicates=2,
+    )
+
+
+def _mv_joint_model_content() -> dict[str, object]:
+    vine = pv.Vinecop.from_dimension(len(MV_STATISTICS))
+    return {
+        "schema": {"name": "dependence-modelling.joint-model", "version": 1},
+        "event_class": "rain",
+        "statistics": list(MV_STATISTICS),
+        "library": {"name": "pyvinecopulib", "version": pv.__version__},
+        "fit_setting": MV_FIT_SETTING,
+        "fit_controls": {},
+        "fit_threads": 1,
+        "model": json.loads(vine.to_json()),
+    }
+
+
+def _write_mv_inputs(inputs: dict[str, Path]) -> None:
+    joint_path = inputs["joint_model.json"]
+    joint_path.parent.mkdir(parents=True, exist_ok=True)
+    joint_path.write_text(json.dumps({"rain": _mv_joint_model_content()}), encoding="utf-8")
+    entry = {
+        "family": "norm",
+        "chain": ["identity"],
+        "parameters": [4.0, 2.0],
+        "chain_constants": {},
+        "bound": None,
+        "m_out": 0.0,
+    }
+    accepted_path = inputs["accepted_marginals.json"]
+    accepted_path.write_text(
+        json.dumps({"classes": {"rain": {"accepted": {name: dict(entry) for name in MV_STATISTICS}}}}),
+        encoding="utf-8",
+    )
+    _write_event_set(
+        inputs["event_set.json"],
+        [
+            {
+                "id": "obs-1",
+                "class": "rain",
+                "start": "2000-01-15T00:00:00",
+                "statistics": {
+                    "rain_trailing_mean@1h": 4.0,
+                    "trailing_mean_1h": 2.0,
+                    "peak": 1.5,
+                },
+            }
+        ],
+    )
+    counts = pd.DataFrame(
+        {
+            "rain": [1, 1],
+            "surge": [0, 0],
+            "compound": [0, 0],
+            "any": [1, 1],
+            "first_day": [pd.Timestamp("2000-01-01"), pd.Timestamp("2001-01-01")],
+            "uncovered_days": [0, 0],
+            "uncovered_rainfall_days": [0, 0],
+            "uncovered_water_level_days": [0, 0],
+        }
+    )
+    record = OccurrenceRecord(
+        "observed",
+        counts,
+        2,
+        year_start="01-01",
+        missing_day_limit=10,
+        covered_days=365 * 2,
+    )
+    write_occurrence_record(record, inputs["observed_occurrence.json"])
+
+
+def test_the_current_multivariate_side_writes_observed_and_generated_rows_with_attributes(tmp_path: Path) -> None:
+    """C6: current observed and generated multivariate rows carry contract columns and the four attributes."""
+    context, inputs, outputs, _ = _fixture(
+        tmp_path, table=_mv_table(), side_selection=SideSelection(default_side=pairs.CURRENT)
+    )
+    _write_mv_inputs(inputs)
+
+    event_frequency_labelling_body(context)
+
+    frame = read_label_table(outputs["multivariate_labels.nc"], "labels_multivariate")
+    assert list(frame.columns[:3]) == ["event", "statistic_subset", "kind"]
+    assert set(frame["method"]) == {"joint_exceedance"}
+    assert {"obs-1", "rain_0_0", "rain_1_1"} <= set(frame["event"])
+    assert set(frame["kind"]) == {"AND", "OR"}
+    generated = frame.loc[frame["event"] == "rain_0_0"]
+    assert (generated["n_synthetic_years"] == 2).all()
+    observed = frame.loc[frame["event"] == "obs-1"]
+    assert observed["n_synthetic_years"].isna().all()
+    with xr.open_dataset(outputs["multivariate_labels.nc"], engine="netcdf4") as opened:
+        assert opened.attrs["joint_query_points"] == 200
+        assert opened.attrs["joint_query_replicates"] == 8
+        assert json.loads(opened.attrs["unlabelled"]) == []
+        assert json.loads(opened.attrs["unresolved"]) == []
+
+
+def test_a_pre_refactor_multivariate_run_writes_empirical_rows(tmp_path: Path) -> None:
+    """C6: selecting the pre-refactor multivariate pairs writes empirical rows with no interval or rate."""
+    table = _table(interval_forms=("target_return_level",))
+    context, _, outputs, _ = _fixture(
+        tmp_path, table=table, side_selection=SideSelection(default_side=pairs.PRE_REFACTOR)
+    )
+
+    event_frequency_labelling_body(context)
+
+    frame = read_label_table(outputs["multivariate_labels.nc"], "labels_multivariate")
+    assert len(frame) > 0
+    assert set(frame["method"]) == {"empirical"}
+    assert (frame["n_synthetic_years"] == 2).all()
+    assert frame["interval_lower"].isna().all() and frame["interval_upper"].isna().all()
+    assert frame["event_rate"].isna().all() and frame["n_event_rate_years"].isna().all()
+
+
+def test_the_draw_budget_refuses_before_any_exceedance_call(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """C6/DR-10: 4,181 events at the defaults exceed the budget before any multivariate draw."""
+    context, inputs, outputs, _ = _fixture(
+        tmp_path, table=_table(legacy=False), side_selection=SideSelection(default_side=pairs.CURRENT)
+    )
+    events = [
+        {"id": f"obs-{index}", "class": "rain", "statistics": {"rain_trailing_mean@1h": 1.0}} for index in range(4_181)
+    ]
+    _write_event_set(inputs["event_set.json"], events)
+    inputs["synthesis_statistics.json"].write_bytes(b"")
+    inputs["synthetic_forcing.json"].write_bytes(b"")
+    joint_path = inputs["joint_model.json"]
+    joint_path.parent.mkdir(parents=True, exist_ok=True)
+    joint_path.write_text(json.dumps({"rain": _mv_joint_model_content()}), encoding="utf-8")
+    called = {"exceedance": False}
+
+    def refuse_exceedance(*args: object, **kwargs: object) -> object:
+        called["exceedance"] = True
+        raise AssertionError("exceedance must not be called when the draw plan exceeds the budget")
+
+    monkeypatch.setattr(multivariate, "exceedance", refuse_exceedance)
+
+    with pytest.raises(LabellingRowError, match="100009520000"):
+        event_frequency_labelling_body(context)
+
+    assert called["exceedance"] is False
+    assert not outputs["univariate_labels.nc"].exists()
+    assert not outputs["multivariate_labels.nc"].exists()
+
+
+def test_the_draw_budget_admits_4180_events_and_pre_refactor_sides_at_4181(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """C6/DR-10: 4,180 events at the defaults is under the budget; pre-refactor sides plan zero joint vectors."""
+    table = _table(legacy=False)
+    context, inputs, outputs, _ = _fixture(
+        tmp_path, table=table, side_selection=SideSelection(default_side=pairs.CURRENT)
+    )
+    events = [
+        {"id": f"obs-{index}", "class": "rain", "statistics": {"rain_trailing_mean@1h": 1.0}} for index in range(4_180)
+    ]
+    _write_mv_inputs(inputs)
+    _write_event_set(inputs["event_set.json"], events)
+    inputs["synthesis_statistics.json"].write_bytes(b"")
+    inputs["synthetic_forcing.json"].write_bytes(b"")
+    calls = {"labels": 0}
+
+    def fake_labels(*args: object, **kwargs: object) -> MultivariateLabelTable:
+        calls["labels"] += 1
+        return MultivariateLabelTable(rows=())
+
+    monkeypatch.setattr(multivariate, "multivariate_labels", fake_labels)
+    event_frequency_labelling_body(context)
+    assert calls["labels"] == 1
+    assert outputs["multivariate_labels.nc"].exists()
+
+    pre_table = _table(interval_forms=("target_return_level",))
+    pre_root = tmp_path / "pre"
+    pre_root.mkdir()
+    pre_context, pre_inputs, pre_outputs, _ = _fixture(
+        pre_root,
+        table=pre_table,
+        side_selection=SideSelection(default_side=pairs.PRE_REFACTOR),
+    )
+    pre_events = [
+        {"id": f"obs-{index}", "class": "rain", "statistics": {"rain_trailing_mean@1h": 1.0}} for index in range(4_181)
+    ]
+    _write_event_set(pre_inputs["event_set.json"], pre_events)
+    pre_inputs["synthesis_statistics.json"].write_bytes(b"")
+    pre_inputs["synthetic_forcing.json"].write_bytes(b"")
+    pre_joint = pre_inputs["joint_model.json"]
+    pre_joint.parent.mkdir(parents=True, exist_ok=True)
+    pre_joint.write_text(json.dumps({"rain": _mv_joint_model_content()}), encoding="utf-8")
+    event_frequency_labelling_body(pre_context)
+    assert pre_outputs["multivariate_labels.nc"].exists()

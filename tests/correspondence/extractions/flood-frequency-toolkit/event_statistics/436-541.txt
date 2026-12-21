@@ -1,0 +1,106 @@
+def compute_all_multivariate_return_period_combinations(
+    df_rain_return_pds: pd.DataFrame,
+    df_stage_return_pds: pd.DataFrame | None,
+    n_years: int,
+    alpha: float,
+    beta: float,
+) -> pd.DataFrame:
+    """Compute empirical multivariate return periods for all bi- and tri-variate combinations.
+
+    Generates all unique combinations of 2 and 3 event statistics (rain windows
+    and optionally boundary stage) and computes AND/OR joint return periods for each.
+    There is no constraint on which variables must appear — all combinations are
+    computed. For large numbers of event statistics this can be computationally
+    intensive; use the timing infrastructure in runner scripts to monitor wall-clock cost.
+
+    Parameters
+    ----------
+    df_rain_return_pds:
+        Output of ``compute_univariate_event_return_periods`` for rainfall.
+    df_stage_return_pds:
+        Output of ``compute_univariate_event_return_periods`` for boundary stage.
+        Pass ``None`` for rain-only analyses (only rainfall combinations computed).
+    n_years:
+        Total synthesized years. Denominator for return period calculations.
+    alpha:
+        Plotting position parameter (Weibull: 0.0).
+    beta:
+        Plotting position parameter (Weibull: 0.0).
+
+    Returns
+    -------
+    pd.DataFrame
+        MultiIndex: ``(event_stats, *weather_event_index_levels)``.
+        Columns: ``empirical_multivar_cdf_AND``, ``empirical_multivar_cdf_OR``,
+        ``empirical_multivar_rtrn_yrs_AND``, ``empirical_multivar_rtrn_yrs_OR``.
+    """
+    # Extract value columns (not emp_cdf or return_pd)
+    def _val_cols(df: pd.DataFrame) -> list[str]:
+        return [
+            c for c in df.columns
+            if ("emp_cdf" not in c) and ("return_pd_yrs" not in c)
+        ]
+
+    rain_val_cols = _val_cols(df_rain_return_pds)
+    df_rain_vals = df_rain_return_pds[rain_val_cols]
+
+    if df_stage_return_pds is not None:
+        if df_stage_return_pds.isna().any().any():
+            raise ComputationError(
+                "compute_all_multivariate_return_period_combinations: NaN values in stage return periods."
+            )
+        stage_val_cols = _val_cols(df_stage_return_pds)
+        df_stage_vals = df_stage_return_pds[stage_val_cols]
+        # Combined pool of all statistics
+        df_all_vals = pd.concat([df_stage_vals, df_rain_vals], axis=1)
+    else:
+        df_all_vals = df_rain_vals
+
+    if df_rain_return_pds.isna().any().any():
+        raise ComputationError(
+            "compute_all_multivariate_return_period_combinations: NaN values in rain return periods."
+        )
+
+    all_stat_cols = list(df_all_vals.columns)
+
+    # Shorten column names to compact event_stat labels
+    def _label(col: str) -> str:
+        # stage column: "max_waterlevel_m" → "w"
+        if col.startswith("max_") and col.endswith("_m") and "mm" not in col:
+            return "w"
+        return _shorten_rain_stat_name(col)
+
+    col_to_label = {col: _label(col) for col in all_stat_cols}
+
+    dic_multivar = {}
+    for r in (2, 3):
+        for combo in combinations(all_stat_cols, r):
+            labels = [col_to_label[c] for c in combo]
+            # Sort labels so that shorter windows appear first; "w" sorts last
+            def _minutes(lbl: str) -> int:
+                if lbl == "w":
+                    return sys.maxsize
+                if "hr" in lbl:
+                    return int(lbl.replace("hr", "")) * 60
+                return int(lbl.replace("min", ""))
+            labels_sorted = sorted(labels, key=_minutes)
+            stat_name = ",".join(labels_sorted)
+            if stat_name in dic_multivar:
+                continue  # already computed (same label order from different column order)
+            df_combo = df_all_vals.loc[:, list(combo)]
+            dic_multivar[stat_name] = empirical_multivariate_return_periods(
+                df_combo, n_years=n_years, alpha=alpha, beta=beta
+            )
+
+    lst_df = []
+    for event_stat, df_rp in dic_multivar.items():
+        df_rp = df_rp.copy()
+        df_rp["event_stats"] = event_stat
+        df_rp = df_rp.reset_index().set_index(
+            ["event_stats"] + list(df_rain_return_pds.index.names)
+        )
+        lst_df.append(df_rp)
+
+    return pd.concat(lst_df)
+
+

@@ -1,0 +1,138 @@
+def bs_samp_of_multivar_event_return_period(
+    bs_id: int,
+    df_multivar_return_periods_og: pd.DataFrame,
+    ds_sim_tseries,
+    df_rain_return_pds: pd.DataFrame,
+    df_stage_return_pds: pd.DataFrame | None,
+    weather_event_indices: list[str],
+    precip_varname: str,
+    n_years: int,
+    alpha: float,
+    beta: float,
+    target_return_periods: list[int | float],
+) -> pd.DataFrame:
+    """Draw one bootstrap sample of multivariate event return periods.
+
+    Resamples years with replacement, subsets the pre-computed return period
+    DataFrames to the bootstrap events, recomputes all multivariate combinations,
+    and for each event statistic combination and target return period identifies
+    the event closest to that return period in the bootstrap sample.
+
+    Parameters
+    ----------
+    bs_id:
+        Bootstrap sample identifier.
+    df_multivar_return_periods_og:
+        Original multivariate return period DataFrame from
+        ``compute_all_multivariate_return_period_combinations``.
+    ds_sim_tseries:
+        Full simulated weather time series Dataset. Used only to identify
+        which events are present in the bootstrap year sample.
+    df_rain_return_pds:
+        Original rain return period DataFrame. Subsetted to bootstrap events
+        and passed directly to ``compute_all_multivariate_return_period_combinations``.
+    df_stage_return_pds:
+        Original stage return period DataFrame. ``None`` for rain-only.
+    weather_event_indices:
+        Dimension names identifying weather events.
+    precip_varname:
+        Precipitation intensity variable name. Used to identify valid events
+        in the bootstrap sample via non-NaN check.
+    n_years:
+        Total synthesized years.
+    alpha:
+        Plotting position parameter.
+    beta:
+        Plotting position parameter.
+    target_return_periods:
+        Return period targets (years).
+
+    Returns
+    -------
+    pd.DataFrame
+        Indexed by ``(bs_id, formulation, event_stat, return_period_yrs)``.
+    """
+    year_col = next(
+        idx for idx in weather_event_indices
+        if idx in WEATHER_EVENT_INDEX_YEAR_ALIASES
+    )
+
+    ar_sim_years = np.arange(n_years)
+    resampled_years = pd.Series(
+        np.random.choice(ar_sim_years, size=n_years, replace=True)
+    )
+    resampled_years = resampled_years[
+        resampled_years.isin(ds_sim_tseries[year_col].to_series())
+    ]
+    ds_bs = ds_sim_tseries.sel({year_col: resampled_years.values})
+
+    # Identify bootstrap event index
+    idx_events_bs = (
+        ds_bs.isel(timestep=0)[precip_varname]
+        .to_dataframe()
+        .dropna()
+        .sort_index()
+        .index
+    )
+
+    # Subset original return period DataFrames to bootstrap events
+    df_rain_bs = cast(pd.DataFrame, df_rain_return_pds.loc[idx_events_bs, :])
+    df_stage_bs = (
+        cast(pd.DataFrame, df_stage_return_pds.loc[idx_events_bs, :])
+        if df_stage_return_pds is not None
+        else None
+    )
+
+    df_multivar_bs = compute_all_multivariate_return_period_combinations(
+        df_rain_bs,
+        df_stage_bs,
+        n_years=n_years,
+        alpha=alpha,
+        beta=beta,
+    )
+
+    lst_df: list[pd.DataFrame] = []
+    for event_stat, df_stat in df_multivar_bs.groupby(level="event_stats"):
+        df_stat = cast(pd.DataFrame, df_stat.loc[pd.IndexSlice[event_stat]])  # type: ignore[index]
+        rtrn_pd_cols = [c for c in df_stat.columns if "rtrn_yrs" in c]
+
+        for trgt_rtrn in target_return_periods:
+            for rtrn_pd_form in rtrn_pd_cols:
+                idx_rtrn = (df_stat[rtrn_pd_form] - trgt_rtrn).abs().idxmin()
+                s_row = df_stat.loc[pd.IndexSlice[idx_rtrn]].copy().drop_duplicates()  # type: ignore[index]
+
+                if hasattr(idx_rtrn, "__iter__") and not isinstance(idx_rtrn, str):
+                    event_idx_colname = ".".join(str(n) for n in df_stat.index.names)
+                    event_idx_str = ".".join(str(v) for v in idx_rtrn)  # type: ignore[union-attr]
+                else:
+                    event_idx_colname = str(df_stat.index.name)
+                    event_idx_str = str(idx_rtrn)
+
+                s_row[event_idx_colname] = event_idx_str
+                s_row["return_period_yrs"] = trgt_rtrn
+                s_row["formulation"] = rtrn_pd_form
+                s_row["event_stat"] = event_stat
+
+                # Original multivariate return periods for selected event
+                df_og = cast(
+                    pd.DataFrame,
+                    df_multivar_return_periods_og.loc[
+                        pd.IndexSlice[event_stat, :, :, :]  # type: ignore[index]
+                    ].loc[pd.IndexSlice[idx_rtrn], :],  # type: ignore[index]
+                ).copy()
+                df_og.columns = [f"{c}_og" for c in df_og.columns]
+
+                df_out = (
+                    pd.concat([s_row.to_frame().T, df_og], axis=1)
+                    .reset_index(drop=True)
+                    .set_index(["formulation", "event_stat", "return_period_yrs"])
+                )
+                lst_df.append(df_out)
+
+    df_bs = pd.concat(lst_df).sort_index()
+    df_bs["bs_id"] = bs_id
+    idx_cols = ["bs_id"] + df_bs.index.names
+    df_bs = df_bs.reset_index().set_index(idx_cols)
+    return df_bs
+
+

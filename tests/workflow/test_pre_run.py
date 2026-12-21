@@ -28,6 +28,7 @@ import multidriver_swg.workflow.pre_run as pre_run
 from multidriver_swg.dependence_modelling import diagnostics
 from multidriver_swg.dependence_modelling.fit import refit
 from multidriver_swg.dependence_modelling.fit_input import read_fit_input
+from multidriver_swg.event_frequency_assessment import multivariate
 from multidriver_swg.event_occurrence_modelling import count_routes
 from multidriver_swg.generator_validation.routes import resolve_routes
 from multidriver_swg.run_configuration import FitSetting, RouteKnownIssueWarning, load_selection, seeded_generator
@@ -607,6 +608,41 @@ def test_a_count_route_the_registry_does_not_hold_is_refused_naming_the_value_an
     assert "[event_occurrence_modelling].count_route" in message
     assert "'poisson'" in message
     assert all(f"'{name}'" in message for name in count_routes.ROUTES)
+    assert not (estate.run_output / RUN_START_FILE).exists()
+
+
+@pytest.mark.parametrize("field_name", sorted(multivariate.REGISTRIES))
+def test_an_unregistered_multivariate_selector_is_refused_naming_the_field_the_value_and_the_registered_names(
+    field_name: str, tmp_path: Path, toolkit_copy: ToolkitCopy, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Property: a multivariate selector outside its registry stops the step naming the field, the value and every registered name, and no record is written.
+
+    Class: each `[event_frequency_assessment]` registry key set to a value its registry does not hold.
+    Why it is required: a run prepared for a multivariate route nothing implements would fail inside the labelling
+    row, after the allocation queued; the operator must learn which field and which value are the blocker, and which
+    names would have been admitted.
+    What kills it: checking only one selector, reading the name as free text, or reporting a refusal after the
+    record is written.
+    Second correct implementation: any refusal raised before the record write from the registry `multivariate.py`
+    holds; the same field, value and names arrive and no record exists.
+    """
+    estate = _estate(tmp_path, toolkit_copy)
+    registry = multivariate.REGISTRIES[field_name]
+    estate.configuration.write_text(
+        estate.configuration.read_text(encoding="utf-8").replace(
+            "[event_frequency_assessment]\n",
+            f'[event_frequency_assessment]\n{field_name} = "not-registered"\n',
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(PreRunError) as caught:
+        _prepare(monkeypatch, toolkit_copy, estate)
+
+    message = str(caught.value)
+    assert f"[event_frequency_assessment].{field_name}" in message
+    assert "'not-registered'" in message
+    assert all(f"'{name}'" in message for name in registry)
     assert not (estate.run_output / RUN_START_FILE).exists()
 
 

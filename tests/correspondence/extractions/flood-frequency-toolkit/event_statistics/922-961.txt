@@ -1,0 +1,40 @@
+def _return_vars_associated_with_event_stat(
+    s_row: pd.Series,
+    df_event_stats: pd.DataFrame,
+) -> pd.Series:
+    """Look up q1/q2/q3 statistic values for a row from a bootstrap unique-events table.
+
+    Each row has an ``event_stat`` field (e.g. ``"5min,w"``) encoding which
+    statistic combination the event represents, plus ``event_type``, ``year``,
+    ``event_id`` columns identifying the event.
+    """
+    lst_of_stats = s_row.filter(like="event_stat").iloc[0].split(",")
+    s_result = pd.Series(index=["q1", "q2", "q3"], dtype=float)
+
+    for q_idx, substat in enumerate(lst_of_stats):
+        if substat in df_event_stats.columns:
+            col = substat
+        elif substat == "w":
+            stage_cols = [c for c in df_event_stats.columns if c.startswith("max_") and c.endswith("_m") and "mm" not in c]
+            if len(stage_cols) != 1:
+                raise ComputationError(
+                    f"_return_vars_associated_with_event_stat: could not uniquely identify "
+                    f"stage column for substat 'w'. Candidates: {stage_cols}"
+                )
+            col = stage_cols[0]
+        else:
+            rain_cols = [c for c in df_event_stats.columns if f"_{substat}" in c]
+            if len(rain_cols) != 1:
+                raise ComputationError(
+                    f"_return_vars_associated_with_event_stat: could not uniquely identify "
+                    f"rain column for substat '{substat}'. Candidates: {rain_cols}"
+                )
+            col = rain_cols[0]
+
+        # Build event index from available index columns
+        idx_names = [str(n) for n in df_event_stats.index.names]
+        idx_vals = tuple(s_row[n] for n in idx_names)
+        event_idx = idx_vals[0] if len(idx_vals) == 1 else idx_vals
+        s_result.iloc[q_idx] = df_event_stats.loc[event_idx, col]
+
+    return s_result

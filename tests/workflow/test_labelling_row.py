@@ -2,22 +2,32 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
+import pyvinecopulib as pv
 import xarray as xr
 
 from multidriver_swg.boundary_condition_output.container import NetCDF4Container
-from multidriver_swg.boundary_condition_output.label_tables import read_label_table
+from multidriver_swg.boundary_condition_output.label_tables import load_label_contracts, read_label_table
 from multidriver_swg.boundary_condition_output.tables import Table
 from multidriver_swg.boundary_condition_output.writer import GateInputs, Publication, write_file
 from multidriver_swg.combined_event_identification.statistics import StatisticKey
+from multidriver_swg.dependence_modelling.query import (
+    RESOLVED,
+    UNRESOLVED_PRECISION,
+    EventEstimate,
+    ExceedanceResult,
+)
 from multidriver_swg.event_frequency_assessment import artifact as artifact_model
-from multidriver_swg.event_frequency_assessment import intervals, labelling
+from multidriver_swg.event_frequency_assessment import intervals, labelling, multivariate
 from multidriver_swg.event_frequency_assessment.fit import FitError, fit_identifier
 from multidriver_swg.event_frequency_assessment.generated import assigned_events
+from multidriver_swg.event_occurrence_modelling.occurrence_record import OccurrenceRecord, write_occurrence_record
 from multidriver_swg.run_configuration.main_configuration import (
     ComputeSystemTables,
     EventFrequencyAssessmentConfiguration,
@@ -453,3 +463,152 @@ def test_the_published_row_matches_the_assigned_events_reader(tmp_path: Path) ->
     events = assigned_events(inputs["synthesis_statistics.json"], inputs["synthetic_forcing.json"])
     assert [event.identity for event in events] == ["rain_3_0", "rain_3_1"]
     assert events[0].step == HOUR and events[1].step is None
+
+
+MV_STATISTICS = ("trailing_mean_1h", "peak")
+UNCERTIFIED_PEAK = 1.0
+CERTIFIED_PEAK = 2.5
+
+
+def _mv_table() -> EventFrequencyAssessmentConfiguration:
+    return dataclasses.replace(
+        _table(),
+        joint_query_points=200,
+        joint_query_replicate_points=50,
+        multivariate_bootstrap_replicates=2,
+    )
+
+
+def _write_mv_inputs(inputs: dict[str, Path], observed: dict[str, float], classes: tuple[str, ...] = ("rain",)) -> None:
+    """Write a joint model and accepted marginals per class, the observed record, and one unplaceable observed event each.
+
+    `observed` maps an event key to its `peak`; each event is complete and states neither a start nor a year, so the
+    record-year refit is not attempted and every interval column stays absent.
+    """
+    vine = pv.Vinecop.from_dimension(len(MV_STATISTICS))
+    joint = {
+        name: {
+            "schema": {"name": "dependence-modelling.joint-model", "version": 1},
+            "event_class": name,
+            "statistics": list(MV_STATISTICS),
+            "library": {"name": "pyvinecopulib", "version": pv.__version__},
+            "fit_setting": {
+                "selection_criterion": "loglik",
+                "parametric_method": "mle",
+                "tree_criterion": "tau",
+                "select_trunc_lvl": False,
+            },
+            "fit_controls": {},
+            "fit_threads": 1,
+            "model": json.loads(vine.to_json()),
+        }
+        for name in classes
+    }
+    inputs["joint_model.json"].parent.mkdir(parents=True, exist_ok=True)
+    inputs["joint_model.json"].write_text(json.dumps(joint), encoding="utf-8")
+    entry = {
+        "family": "norm",
+        "chain": ["identity"],
+        "parameters": [4.0, 2.0],
+        "chain_constants": {},
+        "bound": None,
+        "m_out": 0.0,
+    }
+    inputs["accepted_marginals.json"].write_text(
+        json.dumps(
+            {"classes": {name: {"accepted": {stat: dict(entry) for stat in MV_STATISTICS}} for name in classes}}
+        ),
+        encoding="utf-8",
+    )
+    events = [
+        {
+            "id": f"obs-{name}-{key}",
+            "class": name,
+            "statistics": {"rain_trailing_mean@1h": 4.0, "trailing_mean_1h": 2.0, "peak": peak},
+        }
+        for name in classes
+        for key, peak in observed.items()
+    ]
+    _write_event_set(inputs["event_set.json"], events)
+    counts = pd.DataFrame(
+        {
+            "rain": [1, 1],
+            "surge": [1, 1],
+            "compound": [1, 1],
+            "any": [3, 3],
+            "first_day": [pd.Timestamp("2000-01-01"), pd.Timestamp("2001-01-01")],
+            "uncovered_days": [0, 0],
+            "uncovered_rainfall_days": [0, 0],
+            "uncovered_water_level_days": [0, 0],
+        }
+    )
+    record = OccurrenceRecord("observed", counts, 2, year_start="01-01", missing_day_limit=10, covered_days=365 * 2)
+    write_occurrence_record(record, inputs["observed_occurrence.json"])
+
+
+def _all_n_exceedance(*args: object, **kwargs: object) -> ExceedanceResult:
+    """An exceedance whose every count equals N, resolved only where the threshold stands for a certified support."""
+    _, thresholds, n, replicates, _ = args[:5]
+    status = RESOLVED if thresholds["peak"] == CERTIFIED_PEAK else UNRESOLVED_PRECISION
+    estimate = EventEstimate((n,) * replicates, np.ones(replicates), 1.0, 0.0, None, None, status)
+    return ExceedanceResult(
+        tuple(thresholds), n, replicates, 0.95, estimate, estimate, dict.fromkeys(thresholds, estimate), None
+    )
+
+
+def test_the_labelling_row_reads_the_accepted_marginals_and_a_row_publishes_them() -> None:
+    """the graph lists `accepted_marginals.json` among the labelling row's reads, and another row writes it."""
+    from multidriver_swg.workflow.graph import GRAPH
+
+    assert "accepted_marginals.json" in rule_named(LABELLING_RULE).reads
+    assert any("accepted_marginals.json" in row.outputs for row in GRAPH if row.name != LABELLING_RULE)
+
+
+def test_an_uncertified_all_n_row_joins_one_unresolved_entry_and_a_certified_one_joins_none(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """read back with its attributes, each uncertified all-N row joins exactly one `unresolved` entry."""
+    context, inputs, outputs, _ = _active_fixture(tmp_path, table=_mv_table())
+    _write_mv_inputs(inputs, {"uncertified": UNCERTIFIED_PEAK, "certified": CERTIFIED_PEAK})
+    monkeypatch.setattr(multivariate, "exceedance", _all_n_exceedance)
+
+    event_frequency_labelling_body(context)
+
+    frame = read_label_table(outputs["multivariate_labels.nc"], "labels_multivariate")
+    with xr.open_dataset(outputs["multivariate_labels.nc"], engine="netcdf4") as opened:
+        unresolved = json.loads(opened.attrs["unresolved"])
+    rows = frame.loc[frame["event"].isin({"obs-rain-uncertified", "obs-rain-certified"})]
+    assert len(rows) == 4
+    for _, row in rows.iterrows():
+        joined = [
+            entry
+            for entry in unresolved
+            if (entry["event"], entry["statistic_subset"], entry["kind"])
+            == (row["event"], row["statistic_subset"], row["kind"])
+        ]
+        assert len(joined) == (1 if row["event"] == "obs-rain-uncertified" else 0)
+    observed_entries = [entry for entry in unresolved if entry["event"].startswith("obs-")]
+    assert {entry["event"] for entry in observed_entries} == {"obs-rain-uncertified"}
+    assert len(observed_entries) == 2
+
+
+def test_rows_of_all_three_classes_carry_exactly_their_contract_columns(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """an observed row of each class carries the contract's columns, its rate and no synthetic-year count."""
+    context, inputs, outputs, _ = _active_fixture(tmp_path, table=_mv_table())
+    _write_mv_inputs(inputs, {"a": CERTIFIED_PEAK}, classes=("rain", "surge", "compound"))
+    monkeypatch.setattr(multivariate, "exceedance", _all_n_exceedance)
+
+    event_frequency_labelling_body(context)
+
+    contract = load_label_contracts()["labels_multivariate"]
+    frame = read_label_table(outputs["multivariate_labels.nc"], "labels_multivariate")
+    assert list(frame.columns) == [*contract.key, *contract.columns]
+    observed = frame.loc[frame["event"].isin({"obs-rain-a", "obs-surge-a", "obs-compound-a"})]
+    assert set(observed["event"]) == {"obs-rain-a", "obs-surge-a", "obs-compound-a"}
+    assert set(observed["kind"]) == {"AND", "OR"}
+    assert set(observed["method"]) == {"joint_exceedance"}
+    assert observed["event_rate"].notna().all() and observed["n_event_rate_years"].notna().all()
+    assert observed["n_synthetic_years"].isna().all()
+    assert observed["interval_lower"].isna().all() and observed["interval_upper"].isna().all()
