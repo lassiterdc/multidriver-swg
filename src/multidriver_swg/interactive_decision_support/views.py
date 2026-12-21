@@ -152,12 +152,16 @@ def _normalize_units(units: Sequence[ComparisonUnit] | None) -> list[dict[str, o
         members = _value(unit, "members", ())
         if not isinstance(members, Sequence) or isinstance(members, str | bytes):
             members = (members,)
-        rows.append(
-            {
-                "members": [str(member) for member in members],
-                "figure_inputs": _plain(_value(unit, "figure_inputs", {}) or {}),
-            }
-        )
+        row: dict[str, object] = {
+            "members": [str(member) for member in members],
+            "figure_inputs": _plain(_value(unit, "figure_inputs", {}) or {}),
+        }
+        key = _value(unit, "key", ())
+        if key:
+            row["key"] = [
+                str(part) for part in (key if isinstance(key, Sequence) and not isinstance(key, str) else (key,))
+            ]
+        rows.append(row)
     return rows
 
 

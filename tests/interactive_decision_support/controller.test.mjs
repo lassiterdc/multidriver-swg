@@ -315,3 +315,22 @@ test("a unit with no variants keeps its figure inputs as text and draws no image
   assert.equal(descendants(slot, "select").length, 0);
   assert.equal(descendants(slot, "pre")[0].textContent, JSON.stringify({ threshold: 10 }));
 });
+
+test("units that carry a choice key show only under that key, whatever statistic names the classes share", () => {
+  const candidates = [
+    { key: ["rain"], identifier: "peak", metrics: {}, figure_inputs: {} },
+    { key: ["rain"], identifier: "volume", metrics: {}, figure_inputs: {} },
+    { key: ["surge"], identifier: "peak", metrics: {}, figure_inputs: {} },
+    { key: ["surge"], identifier: "volume", metrics: {}, figure_inputs: {} },
+  ];
+  const rainUnit = { members: ["peak", "volume"], key: ["rain"], figure_inputs: { id: "rain" } };
+  const surgeUnit = { members: ["peak", "volume"], key: ["surge"], figure_inputs: { id: "surge" } };
+  const ids_of = (units) => units.map((unit) => unit.figure_inputs.id);
+  assert.deepEqual(ids_of(ids.filterComparisonUnits([rainUnit, surgeUnit], ["rain"], candidates)), ["rain"]);
+  assert.deepEqual(ids_of(ids.filterComparisonUnits([rainUnit, surgeUnit], ["surge"], candidates)), ["surge"]);
+  // a class with no pair row of its own borrows nobody else's
+  assert.deepEqual(ids.filterComparisonUnits([rainUnit], ["surge"], candidates), []);
+  // a unit with no key keeps matching by its members alone
+  const bare = { members: ["peak"], figure_inputs: {} };
+  assert.equal(ids.filterComparisonUnits([bare], ["surge"], candidates).length, 1);
+});

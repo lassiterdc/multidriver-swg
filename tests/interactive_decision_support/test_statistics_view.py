@@ -223,3 +223,24 @@ def test_both_rows_run_their_own_bodies_and_the_evidence_body_writes_the_record(
     assert json.loads(output.read_text("utf-8")) == json.loads(
         json.dumps(build_statistic_evidence(document), allow_nan=False)
     )
+
+
+def test_classes_sharing_statistic_names_get_units_keyed_by_class_and_distinct_figure_files(tmp_path: Path) -> None:
+    shared = [{"peak": 5.0, "volume": 10.0}, {"peak": 7.0, "volume": 12.0}, {"peak": 2.0, "volume": 9.0}]
+    document = EventSetDocument(
+        events=tuple(
+            EventSetEvent(identifier=f"{name}-{index}", event_class=name, statistics=row)
+            for name in ("rain", "surge")
+            for index, row in enumerate(shared)
+        )
+    )
+    event_set = tmp_path / "event_set.json"
+    write_event_set(event_set, document)
+    evidence = tmp_path / "statistic_evidence.json"
+    write_statistic_evidence(evidence, build_statistic_evidence(document))
+    _, data = _page(tmp_path / "run", {"statistic_evidence.json": evidence, "event_set.json": event_set})
+    units = data["comparison_units"]
+    assert [unit["key"] for unit in units] == [["rain"], ["surge"]]
+    assert [unit["members"] for unit in units] == [["peak", "volume"], ["peak", "volume"]]
+    paths = [path for unit in units for path in unit["figure_inputs"]["variants"].values()]
+    assert len(paths) == len(set(paths))

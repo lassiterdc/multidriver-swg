@@ -92,6 +92,9 @@
       }),
     );
     return (units || []).filter(function (unit) {
+      if (unit && Array.isArray(unit.key) && unit.key.length > 0 && keyString(unit.key) !== keyString(selectedKey)) {
+        return false;
+      }
       const members = (unit && unit.members) || [];
       return (
         Array.isArray(members) &&

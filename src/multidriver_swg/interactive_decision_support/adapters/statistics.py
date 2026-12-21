@@ -124,6 +124,7 @@ class StatisticsAdapter:
                 units.append(
                     ComparisonUnit(
                         members=(first, second),
+                        key=(event_class,),
                         figure_inputs={
                             "variants": {
                                 convention: f"{FIGURES_PATH}/{figure_name(event_class, first, second, convention)}"
