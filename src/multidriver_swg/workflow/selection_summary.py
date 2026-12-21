@@ -39,13 +39,13 @@ from multidriver_swg.combined_event_identification.configuration import (
     ConfigurationError,
     threshold_address,
 )
+from multidriver_swg.interactive_decision_support.candidates import RUN_CHOICE
 from multidriver_swg.run_configuration.selection_artifact import SelectionArtifact, load_selection
-from multidriver_swg.run_configuration.selection_update import JUSTIFICATIONS, canonical_choice
+from multidriver_swg.run_configuration.selection_update import canonical_choice
 from multidriver_swg.workflow.run_start import RunStart
 
-# The prefix of the exclusion row's justification key: the row's one choice-key value names the run, and this module does not
-# restate it, so a note is looked up by the row's prefix.
-_EXCLUSION_PREFIX = "exclusion."
+# The exclusion row's justification key: the apply command writes it at "exclusion." plus the row's one choice-key value.
+_EXCLUSION_ADDRESS = f"exclusion.{RUN_CHOICE}"
 
 NO_SELECTION_DOCUMENT = "No selection document is recorded for this run, so no choice here has a note."
 
@@ -70,12 +70,12 @@ def summary_lines(run: RunStart) -> tuple[tuple[SummaryLine, ...], bool]:
     held = tomllib.loads(configuration_path.read_text(encoding="utf-8")).get(EVENT_DEFINITION_TABLE, {})
     lines: list[SummaryLine] = []
     if run.selection is None:
-        lines.extend(_configuration_lines(held, None, {}))
+        lines.extend(_configuration_lines(held, None))
         return tuple(lines), False
     selection_path = Path(run.selection)
     artifact = load_selection(selection_path)
     document = tomllib.loads(Path(selection_path).read_text(encoding="utf-8"))
-    lines.extend(_configuration_lines(held, artifact, document))
+    lines.extend(_configuration_lines(held, artifact))
     lines.extend(_selection_lines(document, artifact))
     return tuple(lines), True
 
@@ -127,9 +127,7 @@ def _line(artifact: SelectionArtifact | None, address: str, in_force: object, sh
     return SummaryLine(address, canonical_choice(in_force) if shown is None else shown, writer, text)
 
 
-def _configuration_lines(
-    held: Mapping[str, Any], artifact: SelectionArtifact | None, document: Mapping[str, Any]
-) -> list[SummaryLine]:
+def _configuration_lines(held: Mapping[str, Any], artifact: SelectionArtifact | None) -> list[SummaryLine]:
     """The threshold of each variable that states one and the exclusions table, from the configuration's event definitions."""
     lines: list[SummaryLine] = []
     for variable in (RAIN, SURGE):
@@ -143,9 +141,7 @@ def _configuration_lines(
         lines.append(_line(artifact, f"thresholds.{variable}", value))
     exclusions = held.get(EXCLUSIONS)
     if exclusions is not None:
-        keys = [key for key in document.get(JUSTIFICATIONS, {}) if key.startswith(_EXCLUSION_PREFIX)]
-        matching = [key for key in keys if _note(artifact, key, exclusions) != (None, None)]
-        lines.append(_line(artifact, (matching or keys or [_EXCLUSION_PREFIX.rstrip(".")])[0], exclusions))
+        lines.append(_line(artifact, _EXCLUSION_ADDRESS, exclusions))
     return lines
 
 

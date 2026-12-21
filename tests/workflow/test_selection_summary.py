@@ -199,3 +199,15 @@ def test_the_row_body_writes_the_page_from_the_run_start_record(tmp_path: Path) 
 def test_a_row_that_declares_the_selection_input_with_a_non_boolean_is_refused() -> None:
     with pytest.raises(GraphLookupError, match="selection_document_input"):
         RuleSpec(name="x", system="y", outputs=("z.json",), selection_document_input="yes")  # type: ignore[arg-type]
+
+
+def test_the_exclusion_row_is_listed_at_one_address_with_and_without_a_note(tmp_path: Path) -> None:
+    run = make_run(tmp_path, event_definitions=EXCLUSION_DEFINITIONS)
+    run.evidence("event_set.json", event_set())
+
+    assert line(page(run), "exclusion.run")
+
+    fragment = run.fragment("exclusion", EXCLUSION_RECORDS, EXCLUSION_CHOICE, ["17.125"], "radar gaps")
+    assert apply_fragment(fragment, run.directory) == EXIT_COMPLETED
+
+    assert "radar gaps" in line(page(run), "exclusion.run")
