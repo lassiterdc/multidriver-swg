@@ -23,9 +23,9 @@ from multidriver_swg.interactive_decision_support.statistic_evidence import (
     build_statistic_evidence,
     write_statistic_evidence,
 )
-from multidriver_swg.interactive_decision_support.views import run_view
 from multidriver_swg.run_configuration import load_selection
 from multidriver_swg.workflow.cli import EXIT_COMPLETED
+from multidriver_swg.workflow.rule_bodies import RULE_BODIES
 from tests.interactive_decision_support.test_apply import EVIDENCE_DIRECTORY, Run, make_run, sha256
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -76,7 +76,7 @@ def _one_statistic_page(run: Run) -> tuple[Path, dict]:
     evidence = evidence_directory / "statistic_evidence.json"
     write_statistic_evidence(evidence, build_statistic_evidence(document))
     directory = run.directory / "ids_statistics_view"
-    run_view(
+    RULE_BODIES["ids_statistics"].run(
         SimpleNamespace(
             rule_name="ids_statistics",
             system="interactive-decision-support",
