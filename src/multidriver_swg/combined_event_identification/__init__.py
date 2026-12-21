@@ -106,6 +106,7 @@ from multidriver_swg.combined_event_identification.missing_data import (
     Selection,
     UnmatchedExclusionError,
     apply_exclusions,
+    check_exclusion_scopes,
     event_identifier,
     missing_measure,
 )
@@ -246,6 +247,7 @@ __all__ = [
     "WILSONCC",
     "annual_events_figure",
     "apply_exclusions",
+    "check_exclusion_scopes",
     "check_floor",
     "combine_events",
     "combined_event_statistics",

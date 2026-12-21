@@ -378,7 +378,7 @@ def select_surge_events(
         forwarded = {input_name: value for input_name, value in named.items() if input_name != PARAMETERS}
         result = function(series, definition, parameters, product=product, **forwarded)
 
-    return _publish(result, series, definition, configuration)
+    return _publish(result, series, definition, configuration, product)
 
 
 def candidate_surge_events(
@@ -1150,19 +1150,21 @@ def _publish(
     series: pd.Series,
     definition: VariableDefinition,
     configuration: EventDefinitionConfiguration,
+    product: str,
 ) -> Selection:
     """Measure every event `result` states, apply the configuration's exclusions, and return the selection.
 
     The measure of an event is read on `series` at the record's own step over the span the event's separation widens,
     which is the quantity the configured percent-missing threshold compares with; the exclusions then read that
-    threshold and the configuration's listed identifiers, and account for every event the result states.
+    threshold and the listed identifiers of this selection's own `(surge, product)` scope, and account for every event
+    the result states.
     """
     step = _series_step(series)
     measures = {
         identifier: missing_measure(series, step, start, end, definition.separation)
         for identifier, start, end in result.events
     }
-    kept, exclusions = apply_exclusions(result.events, measures, result.statistics, configuration)
+    kept, exclusions = apply_exclusions(result.events, measures, result.statistics, configuration, SURGE, product)
     return Selection(result=result, kept=kept, report=MissingDataReport(measures=measures, exclusions=exclusions))
 
 

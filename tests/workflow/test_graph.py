@@ -110,7 +110,7 @@ EXPECTED_ROWS = (
     (
         "combined_event_identification",
         "combined-event-identification",
-        ("observed_record.json", "exceedance_fits.json"),
+        ("observed_record.json", "exceedance_fits.json", "per_source_event_sets.json"),
         "marginals",
         ("event_set.json",),
     ),

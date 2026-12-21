@@ -61,6 +61,7 @@ from multidriver_swg.combined_event_identification.independence import Event
 from multidriver_swg.combined_event_identification.rules import compose_event_set, compose_per_source_event_sets
 from multidriver_swg.combined_event_identification.source_documents import (
     read_observed_record_merged,
+    read_per_source_event_sets,
     read_pre_selection,
     write_per_source_event_sets,
 )
@@ -405,11 +406,12 @@ def per_source_event_selection_body(context: RuleContext) -> None:
 def combined_event_identification_body(context: RuleContext) -> None:
     """Compose `event_set.json` from the observed record's merged fields, the fits and the run's selection.
 
-    The body reads the observed record and fits its two inputs are, the run-start record the engine's working
-    directory holds, and the selection document the record names when it names one. The assembled composition
-    refuses fits made on another record before any selection runs and writes no file itself.
+    The body reads the observed record, fits and per-source event sets its three inputs are, the run-start record the
+    engine's working directory holds, and the selection document the record names when it names one. The per-source
+    document supplies the measures of a variable selected per-source. The assembled composition refuses fits made on
+    another record before any selection runs and writes no file itself.
     """
-    observed_record_path, fits_path = context.inputs
+    observed_record_path, fits_path, per_source_path = context.inputs
     (output,) = context.outputs
     run = read_run_start(output.parent.parent / RUN_START_FILE)
     definitions = _event_definitions(run)
@@ -421,6 +423,7 @@ def combined_event_identification_body(context: RuleContext) -> None:
         run.side_selection,
         artifact.read(fits_path),
         selection,
+        read_per_source_event_sets(per_source_path),
     )
     write_event_set(output, document)
 
