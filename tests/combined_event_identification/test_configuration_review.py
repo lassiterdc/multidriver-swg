@@ -283,22 +283,32 @@ def test_dr_5_the_registries_are_keyword_only_and_required():
 
 
 def test_dr_5_the_configuration_module_imports_no_selection_module_and_nothing_of_this_package():
-    """DR-5: the module imports no selection module, read from its syntax tree rather than its text."""
+    """DR-5/DR-7: no selection module and nothing of this package; the one run_configuration import is StagedWrite."""
     tree = ast.parse((PACKAGE_DIRECTORY / "configuration.py").read_text(encoding="utf-8"))
     imported = set()
+    staged = []
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             imported.update(alias.name for alias in node.names)
         elif isinstance(node, ast.ImportFrom):
             imported.add(node.module or "")
+            if (node.module or "").startswith("multidriver_swg"):
+                staged.append((node.module, [alias.name for alias in node.names]))
 
-    assert not [name for name in imported if name.startswith("multidriver_swg")]
+    assert staged == [("multidriver_swg.run_configuration.selection_update", ["StagedWrite"])]
     assert imported <= {
         "__future__",
         "enum",
+        "shutil",
+        "tomllib",
         "collections.abc",
         "dataclasses",
+        "pathlib",
+        "typing",
         "pandas",
+        "tomlkit",
+        "tomlkit.exceptions",
+        "multidriver_swg.run_configuration.selection_update",
     }
 
 
