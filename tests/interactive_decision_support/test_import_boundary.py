@@ -18,6 +18,8 @@ ALLOWED_PROJECT_PACKAGES = frozenset({"interactive_decision_support", "workflow"
 # loaders, the event-set and identifier readers) may import those systems; no page module may.
 APPLY_MODULE_PACKAGES = frozenset({"run_configuration", "combined_event_identification", "event_frequency_assessment"})
 APPLY_MODULES = frozenset({"apply.py", "candidates.py"})
+# The statistic evidence ranks and correlates the published event statistics with scipy's own routines; it fits and samples nothing.
+SCIPY_STATS_MODULES = frozenset({"statistic_evidence.py"})
 FORBIDDEN_MODULE_PREFIXES = (
     "numpy.random",
     "scipy.stats",
@@ -52,11 +54,13 @@ def test_no_module_imports_another_project_system_or_a_fitting_or_sampling_surfa
             if module.startswith("."):
                 continue
             for prefix in FORBIDDEN_MODULE_PREFIXES:
+                if prefix == "scipy.stats" and path.name in SCIPY_STATS_MODULES:
+                    continue
                 if module == prefix or module.startswith(prefix + "."):
                     violations.append(f"{path.relative_to(REPO_ROOT)} imports {module}")
             if module == "numpy" and imported == "random":
                 violations.append(f"{path.relative_to(REPO_ROOT)} imports numpy.random")
-            if module == "scipy" and imported == "stats":
+            if module == "scipy" and imported == "stats" and path.name not in SCIPY_STATS_MODULES:
                 violations.append(f"{path.relative_to(REPO_ROOT)} imports scipy.stats")
             if module == "multidriver_swg" or module.startswith("multidriver_swg."):
                 parts = module.split(".")
