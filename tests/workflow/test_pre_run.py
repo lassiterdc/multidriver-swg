@@ -55,6 +55,7 @@ KEPT_TARGETS = (
     "ids_exclusion/ids_exclusion_view",
     "ids_statistics/ids_statistics_view",
     "ids_frequency/ids_frequency_view",
+    "selection_summary/selection_summary.html",
     "method_attribution/method_citations.json",
     "method_attribution/citation_section.html",
     END_OF_RUN_RECORD,
@@ -363,6 +364,7 @@ NONE_ROWS = (
     "ids_exclusion",
     "ids_statistics",
     "ids_frequency",
+    "selection_summary",
 )
 MARGINALS_ADDED = (
     "combined_event_identification",
@@ -400,7 +402,7 @@ def test_each_readiness_targets_the_rows_its_stage_and_producers_allow() -> None
     assert marginals - none == set(MARGINALS_ADDED)
     assert none < marginals < complete
     assert complete == {rule.name for rule in GRAPH}
-    assert len(complete) == 26
+    assert len(complete) == 27
     for readiness in ("none", "marginals", "complete"):
         assert compute_targets(readiness, False)[-1] == END_OF_RUN_RECORD
 

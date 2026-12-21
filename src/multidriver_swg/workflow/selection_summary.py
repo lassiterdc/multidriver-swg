@@ -39,8 +39,6 @@ from multidriver_swg.combined_event_identification.configuration import (
     ConfigurationError,
     threshold_address,
 )
-from multidriver_swg.run_configuration.main_configuration import MainConfiguration
-from multidriver_swg.run_configuration.path_resolver import resolve_path_keys
 from multidriver_swg.run_configuration.selection_artifact import SelectionArtifact, load_selection
 from multidriver_swg.run_configuration.selection_update import JUSTIFICATIONS, canonical_choice
 from multidriver_swg.workflow.run_start import RunStart
@@ -65,8 +63,8 @@ class SummaryLine:
 def summary_lines(run: RunStart) -> tuple[tuple[SummaryLine, ...], bool]:
     """Return every choice in force of `run` with its matching note, and whether the run records a selection document.
 
-    The configuration is the file the record names. The selection document is the one the configuration's path keys
-    resolve, read only when the record names one.
+    The configuration is the file the record names. The selection document is the path the record names, which preparation
+    resolved from the configuration's path keys, and it is read only when the record names one.
     """
     configuration_path = Path(run.main_configuration)
     held = tomllib.loads(configuration_path.read_text(encoding="utf-8")).get(EVENT_DEFINITION_TABLE, {})
@@ -74,7 +72,7 @@ def summary_lines(run: RunStart) -> tuple[tuple[SummaryLine, ...], bool]:
     if run.selection is None:
         lines.extend(_configuration_lines(held, None, {}))
         return tuple(lines), False
-    selection_path = resolve_path_keys(MainConfiguration.load(configuration_path))["selection"]
+    selection_path = Path(run.selection)
     artifact = load_selection(selection_path)
     document = tomllib.loads(Path(selection_path).read_text(encoding="utf-8"))
     lines.extend(_configuration_lines(held, artifact, document))

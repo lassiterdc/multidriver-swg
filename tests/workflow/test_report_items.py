@@ -46,6 +46,7 @@ EXPECTED_ITEMS = (
     ("ids_lag_supports", "ids_lag_supports_view", "Decision views"),
     ("ids_dependence", "ids_dependence_view", "Decision views"),
     ("ids_frequency", "ids_frequency_view", "Decision views"),
+    ("selection_summary", "selection_summary.html", "Selections"),
     ("event_occurrence_candidates", "candidate_figures.html", "Event occurrence"),
     ("method_attribution", "citation_section.html", "Citation"),
 )

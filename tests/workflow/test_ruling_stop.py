@@ -108,6 +108,7 @@ STOPPED_DIRECTORIES = {
     "ids_thresholds",
     "ids_exclusion",
     "ids_statistics",
+    "selection_summary",
     "method_attribution",
 }
 
@@ -570,7 +571,8 @@ def test_a_licence_requirement_no_ruling_covers_ends_the_run_after_the_licence_a
     )
 
     assert first.returncode == 0, first.stderr
-    assert _built(estate) == set(preserved_rows) | {"method_attribution"}
+    # The summary row has no input but the selection document, so the resumed run rebuilds it and it is not a preserved row.
+    assert _built(estate) == set(preserved_rows) | {"selection_summary", "method_attribution"}
     assert not (estate.run_output / next_row).exists()
     preserved_mtimes = {
         path: path.stat().st_mtime_ns
@@ -586,6 +588,7 @@ def test_a_licence_requirement_no_ruling_covers_ends_the_run_after_the_licence_a
         "interactive-decision-support",
         "method-attribution",
         "observed-record-assembly",
+        "workflow-orchestration",
     ]
     if checkpoint == "event_frequency_fit":
         expected_systems.insert(1, "event-frequency-assessment")

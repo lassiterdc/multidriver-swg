@@ -72,6 +72,7 @@ UNBUILT_BY_THAT_RUN = {
     "ids_lag_supports",
     "ids_dependence",
     "ids_frequency",
+    "selection_summary",
 }
 
 
