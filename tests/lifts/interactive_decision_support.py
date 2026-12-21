@@ -4547,7 +4547,7 @@ def declare_relationship_plotter(fixtures):
     events = table[table["event_type"] == "surge"][
         ["surge_peak_ft", "max_16hr_mean_surge", "precip_depth_mm", "max_4hr_mean_mm_per_hr"]
     ].reset_index(drop=True)
-    selected = fixtures["ids_corr_listing"].iloc[[0, 1, 4]].set_index(["var1", "var2"])
+    selected = fixtures["ids_corr_listing"].iloc[[0, 2, 5]].set_index(["var1", "var2"])
     selected = selected[selected.index.get_level_values("var1").isin(events.columns)]
     selected = selected[selected.index.get_level_values("var2").isin(events.columns)]
     bindings = {"plt": Plt(), "calculate_plotting_positions": namespace["calculate_plotting_positions"]}
@@ -4572,7 +4572,7 @@ def declare_relationship_plotter(fixtures):
     return bindings, reduce
 
 
-@declares_lift(unit="_utils.py:2310-2322", fixtures=["ids_corr_listing"])
+@declares_lift(unit="_utils.py:2310-2322", fixtures=["ids_combined_summaries", "ids_corr_listing"])
 def declare_correlation_filter_function(fixtures):
     """Run the function that selects the listed correlations naming one statistic and one kind of statistic, with and without a name to filter out; reduce to the tables it returns."""
     import xarray
@@ -4598,7 +4598,7 @@ def declare_correlation_filter_function(fixtures):
     return {}, reduce
 
 
-@declares_lift(unit="_utils.py:2323-2328", fixtures=["ids_corr_listing"])
+@declares_lift(unit="_utils.py:2323-2328", fixtures=["ids_combined_summaries", "ids_corr_listing"])
 def declare_selected_variables_appender(fixtures):
     """Run the function that appends the row of one chosen variable pair to a list; reduce to the list after two appends."""
     import pandas

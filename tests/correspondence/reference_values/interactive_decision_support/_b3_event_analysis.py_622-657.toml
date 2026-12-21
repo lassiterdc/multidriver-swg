@@ -2,18 +2,18 @@ unit = "_b3_event_analysis.py:622-657"
 
 [key]
 cuts = ["cut-lines:1:c0fecd1b3d5800fa87fe1e340c7b318b05cbf81ce73b43087d8aa5fbe8a5dbbe"]
-fixtures = ["ids_combined_summaries=npz-bytes:1:32f800048554982914888329333846584074f4b6e4c158f370f5ce834ece956e"]
+fixtures = ["ids_combined_summaries=npz-bytes:1:937ab711affaf3e11aad28e17f6061c8f069013a224ab38dd36f73b75d434220"]
 lift = "lift:1:7ac45e2338e4271100f53afdde70732ff2db3078f60cfa0ee9f25ed900d26a61"
 environment = "UNCHARACTERIZED"
 
 [diagnostics]
 python = "3.12.16"
-numpy = "2.4.6"
+numpy = "2.5.5"
 pandas = "2.3.3"
-xarray = "2026.9.0"
+xarray = "2026.12.0"
 scipy = "1.17.1"
 pyvinecopulib = "1.0.1"
 
 [payload]
 file = "_b3_event_analysis.py_622-657.npz"
-digest = "npz-bytes:1:259931b124f7fc684fdb2437771f98a0a7afa02152fe3a1a6353e2463e74653b"
+digest = "npz-bytes:1:93f2dca5c5df97c70552d713ff4404b3c31ba0aa02bcbaa1e5a9571099b05225"

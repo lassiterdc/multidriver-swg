@@ -324,10 +324,19 @@ def ids_wlevels_hrly(rng: np.random.Generator) -> pd.DataFrame:
 # columns the cells drop, and twelve numeric statistics named as the cells name them (a rain depth and intensities, a
 # surge peak and mean, the delays of the surge peak after a rain peak, two lags that the correlation listing skips as
 # start or end times, a time-step column it skips, and one column that was never measured, which the plotting-position
-# step skips). Every statistic is non-missing, because the correlation step drops any event with a missing value.
+# step skips). A few events miss a value in a listed statistic, in different events for different statistics, because
+# the correlation step drops every event with a missing value before it correlates (a pairwise rule would keep more).
+# The first statistic column holds none, because the legacy plotting-position table lists events in the order its first
+# column holds them, and a gap there would reorder the points of every figure that is drawn from it.
 
 SUMMARY_TYPES = (("surge", False, True), ("rain", True, False), ("compound", True, True))
 EVENTS_PER_TYPE = 18
+MISSING_VALUES = (  # (statistic, the event of each type that misses it): no event misses two, so the draws are unchanged
+    ("precip_depth_mm", (1, 4, 7)),
+    ("max_1hr_mean_mm_per_hr", (5, 8, 11)),
+    ("max_4hr_mean_mm_per_hr", (9, 12, 15)),
+    ("max_mean_1hrsurge_peak_after_4hrrain_peak_h", (13, 16, 2)),
+)
 
 
 @generates_fixture(name="ids_combined_summaries", seed=5201)
@@ -368,6 +377,8 @@ def ids_combined_summaries(rng: np.random.Generator) -> pd.DataFrame:
                 "never_measured_mm": np.nan,
             }
         )
+        for statistic, events in MISSING_VALUES:
+            frame.loc[events[len(parts)], statistic] = np.nan
         parts.append(frame)
     return pd.concat(parts, ignore_index=True)
 
@@ -610,28 +621,38 @@ def seed(rng: np.random.Generator) -> int:
 # ---- the correlation listing the legacy relationship-selection helpers read ----
 #
 # The legacy helpers that choose which relationships to plot read a listing of variable pairs with their correlation
-# and its absolute value. None of the real data may be published, so the listing is invented: twelve pairs of a surge
-# or delay statistic with a rain statistic, named as the legacy cells name them, with correlations of both signs.
-
-LISTING_PAIRS = (
-    ("surge_peak_ft", "max_4hr_mean_mm_per_hr", 0.62),
-    ("surge_peak_ft", "precip_depth_mm", 0.55),
-    ("surge_peak_ft", "max_1hr_mean_mm_per_hr", 0.48),
-    ("max_16hr_mean_surge", "max_4hr_mean_mm_per_hr", 0.41),
-    ("max_16hr_mean_surge", "precip_depth_mm", -0.37),
-    ("max_mean_1hrsurge_peak_after_4hrrain_peak_h", "max_4hr_mean_mm_per_hr", -0.58),
-    ("max_mean_1hrsurge_peak_after_4hrrain_peak_h", "precip_depth_mm", -0.44),
-    ("max_mean_1hrsurge_peak_after_16hrrain_peak_h", "max_4hr_mean_mm_per_hr", 0.29),
-    ("max_mean_1hrsurge_peak_after_16hrrain_peak_h", "precip_depth_mm", 0.33),
-    ("max_mean_16hrsurge_peak_after_24hrrain_peak_h", "precip_depth_mm", -0.21),
-    ("surge_peak_ft", "rain_start_lag_h", 0.12),
-    ("max_16hr_mean_surge", "max_1hr_mean_mm_per_hr", 0.08),
-)
+# and its absolute value. The listing is the one the legacy listing function makes of the surge-only combined event
+# summaries (a surge or delay statistic against a rain statistic, the correlation of the events' plotting positions over
+# the events that miss no value), computed here from the same invented table so that the two inputs agree.
 
 
 @generates_fixture(name="ids_corr_listing", seed=5501)
 def ids_corr_listing(rng: np.random.Generator) -> pd.DataFrame:
-    """The listing of variable pairs: `var1` (surge or delay statistic), `var2` (rain statistic), the correlation and its absolute value."""
-    frame = pd.DataFrame(LISTING_PAIRS, columns=["var1", "var2", "corr"])
+    """The listing of variable pairs of the surge-only events: `var1` (surge or delay statistic), `var2` (rain statistic), the correlation of the events' cunnane plotting positions over the events that miss no value, and its absolute value."""
+    table = ids_combined_summaries(np.random.default_rng(5201))
+    events = table[table["event_type"] == "surge"].drop(
+        columns=["compound", "rain_event", "surge_event", "rain_data_source", "wlevel_data_source", "event_type"]
+    )
+    positions = pd.concat(
+        [
+            pd.Series(
+                stats.mstats.plotting_positions(column.dropna(), alpha=0.4, beta=0.4), index=column.dropna().index
+            ).rename(name)
+            for name, column in events.items()
+            if column.notna().any()
+        ],
+        axis=1,
+    )
+    correlations = positions.dropna().corr()
+    skipped = ("tstep", "start", "end")
+    rows = [
+        (first, second, correlations.loc[first, second])
+        for first in correlations.index
+        for second in correlations.columns
+        if "surge" in first
+        and "surge" not in second
+        and not any(part in name for name in (first, second) for part in skipped)
+    ]
+    frame = pd.DataFrame(rows, columns=["var1", "var2", "corr"])
     frame["abs_corr"] = frame["corr"].abs()
     return frame
