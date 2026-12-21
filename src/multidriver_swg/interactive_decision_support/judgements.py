@@ -127,6 +127,7 @@ JUDGEMENTS: tuple[Judgement, ...] = (
         choice_key=("event class",),
         address="statistics.{event class}, a table owed by run-configuration-and-provenance",
         figure_inputs=("plotting_positions", "values"),
+        adapter="multidriver_swg.interactive_decision_support.adapters.statistics:ADAPTER",
     ),
     Judgement(
         key="marginals",

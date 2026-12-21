@@ -8,7 +8,7 @@ stock Snakemake ZIP report with no server and no network.
 `run_view` is the one generic rule body every view plan registers for its rows. It looks its `Judgement` up by
 the context's rule name, resolves the row's adapter only when the body runs, reads and hashes the evidence files
 the engine passed as inputs, asks the adapter for choice candidates and comparison units, and calls `write_view`.
-This plan registers `VIEW_BODY` for no row: every `ids_` row runs the stub until its view plan registers it.
+The statistics row's body in `rule_bodies` calls `run_view`; every other `ids_` row runs the stub until its view plan registers it.
 
 The display state carries the automatic procedure's outcome. When a run's preparation called an automatic procedure and
 the prepared selection document is among the row's inputs, `run_view` reads the chosen setting per event class
@@ -45,6 +45,7 @@ VENDOR_DIRECTORY = PACKAGE_DIRECTORY / "vendor" / "tabulator"
 CONTROLLER_SOURCE = STATIC_DIRECTORY / "controller.js"
 VENDOR_FILES = ("tabulator.min.js", "tabulator.min.css", "LICENSE")
 WRITER = "interactive"
+FIGURES_DIRECTORY = "figures"
 OUTCOMES = ("interactive", "elected-not-called", "called")
 
 # The rows whose entry is a set of evidence items, composed member by member, and the one row whose comparison
@@ -591,6 +592,7 @@ def write_view(
     units: Sequence[ComparisonUnit],
     evidence: object,
     display: object,
+    figures: Mapping[str, str | bytes] | None = None,
 ) -> Path:
     """Write one decision view directory and return its `index.html` path.
 
@@ -598,7 +600,9 @@ def write_view(
     `tabulator.min.css` and the vendored MIT `LICENSE`. `index.html` embeds one `<script type="application/json"
     id="ids-data">` island holding the row key, the choice-key fields, the entry type, the candidates, the
     comparison units, the evidence records as `{path, sha256}`, and the display state, and loads `controller.js`
-    as a classic deferred script. No absolute path, URL scheme or network reference appears in the page.
+    as a classic deferred script. `figures` maps a file name to its content, written under `figures/` of the directory; a
+    comparison unit's figure inputs name them by their relative path `figures/{name}`. No absolute path, URL scheme or
+    network reference appears in the page.
     """
     target = Path(directory)
     target.mkdir(parents=True, exist_ok=True)
@@ -631,6 +635,17 @@ def write_view(
     vendor_target.mkdir(parents=True, exist_ok=True)
     for name in VENDOR_FILES:
         shutil.copyfile(VENDOR_DIRECTORY / name, vendor_target / name)
+    if figures is not None:
+        figure_target = target / FIGURES_DIRECTORY
+        if figure_target.exists():
+            shutil.rmtree(figure_target)
+        for name, content in figures.items():
+            if Path(name).name != name or name in ("", ".", ".."):
+                raise ValueError(
+                    f"figure {name!r} is not a plain file name: figures are written directly under {FIGURES_DIRECTORY}/"
+                )
+            figure_target.mkdir(parents=True, exist_ok=True)
+            (figure_target / name).write_bytes(content if isinstance(content, bytes) else content.encode("utf-8"))
     return index_path
 
 
@@ -700,6 +715,17 @@ def _display_from_context(
     )
 
 
+def _auxiliary_inputs(adapter: object | None, inputs: Sequence[Path]) -> tuple[list[Path], list[Path]]:
+    """Split the inputs into those the adapter reads only to draw figures and the rest, which are the row's evidence.
+
+    An adapter names such records in `auxiliary_records`. They are parsed for the adapter, but the page lists no digest of
+    them: a page's evidence is the row's own evidence records, which is also what a fragment's header must hold.
+    """
+    names = frozenset(getattr(adapter, "auxiliary_records", ()))
+    auxiliary = [path for path in inputs if path.name in names]
+    return auxiliary, [path for path in inputs if path.name not in names]
+
+
 def run_view(context: RuleContext) -> None:
     """Run the one generic view body: look the row up by rule name, read its evidence, and write its page.
 
@@ -707,13 +733,14 @@ def run_view(context: RuleContext) -> None:
     no adapter yet yields no candidates and no comparison units. Each evidence input is read once, hashed from
     those bytes, and parsed for the adapter; its run-relative path and digest are recorded on the page. The
     display state comes from `context.display` and, when it says `called`, from the prepared selection document
-    the engine passed as the row's display-only input.
+    the engine passed as the row's display-only input. An adapter that has a `figures(records)` method has the files
+    it returns written under the view's `figures/` directory.
     """
     judgement = next((row for row in JUDGEMENTS if row.rule == context.rule_name), None)
     if judgement is None:
         raise ValueError(f"rule {context.rule_name!r} names no judgement row of the closed table")
     adapter = resolve_adapter(judgement)
-    inputs = [Path(item) for item in context.inputs]
+    auxiliary, inputs = _auxiliary_inputs(adapter, [Path(item) for item in context.inputs])
     if _context_outcome(context, judgement) == "called":
         evidence_files, display_inputs = _split_inputs(judgement, inputs)
     else:
@@ -725,10 +752,14 @@ def run_view(context: RuleContext) -> None:
         raw = path.read_bytes()
         evidence.append({"path": _run_relative(path, output), "sha256": hashlib.sha256(raw).hexdigest()})
         records[path.name] = _read_document(raw, path.suffix)
+    for path in auxiliary:
+        records[path.name] = _read_document(path.read_bytes(), path.suffix)
     candidates: Sequence[Candidate] = adapter.candidates(records) if adapter is not None else ()  # type: ignore[union-attr]
     units: Sequence[ComparisonUnit] = adapter.comparison_units(records) if adapter is not None else ()  # type: ignore[union-attr]
+    draw = getattr(adapter, "figures", None)
+    figures = draw(records) if draw is not None else None
     display = _display_from_context(context, judgement, evidence, display_inputs)
-    write_view(output, judgement, candidates, units, evidence, display)
+    write_view(output, judgement, candidates, units, evidence, display, figures)
 
 
 VIEW_BODY = RuleBody("view", run_view)
