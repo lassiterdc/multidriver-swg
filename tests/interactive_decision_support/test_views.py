@@ -150,10 +150,11 @@ def test_an_unknown_outcome_is_refused(tmp_path: Path) -> None:
         _display(tmp_path, "sometimes")
 
 
-def test_view_body_names_the_view_implementation_and_no_ids_row_registers_it() -> None:
+def test_view_body_names_the_view_implementation_and_only_the_statistics_rows_register_bodies() -> None:
     assert VIEW_BODY.implementation == "view"
     assert VIEW_BODY.run is run_view
-    assert not [name for name in RULE_BODIES if name.startswith("ids_")]
+    assert {name for name in RULE_BODIES if name.startswith("ids_")} == {"ids_statistic_evidence", "ids_statistics"}
+    assert RULE_BODIES["ids_statistics"].implementation == "view"
 
 
 def _context(tmp_path: Path, rule: str, inputs: list[Path], display: object = None) -> SimpleNamespace:

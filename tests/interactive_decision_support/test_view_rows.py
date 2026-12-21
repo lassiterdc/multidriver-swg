@@ -11,6 +11,11 @@ from __future__ import annotations
 from multidriver_swg.interactive_decision_support.judgements import JUDGEMENTS
 from multidriver_swg.workflow.graph import GRAPH, DisplayInput
 
+# The one `ids_` row that decides nothing: it produces the statistics judgement's evidence record from the event set.
+PRODUCER_ROW = "ids_statistic_evidence"
+# Reads a view row takes beside its evidence records, only to draw figures; the page does not list them as evidence.
+FIGURE_ONLY_READS = {"ids_statistics": frozenset({"event_set.json"})}
+
 
 def _ids_rows():
     """Return the graph rows whose names carry the judgement-rule prefix."""
@@ -27,7 +32,9 @@ def test_the_ids_rows_are_exactly_the_judgement_table_rules() -> None:
     hyphenated judgement key instead of the table's rule.
     Second correct implementation: any comparison of the two rule-name sets; the same equality holds.
     """
-    assert {rule.name for rule in _ids_rows()} == {judgement.rule for judgement in JUDGEMENTS}
+    judgement_rules = {judgement.rule for judgement in JUDGEMENTS}
+    assert {rule.name for rule in _ids_rows()} == judgement_rules | {PRODUCER_ROW}
+    assert PRODUCER_ROW not in judgement_rules
 
 
 def test_each_ids_row_reads_only_a_subset_of_its_judgements_evidence_records() -> None:
@@ -43,8 +50,21 @@ def test_each_ids_row_reads_only_a_subset_of_its_judgements_evidence_records() -
     """
     by_rule = {judgement.rule: judgement for judgement in JUDGEMENTS}
     for rule in _ids_rows():
+        if rule.name == PRODUCER_ROW:
+            continue
         judgement = by_rule[rule.name]
-        assert set(rule.reads) <= set(judgement.evidence_records), rule.name
+        figure_only = FIGURE_ONLY_READS.get(rule.name, frozenset())
+        assert set(rule.reads) <= set(judgement.evidence_records) | figure_only, rule.name
+        # a figure-only read is never one of the row's evidence records
+        assert not figure_only & set(judgement.evidence_records), rule.name
+
+
+def test_the_statistic_evidence_row_reads_the_event_set_and_writes_the_record_the_statistics_row_decides_on() -> None:
+    """Property: the one `ids_` row with no judgement produces the statistics judgement's evidence record from the event set."""
+    (producer,) = [rule for rule in _ids_rows() if rule.name == PRODUCER_ROW]
+    statistics = next(judgement for judgement in JUDGEMENTS if judgement.key == "statistics")
+    assert producer.reads == ("event_set.json",)
+    assert producer.outputs == statistics.evidence_records
 
 
 def test_only_ids_dependence_declares_a_display_input() -> None:
