@@ -104,7 +104,7 @@ JUDGEMENTS: tuple[Judgement, ...] = (
     Judgement(
         key="exclusion",
         rule="ids_exclusion",
-        evidence_records=("missing-data measure",),
+        evidence_records=("event_set.json",),
         target="main configuration exclusions",
         entry_type="exclusions.percent_missing, exclusions.events",
         writer="that system's table update",
