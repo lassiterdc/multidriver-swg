@@ -255,12 +255,11 @@ def configured_threshold(run: Run) -> float:
 
 @pytest.fixture
 def event_definitions_read(monkeypatch: pytest.MonkeyPatch) -> list[float]:
-    """Stand in for the owner's event-definition reader, recording the rain threshold each proposed file states.
+    """Record the rain threshold each proposed file states, in place of the owner's event-definition reader.
 
-    `read_event_definitions` models only trailing-mean statistics, so it refuses a run whose rain method is
-    `single_duration` (it declares `window_depth`) whatever the threshold is. The threshold tests need a configuration that
-    carries a threshold, so the validator's call of the reader is replaced here by a recorder, and each test asserts the
-    validator was handed the proposed file. The exclusion tests run the real reader.
+    The staging-order test needs the validator's call of the reader seen with the proposed file, so it replaces the
+    reader with a recorder. The other threshold tests and the exclusion tests run the real reader, which accepts a
+    configuration whose rain method is `single_duration` and whose surge method is `peak_threshold`.
     """
     seen: list[float] = []
 
@@ -471,9 +470,7 @@ def test_a_threshold_with_a_note_and_then_another_without_leaves_the_new_value_a
     assert not stray_partials(run)
 
 
-def test_the_note_records_the_choice_in_force_so_a_reader_can_tell_a_stale_one(
-    tmp_path: Path, event_definitions_read: list[float]
-) -> None:
+def test_the_note_records_the_choice_in_force_so_a_reader_can_tell_a_stale_one(tmp_path: Path) -> None:
     run = make_run(tmp_path)
     sweep(run, 10.0)
 
@@ -486,7 +483,7 @@ def test_the_note_records_the_choice_in_force_so_a_reader_can_tell_a_stale_one(
 
 
 def test_the_value_already_in_force_with_a_new_note_stages_no_table_edit_and_replaces_only_the_note(
-    tmp_path: Path, event_definitions_read: list[float]
+    tmp_path: Path,
 ) -> None:
     run = make_run(tmp_path)
     sweep(run, 10.0)
@@ -503,9 +500,7 @@ def test_the_value_already_in_force_with_a_new_note_stages_no_table_edit_and_rep
     assert held["stamp"]["inputs"]["thresholds.rain"] == stamp
 
 
-def test_a_threshold_edit_keeps_every_other_byte_of_the_commented_configuration(
-    tmp_path: Path, event_definitions_read: list[float]
-) -> None:
+def test_a_threshold_edit_keeps_every_other_byte_of_the_commented_configuration(tmp_path: Path) -> None:
     run = make_run(tmp_path)
     sweep(run, 10.5)
     before = run.configuration.read_text()
@@ -518,7 +513,6 @@ def test_a_threshold_edit_keeps_every_other_byte_of_the_commented_configuration(
 
 def test_a_configuration_edit_whose_validator_fails_returns_refused_and_leaves_both_files(
     tmp_path: Path,
-    event_definitions_read: list[float],
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -540,7 +534,6 @@ def test_a_configuration_edit_whose_validator_fails_returns_refused_and_leaves_b
 
 def test_a_configuration_commit_that_fails_after_the_selection_commit_returns_write_failed_naming_the_target(
     tmp_path: Path,
-    event_definitions_read: list[float],
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -567,9 +560,7 @@ def test_a_configuration_commit_that_fails_after_the_selection_commit_returns_wr
     assert not stray_partials(run)
 
 
-def test_a_note_for_a_run_with_no_selection_document_is_refused_and_a_bare_choice_is_written(
-    tmp_path: Path, event_definitions_read: list[float]
-) -> None:
+def test_a_note_for_a_run_with_no_selection_document_is_refused_and_a_bare_choice_is_written(tmp_path: Path) -> None:
     run = make_run(tmp_path, selection=False)
     sweep(run, 10.0)
 
