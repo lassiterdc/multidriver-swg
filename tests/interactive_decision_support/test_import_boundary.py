@@ -14,6 +14,10 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = REPO_ROOT / "src" / "multidriver_swg" / "interactive_decision_support"
 ALLOWED_PROJECT_PACKAGES = frozenset({"interactive_decision_support", "workflow"})
+# The two modules that write to and read from the other systems' published surfaces (the staged table updates and their
+# loaders, the event-set and identifier readers) may import those systems; no page module may.
+APPLY_MODULE_PACKAGES = frozenset({"run_configuration", "combined_event_identification", "event_frequency_assessment"})
+APPLY_MODULES = frozenset({"apply.py", "candidates.py"})
 FORBIDDEN_MODULE_PREFIXES = (
     "numpy.random",
     "scipy.stats",
@@ -57,7 +61,10 @@ def test_no_module_imports_another_project_system_or_a_fitting_or_sampling_surfa
             if module == "multidriver_swg" or module.startswith("multidriver_swg."):
                 parts = module.split(".")
                 system = parts[1] if len(parts) > 1 else ""
-                if system not in ALLOWED_PROJECT_PACKAGES:
+                allowed = ALLOWED_PROJECT_PACKAGES | (
+                    APPLY_MODULE_PACKAGES if path.name in APPLY_MODULES else frozenset()
+                )
+                if system not in allowed:
                     violations.append(
                         f"{path.relative_to(REPO_ROOT)} imports {module}, outside "
                         "interactive_decision_support and multidriver_swg.workflow"

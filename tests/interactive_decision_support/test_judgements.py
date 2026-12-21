@@ -58,7 +58,7 @@ SEED_ROWS = {
         "pooling.{statistic}",
     ),
     "exclusion": (
-        ("missing-data measure",),
+        ("event_set.json",),
         "main configuration exclusions",
         "exclusions.percent_missing, exclusions.events",
         "that system's table update",
