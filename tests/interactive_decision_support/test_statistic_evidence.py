@@ -137,7 +137,7 @@ def test_the_tie_rules_rank_a_tie_group_by_its_scipy_order_mid_rank_or_largest_r
         return [by_rule[rule]["a"][f"e{index}"] for index in range(len(values))]
 
     assert ordered("average") == pytest.approx([(r - alpha) / denominator for r in (1, 2.5, 2.5, 4)])
-    assert ordered("max") == pytest.approx([(r - alpha) / denominator for r in (1, 3, 3, 4)])
+    assert ordered("max") == pytest.approx([(r - alpha) / denominator for r in (1, 2, 2, 4)])
     assert ordered("scipy") == pytest.approx(np.asarray(plotting_positions(values, alpha=alpha, beta=beta)).tolist())
 
 
@@ -262,3 +262,12 @@ def test_no_module_imported_draws_a_random_number() -> None:
             if any(item == "random" or item.startswith(("random.", "numpy.random")) for item in imported):
                 offenders.append(f"{name} imports {imported}")
     assert offenders == []
+
+
+@pytest.mark.parametrize("ties", ["average", "max"])
+def test_a_tie_rule_named_as_the_trees_gives_what_the_trees_empirical_cdf_gives(ties: str) -> None:
+    from multidriver_swg.event_frequency_assessment.empirical import empirical_cdf
+
+    values = np.random.default_rng(3).integers(0, 7, size=50).astype(float)
+    alpha, beta = PLOTTING_POSITIONS["cunnane"]
+    assert TIE_RULES[ties].positions(values, alpha, beta) == pytest.approx(empirical_cdf(values, alpha, beta, ties))

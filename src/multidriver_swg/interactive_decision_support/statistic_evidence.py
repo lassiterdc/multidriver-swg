@@ -95,13 +95,25 @@ def _ranked_positions(method: str) -> Positions:
     return positions
 
 
+def _first_occupant_positions(values: np.ndarray, alpha: float, beta: float) -> np.ndarray:
+    positions = _scipy_positions(values, alpha, beta)
+    _, inverse = np.unique(values, return_inverse=True)
+    reduced = np.full(int(inverse.max()) + 1, np.inf, dtype=float)
+    np.minimum.at(reduced, inverse, positions)
+    return reduced[inverse]
+
+
 TIE_RULES: dict[str, TieRule] = {
     "scipy": TieRule(
         "the order scipy.stats.mstats.plotting_positions gives tied values",
         _scipy_positions,
     ),
     "average": TieRule("the generalized Hazen position of the mid-rank of the tie group", _ranked_positions("average")),
-    "max": TieRule("the generalized Hazen position of the largest rank of the tie group", _ranked_positions("max")),
+    "max": TieRule(
+        "the position the first occupant of the tie group takes in ascending order: the group's smallest position, "
+        "as event_frequency_assessment.empirical.empirical_cdf's max rule gives it",
+        _first_occupant_positions,
+    ),
 }
 """Rule name to rank behaviour."""
 
