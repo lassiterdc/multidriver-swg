@@ -56,11 +56,16 @@ PLOTTING_POSITIONS = "scipy.stats.mstats.plotting_positions"
 # division and the exception reports nothing.
 CALIBRATION = ("marginal_distribution_fitting/gof_calibration.py", "calibrated_p_value")
 
-# The two p-value divisions of `dependence_modelling/cvm.py`, at the lines they open on after this chunk replaced the
-# replicate's `rankdata(...) / (rows + 1)` with the vendored primitive above them; `T-13` records them at `:228` and
-# `:292` on tree `be1d163605`. A recorded exception that matches no division is a finding, so the next shift is
-# reported rather than silently excused.
-P_VALUE_DIVISIONS = (("dependence_modelling/cvm.py", 233), ("dependence_modelling/cvm.py", 297))
+# The p-value divisions the census excepts: the two of `dependence_modelling/cvm.py` (`cvm_test` and `margin_screen`) and
+# the two Monte Carlo forms of `generator_validation/routes.py` (`monte_carlo_p_value` and `percentile_only`), each at
+# the line it opens on; each routes form holds two `(1 + count) / (m + 1)` divisions on that one line. A recorded
+# exception that matches no division is a finding, so the next shift is reported rather than silently excused.
+P_VALUE_DIVISIONS = (
+    ("dependence_modelling/cvm.py", 258),
+    ("dependence_modelling/cvm.py", 356),
+    ("generator_validation/routes.py", 340),
+    ("generator_validation/routes.py", 371),
+)
 
 # Legacy helpers that carry no `pair_side` decorator of their own: the function that holds the legacy fit's Gringorten
 # plotting positions is the body a registered pre-refactor function wraps, so the exemption is keyed by the module path
@@ -766,7 +771,7 @@ def test_the_signature_check_refuses_a_defaulted_convention() -> None:
 
 
 def test_the_tree_holds_no_plotting_position_call_and_no_denominator_outside_the_exceptions() -> None:
-    """Property: `T-13` over the whole package reports nothing and excepts the two cvm p-value divisions.
+    """Property: `T-13` over the whole package reports nothing and excepts the p-value divisions `P_VALUE_DIVISIONS` states.
 
     Class: the real package. Why: the census is what keeps a second plotting convention out of the system, so a run
     over the tree has to find the one call the vendored module makes and no other, or the arm is vacuous.
@@ -780,8 +785,13 @@ def test_the_tree_holds_no_plotting_position_call_and_no_denominator_outside_the
         (VENDORED_RELATIVE, "calculate_positions"),
         *LEGACY_HELPERS,
     ]
-    assert [(site.module, site.line) for site in run.excepted] == list(P_VALUE_DIVISIONS)
-    assert [site.owner for site in run.excepted] == ["cvm_test", "margin_screen"]
+    assert sorted({(site.module, site.line) for site in run.excepted}) == sorted(P_VALUE_DIVISIONS)
+    assert sorted({(site.module, site.owner) for site in run.excepted}) == [
+        ("dependence_modelling/cvm.py", "cvm_test"),
+        ("dependence_modelling/cvm.py", "margin_screen"),
+        ("generator_validation/routes.py", "monte_carlo_p_value"),
+        ("generator_validation/routes.py", "percentile_only"),
+    ]
     assert "dependence_modelling/legacy_fit_tests.py:empirical_multivariate_cdf" in run.exempt
     assert signature_findings() == []
     assert run.modules

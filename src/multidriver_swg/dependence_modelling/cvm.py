@@ -27,12 +27,14 @@ stated and the result is `failed-calibration`; nothing substitutes ranks for it,
 
 THE PER-MARGIN SCREEN asks, for each statistic, whether the vine's margin looks like the observed margin. It draws
 `n_samples` tables from the vine, resamples the observed column with replacement to the table's size for each, and runs
-the battery of seven two-sample tests, which this package imports and does not define. The share of the draws at which a
-test rejects is the observed rejection rate of that test. That rate is a statistic and not a verdict, so it is
-compared with its own null distribution: the same process repeated `n_null` times with a fresh draw from the vine in
-the observed column's place gives `n_null` rejection rates, and the screen's p-value is the share of them at least the
-observed rate, (1 + count) over (n_null + 1). Under rank pseudo-observations every margin is uniform by construction, so
-the screen is `not applicable` and says why.
+the battery of two-sample tests the selected route declares, which this package imports and does not define. A
+rejection is counted only on a row whose status is `tested`, and the share of the tested draws at which a test rejects
+is the observed rejection rate of that test; at zero tested draws the result publishes its attempted count and the
+reason with no rate and no p-value. That rate is a statistic and not a verdict, so it is compared with its own null
+distribution: the same process repeated `n_null` times with a fresh draw from the vine in the observed column's place
+gives `n_null` rejection rates, and the screen's p-value is the share of them at least the observed rate, (1 + count)
+over (n_null + 1). Under rank pseudo-observations every margin is uniform by construction, so the screen is
+`not applicable` and says why.
 """
 
 from __future__ import annotations
@@ -49,7 +51,8 @@ from multidriver_swg.dependence_modelling.fit_input import ROUTES
 from multidriver_swg.dependence_modelling.sampling import sample
 from multidriver_swg.dependence_modelling.seed import vine_seeds
 from multidriver_swg.event_frequency_assessment.empirical import empirical_cdf
-from multidriver_swg.generator_validation.shared_tests import FAIL_TO_REJECT, REJECT, two_sample_tests
+from multidriver_swg.generator_validation.routes import DEFAULT_ROUTES, ValidationRoutes
+from multidriver_swg.generator_validation.shared_tests import FAIL_TO_REJECT, REJECT, TESTED, two_sample_tests
 from multidriver_swg.run_configuration import FitSetting
 
 # Every call of the vine library that draws runs on one thread, as the draws and the fit of this package do.
@@ -102,15 +105,37 @@ class CvmResult:
         return FAILED_CALIBRATION if self.n_failed else CALIBRATED
 
 
+@dataclass
+class _RejectionTally:
+    """How one statistic's test fared over the draws of one screen: counts attempted, tested and rejected, and first reason."""
+
+    attempted: int = 0
+    tested: int = 0
+    rejected: int = 0
+    reason: str | None = None
+
+    @property
+    def rate(self) -> float | None:
+        """The rejection count over the tested count, or `None` when no draw was tested."""
+        return None if self.tested == 0 else self.rejected / self.tested
+
+
 @dataclass(frozen=True)
 class MarginTestResult:
-    """One two-sample test on one statistic's margin: the observed rejection rate, its null rates and its p-value."""
+    """One two-sample test on one statistic's margin: counts, the observed rejection rate, its null rates and its p-value.
+
+    `observed_rejection_rate` counts rejections over the `tested` draws only and is `None` at zero tested draws, where
+    `reason` names why the draws were not tested. Each null rate is likewise `None` where that null draw tested none.
+    """
 
     statistic: str
     test: str
-    observed_rejection_rate: float
-    null_rejection_rates: tuple[float, ...]
-    p_value: float
+    attempted: int
+    tested: int
+    observed_rejection_rate: float | None
+    null_rejection_rates: tuple[float | None, ...]
+    p_value: float | None
+    reason: str | None = None
 
 
 @dataclass(frozen=True)
@@ -249,18 +274,27 @@ def _rejection_rates(
     n_samples: int,
     alpha: float,
     generator: np.random.Generator,
-) -> dict[tuple[int, str], float]:
-    """The share of `n_samples` draws at which each test rejects, for each column: a bootstrap of the reference's column against a draw."""
-    rejected: dict[tuple[int, str], int] = {}
+    routes: ValidationRoutes,
+    test_generator: np.random.Generator | None,
+) -> dict[tuple[int, str], _RejectionTally]:
+    """The counts of `n_samples` draws for each column and test: a bootstrap of the reference's column against a draw."""
+    tallies: dict[tuple[int, str], _RejectionTally] = {}
     for _ in range(n_samples):
         simulated = sample(artifact, rows, generator)
         base = reference()
         for column in range(len(artifact.statistics)):
             resampled = base[generator.integers(0, rows, size=rows), column]
-            for _, row in two_sample_tests(resampled, simulated[:, column], alpha).iterrows():
+            table = two_sample_tests(resampled, simulated[:, column], alpha, routes=routes, generator=test_generator)
+            for _, row in table.iterrows():
                 key = (column, row["Test"])
-                rejected[key] = rejected.get(key, 0) + (row["Conclusion"] == REJECT)
-    return {key: count / n_samples for key, count in rejected.items()}
+                tally = tallies.setdefault(key, _RejectionTally())
+                tally.attempted += 1
+                if row["status"] == TESTED:
+                    tally.tested += 1
+                    tally.rejected += int(row["Conclusion"] == REJECT)
+                elif tally.reason is None:
+                    tally.reason = row["reason"]
+    return tallies
 
 
 def margin_screen(
@@ -271,9 +305,21 @@ def margin_screen(
     n_null: int,
     alpha: float,
     generator: np.random.Generator,
+    *,
+    routes: ValidationRoutes = DEFAULT_ROUTES,
+    test_generator: np.random.Generator | None = None,
 ) -> MarginScreen:
-    """The per-margin screen of `artifact`'s vine against `table`, or `not applicable` under rank pseudo-observations."""
+    """The per-margin screen of `artifact`'s vine against `table`, or `not applicable` under rank pseudo-observations.
+
+    `routes` is the caller's resolved `ValidationRoutes` record, passed to every `two_sample_tests` call with the
+    keyword-only `generator` of `test_generator`, kept apart from the input `generator` that draws the samples.
+    """
     data = _check_inputs(artifact, table, route, generator)
+    if test_generator is not None and test_generator is generator:
+        raise CvmError(
+            "margin_screen takes a test generator distinct from the generator that draws the samples, and was given "
+            "the input generator"
+        )
     for name, value in (("n_samples", n_samples), ("n_null", n_null)):
         if isinstance(value, bool) or not isinstance(value, int | np.integer) or value < 1:
             raise CvmError(f"{name} is {value!r}, and the screen takes a whole number of at least 1")
@@ -286,16 +332,40 @@ def margin_screen(
             (),
         )
     rows = data.shape[0]
-    observed = _rejection_rates(lambda: data, artifact, rows, int(n_samples), alpha, generator)
+    observed = _rejection_rates(lambda: data, artifact, rows, int(n_samples), alpha, generator, routes, test_generator)
     nulls = [
-        _rejection_rates(lambda: sample(artifact, rows, generator), artifact, rows, int(n_samples), alpha, generator)
+        _rejection_rates(
+            lambda: sample(artifact, rows, generator),
+            artifact,
+            rows,
+            int(n_samples),
+            alpha,
+            generator,
+            routes,
+            test_generator,
+        )
         for _ in range(int(n_null))
     ]
     results = []
-    for (column, test), rate in observed.items():
-        rates = tuple(null[(column, test)] for null in nulls)
-        p_value = (1 + sum(value >= rate for value in rates)) / (len(rates) + 1)
-        results.append(MarginTestResult(artifact.statistics[column], test, rate, rates, p_value))
+    for (column, test), tally in observed.items():
+        rate = tally.rate
+        rates = tuple(null[(column, test)].rate for null in nulls)
+        if rate is None:
+            p_value = None
+        else:
+            p_value = (1 + sum(value is not None and value >= rate for value in rates)) / (len(rates) + 1)
+        results.append(
+            MarginTestResult(
+                artifact.statistics[column],
+                test,
+                attempted=tally.attempted,
+                tested=tally.tested,
+                observed_rejection_rate=rate,
+                null_rejection_rates=rates,
+                p_value=p_value,
+                reason=tally.reason if tally.tested == 0 else None,
+            )
+        )
     return MarginScreen(SCREENED, None, tuple(results))
 
 

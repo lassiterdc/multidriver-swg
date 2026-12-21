@@ -55,6 +55,7 @@ from multidriver_swg.dependence_modelling.cvm import (
 from multidriver_swg.dependence_modelling.fit import refit
 from multidriver_swg.dependence_modelling.fit_input import ClassFitInput, read_fit_input
 from multidriver_swg.dependence_modelling.sampling import sample
+from multidriver_swg.generator_validation.routes import ValidationRoutes, resolve_routes
 from multidriver_swg.generator_validation.shared_tests import TauTestResult, pairwise_tau_test
 from multidriver_swg.run_configuration import DependenceSelection, FitIdentifier, FitSetting
 
@@ -149,6 +150,9 @@ def _screen_record(screen: MarginScreen) -> dict[str, Any]:
             {
                 "statistic": result.statistic,
                 "test": result.test,
+                "attempted": result.attempted,
+                "tested": result.tested,
+                "reason": result.reason,
                 "observed_rejection_rate": _real(result.observed_rejection_rate),
                 "p_value": _real(result.p_value),
             }
@@ -167,6 +171,8 @@ def _tau_record(results: Sequence[TauTestResult]) -> dict[str, Any]:
                 "observed_tau": _real(result.observed_tau),
                 "p_value": _real(result.p_value),
                 "result": result.result,
+                "status": result.status,
+                "reason": result.reason,
             }
             for result in results
         ],
@@ -178,7 +184,12 @@ def _model_text(artifact: JointModelArtifact) -> str:
 
 
 def _candidate(
-    fit_input: ClassFitInput, setting: FitSetting, replicates: int, generator: np.random.Generator
+    fit_input: ClassFitInput,
+    setting: FitSetting,
+    replicates: int,
+    generator: np.random.Generator,
+    routes: ValidationRoutes,
+    test_generator: np.random.Generator | None,
 ) -> tuple[dict[str, Any], str]:
     """The record of one setting, without its list of same-model settings, and the text of its fitted model."""
     table = np.asarray(fit_input.table, dtype=float)
@@ -186,13 +197,23 @@ def _candidate(
     vine = fitted.vinecop()
     seed = _generator_seed(generator)
     cvm = cvm_test(fitted, table, fit_input.route, replicates, ALPHA, generator)
-    screen = margin_screen(fitted, table, fit_input.route, MARGIN_SAMPLES, MARGIN_NULL, ALPHA, generator)
+    screen = margin_screen(
+        fitted,
+        table,
+        fit_input.route,
+        MARGIN_SAMPLES,
+        MARGIN_NULL,
+        ALPHA,
+        generator,
+        routes=routes,
+        test_generator=test_generator,
+    )
     observed = pd.DataFrame(table, columns=list(fit_input.statistics))
 
     def draw(rows: int, source: np.random.Generator) -> pd.DataFrame:
         return pd.DataFrame(sample(fitted, rows, source), columns=list(fit_input.statistics))
 
-    tau = pairwise_tau_test(observed, draw, TAU_SAMPLES, ALPHA, generator)
+    tau = pairwise_tau_test(observed, draw, TAU_SAMPLES, ALPHA, generator, routes=routes)
     return (
         {
             "key": setting_key(setting),
@@ -246,6 +267,8 @@ def pre_selection(
     generator_for_class: GeneratorForClass,
     *,
     vocabulary: Mapping[str, Sequence[str]],
+    routes: ValidationRoutes | None = None,
+    test_generator: np.random.Generator | None = None,
     replicates: int = CANDIDATE_REPLICATES,
     output: str | Path | None = None,
 ) -> dict[str, list[dict[str, Any]]]:
@@ -253,9 +276,15 @@ def pre_selection(
 
     `accepted` and `copula_input` are the published `accepted_marginals.json` and `copula_input.json`, `vocabulary` maps
     each class to its ordered modelled statistics, and `grid` is the candidate grid. `generator_for_class(name)` gives
-    the generator a class's whole run draws from. B is `replicates`, 99 for the screen of every candidate. Nothing is
-    written unless every class is done.
+    the generator a class's whole run draws from. `routes` is the caller's resolved `ValidationRoutes` record; since the
+    tau statistic requires an explicit selection, omitting it is refused before any draw. `test_generator` is the
+    run-derived test generator passed to `two_sample_tests` calls, kept apart from the input generators. B is
+    `replicates`, 99 for the screen of every candidate. Nothing is written unless every class is done.
     """
+    if routes is None:
+        routes = resolve_routes()
+    if not isinstance(routes, ValidationRoutes):
+        raise TypeError(f"pre_selection takes a ValidationRoutes record and was given {type(routes).__name__}")
     settings = tuple(grid)
     if not settings:
         raise DiagnosticsError("the candidate grid holds no setting, so there is nothing to diagnose")
@@ -275,7 +304,14 @@ def pre_selection(
                 f"generator_for_class({name!r}) gave {type(generator).__name__}: no operation of this package "
                 "takes a source of randomness that is not a numpy.random.Generator"
             )
-        candidates = [_candidate(fit_input, setting, replicates, generator) for setting in settings]
+        if test_generator is not None and test_generator is generator:
+            raise ValueError(
+                "pre_selection takes a test generator distinct from the generators that draw the samples, and was "
+                "given an input generator"
+            )
+        candidates = [
+            _candidate(fit_input, setting, replicates, generator, routes, test_generator) for setting in settings
+        ]
         class_records = []
         for position, (record, model) in enumerate(candidates):
             record["same_model_settings"] = [

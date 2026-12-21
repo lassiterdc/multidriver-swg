@@ -24,6 +24,7 @@ import pandas as pd
 from matplotlib.figure import Figure
 from scipy import stats
 
+from multidriver_swg.generator_validation.routes import DEFAULT_ROUTES, ValidationRoutes
 from multidriver_swg.generator_validation.shared_tests import two_sample_tests
 from multidriver_swg.pairs import pair_side
 
@@ -136,6 +137,8 @@ def _compare_statistic(
     alpha: float,
     n_bootstrap: int,
     generator: np.random.Generator,
+    routes: ValidationRoutes,
+    test_generator: np.random.Generator | None,
 ) -> StatisticComparison:
     observed = observed.dropna().rename(OBSERVED_NAME)
     simulated = simulated.rename(SIMULATED_NAME)
@@ -144,9 +147,13 @@ def _compare_statistic(
     for sample_id in range(n_bootstrap):
         first = observed.sample(n=per_sample, replace=True, random_state=generator)
         second = simulated.sample(n=per_sample, replace=True, random_state=generator)
-        frames.append(two_sample_tests(first, second, alpha=alpha).assign(samp_id=sample_id))
+        frames.append(
+            two_sample_tests(first, second, alpha=alpha, routes=routes, generator=test_generator).assign(
+                samp_id=sample_id
+            )
+        )
     bootstrap = pd.concat(frames).reset_index(drop=True)
-    full = two_sample_tests(observed, simulated, alpha=alpha)
+    full = two_sample_tests(observed, simulated, alpha=alpha, routes=routes, generator=test_generator)
     description = f"{OBSERVED_NAME} vs. {SIMULATED_NAME}"
     title = f"{statistic}\n2-sample test results {description}\nn-per-sample: {per_sample} | n samples: {n_bootstrap}\n"
     prefix = f"{source}_comparison_"
@@ -168,18 +175,28 @@ def compare_sources(
     alpha: float,
     n_bootstrap: int,
     generator: np.random.Generator,
+    *,
+    routes: ValidationRoutes = DEFAULT_ROUTES,
+    test_generator: np.random.Generator | None = None,
 ) -> tuple[SourceComparison, ...]:
     """Compare every statistic of every copula source of `simulated` with the observed one, in the order the sources appear.
 
     `simulated` holds one row per simulated event with a `copula_source` column; the statistics of a source are the columns
     all of its rows hold, tags excepted. `observed_by_source` maps each source to the table of its observed events, which
     must hold each of those statistics. Each statistic is resampled `n_bootstrap` times from `generator` at the size of the
-    observed sample, and the figures are returned unsaved.
+    observed sample, and the figures are returned unsaved. `routes` is the caller's resolved `ValidationRoutes` record,
+    passed to every `two_sample_tests` call with the keyword-only `generator` of `test_generator`, kept apart from the
+    input `generator` that draws the samples.
     """
     if not isinstance(generator, np.random.Generator):
         raise TypeError(
             f"compare_sources takes the numpy.random.Generator the calling rule constructed, and was given "
             f"{type(generator).__name__}"
+        )
+    if test_generator is not None and test_generator is generator:
+        raise ValueError(
+            "compare_sources takes a test generator distinct from the generator that draws the samples, and was given "
+            "the input generator"
         )
     if isinstance(n_bootstrap, bool) or not isinstance(n_bootstrap, int) or n_bootstrap < 1:
         raise ValueError(f"n_bootstrap is {n_bootstrap!r}: the comparison needs a positive whole number of resamples")
@@ -196,7 +213,15 @@ def compare_sources(
             raise ValueError(f"the observed events of source {source!r} hold no column for the statistics {missing}")
         results = tuple(
             _compare_statistic(
-                source, column, observed_by_source[source][column], subset[column], alpha, n_bootstrap, generator
+                source,
+                column,
+                observed_by_source[source][column],
+                subset[column],
+                alpha,
+                n_bootstrap,
+                generator,
+                routes,
+                test_generator,
             )
             for column in statistics
         )

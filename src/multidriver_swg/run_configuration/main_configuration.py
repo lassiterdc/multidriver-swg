@@ -38,6 +38,14 @@ selections: one sub-table per decision, each with the `route` it selects and a `
 not exercise the system. A decision that has a legacy route is also the side override of that route's pair, so
 its pair's side is stated once — by the selected route, or by `[pre_refactor_pairs]`, never both.
 
+The optional compute-system table `[generator_validation]` carries generator-validation's route selections:
+one key per decision — `tau_statistic`, `tau_report`, `two_sample_battery`, `reuse_qualification` and
+`series_acceptance` — each either the selected route's name or a table of `route` and optional `settings`. It
+is absent in a run that does not exercise the system. The loader checks these key names and route names
+against generator-validation's own registries by name only; `generator_validation.routes.resolve_routes`
+checks the settings. `tau_statistic` is required and a table omitting it is refused naming the decision and
+its registered routes; a key whose decision has no registry yet is refused as unregistered.
+
 The optional compute-system table `[event_frequency_assessment]` carries the event-frequency-assessment
 system's declaration and fit settings: `members`, one flag per modelled statistic saying whether it carries a
 return period; `methods`, each modelled statistic's durations and the fits each duration takes; and
@@ -173,6 +181,7 @@ _TOP_LEVEL_KEYS = (
     "timeseries_synthesis",
     "event_frequency_assessment",
     "combined_event_identification",
+    "generator_validation",
     "reconciliation",
 )
 
@@ -358,8 +367,22 @@ _OPTIONAL_COMPUTE_SYSTEM_TABLE_KEYS = (
     "timeseries_synthesis",
     "event_frequency_assessment",
     "combined_event_identification",
+    "generator_validation",
     "reconciliation",
 )
+
+# The closed key set of `[generator_validation]`: one key per decision generator-validation registers, and the
+# keys of one decision's table entry when it carries settings. A route name is checked against the system's
+# own registry by name only; the route's settings validator checks the settings when `resolve_routes` runs.
+_GENERATOR_VALIDATION_KEYS = (
+    "tau_statistic",
+    "tau_report",
+    "two_sample_battery",
+    "reuse_qualification",
+    "series_acceptance",
+)
+
+_GENERATOR_VALIDATION_ENTRY_KEYS = ("route", "settings")
 
 # The decisions of `[timeseries_synthesis]` that select one route, and the one decision that selects an ordered
 # list of methods. A sub-table outside these names is refused, because it configures a decision no rule reads.
@@ -848,6 +871,86 @@ class TimeseriesSynthesisConfiguration:
 
 
 @dataclass(frozen=True)
+class GeneratorValidationDecisionConfiguration:
+    """One decision's entry of `[generator_validation]`: the route it selects and its route-specific settings.
+
+    `decision` is one of `_GENERATOR_VALIDATION_KEYS`; `route` is the name the loader checks against the
+    decision's registry by name only; `settings` is the raw table the selected route's settings validator
+    checks when `generator_validation.routes.resolve_routes` resolves the run table.
+
+    Not established: that the settings are the ones the selected route declares; the route's own validator
+    is the one place that is checked.
+    """
+
+    decision: str
+    route: str
+    settings: Mapping[str, object] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        """Refuse a decision outside the closed set, a route that is not text and a setting that is not a plain value."""
+        _closed_value(self.decision, _GENERATOR_VALIDATION_KEYS, "generator_validation decision")
+        _text_value(self.route, f"generator_validation.{self.decision}.route")
+        object.__setattr__(
+            self,
+            "settings",
+            _parameter_table_value(self.settings, f"generator_validation.{self.decision}.settings"),
+        )
+
+    def to_document(self) -> str | dict[str, object]:
+        """Return this entry as the document a record carries: the route name, or `route` and `settings` when settings are held."""
+        if not self.settings:
+            return self.route
+        return {
+            "route": self.route,
+            "settings": {name: _parameter_document(value) for name, value in self.settings.items()},
+        }
+
+
+@dataclass(frozen=True)
+class GeneratorValidationConfiguration:
+    """The `[generator_validation]` table: generator-validation's route selections.
+
+    A compute-system table that is OPTIONAL in the file, because a run that does not exercise the system names
+    none of its decisions; the system's own preflight requires it for a run that does. A table that is present
+    must name `tau_statistic`, since that decision has no default. It holds one entry per decision the table
+    names. `to_document` is the run-level table the system's `resolve_routes` reads, so a record and the
+    configuration resolve to the same routes.
+
+    Not established: that the decisions named here are all the decisions the run reaches; the system's
+    preflight asks that.
+    """
+
+    decisions: tuple[GeneratorValidationDecisionConfiguration, ...] = ()
+
+    def __post_init__(self) -> None:
+        """Refuse an entry of another kind and a decision named twice."""
+        if isinstance(self.decisions, str | Mapping) or not isinstance(self.decisions, list | tuple):
+            raise MainConfigurationError(
+                f"field 'generator_validation' holds decisions {self.decisions!r}: they are a sequence of one "
+                "entry per decision the table names"
+            )
+        decisions = tuple(self.decisions)
+        seen: set[str] = set()
+        for entry in decisions:
+            if not isinstance(entry, GeneratorValidationDecisionConfiguration):
+                raise MainConfigurationError(
+                    f"field 'generator_validation' holds {entry!r}: each decision is a "
+                    "GeneratorValidationDecisionConfiguration, so a value of another kind carries settings nothing reads"
+                )
+            if entry.decision in seen:
+                raise MainConfigurationError(
+                    f"field 'generator_validation.{entry.decision}' is stated twice: a decision selects one route, "
+                    "so the table names it once"
+                )
+            seen.add(entry.decision)
+        object.__setattr__(self, "decisions", decisions)
+
+    def to_document(self) -> dict[str, object]:
+        """Return the run-level table as the document a record carries: one key per decision, in the order written."""
+        return {entry.decision: entry.to_document() for entry in self.decisions}
+
+
+@dataclass(frozen=True)
 class ReconciliationToleranceConfiguration:
     """One pair's tolerances of `[reconciliation]`: a table value and a series recomputation agree when
     `|table - series| <= atol + rtol * |series|`.
@@ -1117,6 +1220,7 @@ class ComputeSystemTables:
     timeseries_synthesis: TimeseriesSynthesisConfiguration | None = None
     event_frequency_assessment: EventFrequencyAssessmentConfiguration | None = None
     combined_event_identification: Mapping[str, object] | None = None
+    generator_validation: GeneratorValidationConfiguration | None = None
     reconciliation: ReconciliationConfiguration | None = None
 
     def to_document(self) -> dict[str, object]:
@@ -1135,6 +1239,8 @@ class ComputeSystemTables:
             document["event_frequency_assessment"] = self.event_frequency_assessment.to_document()
         if self.combined_event_identification is not None:
             document["combined_event_identification"] = dict(self.combined_event_identification)
+        if self.generator_validation is not None:
+            document["generator_validation"] = self.generator_validation.to_document()
         if self.reconciliation is not None:
             document["reconciliation"] = self.reconciliation.to_document()
         return document
@@ -1204,6 +1310,11 @@ class ComputeSystemTables:
                 combined_event_identification=(
                     dict(optional_declared["combined_event_identification"])
                     if "combined_event_identification" in optional_declared
+                    else None
+                ),
+                generator_validation=(
+                    _generator_validation_value(optional_declared["generator_validation"])
+                    if "generator_validation" in optional_declared
                     else None
                 ),
                 reconciliation=(
@@ -1376,6 +1487,9 @@ class MainConfiguration:
     combined_event_identification: Mapping[str, object] | None = None
     """The `[combined_event_identification]` table as the mapping the file states, or `None` when the file omits it; the system's own reader checks its keys."""
 
+    generator_validation: GeneratorValidationConfiguration | None = None
+    """The `[generator_validation]` table, or `None` when the file omits it; the system's own preflight requires it for a run that exercises the system."""
+
     reconciliation: ReconciliationConfiguration | None = None
     """The `[reconciliation]` table, or `None` when the file omits it; a file that names `[timeseries_synthesis]` must carry it."""
 
@@ -1483,6 +1597,7 @@ class MainConfiguration:
             timeseries_synthesis=self.timeseries_synthesis,
             event_frequency_assessment=self.event_frequency_assessment,
             combined_event_identification=self.combined_event_identification,
+            generator_validation=self.generator_validation,
             reconciliation=self.reconciliation,
         )
 
@@ -1542,6 +1657,13 @@ class MainConfiguration:
                 f"field 'combined_event_identification' is {self.combined_event_identification!r}: the form's "
                 "[combined_event_identification] table is a mapping of the variables' event definitions, so a value "
                 "of another kind carries settings nothing reads"
+            )
+        if self.generator_validation is not None and not isinstance(
+            self.generator_validation, GeneratorValidationConfiguration
+        ):
+            raise MainConfigurationError(
+                f"field 'generator_validation' is {self.generator_validation!r}: the form's [generator_validation] "
+                "table is a GeneratorValidationConfiguration, so a value of another kind carries settings nothing reads"
             )
         if self.reconciliation is not None and not isinstance(self.reconciliation, ReconciliationConfiguration):
             raise MainConfigurationError(
@@ -1689,6 +1811,7 @@ class MainConfiguration:
             combined_event_identification=_table(
                 document, "combined_event_identification", "combined_event_identification"
             ),
+            generator_validation=_generator_validation_configuration(document),
             reconciliation=_reconciliation_configuration(document),
             pre_refactor_method=_optional_boolean(document, "pre_refactor_method", "pre_refactor_method"),
             pre_refactor_pairs=_pre_refactor_pairs(document),
@@ -2741,6 +2864,97 @@ def _timeseries_synthesis_value(table: Mapping[str, object]) -> TimeseriesSynthe
             )
         )
     return TimeseriesSynthesisConfiguration(decisions=tuple(decisions), lag_supply_methods=lag_supply_methods)
+
+
+def _generator_validation_configuration(
+    document: Mapping[str, object],
+) -> GeneratorValidationConfiguration | None:
+    """Return the `[generator_validation]` table as a configuration, or `None` when the file omits it.
+
+    The table is OPTIONAL for the reason `[timeseries_synthesis]` is: a run that does not exercise the system
+    names none of its decisions, and the system's own preflight requires the table of a run that does.
+    """
+    declared = _table(document, "generator_validation", "generator_validation")
+    if declared is None:
+        return None
+    return _generator_validation_value(declared)
+
+
+def _generator_validation_value(table: Mapping[str, object]) -> GeneratorValidationConfiguration:
+    """Return one `[generator_validation]` table as a configuration, refusing an unnamed key or an unregistered route name.
+
+    Each key's value is either the selected route's name or a table of `route` and optional `settings`. Route
+    names are checked against generator-validation's own registries by name only; the settings stay raw for
+    `generator_validation.routes.resolve_routes` to validate. `tau_statistic` is required and an omitted key is
+    refused naming the decision and its registered routes. A key whose decision has no registry yet is refused
+    as unregistered.
+    """
+    _require_named_keys(table, _GENERATOR_VALIDATION_KEYS, label="'generator_validation' table")
+    if "tau_statistic" not in table:
+        from multidriver_swg.generator_validation.routes import registered_route_names
+
+        names = registered_route_names("tau_statistic")
+        raise MainConfigurationError(
+            "field 'generator_validation.tau_statistic' is absent: the decision "
+            "'generator-validation.tau-statistic' requires an explicit selection, and its registered routes are "
+            + ", ".join(repr(name) for name in names)
+        )
+    decisions: list[GeneratorValidationDecisionConfiguration] = []
+    for key, declared in table.items():
+        route, settings = _generator_validation_route_value(key, declared)
+        decisions.append(GeneratorValidationDecisionConfiguration(decision=key, route=route, settings=settings))
+    return GeneratorValidationConfiguration(decisions=tuple(decisions))
+
+
+def _generator_validation_route_value(key: str, declared: object) -> tuple[str, Mapping[str, object]]:
+    """Return the `(route name, raw settings)` one decision's entry states, checking the route name against its registry."""
+    if isinstance(declared, str):
+        route = _text_value(declared, f"generator_validation.{key}")
+        settings: Mapping[str, object] = {}
+    elif isinstance(declared, Mapping):
+        _require_named_keys(declared, _GENERATOR_VALIDATION_ENTRY_KEYS, label=f"'generator_validation.{key}' table")
+        if "route" not in declared:
+            raise MainConfigurationError(
+                f"field 'generator_validation.{key}.route' is absent: a decision states the route it selects"
+            )
+        route = _required_text(declared, "route", f"generator_validation.{key}.route")
+        settings_value = declared.get("settings", {})
+        if not isinstance(settings_value, Mapping):
+            raise MainConfigurationError(
+                f"field 'generator_validation.{key}.settings' is {settings_value!r}: it is a table of named settings"
+            )
+        settings = cast("Mapping[str, object]", settings_value)
+    else:
+        raise MainConfigurationError(
+            f"field 'generator_validation.{key}' is {declared!r}: it is a route name or a table of 'route' and 'settings'"
+        )
+    _require_registered_generator_validation_route(key, route)
+    return route, settings
+
+
+def _require_registered_generator_validation_route(key: str, route: str) -> None:
+    """Refuse a route name the generator-validation registries do not hold for `key`, by name only.
+
+    The system's registry is imported here rather than at module import: this package is imported before the
+    compute systems, and the import direction a compute system's registry relies on runs from the system to
+    `run_configuration.routes` and not back through this module's import time.
+    """
+    from multidriver_swg.generator_validation.routes import (
+        DECISIONS_BY_KEY,
+        RouteSelectionError,
+        registered_route_names,
+    )
+
+    decision = DECISIONS_BY_KEY.get(key)
+    try:
+        names = registered_route_names(key)
+    except RouteSelectionError as error:
+        raise MainConfigurationError(f"field 'generator_validation.{key}' is {route!r}: {error}") from error
+    if route not in names:
+        raise MainConfigurationError(
+            f"field 'generator_validation.{key}' names the route {route!r}, which decision {decision!r} does not "
+            f"register: the registered routes are {', '.join(repr(name) for name in names)}"
+        )
 
 
 def _tolerance_value(value: object, field_name: str) -> float:

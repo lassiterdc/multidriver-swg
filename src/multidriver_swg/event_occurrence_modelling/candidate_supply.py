@@ -48,6 +48,7 @@ from multidriver_swg.dependence_modelling.adapter import MarginalMap, to_real_sp
 from multidriver_swg.dependence_modelling.artifact import JointModelArtifact
 from multidriver_swg.dependence_modelling.sampling import sample
 from multidriver_swg.event_occurrence_modelling.event_slots import EVENT_NUMBER, EVENT_TYPE, YEAR
+from multidriver_swg.generator_validation.routes import DEFAULT_ROUTES, ValidationRoutes
 from multidriver_swg.generator_validation.shared_tests import two_sample_tests
 from multidriver_swg.pairs import pair_side
 
@@ -290,6 +291,9 @@ def event_statistics_comparison(
     surge_threshold: float,
     rain_threshold: float,
     alpha: float = 0.05,
+    *,
+    routes: ValidationRoutes = DEFAULT_ROUTES,
+    test_generator: np.random.Generator | None = None,
 ) -> pd.DataFrame:
     """The data of the figure comparing one type's observed and simulated events, one panel for each of `statistics`.
 
@@ -297,8 +301,10 @@ def event_statistics_comparison(
     (`HISTOGRAM_BINS` bins over the sample's own range: `position` is the left edge, `width` the bin width and `height`
     the density); the `kde` curve of each series (`KDE_GRID` points: `position` is the coordinate and `height` the
     density); one `threshold` row for the surge or rain statistic, at the threshold's `position` with the label the
-    panel writes as `text`; and one `test` row for each two-sample test, with its p-value as `position` and the line the
-    panel writes as `text`. The observed sample drops its undefined values. No chart is rendered.
+    panel writes as `text`; and one `test` row for each two-sample test the selected route declares, with its p-value
+    as `position` and the line the panel writes as `text`. `routes` is the caller's resolved `ValidationRoutes`
+    record and `test_generator` the run-derived test generator passed beside it, keyed apart from the input
+    generator of the caller's draws. The observed sample drops its undefined values. No chart is rendered.
     """
     rows: list[tuple] = []
     for statistic in statistics:
@@ -317,7 +323,9 @@ def event_statistics_comparison(
         if statistic == RAIN_STATISTIC:
             label = f"Rain\nevent\nthreshold (mm) = {rain_threshold:.2f}"
             rows.append((event_type, statistic, "", "threshold", float(rain_threshold), np.nan, np.nan, label))
-        for _, result in two_sample_tests(samples[0], samples[1], alpha=alpha).iterrows():
+        for _, result in two_sample_tests(
+            samples[0], samples[1], alpha=alpha, routes=routes, generator=test_generator
+        ).iterrows():
             line = f"{result['Test']}: {result['p-value']:.2f} ({result['Conclusion']})\n"
             rows.append((event_type, statistic, "", "test", float(result["p-value"]), np.nan, np.nan, line))
     return pd.DataFrame(rows, columns=list(COMPARISON_COLUMNS))

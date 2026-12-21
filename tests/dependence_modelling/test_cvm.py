@@ -186,6 +186,7 @@ def test_the_screen_gives_a_rate_and_a_p_value_for_each_statistic_and_test():
     assert {result.statistic for result in screen.results} == set(STATISTICS)
     assert len({result.test for result in screen.results}) == 7
     for result in screen.results:
+        assert (result.attempted, result.tested, result.reason) == (4, 4, None)
         assert result.observed_rejection_rate * 4 == pytest.approx(round(result.observed_rejection_rate * 4))
         assert len(result.null_rejection_rates) == 3 and all(0 <= rate <= 1 for rate in result.null_rejection_rates)
         expected = (1 + sum(rate >= result.observed_rejection_rate for rate in result.null_rejection_rates)) / 4
@@ -207,6 +208,109 @@ def test_a_margin_the_vine_does_not_reproduce_has_the_least_possible_p_value():
     assert all(result.p_value == pytest.approx(1 / 5) for result in first)  # no null rate reaches the observed one
 
 
+def _scripted_margin_battery(monkeypatch, outcomes):
+    """Replace the battery and the sampler with a scripted sequence; an outcome is `tested` or `not_tested`."""
+    import pandas as pd
+
+    counter = [0]
+    monkeypatch.setattr(cvm, "sample", lambda artifact, rows, generator: np.zeros((rows, len(artifact.statistics))))
+
+    def fake_two_sample_tests(*args, **kwargs):
+        outcome = outcomes[0] if len(outcomes) == 1 else outcomes[counter[0] % 2]
+        counter[0] += 1
+        if outcome == "tested":
+            row = {
+                "Test": "Cramer-von Mises",
+                "p-value": 0.01,
+                "Conclusion": "reject",
+                "status": "tested",
+                "reason": None,
+            }
+        else:
+            row = {
+                "Test": "Cramer-von Mises",
+                "p-value": math.nan,
+                "Conclusion": "not_tested",
+                "status": "not tested",
+                "reason": "undefined statistic",
+            }
+        return pd.DataFrame([row])
+
+    monkeypatch.setattr(cvm, "two_sample_tests", fake_two_sample_tests)
+    return fake_two_sample_tests
+
+
+def test_the_screen_counts_a_rejection_over_tested_draws_only(monkeypatch):
+    """One reject and one not-tested draw give the rate 1/1, with two attempted and one tested.
+
+    Killed by: dividing by every attempted draw, which gives 1/2, or counting a not-tested row as tested.
+    """
+    _scripted_margin_battery(monkeypatch, ["tested", "not_tested"])
+    screen = margin_screen(_artifact(), _table(), "fitted-marginal", 2, 1, ALPHA, _generator())
+    assert screen.status == "screened"
+    assert all(
+        (result.attempted, result.tested, result.reason) == (2, 1, None)
+        and result.observed_rejection_rate == pytest.approx(1.0)
+        for result in screen.results
+    )
+
+
+def test_the_screen_at_zero_tested_publishes_the_attempted_count_and_reason_with_no_rate(monkeypatch):
+    """Two not-tested draws give no observed rate and no p-value, and name the reason beside the attempted count.
+
+    Killed by: publishing a 0.0 rate at zero tested, or dropping the reason.
+    """
+    _scripted_margin_battery(monkeypatch, ["not_tested"])
+    screen = margin_screen(_artifact(), _table(), "fitted-marginal", 2, 1, ALPHA, _generator())
+    assert screen.status == "screened"
+    for result in screen.results:
+        assert (result.attempted, result.tested) == (2, 0)
+        assert result.observed_rejection_rate is None and result.p_value is None
+        assert result.null_rejection_rates == (None,)
+        assert result.reason == "undefined statistic"
+
+
+def test_the_screen_passes_the_routes_and_test_generator_to_every_battery_call(monkeypatch):
+    """Every battery call receives the caller's `routes` record and test generator as keyword arguments.
+
+    Killed by: dropping the record or generator on the way to `two_sample_tests`.
+    """
+    from multidriver_swg.generator_validation.routes import resolve_routes
+
+    captured = []
+    original = cvm.two_sample_tests
+
+    def spy(first, second, alpha, **kwargs):
+        captured.append(kwargs)
+        return original(first, second, alpha, **kwargs)
+
+    monkeypatch.setattr(cvm, "two_sample_tests", spy)
+    routes = resolve_routes({"tau_statistic": "kendall_tau_b"})
+    test_generator = _generator(99)
+    margin_screen(
+        _artifact(),
+        _table(),
+        "fitted-marginal",
+        1,
+        1,
+        ALPHA,
+        _generator(),
+        routes=routes,
+        test_generator=test_generator,
+    )
+    assert captured and all(kwargs == {"routes": routes, "generator": test_generator} for kwargs in captured)
+
+
+def test_the_screen_refuses_the_input_generator_passed_as_the_test_generator():
+    """A `test_generator` that is the input `generator` is refused by the screen's own check.
+
+    Killed by: letting one generator serve both the input draws and the test draws.
+    """
+    generator = _generator()
+    with pytest.raises(CvmError, match="test generator"):
+        margin_screen(_artifact(), _table(), "fitted-marginal", 1, 1, ALPHA, generator, test_generator=generator)
+
+
 def test_the_screen_refuses_counts_and_levels_it_cannot_use():
     for name, kwargs in (("n_samples", {"n_samples": 0, "n_null": 2}), ("n_null", {"n_samples": 2, "n_null": 0})):
         with pytest.raises(CvmError, match=name):
@@ -217,6 +321,84 @@ def test_the_screen_refuses_counts_and_levels_it_cannot_use():
 
 def test_the_two_sample_battery_is_the_shared_one_and_this_module_defines_no_test_of_its_own():
     assert cvm.two_sample_tests is shared_tests.two_sample_tests
+
+
+def test_the_screen_runs_the_selected_manuscript_six_battery():
+    """Under `manuscript_six` the screen counts six tests and no Welch's t; the default counts seven and includes it.
+
+    Killed by: a screen that ignores the caller's battery route record.
+    """
+    from multidriver_swg.generator_validation.routes import resolve_routes
+
+    six_routes = resolve_routes({"tau_statistic": "kendall_tau_b", "two_sample_battery": "manuscript_six"})
+    six = margin_screen(_artifact(), _table(), "fitted-marginal", 1, 1, ALPHA, _generator(), routes=six_routes)
+    names_six = {result.test for result in six.results}
+    assert len(names_six) == 6 and not any("Welch" in name for name in names_six)
+    default = margin_screen(_artifact(), _table(), "fitted-marginal", 1, 1, ALPHA, _generator())
+    names_default = {result.test for result in default.results}
+    assert len(names_default) == 7 and any("Welch" in name for name in names_default)
+
+
+def test_the_screen_refuses_a_randomized_battery_route_without_a_test_generator_and_repeats_with_one(monkeypatch):
+    """A randomized route needs the screen's test generator; two seeded runs give equal results and draw nothing global.
+
+    Killed by: dropping the test generator, or drawing randomized battery draws from numpy's global state.
+    """
+    from multidriver_swg.generator_validation import routes as routes_module
+    from multidriver_swg.generator_validation.routes import (
+        TWO_SAMPLE_BATTERY_DECISION,
+        Route,
+        resolve_routes,
+    )
+    from multidriver_swg.run_configuration.routes import RouteEntry
+
+    def randomized_test(a, b, generator, settings):
+        draws = generator.random(3)
+        return float(np.mean(a) - np.mean(b)), float(np.mean(draws)), None
+
+    specs = (("Randomized mean", True, randomized_test),)
+    route = Route(
+        RouteEntry(TWO_SAMPLE_BATTERY_DECISION, "randomized_one", lambda: specs, known_issues=()),
+        interface=specs,
+        randomized=True,
+    )
+    monkeypatch.setattr(
+        routes_module,
+        "REGISTRIES",
+        {
+            **routes_module.REGISTRIES,
+            TWO_SAMPLE_BATTERY_DECISION: {**routes_module.TWO_SAMPLE_BATTERY_ROUTES, "randomized_one": route},
+        },
+    )
+    routes = resolve_routes({"tau_statistic": "kendall_tau_b", "two_sample_battery": "randomized_one"})
+    with pytest.raises(ValueError, match="generator"):
+        margin_screen(_artifact(), _table(), "fitted-marginal", 1, 1, ALPHA, _generator(), routes=routes)
+    before = np.random.get_state()
+    one = margin_screen(
+        _artifact(),
+        _table(),
+        "fitted-marginal",
+        1,
+        1,
+        ALPHA,
+        _generator(3),
+        routes=routes,
+        test_generator=_generator(9),
+    )
+    again = margin_screen(
+        _artifact(),
+        _table(),
+        "fitted-marginal",
+        1,
+        1,
+        ALPHA,
+        _generator(3),
+        routes=routes,
+        test_generator=_generator(9),
+    )
+    after = np.random.get_state()
+    assert one == again
+    assert before[0] == after[0] and np.array_equal(before[1], after[1]) and before[2:] == after[2:]
 
 
 def test_the_module_adds_no_name_to_the_packages_public_surface():

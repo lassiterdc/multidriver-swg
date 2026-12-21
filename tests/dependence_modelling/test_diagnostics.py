@@ -38,6 +38,7 @@ from multidriver_swg.dependence_modelling.diagnostics import (
 from multidriver_swg.dependence_modelling.fit import FitError, refit
 from multidriver_swg.dependence_modelling.fit_input import read_fit_input
 from multidriver_swg.generator_validation import shared_tests
+from multidriver_swg.generator_validation.routes import resolve_routes
 from multidriver_swg.run_configuration import DependenceSelection, FitIdentifier, FitSetting, seeded_generator
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -52,6 +53,7 @@ GRID = tuple(
     for truncation in (True, False)
 )
 B = 3
+ROUTES = resolve_routes({"tau_statistic": "kendall_tau_b"})
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -69,7 +71,7 @@ def _generator_for(seed=7):
 
 @pytest.fixture(scope="module")
 def records(_small_draws):
-    return pre_selection(ACCEPTED, COPULA, GRID, _generator_for(), vocabulary=VOCABULARY, replicates=B)
+    return pre_selection(ACCEPTED, COPULA, GRID, _generator_for(), vocabulary=VOCABULARY, replicates=B, routes=ROUTES)
 
 
 def _table(name):
@@ -153,7 +155,7 @@ def test_a_class_draws_from_one_generator_obtained_once_and_the_classes_have_the
         calls.append(name)
         return _generator_for()(name)
 
-    pre_selection(ACCEPTED, COPULA, GRID[:2], generator_for, vocabulary=VOCABULARY, replicates=B)
+    pre_selection(ACCEPTED, COPULA, GRID[:2], generator_for, vocabulary=VOCABULARY, replicates=B, routes=ROUTES)
     assert calls == ["rain", "surge"]
     assert (
         records["rain"][0]["cvm"]["generator_seed"]["spawn_key"]
@@ -182,7 +184,13 @@ def test_under_the_fitted_marginal_route_the_screen_runs_and_the_cvm_result_is_a
     tmp_path,
 ):
     out = pre_selection(
-        ACCEPTED, _fitted_marginal_copula(tmp_path), GRID[:1], _generator_for(), vocabulary=VOCABULARY, replicates=B
+        ACCEPTED,
+        _fitted_marginal_copula(tmp_path),
+        GRID[:1],
+        _generator_for(),
+        vocabulary=VOCABULARY,
+        replicates=B,
+        routes=ROUTES,
     )
     for name, entries in out.items():
         (entry,) = entries
@@ -211,7 +219,7 @@ def test_the_pairwise_tau_results_are_those_of_the_imported_test_one_per_pair_of
     ]
     for entries in records.values():
         for pair in entries[0]["pairwise_tau"]["pairs"]:
-            assert pair["result"] in ("reject", "fail to reject") and 0 < pair["p_value"] <= 1
+            assert pair["status"] == "tested" and pair["result"] is None and 0 < pair["p_value"] <= 1
     assert records["rain"][0]["pairwise_tau"]["n_samples"] == 20
 
 
@@ -249,7 +257,9 @@ def test_the_output_file_is_written_in_the_serialisation_of_the_joint_models_and
     tmp_path, records
 ):
     path = tmp_path / "dependence_diagnostics.json"
-    written = pre_selection(ACCEPTED, COPULA, GRID, _generator_for(), vocabulary=VOCABULARY, replicates=B, output=path)
+    written = pre_selection(
+        ACCEPTED, COPULA, GRID, _generator_for(), vocabulary=VOCABULARY, replicates=B, output=path, routes=ROUTES
+    )
     assert written == records
     assert path.read_bytes() == serialise(records).encode("utf-8")
     assert json.loads(path.read_text(encoding="utf-8")) == json.loads(json.dumps(records))
@@ -260,29 +270,35 @@ def test_the_output_file_is_written_in_the_serialisation_of_the_joint_models_and
 
     refused = tmp_path / "refused.json"
     with pytest.raises(DiagnosticsError):
-        pre_selection(ACCEPTED, COPULA, [], _generator_for(), vocabulary=VOCABULARY, output=refused)
+        pre_selection(ACCEPTED, COPULA, [], _generator_for(), vocabulary=VOCABULARY, output=refused, routes=ROUTES)
     assert not refused.exists()
 
 
 def test_a_grid_that_is_empty_repeats_a_setting_or_holds_a_non_setting_is_refused():
     with pytest.raises(DiagnosticsError, match="no setting"):
-        pre_selection(ACCEPTED, COPULA, [], _generator_for(), vocabulary=VOCABULARY)
+        pre_selection(ACCEPTED, COPULA, [], _generator_for(), vocabulary=VOCABULARY, routes=ROUTES)
     with pytest.raises(DiagnosticsError, match="more than once"):
-        pre_selection(ACCEPTED, COPULA, [GRID[0], GRID[1], GRID[0]], _generator_for(), vocabulary=VOCABULARY)
+        pre_selection(
+            ACCEPTED, COPULA, [GRID[0], GRID[1], GRID[0]], _generator_for(), vocabulary=VOCABULARY, routes=ROUTES
+        )
     with pytest.raises(DiagnosticsError, match="not a FitSetting"):
-        pre_selection(ACCEPTED, COPULA, [GRID[0], "aic"], _generator_for(), vocabulary=VOCABULARY)
+        pre_selection(ACCEPTED, COPULA, [GRID[0], "aic"], _generator_for(), vocabulary=VOCABULARY, routes=ROUTES)
 
 
 @pytest.mark.parametrize("generator", [7, None, np.random.RandomState(1)])
 def test_a_class_generator_that_is_not_a_generator_is_refused(generator):
     with pytest.raises(TypeError, match="Generator"):
-        pre_selection(ACCEPTED, COPULA, GRID[:1], lambda name: generator, vocabulary=VOCABULARY, replicates=B)
+        pre_selection(
+            ACCEPTED, COPULA, GRID[:1], lambda name: generator, vocabulary=VOCABULARY, replicates=B, routes=ROUTES
+        )
 
 
 def test_a_setting_that_conditions_on_a_statistic_the_class_lacks_is_refused_naming_the_statistic():
     conditioned = FitSetting("aic", "mle", "tau", False, ("depth",))
     with pytest.raises(FitError, match="depth"):
-        pre_selection(ACCEPTED, COPULA, [conditioned], _generator_for(), vocabulary=VOCABULARY, replicates=B)
+        pre_selection(
+            ACCEPTED, COPULA, [conditioned], _generator_for(), vocabulary=VOCABULARY, replicates=B, routes=ROUTES
+        )
 
 
 def test_the_accepted_input_is_read_as_the_final_fit_reads_it(records):
@@ -308,6 +324,11 @@ def test_a_missing_statistic_in_the_input_is_refused_before_any_candidate_is_fit
     calls = []
     with pytest.raises(ValueError, match="count"):
         pre_selection(
-            ACCEPTED, broken, GRID, lambda name: calls.append(name) or _generator_for()(name), vocabulary=VOCABULARY
+            ACCEPTED,
+            broken,
+            GRID,
+            lambda name: calls.append(name) or _generator_for()(name),
+            vocabulary=VOCABULARY,
+            routes=ROUTES,
         )
     assert calls == []

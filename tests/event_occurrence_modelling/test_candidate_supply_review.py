@@ -396,3 +396,61 @@ def test_every_name_the_package_lists_is_importable_from_it():
         "threshold_problems",
     ):
         assert name in eom.__all__
+
+
+def test_the_comparison_chart_passes_the_routes_record_and_test_generator_to_the_battery(monkeypatch):
+    """The chart hands the battery the caller's `routes` record and test generator as keyword arguments.
+
+    Killed by: dropping the selected route or test generator on the way to `two_sample_tests`.
+    """
+    from multidriver_swg.event_occurrence_modelling import candidate_supply as supply
+    from multidriver_swg.generator_validation.routes import resolve_routes
+
+    captured = []
+    original = supply.two_sample_tests
+
+    def spy(*args, **kwargs):
+        captured.append(kwargs)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(supply, "two_sample_tests", spy)
+    routes = resolve_routes({"tau_statistic": "kendall_tau_b"})
+    generator = np.random.default_rng(4)
+    event_statistics_comparison(
+        "surge",
+        pd.DataFrame({"surge_peak_ft": _sample(11, 3.0)}),
+        pd.DataFrame({"surge_peak_ft": _sample(12, 3.4)}),
+        ["surge_peak_ft"],
+        2.5,
+        40.0,
+        routes=routes,
+        test_generator=generator,
+    )
+    assert len(captured) == 1
+    assert captured[0]["routes"] is routes and captured[0]["generator"] is generator
+    assert captured[0]["alpha"] == 0.05
+
+
+def test_the_comparison_chart_uses_the_selected_manuscript_six_battery():
+    """Under `manuscript_six` the chart holds six test rows without Welch's t; the default holds seven with it.
+
+    Killed by: a chart that ignores the selected battery route and always draws the seven-test default.
+    """
+    from multidriver_swg.generator_validation.routes import resolve_routes
+
+    observed = pd.DataFrame({"surge_peak_ft": _sample(13, 3.0)})
+    simulated = pd.DataFrame({"surge_peak_ft": _sample(14, 3.4)})
+    six = event_statistics_comparison(
+        "surge",
+        observed,
+        simulated,
+        ["surge_peak_ft"],
+        2.5,
+        40.0,
+        routes=resolve_routes({"tau_statistic": "kendall_tau_b", "two_sample_battery": "manuscript_six"}),
+    )
+    default = event_statistics_comparison("surge", observed, simulated, ["surge_peak_ft"], 2.5, 40.0)
+    six_tests = six[six["element"] == "test"]["text"]
+    default_tests = default[default["element"] == "test"]["text"]
+    assert len(six_tests) == 6 and not six_tests.str.contains("Welch").any()
+    assert len(default_tests) == 7 and default_tests.str.contains("Welch").any()

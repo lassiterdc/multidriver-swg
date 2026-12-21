@@ -29,6 +29,7 @@ from multidriver_swg.dependence_modelling import diagnostics
 from multidriver_swg.dependence_modelling.fit import refit
 from multidriver_swg.dependence_modelling.fit_input import read_fit_input
 from multidriver_swg.event_occurrence_modelling import count_routes
+from multidriver_swg.generator_validation.routes import resolve_routes
 from multidriver_swg.run_configuration import FitSetting, RouteKnownIssueWarning, load_selection, seeded_generator
 from multidriver_swg.run_configuration.main_configuration import MainConfiguration
 from multidriver_swg.workflow.end_of_run import END_OF_RUN_RECORD
@@ -494,6 +495,7 @@ def diagnostic_record():
             _GRID,
             lambda name: seeded_generator(7, "dependence_modelling", {"event_class": name})[0],
             vocabulary=_VOCABULARY,
+            routes=resolve_routes({"tau_statistic": "kendall_tau_b"}),
             replicates=3,
         )
 
