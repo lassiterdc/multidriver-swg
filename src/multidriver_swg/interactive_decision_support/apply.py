@@ -297,10 +297,13 @@ def _choice_key(row: Judgement, choice: Mapping[str, object]) -> tuple[str, ...]
             f"the judgement {row.key!r} is chosen under {', '.join(repr(name) for name in row.choice_key)}, and the "
             f"fragment's choice names {', '.join(repr(name) for name in sorted(choice))}"
         )
-    values = [choice[name] for name in row.choice_key]
-    if not all(isinstance(value, str) and value for value in values):
-        raise _RefusalError(f"the judgement {row.key!r} choice {dict(choice)!r} states each key as non-empty text")
-    return tuple(values)  # type: ignore[arg-type]
+    key: list[str] = []
+    for name in row.choice_key:
+        value = choice[name]
+        if not isinstance(value, str) or not value:
+            raise _RefusalError(f"the judgement {row.key!r} choice {dict(choice)!r} states each key as non-empty text")
+        key.append(value)
+    return tuple(key)
 
 
 def _selected(row: Judgement, selected: Sequence[str]) -> tuple[str, ...]:
