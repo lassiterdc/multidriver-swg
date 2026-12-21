@@ -595,9 +595,19 @@ GRAPH: tuple[RuleSpec, ...] = (
         outputs=("ids_exclusion_view",),
         report_items=(ReportItem("ids_exclusion_view", DECISION_VIEWS, htmlindex="index.html"),),
     ),
+    # The statistic evidence: the event set's statistics ranked and correlated under every registry row, the record the
+    # statistics view is decided on. The view also reads `event_set.json`, for the values its figures plot beside the positions;
+    # that record is not evidence of the decision and the page does not list it.
+    RuleSpec(
+        name="ids_statistic_evidence",
+        system="interactive-decision-support",
+        reads=("event_set.json",),
+        outputs=("statistic_evidence.json",),
+    ),
     RuleSpec(
         name="ids_statistics",
         system="interactive-decision-support",
+        reads=("statistic_evidence.json", "event_set.json"),
         outputs=("ids_statistics_view",),
         report_items=(ReportItem("ids_statistics_view", DECISION_VIEWS, htmlindex="index.html"),),
     ),

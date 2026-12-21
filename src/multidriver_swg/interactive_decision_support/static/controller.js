@@ -92,6 +92,9 @@
       }),
     );
     return (units || []).filter(function (unit) {
+      if (unit && Array.isArray(unit.key) && unit.key.length > 0 && keyString(unit.key) !== keyString(selectedKey)) {
+        return false;
+      }
       const members = (unit && unit.members) || [];
       return (
         Array.isArray(members) &&
@@ -382,6 +385,64 @@
     return lines.join("\n") + "\n";
   }
 
+  // A comparison unit's figure inputs may carry `variants`, a mapping of variant name to the relative path of that variant's
+  // figure, and `default_variant`, the variant shown first. The variant control belongs to no row: whatever row names
+  // variants gets the control, and a row that names none gets its figure inputs as text.
+  function figureVariants(unit) {
+    const inputs = (unit && unit.figure_inputs) || {};
+    const variants = inputs.variants;
+    if (variants === null || typeof variants !== "object" || Array.isArray(variants)) {
+      return { names: [], paths: {}, initial: "" };
+    }
+    const names = Object.keys(variants);
+    const initial = names.indexOf(inputs.default_variant) !== -1 ? inputs.default_variant : names[0] || "";
+    return { names: names, paths: variants, initial: initial };
+  }
+
+  function buildFigureSlot(doc, unit) {
+    const slot = doc.createElement("div");
+    slot.className = "ids-figure-slot";
+    const members = ((unit && unit.members) || []).map(String);
+    slot.setAttribute("data-members", members.join(","));
+    const label = doc.createElement("strong");
+    label.textContent = members.join(" + ");
+    slot.appendChild(label);
+    const variants = figureVariants(unit);
+    if (variants.names.length > 0) {
+      const image = doc.createElement("img");
+      image.className = "ids-figure";
+      image.alt = "Figure of " + members.join(" and ");
+      image.src = String(variants.paths[variants.initial]);
+      if (variants.names.length > 1) {
+        const select = doc.createElement("select");
+        select.className = "ids-variant";
+        select.setAttribute("aria-label", "Variant");
+        variants.names.forEach(function (name) {
+          const option = doc.createElement("option");
+          option.value = name;
+          option.textContent = name;
+          select.appendChild(option);
+        });
+        select.value = variants.initial;
+        select.addEventListener("change", function () {
+          if (Object.prototype.hasOwnProperty.call(variants.paths, select.value)) {
+            image.src = String(variants.paths[select.value]);
+          }
+        });
+        slot.appendChild(select);
+      }
+      slot.appendChild(image);
+      return slot;
+    }
+    const inputs = (unit && unit.figure_inputs) || {};
+    if (Object.keys(inputs).length > 0) {
+      const detail = doc.createElement("pre");
+      detail.textContent = JSON.stringify(inputs);
+      slot.appendChild(detail);
+    }
+    return slot;
+  }
+
   const api = {
     normalizeKey: normalizeKey,
     keyString: keyString,
@@ -399,6 +460,8 @@
     procedureState: procedureState,
     candidateMarked: candidateMarked,
     buildFragment: buildFragment,
+    figureVariants: figureVariants,
+    buildFigureSlot: buildFigureSlot,
   };
   root.IdsController = api;
 
@@ -545,20 +608,7 @@
         }
         panelEl.dataset.showFigure = panel.showFigure ? "true" : "false";
         panel.figures.forEach(function (unit) {
-          const slot = document.createElement("div");
-          slot.className = "ids-figure-slot";
-          const members = (unit.members || []).map(String);
-          slot.dataset.members = members.join(",");
-          const label = document.createElement("strong");
-          label.textContent = members.join(" + ");
-          slot.appendChild(label);
-          const inputs = unit.figure_inputs || {};
-          if (Object.keys(inputs).length > 0) {
-            const detail = document.createElement("pre");
-            detail.textContent = JSON.stringify(inputs);
-            slot.appendChild(detail);
-          }
-          panelEl.appendChild(slot);
+          panelEl.appendChild(buildFigureSlot(document, unit));
         });
       }
       if (panelTextEl) {

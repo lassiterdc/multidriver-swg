@@ -58,7 +58,7 @@ from multidriver_swg.combined_event_identification.configuration import (
     EventDefinitionConfiguration,
     VariableDefinition,
 )
-from multidriver_swg.combined_event_identification.event_set import write_event_set
+from multidriver_swg.combined_event_identification.event_set import read_event_set, write_event_set
 from multidriver_swg.combined_event_identification.independence import Event
 from multidriver_swg.combined_event_identification.rules import compose_event_set, compose_per_source_event_sets
 from multidriver_swg.combined_event_identification.source_documents import (
@@ -98,6 +98,10 @@ from multidriver_swg.event_occurrence_modelling.occurrence_record import (
     read_occurrence_record,
 )
 from multidriver_swg.event_occurrence_modelling.record_years import CALENDAR_COLUMNS, FIRST_DAY, LAST_DAY, record_years
+from multidriver_swg.interactive_decision_support.statistic_evidence import (
+    build_statistic_evidence,
+    write_statistic_evidence,
+)
 from multidriver_swg.marginal_distribution_fitting.acceptance import run_acceptance
 from multidriver_swg.marginal_distribution_fitting.candidate_fitting import fit_candidates, write_candidate_record
 from multidriver_swg.method_attribution.resolution import attribute_run
@@ -124,6 +128,8 @@ CANDIDATE_FITTING_RULE = "marginal_distribution_fitting"
 ACCEPTANCE_RULE = "marginal_acceptance"
 LABELLING_RULE = "event_frequency_labelling"
 SELECTION_SUMMARY_RULE = "selection_summary"
+STATISTIC_EVIDENCE_RULE = "ids_statistic_evidence"
+STATISTICS_VIEW_RULE = "ids_statistics"
 
 
 @dataclass(frozen=True)
@@ -1257,6 +1263,26 @@ def selection_summary_body(context: RuleContext) -> None:
     write_selection_summary(output, read_run_start(output.parent.parent / RUN_START_FILE))
 
 
+def statistic_evidence_body(context: RuleContext) -> None:
+    """Write `statistic_evidence.json`: the event set's statistics ranked and correlated under every registry row.
+
+    The body reads the event set its one input is and draws no random number.
+    """
+    (event_set_path,) = context.inputs
+    (output,) = context.outputs
+    write_statistic_evidence(output, build_statistic_evidence(read_event_set(event_set_path)))
+
+
+def statistics_view_body(context: RuleContext) -> None:
+    """Write the statistics decision view: its page, its figure per pair and plotting-positions convention, and no mark.
+
+    The view engine imports this module for `RuleBody`, so it is imported when the body runs and not when this module loads.
+    """
+    from multidriver_swg.interactive_decision_support.views import run_view
+
+    run_view(context)
+
+
 #: The rules whose body is not the stub. The licence row writes its document, and the attribution row renders
 #: the run's citation record and section; a compute system's plan adds its own when it replaces its stub, and
 #: `body_for` needs no edit for that. The attribution body is given the toolkit's own version here because the
@@ -1274,6 +1300,8 @@ RULE_BODIES: dict[str, RuleBody] = {
     ACCEPTANCE_RULE: RuleBody("marginal-fitting", marginal_acceptance_body),
     LABELLING_RULE: RuleBody("labelling", event_frequency_labelling_body),
     SELECTION_SUMMARY_RULE: RuleBody("selection-summary", selection_summary_body),
+    STATISTIC_EVIDENCE_RULE: RuleBody("statistic-evidence", statistic_evidence_body),
+    STATISTICS_VIEW_RULE: RuleBody("view", statistics_view_body),
 }
 
 

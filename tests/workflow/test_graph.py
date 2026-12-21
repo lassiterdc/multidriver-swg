@@ -58,6 +58,7 @@ EXPECTED_SYSTEMS = (
     "interactive-decision-support",
     "interactive-decision-support",
     "interactive-decision-support",
+    "interactive-decision-support",
     "workflow-orchestration",
     "dependence-modelling",
     "event-occurrence-modelling",
@@ -170,9 +171,16 @@ EXPECTED_ROWS = (
         ("ids_exclusion_view",),
     ),
     (
+        "ids_statistic_evidence",
+        "interactive-decision-support",
+        ("event_set.json",),
+        "none",
+        ("statistic_evidence.json",),
+    ),
+    (
         "ids_statistics",
         "interactive-decision-support",
-        (),
+        ("statistic_evidence.json", "event_set.json"),
         "none",
         ("ids_statistics_view",),
     ),
@@ -289,6 +297,8 @@ EXPECTED_DOWNSTREAM = {
         "event_occurrence_counts",
         "marginal_acceptance",
         "dependence_diagnostics",
+        "ids_statistic_evidence",
+        "ids_statistics",
         "ids_marginals",
         "ids_lag_supports",
         "ids_dependence",
@@ -369,7 +379,8 @@ def test_the_stub_view_rows_replace_the_retired_decision_support_row() -> None:
         "ids_thresholds": (),
         "ids_pooling": ("licence.json",),
         "ids_exclusion": (),
-        "ids_statistics": (),
+        "ids_statistic_evidence": ("event_set.json",),
+        "ids_statistics": ("statistic_evidence.json", "event_set.json"),
         "ids_marginals": ("event_set.json", "candidate_marginals.json"),
         "ids_lag_supports": ("event_set.json", "candidate_marginals.json"),
         "ids_dependence": ("dependence_diagnostics.json",),
@@ -385,8 +396,13 @@ def test_the_stub_view_rows_replace_the_retired_decision_support_row() -> None:
     producer = {output: rule.name for rule in GRAPH for output in rule.outputs}
     for rule in ids_rows:
         assert rule.reads == expected_reads[rule.name], rule.name
-        assert rule.outputs == (f"{rule.name}_view",), rule.name
-        assert rule.report_items == (ReportItem(f"{rule.name}_view", "Decision views", htmlindex="index.html"),)
+        if rule.name == "ids_statistic_evidence":
+            # the one view-less row: it writes the record the statistics view is decided on and reports nothing
+            assert rule.outputs == ("statistic_evidence.json",), rule.name
+            assert rule.report_items == (), rule.name
+        else:
+            assert rule.outputs == (f"{rule.name}_view",), rule.name
+            assert rule.report_items == (ReportItem(f"{rule.name}_view", "Decision views", htmlindex="index.html"),)
         assert all(position[producer[read]] < position[rule.name] for read in rule.reads), rule.name
 
 

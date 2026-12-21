@@ -50,10 +50,15 @@ class Candidate:
 
 @dataclass(frozen=True)
 class ComparisonUnit:
-    """One candidate or one pair of candidates whose figure the comparison panel can show."""
+    """One candidate or one pair of candidates whose figure the comparison panel can show.
+
+    `key` is the choice key of the candidates' group, set when the same identifiers can occur under more than one key
+    (statistic names recur in every event class); a unit with no key belongs to every group that holds its members.
+    """
 
     members: tuple[str, ...]
     figure_inputs: Mapping[str, object]
+    key: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         """Refuse a comparison unit that is not one candidate or one pair."""
@@ -127,6 +132,7 @@ JUDGEMENTS: tuple[Judgement, ...] = (
         choice_key=("event class",),
         address="statistics.{event class}, a table owed by run-configuration-and-provenance",
         figure_inputs=("plotting_positions", "values"),
+        adapter="multidriver_swg.interactive_decision_support.adapters.statistics:ADAPTER",
     ),
     Judgement(
         key="marginals",

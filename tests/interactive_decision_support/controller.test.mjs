@@ -232,3 +232,105 @@ test("comparison selection and copy fields commit nothing and building is pure",
   assert.equal(JSON.stringify(data), before);
   assert.equal(ids.buildFragment(data, { key: ["rain"], selected: ["10"], justification: "" }), plain);
 });
+
+// The smallest document the figure slot needs: elements that hold children, attributes and listeners, and fire a change.
+function fakeDocument() {
+  function element(tag) {
+    const listeners = {};
+    return {
+      tag,
+      children: [],
+      attributes: {},
+      value: "",
+      textContent: "",
+      className: "",
+      appendChild(child) {
+        this.children.push(child);
+        return child;
+      },
+      setAttribute(name, value) {
+        this.attributes[name] = value;
+      },
+      addEventListener(type, handler) {
+        (listeners[type] = listeners[type] || []).push(handler);
+      },
+      dispatch(type) {
+        (listeners[type] || []).forEach((handler) => handler({ type, target: this }));
+      },
+    };
+  }
+  return { createElement: element };
+}
+
+const FIGURE_VARIANTS = {
+  cunnane: "figures/rain-a-b-cunnane.svg",
+  weibull: "figures/rain-a-b-weibull.svg",
+  hazen: "figures/rain-a-b-hazen.svg",
+};
+
+function descendants(node, tag) {
+  return node.children.flatMap((child) => (child.tag === tag ? [child] : []).concat(descendants(child, tag)));
+}
+
+test("a unit that names variants shows the default variant as an image and a control that switches it", () => {
+  const unit = {
+    members: ["a", "b"],
+    figure_inputs: { variants: FIGURE_VARIANTS, default_variant: "cunnane", coefficients: { legacy: 0.5 } },
+  };
+  assert.deepEqual(ids.figureVariants(unit).names, ["cunnane", "weibull", "hazen"]);
+  assert.equal(ids.figureVariants(unit).initial, "cunnane");
+
+  const slot = ids.buildFigureSlot(fakeDocument(), unit);
+  const [image] = descendants(slot, "img");
+  const [select] = descendants(slot, "select");
+  assert.equal(image.src, FIGURE_VARIANTS.cunnane);
+  assert.equal(descendants(slot, "pre").length, 0);
+  assert.deepEqual(
+    descendants(select, "option").map((option) => option.value),
+    ["cunnane", "weibull", "hazen"],
+  );
+  assert.equal(select.value, "cunnane");
+
+  select.value = "weibull";
+  select.dispatch("change");
+  assert.equal(image.src, FIGURE_VARIANTS.weibull);
+  select.value = "hazen";
+  select.dispatch("change");
+  assert.equal(image.src, FIGURE_VARIANTS.hazen);
+});
+
+test("a single variant shows its image with no control, and a default outside the variants falls back to the first", () => {
+  const single = { members: ["a", "b"], figure_inputs: { variants: { only: "figures/only.svg" } } };
+  const slot = ids.buildFigureSlot(fakeDocument(), single);
+  assert.equal(descendants(slot, "select").length, 0);
+  assert.equal(descendants(slot, "img")[0].src, "figures/only.svg");
+
+  const stray = { members: ["a", "b"], figure_inputs: { variants: FIGURE_VARIANTS, default_variant: "nope" } };
+  assert.equal(ids.figureVariants(stray).initial, "cunnane");
+});
+
+test("a unit with no variants keeps its figure inputs as text and draws no image", () => {
+  const slot = ids.buildFigureSlot(fakeDocument(), { members: ["10"], figure_inputs: { threshold: 10 } });
+  assert.equal(descendants(slot, "img").length, 0);
+  assert.equal(descendants(slot, "select").length, 0);
+  assert.equal(descendants(slot, "pre")[0].textContent, JSON.stringify({ threshold: 10 }));
+});
+
+test("units that carry a choice key show only under that key, whatever statistic names the classes share", () => {
+  const candidates = [
+    { key: ["rain"], identifier: "peak", metrics: {}, figure_inputs: {} },
+    { key: ["rain"], identifier: "volume", metrics: {}, figure_inputs: {} },
+    { key: ["surge"], identifier: "peak", metrics: {}, figure_inputs: {} },
+    { key: ["surge"], identifier: "volume", metrics: {}, figure_inputs: {} },
+  ];
+  const rainUnit = { members: ["peak", "volume"], key: ["rain"], figure_inputs: { id: "rain" } };
+  const surgeUnit = { members: ["peak", "volume"], key: ["surge"], figure_inputs: { id: "surge" } };
+  const ids_of = (units) => units.map((unit) => unit.figure_inputs.id);
+  assert.deepEqual(ids_of(ids.filterComparisonUnits([rainUnit, surgeUnit], ["rain"], candidates)), ["rain"]);
+  assert.deepEqual(ids_of(ids.filterComparisonUnits([rainUnit, surgeUnit], ["surge"], candidates)), ["surge"]);
+  // a class with no pair row of its own borrows nobody else's
+  assert.deepEqual(ids.filterComparisonUnits([rainUnit], ["surge"], candidates), []);
+  // a unit with no key keeps matching by its members alone
+  const bare = { members: ["peak"], figure_inputs: {} };
+  assert.equal(ids.filterComparisonUnits([bare], ["surge"], candidates).length, 1);
+});

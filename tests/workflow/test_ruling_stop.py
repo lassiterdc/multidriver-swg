@@ -107,7 +107,6 @@ STOPPED_DIRECTORIES = {
     "observed_record_licence",
     "ids_thresholds",
     "ids_exclusion",
-    "ids_statistics",
     "selection_summary",
     "method_attribution",
 }
@@ -505,7 +504,6 @@ def _built(estate: Estate) -> set[str]:
                 "observed_record_licence",
                 "ids_thresholds",
                 "ids_exclusion",
-                "ids_statistics",
             ),
             "observed_record_assembly",
             id="licence",
@@ -518,7 +516,6 @@ def _built(estate: Estate) -> set[str]:
                 "observed_record_licence",
                 "ids_thresholds",
                 "ids_exclusion",
-                "ids_statistics",
                 "observed_record_assembly",
                 "event_frequency_fit",
                 "ids_pooling",
