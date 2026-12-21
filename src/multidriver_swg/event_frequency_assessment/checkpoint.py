@@ -28,7 +28,7 @@ states the family each fit used and nothing about the candidates the run did not
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Iterator, Mapping
 from pathlib import Path
 
 from multidriver_swg.combined_event_identification import (
@@ -44,7 +44,7 @@ from multidriver_swg.combined_event_identification.configuration import (
     EventDefinitionConfiguration,
     read_configuration,
 )
-from multidriver_swg.combined_event_identification.statistics import TRAILING_MEAN, StatisticKey
+from multidriver_swg.combined_event_identification.statistics import PEAK, TRAILING_MEAN, WINDOW_DEPTH, StatisticKey
 from multidriver_swg.event_frequency_assessment import artifact
 from multidriver_swg.event_frequency_assessment.artifact import FitRecord
 from multidriver_swg.run_configuration.main_configuration import ComputeSystemTables
@@ -54,21 +54,58 @@ from multidriver_swg.workflow.run_start import RUN_START_FILE, read_run_start
 __all__ = ["fit_checkpoint_reader", "lacking_selections", "read_event_definitions"]
 
 
+class _Modelled(Collection[StatisticKey]):
+    """The statistics one variable's selection method may declare: the fitted ones and those no fit is needed for.
+
+    A method whose threshold is a fitted level (the multi-duration return-period method reads `trailing_mean@{duration}`)
+    needs the fit to model that statistic at that duration, so those keys are held explicitly. A method whose
+    threshold is configured or counted from the observed events (rain's `single_duration` reads `window_depth@{duration}`,
+    surge's `peak_threshold` and `annual_rate` read `peak`) resolves its criterion with no fit, so every key of the
+    statistic names in `event_measured` is held whatever its duration. Iteration yields the fitted keys, the ones
+    a refusal can name.
+    """
+
+    def __init__(self, fitted: Collection[StatisticKey], event_measured: Collection[str]) -> None:
+        self._fitted = frozenset(fitted)
+        self._event_measured = frozenset(event_measured)
+
+    def __contains__(self, key: object) -> bool:
+        return key in self._fitted or (isinstance(key, StatisticKey) and key.name in self._event_measured)
+
+    def __iter__(self) -> Iterator[StatisticKey]:
+        return iter(self._fitted)
+
+    def __len__(self) -> int:
+        return len(self._fitted)
+
+
+# The statistics each variable's selection methods threshold without a fit: rain's `single_duration` over the depth of
+# its window, and surge's two methods over the peak. The fit never models these, so naming them keeps a configuration
+# whose methods are valid from being refused for the lack of a fit that is not needed.
+_EVENT_MEASURED = {RAIN: (WINDOW_DEPTH,), SURGE: (PEAK,)}
+
+
 def read_event_definitions(tables: ComputeSystemTables) -> EventDefinitionConfiguration | None:
     """Read the run's `[combined_event_identification]` table with the registries and modelled statistics of the run.
 
     This is the one place the run builds the arguments `read_configuration` takes beyond the table, so the pre-run
     check, the fit row and the checkpoint reader cannot read one table under different registries. `modelled` is what
-    the run's fit models: for each variable, the trailing mean at every duration its `[event_frequency_assessment]`
-    `methods` fits; a run with no such table models nothing. Returns `None` when the run states no event definitions.
+    the run's selection methods may declare: for each variable, the trailing mean at every duration its
+    `[event_frequency_assessment]` `methods` fits (a run with no such table fits none), and the statistics that variable's
+    methods threshold from a configured level or an observed count, which need no fit. A method declaring a fitted
+    statistic the run does not fit is refused. Returns `None` when the run states no event definitions.
     """
     table = tables.combined_event_identification
     if table is None:
         return None
     fit = tables.event_frequency_assessment
     modelled = {
-        variable: frozenset(
-            StatisticKey(TRAILING_MEAN, duration) for duration in ({} if fit is None else fit.methods.get(variable, {}))
+        variable: _Modelled(
+            (
+                StatisticKey(TRAILING_MEAN, duration)
+                for duration in ({} if fit is None else fit.methods.get(variable, {}))
+            ),
+            _EVENT_MEASURED[variable],
         )
         for variable in (RAIN, SURGE)
     }
