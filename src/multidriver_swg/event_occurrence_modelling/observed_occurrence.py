@@ -205,9 +205,9 @@ def _check_record_years(record_years: Sequence[Hashable]) -> None:
         raise ResamplingError(f"the record years name {duplicated} more than once")
 
 
-def _record_year_bootstrap(record_years: Sequence[Hashable], generator: np.random.Generator) -> tuple[Hashable, ...]:
+def _record_year_bootstrap(record_years: Sequence[Hashable], rng: np.random.Generator) -> tuple[Hashable, ...]:
     labels = list(record_years)
-    positions = generator.integers(0, len(labels), size=len(labels))
+    positions = rng.integers(0, len(labels), size=len(labels))
     return tuple(labels[int(position)] for position in positions)
 
 
