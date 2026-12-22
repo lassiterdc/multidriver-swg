@@ -116,6 +116,46 @@ def test_a_vine_a_b_c_with_a_b_a_first_tree_edge_admits_the_a_b_subset():
     assert rex.select(artifact, ("A", "B")).name == CLOSED_FORM_PAIR
 
 
+@pytest.mark.parametrize(
+    "structure",
+    [
+        pv.DVineStructure([3, 1, 2]),
+        pv.DVineStructure([2, 3, 1]),
+        pv.CVineStructure([2, 1, 3]),
+        pv.CVineStructure([3, 1, 2]),
+    ],
+    ids=["d312", "d231", "c213", "c312"],
+)
+@pytest.mark.parametrize("kind", [AND, OR])
+def test_an_asymmetric_pair_copula_in_a_permuted_vine_matches_the_sample_in_either_subset_order(structure, kind):
+    """Gumbel is exchangeable, so only an asymmetric family and a non-identity variable order fix the argument order."""
+    tawn = pv.Bicop(pv.BicopFamily.tawn, parameters=np.array([[0.8], [0.3], [4.0]]))
+    vine = pv.Vinecop.from_structure(structure=structure, pair_copulas=[[tawn, tawn], [_gumbel(1.5)]])
+    artifact = _artifact(("A", "B", "C"), vine)
+    u = [0.3, 0.8]
+    sample = vine.simulate(200_000, seeds=[1, 2, 3])
+    checked = 0
+    for subset in [("A", "B"), ("B", "A"), ("B", "C"), ("C", "B"), ("A", "C"), ("C", "A")]:
+        if not rex.CLOSED_FORM_PAIR_EVALUATOR.admits(artifact, subset):
+            continue
+        columns = [artifact.statistics.index(name) for name in subset]
+        above = sample[:, columns] > np.asarray(u)
+        counted = float((above.all(axis=1) if kind == AND else above.any(axis=1)).mean())
+        g, gradient = regular_joint_exceedance(artifact, subset, kind, u)
+        assert g == pytest.approx(counted, abs=6e-3)
+        for i in range(2):
+            up, down = list(u), list(u)
+            up[i] += 1e-6
+            down[i] -= 1e-6
+            slope = (
+                regular_joint_exceedance(artifact, subset, kind, up)[0]
+                - regular_joint_exceedance(artifact, subset, kind, down)[0]
+            ) / 2e-6
+            assert gradient[i] == pytest.approx(slope, abs=1e-6)
+        checked += 1
+    assert checked == 4, "a three-statistic vine has two first-tree edges, each asked in both orders"
+
+
 def test_a_three_statistic_subset_no_evaluator_admits_is_refused_by_name():
     artifact, _ = _d_vine()
     with pytest.raises(RegularExceedanceError, match=r"no registered evaluator admits.*\['A', 'B', 'C'\]"):
