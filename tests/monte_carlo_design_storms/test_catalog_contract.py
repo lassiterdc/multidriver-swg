@@ -453,6 +453,11 @@ def test_a_read_the_publisher_never_re_read_is_refused_and_a_record_outside_the_
     assert (row["copula_reference"], row["occurrence_reference"]) == (None, None)
     contract.check_parentage(design, tables)
 
+    first = contract.DesignStormSet((replace(univariate, records=(stray, *univariate.records)),), ())
+    tables = contract.build_tables(first)
+    assert tables[contract.TARGETS_TABLE][0]["observed_dataset"] == OBSERVED
+    contract.check_parentage(first, tables)
+
     joint = facts_of(config([target()]))
     design = contract.DesignStormSet((replace(joint, records=joint.records[:-1]),), ())
     with pytest.raises(contract.CatalogContractError, match=contract.MISSING_READ_RECORD):

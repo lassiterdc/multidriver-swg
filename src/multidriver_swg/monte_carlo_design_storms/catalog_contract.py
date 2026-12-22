@@ -429,6 +429,12 @@ def _fits_text(facts: TargetFacts) -> str:
     )
 
 
+def _observed_dataset(facts: TargetFacts) -> str:
+    """The observed dataset of the first record in the target's resolved read set; records outside it are ignored."""
+    read = {(item.kind, item.identifier) for item in facts.reads.all()}
+    return next((r.observed_dataset_id or "" for r in facts.records if (r.kind, r.identifier) in read), "")
+
+
 def _target_row(facts: TargetFacts, counts: TargetCounts | None) -> dict[str, Any]:
     target = facts.target
     sampled = target.draws_attempts
@@ -453,7 +459,7 @@ def _target_row(facts: TargetFacts, counts: TargetCounts | None) -> dict[str, An
         "event_rate": None if facts.event_rate is None else float(facts.event_rate),
         "occurrence_year_count": None if facts.occurrence_year_count is None else float(facts.occurrence_year_count),
         # Copied from the records the target actually read, never from the configuration; the parentage check re-reads them.
-        "observed_dataset": next((record.observed_dataset_id or "" for record in facts.records), ""),
+        "observed_dataset": _observed_dataset(facts),
         "design_products": _canonical(list(target.design_products)),
         "requested": float(target.realizations) if sampled else None,
         "attempted": None if counted is None else float(counted.attempted),
