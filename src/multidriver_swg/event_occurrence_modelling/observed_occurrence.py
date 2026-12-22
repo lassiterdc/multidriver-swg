@@ -16,12 +16,14 @@ from __future__ import annotations
 
 import pandas as pd
 
+from multidriver_swg.event_frequency_assessment.conversions import POISSON_ANNUAL
 from multidriver_swg.event_occurrence_modelling.occurrence_record import (
     COUNT_COLUMNS,
     EVENT_TYPES,
     OBSERVED,
     OccurrenceRecord,
     OccurrenceRecordError,
+    require_registered_model,
 )
 from multidriver_swg.event_occurrence_modelling.record_years import (
     FIRST_DAY,
@@ -32,6 +34,7 @@ from multidriver_swg.event_occurrence_modelling.record_years import (
     record_years,
 )
 
+ALL_EVENTS = "all_events"  # the population identifier of a record drawn from every event of the event set
 EVENT_COLUMNS = ("event_type", "event_start")
 ROLLING_WINDOW_DAYS = 365
 COUNT = "count"
@@ -41,7 +44,12 @@ CHART_TYPES = ("compound", "surge", "rain")  # the order the monthly chart draws
 
 
 def observed_record(
-    calendar: pd.DataFrame, events: pd.DataFrame, year_start: str, missing_day_limit: int
+    calendar: pd.DataFrame,
+    events: pd.DataFrame,
+    year_start: str,
+    missing_day_limit: int,
+    occurrence_model: str = POISSON_ANNUAL,
+    population: str = ALL_EVENTS,
 ) -> OccurrenceRecord:
     """The observed record: each event counted in the record year holding its start day, when the calendar covers that day.
 
@@ -51,7 +59,13 @@ def observed_record(
     calendar's covered-day total. A calendar that leaves no record year gives a record with no row, which the writer
     refuses. An event type other than `rain`, `surge` and `compound`, or a start time that is missing, is refused,
     naming it.
+
+    The record declares `occurrence_model`, the name of a conversion registered in
+    `event_frequency_assessment.conversions` (default `poisson_annual`), and `population`, the identifier of the
+    eligible-event population the events are drawn from. A model that is not registered is refused by name before any
+    event is counted. `record_year_count` and the event rate lambda are read off the record.
     """
+    require_registered_model(occurrence_model)
     years = record_years(calendar, year_start, missing_day_limit)
     month, day = parse_year_start(year_start)
     absent = [column for column in EVENT_COLUMNS if column not in events.columns]
@@ -88,6 +102,8 @@ def observed_record(
         year_start=year_start,
         missing_day_limit=missing_day_limit,
         covered_days=int(calendar["covered"].astype(bool).sum()),
+        occurrence_model=occurrence_model,
+        population=population,
     )
 
 
