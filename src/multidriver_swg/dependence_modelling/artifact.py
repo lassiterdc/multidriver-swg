@@ -1,9 +1,14 @@
 """The saved joint model of one event class: a writer that checks its own output and the only reader.
 
-An artifact is one JSON object that names the class and the ordered statistics its vine was fitted to, the
-fit setting and the fit controls that produced it, the number of threads the fit ran on, the vine library and
-its version, and the library's own JSON for the fitted vine embedded unchanged. Every consumer obtains a fitted
-model through `read` and none parses the embedded `model` itself.
+An artifact is one JSON object that names the class, the role the model serves, the ordered statistics its vine was
+fitted to, the fit setting and the fit controls that produced it, the number of threads the fit ran on, the vine
+library and its version, and the library's own JSON for the fitted vine embedded unchanged. Every consumer obtains a
+fitted model through `read` and none parses the embedded `model` itself.
+
+THE ROLE DECIDES WHAT THE STATISTICS MAY BE. `event_class` is the existing use and admits any statistic.
+`design_storm` defines a return period and admits no time-lag statistic, because a lag is a timing and not a
+magnitude of the storm. `auxiliary_timing` admits the lag. The writer and the reader both refuse a statistic list the
+role does not admit, naming the statistic.
 
 THE WRITER PUBLISHES ONLY WHAT RELOADS EXACTLY. After building the object it loads the embedded model into the
 library, asks the library to write it again, and refuses to publish unless that text, read back, equals the
@@ -11,8 +16,8 @@ embedded model. A model the library accepts but does not reproduce is therefore 
 
 THE READER REFUSES WHAT IT DOES NOT KNOW. A schema name or version other than the one below, a library version
 other than the installed one (the model text is a statement about one version's behaviour), a fit that ran on
-any thread count but one, and any object whose fields are not exactly the eight below are all refused with the
-offending value named.
+any thread count but one, a role it does not know, and any object whose fields are not the eight required ones
+(plus `model_role` when the file carries it) are all refused with the offending value named.
 
 THE BYTES ARE THE WRITER'S. The text is `json.dumps` with sorted keys, compact separators and no ASCII escaping,
 plus one trailing newline, so two artifacts of the same content are the same bytes whatever order the caller's
@@ -22,6 +27,7 @@ dictionaries were built in.
 from __future__ import annotations
 
 import json
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -40,9 +46,41 @@ FIELDS = frozenset(
     {"schema", "event_class", "statistics", "library", "fit_setting", "fit_controls", "fit_threads", "model"}
 )
 
+# `model_role` is written only for a role other than `event_class`, so the bytes of every event-class artifact are
+# what they were before the role existed, and a file without the field is an event-class model.
+OPTIONAL_FIELDS = frozenset({"model_role"})
+
+EVENT_CLASS_ROLE = "event_class"
+DESIGN_STORM_ROLE = "design_storm"
+AUXILIARY_TIMING_ROLE = "auxiliary_timing"
+MODEL_ROLES = (EVENT_CLASS_ROLE, DESIGN_STORM_ROLE, AUXILIARY_TIMING_ROLE)
+
+# A statistic is a time-lag statistic when one of its underscore-separated words is `lag` or `lags`, as in `lag`,
+# `peak_lag_hours` and `duration_lags`; `flag` and `lagoon` are not.
+_LAG_WORDS = frozenset({"lag", "lags"})
+
 
 class ArtifactError(ValueError):
     """A joint-model artifact that cannot be published or read, with the reason in its message."""
+
+
+def lag_statistics(statistics: Iterable[str]) -> tuple[str, ...]:
+    """The time-lag statistics among `statistics`, in their order."""
+    return tuple(name for name in statistics if _LAG_WORDS.intersection(name.split("_")))
+
+
+def role_refusal(model_role: str, statistics: Iterable[str]) -> str | None:
+    """Why `model_role` cannot carry `statistics`, naming the role or the statistic, or `None` when it can."""
+    if model_role not in MODEL_ROLES:
+        return f"model_role is {model_role!r}, and the roles are {list(MODEL_ROLES)}"
+    if model_role == DESIGN_STORM_ROLE:
+        lags = lag_statistics(statistics)
+        if lags:
+            return (
+                f"a {DESIGN_STORM_ROLE} model defines a return period and admits no time-lag statistic, "
+                f"and the declaration holds {list(lags)}; a lag belongs to an {AUXILIARY_TIMING_ROLE} model"
+            )
+    return None
 
 
 @dataclass(frozen=True)
@@ -55,6 +93,7 @@ class JointModelArtifact:
     fit_controls: dict[str, Any]
     fit_threads: int
     model: dict[str, Any]
+    model_role: str = EVENT_CLASS_ROLE
 
     def vinecop(self) -> pv.Vinecop:
         """The fitted vine, loaded through the library from the embedded JSON."""
@@ -103,6 +142,9 @@ def _require_one_thread(fit_threads: Any) -> None:
 def write(path: Path | str, artifact: JointModelArtifact) -> None:
     """Write `artifact` to `path` after checking that its model reloads to itself; publish nothing otherwise."""
     _require_one_thread(artifact.fit_threads)
+    refusal = role_refusal(artifact.model_role, artifact.statistics)
+    if refusal is not None:
+        raise ArtifactError(f"event class {artifact.event_class!r}: {refusal}")
     reloaded = json.loads(_load_vine(artifact.model).to_json())
     if reloaded != artifact.model:
         raise ArtifactError(
@@ -119,6 +161,8 @@ def write(path: Path | str, artifact: JointModelArtifact) -> None:
         "fit_threads": artifact.fit_threads,
         "model": artifact.model,
     }
+    if artifact.model_role != EVENT_CLASS_ROLE:
+        content["model_role"] = artifact.model_role
     Path(path).write_bytes(serialise(content).encode("utf-8"))
 
 
@@ -128,9 +172,12 @@ def read(path: Path | str) -> JointModelArtifact:
         content = json.loads(Path(path).read_text(encoding="utf-8"))
     except json.JSONDecodeError as error:
         raise ArtifactError(f"{path} is not JSON: {error}") from error
-    if not isinstance(content, dict) or set(content) != FIELDS:
+    if not isinstance(content, dict) or not FIELDS <= set(content) <= FIELDS | OPTIONAL_FIELDS:
         found = sorted(content) if isinstance(content, dict) else type(content).__name__
-        raise ArtifactError(f"{path} does not hold exactly the fields {sorted(FIELDS)}: it holds {found}")
+        raise ArtifactError(
+            f"{path} does not hold exactly the fields {sorted(FIELDS)} and, optionally, {sorted(OPTIONAL_FIELDS)}: "
+            f"it holds {found}"
+        )
     schema = content["schema"]
     if not isinstance(schema, dict) or schema.get("name") != SCHEMA_NAME:
         raise ArtifactError(f"{path} names the schema {schema!r}, and only {SCHEMA_NAME!r} is known")
@@ -152,6 +199,12 @@ def read(path: Path | str) -> JointModelArtifact:
         raise ArtifactError(f"{path}: statistics holds a value that is not a string")
     if not isinstance(content["model"], dict):
         raise ArtifactError(f"{path}: model is not a JSON object")
+    model_role = content.get("model_role", EVENT_CLASS_ROLE)
+    if not isinstance(model_role, str):
+        raise ArtifactError(f"{path}: model_role is not a str")
+    refusal = role_refusal(model_role, content["statistics"])
+    if refusal is not None:
+        raise ArtifactError(f"{path}: {refusal}")
     artifact = JointModelArtifact(
         event_class=content["event_class"],
         statistics=tuple(content["statistics"]),
@@ -159,6 +212,7 @@ def read(path: Path | str) -> JointModelArtifact:
         fit_controls=content["fit_controls"],
         fit_threads=content["fit_threads"],
         model=content["model"],
+        model_role=model_role,
     )
     artifact.vinecop()
     return artifact

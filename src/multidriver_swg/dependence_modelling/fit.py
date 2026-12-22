@@ -123,11 +123,15 @@ def refit(
     table: np.ndarray,
     fit_setting: FitSetting,
     generator: np.random.Generator,
+    model_role: str = _artifact.EVENT_CLASS_ROLE,
 ) -> JointModelArtifact:
     """The vine of `table` under `fit_setting`, in the saved form of a joint model.
 
     `table` has one row per complete event and one column per statistic in the order of `statistics`. The generator
     is the caller's; the fit reads none of it. Two calls with equal arguments give equal artifacts.
+
+    `model_role` is the use the fitted copula serves. A `design_storm` fit refuses a declaration holding a time-lag
+    statistic, naming it, and an `auxiliary_timing` fit admits the lag; the refusal comes before any library call.
     """
     if not isinstance(generator, np.random.Generator):
         raise TypeError(
@@ -137,6 +141,9 @@ def refit(
     if not isinstance(fit_setting, FitSetting):
         raise TypeError(f"refit takes a FitSetting, and was given {type(fit_setting).__name__}")
     statistics = tuple(statistics)
+    refusal = _artifact.role_refusal(model_role, statistics)
+    if refusal is not None:
+        raise FitError(f"class {event_class!r}: {refusal}")
     unknown = [name for name in fit_setting.conditioning_set if name not in statistics]
     if unknown:
         raise FitError(
@@ -158,6 +165,7 @@ def refit(
         fit_controls=_artifact.fit_controls_record(controls),
         fit_threads=FIT_THREADS,
         model=json.loads(vine.to_json()),
+        model_role=model_role,
     )
 
 
