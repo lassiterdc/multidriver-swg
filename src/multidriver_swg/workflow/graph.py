@@ -730,6 +730,10 @@ _ATTRIBUTION_ROW = RuleSpec(
 # The three-row design branch (DR-11): the sampler, the synthesis of its vectors and the publisher of the catalog. The
 # file names are the ones the owning modules write (`row.OUTPUTS`, `ledger.ATTEMPTS_FILE`, `ledger.MODAL_FILE`); this
 # module stays data-only, and a test holds each name against its module's constant.
+# The three rows are the design-storm catalog workflow of the Monte Carlo design-storm system, so one system owns the branch
+# and a rerun that rebuilds its rows through their edges rebuilds the system at one version; a row of the synthesis or
+# publishing systems would be left at an older version by a rerun that reaches those systems' generator rows only.
+DESIGN_SYSTEM = "monte-carlo-design-storms"
 DESIGN_SAMPLER_ROW = "monte_carlo_design_storms"
 DESIGN_SYNTHESIS_ROW = "timeseries_synthesis_design"
 DESIGN_PUBLISHER_ROW = "boundary_condition_output_design"
@@ -797,19 +801,19 @@ def build_graph(sampling: Any | None = None) -> tuple[RuleSpec, ...]:
     donor = DONOR_INDEX in union
     sampler = RuleSpec(
         name=DESIGN_SAMPLER_ROW,
-        system="monte-carlo-design-storms",
+        system=DESIGN_SYSTEM,
         reads=union,
         outputs=SAMPLER_OUTPUTS,
     )
     synthesis = RuleSpec(
         name=DESIGN_SYNTHESIS_ROW,
-        system="timeseries-synthesis",
+        system=DESIGN_SYSTEM,
         reads=(*SAMPLER_OUTPUTS[1:], *(("observed_record.json", DONOR_INDEX) if donor else ())),
         outputs=SYNTHESIS_OUTPUTS,
     )
     publisher = RuleSpec(
         name=DESIGN_PUBLISHER_ROW,
-        system="boundary-condition-output",
+        system=DESIGN_SYSTEM,
         reads=(*SAMPLER_OUTPUTS, *SYNTHESIS_OUTPUTS, *union),
         outputs=PUBLISHER_OUTPUTS,
     )

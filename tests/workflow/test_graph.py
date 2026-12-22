@@ -71,8 +71,8 @@ EXPECTED_SYSTEMS = (
     "boundary-condition-output",
     "generator-validation",
     "monte-carlo-design-storms",
-    "timeseries-synthesis",
-    "boundary-condition-output",
+    "monte-carlo-design-storms",
+    "monte-carlo-design-storms",
     "method-attribution",
 )
 
@@ -285,14 +285,14 @@ EXPECTED_ROWS = (
     ),
     (
         "timeseries_synthesis_design",
-        "timeseries-synthesis",
+        "monte-carlo-design-storms",
         ("design_storm_attempts.json", "design_storm_modal_vectors.json"),
         "none",
         ("design_storm_forcing.json", "design_storm_outcomes.json"),
     ),
     (
         "boundary_condition_output_design",
-        "boundary-condition-output",
+        "monte-carlo-design-storms",
         (
             "design_storm_targets.json",
             "design_storm_attempts.json",

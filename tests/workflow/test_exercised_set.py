@@ -41,7 +41,7 @@ from multidriver_swg.workflow.exercised_set import (
     rule_identities,
     write_provenance,
 )
-from multidriver_swg.workflow.graph import GRAPH, IDENTITY_FILE, downstream_of, rule_named
+from multidriver_swg.workflow.graph import GRAPH, IDENTITY_FILE, downstream_of
 from multidriver_swg.workflow.modes import rerun_arguments
 from multidriver_swg.workflow.pre_run import prepare_run
 from multidriver_swg.workflow.run_start import RUN_START_FILE, RunStart, read_run_start
@@ -59,6 +59,9 @@ from tests.workflow.conftest import (
     write_version_stacking,
 )
 from tests.workflow.test_ruling_stop import stubbed_bodies
+
+# The rows of the design-storm branch: in the design-less graph none reads another row's output, so a rerun reaches none of them.
+DESIGN_ROWS = {rule.name for rule in GRAPH if rule.system == "monte-carlo-design-storms"}
 
 
 @pytest.fixture
@@ -776,6 +779,7 @@ def test_a_full_run_names_the_twelve_systems_with_the_copys_commit(
         "exceedance-fit",
         "event-rules",
         "selection-summary",
+        "monte-carlo-design-storms",
     }
     assert {entry["code_version"] for entry in identities.values()} == {toolkit_copy.commit}
     assert set(document["side_record"].values()) <= {"current"}  # type: ignore[attr-defined]
@@ -834,7 +838,12 @@ def test_omitting_one_output_drops_its_producer_unless_another_target_shares_the
     write_record(estate, (*ALL_TARGETS, END_OF_RUN_RECORD), judgement="present")
     completed = engine(toolkit_copy, estate)
     assert completed.returncode == 0, completed.stderr
-    leaves = [f"monte_carlo_design_storms/{output}" for output in rule_named("monte_carlo_design_storms").outputs]
+    leaves = [
+        f"{rule.name}/{output}"
+        for rule in GRAPH
+        if rule.system == "monte-carlo-design-storms"
+        for output in rule.outputs
+    ]
     run_start = _run_start(ALL_TARGETS)
 
     full = build_provenance(estate.run_output, ALL_TARGETS, run_start, SideRecord({}))
@@ -991,6 +1000,7 @@ def test_an_admitted_rerun_list_rebuilds_every_row_below_it(
             "ids_pooling",
             "ids_exclusion",
             "selection_summary",
+            *DESIGN_ROWS,
         }
     else:
         bind_three_keys(estate, estate.project_directory / "selection.toml")
