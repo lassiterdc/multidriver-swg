@@ -322,7 +322,16 @@ def _legacy_literal_seed(call: Call) -> bool:
     )
 
 
-SHAPES = {"forwards-keywords": _forwards_keywords, "legacy-literal-seed": _legacy_literal_seed}
+def _threaded_without_seeds(call: Call) -> bool:
+    """A call on the named thread constant that names no seeds, as a deterministic pair-copula evaluation does."""
+    return _keyword(call.node, "seeds") is None and _names_thread_constant(_keyword(call.node, "num_threads"))
+
+
+SHAPES = {
+    "forwards-keywords": _forwards_keywords,
+    "legacy-literal-seed": _legacy_literal_seed,
+    "threaded-without-seeds": _threaded_without_seeds,
+}
 
 
 def census(
@@ -404,6 +413,18 @@ EXEMPTIONS = (
             "why it is a row here and not read from a decorator; it still names `num_threads=DRAW_THREADS`"
         ),
         shape="legacy-literal-seed",
+    ),
+    Exemption(
+        module="src/multidriver_swg/dependence_modelling/regular_exceedance.py",
+        owner="_evaluate_closed_form_pair",
+        callee="cdf",
+        clauses=(SEED_CLAUSE,),
+        reason=(
+            "the closed-form evaluator reads the distribution function of one fitted pair copula, a closed-form evaluation "
+            "with no draw and no quasi-random sequence, so the library's pair `cdf` takes no seeds; it still names "
+            "`num_threads=DRAW_THREADS`"
+        ),
+        shape="threaded-without-seeds",
     ),
 )
 
