@@ -51,7 +51,7 @@ from __future__ import annotations
 import json
 import math
 import warnings
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Hashable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -60,6 +60,11 @@ import numpy as np
 from scipy import stats
 
 from multidriver_swg.dispatch import SideSelection, function_for, side_for
+from multidriver_swg.event_occurrence_modelling.observed_occurrence import (
+    EventYears,
+    ResamplingError,
+    replicate_rows,
+)
 from multidriver_swg.marginal_distribution_fitting.chain_maps import (
     Chain,
     ChainMap,
@@ -252,10 +257,25 @@ def fit_single_sample(sample: Any, family: str, chain: ChainSpec) -> SingleSampl
     return SingleSampleFit(chain_map, family, chain, parameters, dict(chain_map.fitted_constants()))
 
 
-def refit_function(family: str, chain: ChainSpec) -> Callable[[np.ndarray], ChainMap | None]:
-    """Return the deterministic refit the calibration receives: a real-space sample in, the fitted `ChainMap` out, `None` for a fit that fails."""
+def refit_function(family: str, chain: ChainSpec) -> Callable[..., ChainMap | None]:
+    """Return the deterministic refit the calibration receives: a real-space sample in, the fitted `ChainMap` out, `None` for a fit that fails.
 
-    def refit(values: np.ndarray) -> ChainMap | None:
+    The refit also takes a replicate year list (DR-9): `refit(values, years=..., event_years=...)`, with `event_years`
+    the `EventYears` of `values` (the record year of each value, and every record year of the record). The sample it
+    fits is then the concatenation, once per occurrence of each listed year, of that year's values, so a year drawn
+    twice contributes its values twice and a year without a value contributes none; the list is never reduced to a
+    membership filter. A year list that names a year the record does not hold is refused with `ResamplingError`, and a
+    replicate sample that cannot be fitted still gives `None`.
+    """
+
+    def refit(
+        values: np.ndarray, years: Sequence[Hashable] | None = None, event_years: EventYears | None = None
+    ) -> ChainMap | None:
+        if years is not None or event_years is not None:
+            if years is None or event_years is None:
+                raise ResamplingError("a refit on a year list takes the year list and the event years together")
+            sample = np.asarray(values)
+            values = sample[replicate_rows(sample.shape[0] if sample.ndim else 0, event_years, years)]
         try:
             return fit_single_sample(values, family, chain).chain_map
         except CandidateFitError:
