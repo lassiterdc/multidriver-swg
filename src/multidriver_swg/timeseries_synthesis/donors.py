@@ -31,9 +31,11 @@ one).
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import Enum
+from pathlib import Path
 from types import MappingProxyType
 
 import numpy
@@ -49,6 +51,7 @@ __all__ = [
     "DRIVERS",
     "LEGACY_TWO_SEARCH",
     "ONE_EVENT_BOTH_DRIVERS",
+    "TRACE_ROLES",
     "Attempt",
     "CoupledState",
     "DonorSearchError",
@@ -56,15 +59,20 @@ __all__ = [
     "DrawSupport",
     "DriverSearch",
     "DriverSpace",
+    "ObservedDonorIndex",
+    "RescalingUnit",
+    "TraceDonor",
     "declared_support",
     "driver_orders",
     "first_valid",
     "legacy_two_search",
     "next_coupled_unit",
+    "observed_rescaling_units",
     "one_event_both_drivers",
     "one_event_units",
     "rank_weights",
     "ranked_neighbours",
+    "read_observed_donor_index",
     "start_coupled",
 ]
 
@@ -527,3 +535,125 @@ DECISIONS.register(
         ),
     )
 )
+
+
+# ---- the observed donor index and the observed_event_rescaling temporal structure ----
+
+TRACE_ROLES = ("rain", "surge")
+
+
+@dataclass(frozen=True)
+class ObservedDonorIndex:
+    """The observed donor index `observed_event_rescaling` reads: its dataset identifier, the digest of its event set and, for each event, the trace roles it fills."""
+
+    identifier: str
+    digest: str
+    events: Mapping[str, tuple[str, ...]]
+
+    def __post_init__(self) -> None:
+        """Refuse a blank identifier or digest, and an event that fills no role or a role outside `rain` and `surge`."""
+        for name in ("identifier", "digest"):
+            if not isinstance(getattr(self, name), str) or not getattr(self, name):
+                raise DonorSearchError(f"the donor index {name} is {getattr(self, name)!r}: it is non-empty text")
+        events = {}
+        for event, roles in self.events.items():
+            roles = tuple(roles)
+            if not roles or any(role not in TRACE_ROLES for role in roles):
+                raise DonorSearchError(f"donor event {event!r} roles {roles!r} are among {list(TRACE_ROLES)}")
+            events[event] = roles
+        object.__setattr__(self, "events", MappingProxyType(events))
+
+    def eligible(self, role: str) -> tuple[str, ...]:
+        """The events that fill `role`, in identifier order."""
+        return tuple(sorted(event for event, roles in self.events.items() if role in roles))
+
+
+def read_observed_donor_index(path: str | Path) -> ObservedDonorIndex:
+    """Read `observed_donor_index.json` (schema 1): the dataset identifier, the event set digest and the rows of `id` and `roles`."""
+    try:
+        document = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise DonorSearchError(f"the donor index {str(path)!r} cannot be read: {error}") from error
+    if not isinstance(document, dict) or document.get("schema") != 1 or not isinstance(document.get("events"), list):
+        raise DonorSearchError(f"the donor index {str(path)!r} is not a schema 1 document with an events list")
+    events: dict[str, tuple[str, ...]] = {}
+    for row in document["events"]:
+        if not isinstance(row, dict) or not isinstance(row.get("id"), str) or not isinstance(row.get("roles"), list):
+            raise DonorSearchError(f"the donor index {str(path)!r} holds a row that is not an id with a roles list")
+        if row["id"] in events:
+            raise DonorSearchError(f"the donor index {str(path)!r} repeats the event {row['id']!r}")
+        events[row["id"]] = tuple(row["roles"])
+    return ObservedDonorIndex(document.get("observed_event_dataset_id"), document.get("event_set_digest"), events)  # pyright: ignore[reportArgumentType]
+
+
+@dataclass(frozen=True)
+class TraceDonor:
+    """The donor event a trace is rescaled from and the role the trace fills."""
+
+    event_identifier: str
+    role: str
+
+
+@dataclass(frozen=True)
+class RescalingUnit:
+    """One attempt under `observed_event_rescaling`: the donor index it read (identifier and digest) and the donor of each trace."""
+
+    donor_index_identifier: str
+    donor_index_digest: str
+    traces: tuple[TraceDonor, ...]
+
+    def donor(self, role: str) -> str:
+        """The donor event of the trace that fills `role`."""
+        for trace in self.traces:
+            if trace.role == role:
+                return trace.event_identifier
+        raise DonorSearchError(
+            f"the unit holds no trace for role {role!r}; its roles are {[t.role for t in self.traces]}"
+        )
+
+
+def observed_rescaling_units(
+    index: ObservedDonorIndex,
+    roles: Sequence[str],
+    generator: numpy.random.Generator,
+    count: int,
+    *,
+    recorded: Sequence[Mapping[str, str]] | None = None,
+) -> tuple[RescalingUnit, ...]:
+    """The retry units of one return-level event under `observed_event_rescaling`: up to `count`, each a donor per role.
+
+    Each role's donors are the index events that fill it, in a draw without replacement from `generator` (built from the
+    run's seed interface and keyed on the design event identifier, so no other event moves it); unit `i` takes the `i`-th
+    donor of every role, and the units are as many as the shortest role order. `recorded` (a replay) is a sequence of
+    `{role: event}` mappings, validated against the index and used with no draw.
+    """
+    if not roles or len(set(roles)) != len(roles) or any(role not in TRACE_ROLES for role in roles):
+        raise DonorSearchError(f"the trace roles {list(roles)} are among {list(TRACE_ROLES)}, each once")
+    if recorded is not None:
+        units = []
+        for chosen in recorded:
+            traces = []
+            for role in roles:
+                event = chosen.get(role)
+                if event is None or role not in index.events.get(event, ()):
+                    raise DonorSearchError(
+                        f"the recorded donor {event!r} does not fill role {role!r} in index {index.identifier!r}"
+                    )
+                traces.append(TraceDonor(event, role))
+            units.append(RescalingUnit(index.identifier, index.digest, tuple(traces)))
+        return tuple(units)
+    orders = {}
+    for role in roles:
+        eligible = index.eligible(role)
+        if not eligible:
+            raise DonorSearchError(f"donor index {index.identifier!r} holds no event that fills role {role!r}")
+        orders[role] = [eligible[i] for i in generator.permutation(len(eligible))]
+    length = min(count, *(len(order) for order in orders.values()))
+    return tuple(
+        RescalingUnit(
+            index.identifier,
+            index.digest,
+            tuple(TraceDonor(orders[role][position], role) for role in roles),
+        )
+        for position in range(length)
+    )
