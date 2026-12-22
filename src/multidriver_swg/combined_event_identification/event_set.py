@@ -30,10 +30,16 @@ document with no `events` list, an event that is not an object with object `stat
 the field it refuses. A zero-byte file is refused rather than read as an empty event set. This module writes no file in
 place: `write_event_set` writes the document with `schema` 1 and no NaN or infinity, preserving
 `guaranteed_lower_bounds` and `quantizers`, so a written document reads back equal to the value written.
+
+`publish_donor_index` writes the observed donor index of DR-8, `observed_donor_index.json`, beside the event set: the
+`record` as `observed_event_dataset_id`, the SHA-256 of the event set file as `event_set_digest`, and one row per event
+with the trace `roles` it fills (`rain`, `surge`; a combined event's roles are the variable prefixes of its statistics).
+`read_donor_index` is its one reader.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 from collections.abc import Mapping
@@ -43,11 +49,20 @@ from types import MappingProxyType
 from typing import Any
 
 __all__ = [
+    "DONOR_INDEX_FILE",
+    "ROLE_RAIN",
+    "ROLE_SURGE",
     "SCHEMA",
+    "DonorEvent",
+    "DonorIndex",
     "EventSetDocument",
     "EventSetError",
     "EventSetEvent",
+    "build_donor_index",
+    "publish_donor_index",
+    "read_donor_index",
     "read_event_set",
+    "write_donor_index",
     "write_event_set",
 ]
 
@@ -291,3 +306,119 @@ def write_event_set(path: str | Path, document: EventSetDocument) -> None:
     except (TypeError, ValueError) as error:
         raise EventSetError(f"event set document cannot be written as JSON: {error}") from error
     Path(path).write_text(text + "\n", encoding="utf-8")
+
+
+# The observed donor index of DR-8: `observed_donor_index.json`, written beside `event_set.json` so `timeseries-synthesis`
+# (its own input) and the publisher read the donors an `observed_event_rescaling` target may draw from.
+DONOR_INDEX_FILE = "observed_donor_index.json"
+ROLE_RAIN = "rain"
+ROLE_SURGE = "surge"
+_ROLES = (ROLE_RAIN, ROLE_SURGE)
+
+
+@dataclass(frozen=True)
+class DonorEvent:
+    """One donor row: an event identifier and the trace roles (`rain`, `surge`) the event can fill."""
+
+    identifier: str
+    roles: tuple[str, ...]
+
+    def __post_init__(self) -> None:
+        """Refuse a blank identifier and a role set that is empty, repeated or outside `rain` and `surge`."""
+        if not isinstance(self.identifier, str) or not self.identifier:
+            raise EventSetError(f"donor event names no 'id': it is {self.identifier!r}")
+        roles = tuple(self.roles)
+        if not roles or len(set(roles)) != len(roles) or any(role not in _ROLES for role in roles):
+            raise EventSetError(
+                f"donor event {self.identifier!r} roles are {roles!r}: they are one or both of {_ROLES!r}, each once"
+            )
+        object.__setattr__(self, "roles", roles)
+
+
+@dataclass(frozen=True)
+class DonorIndex:
+    """The frozen observed donor index: dataset identifier, digest of the event set file and the donor rows."""
+
+    observed_event_dataset_id: str
+    event_set_digest: str
+    events: tuple[DonorEvent, ...]
+
+    def __post_init__(self) -> None:
+        """Refuse a blank dataset identifier or digest, a non-row member and a duplicate event identifier."""
+        for name in ("observed_event_dataset_id", "event_set_digest"):
+            value = getattr(self, name)
+            if not isinstance(value, str) or not value:
+                raise EventSetError(f"donor index field {name!r} is {value!r}: it is non-empty text")
+        events = tuple(self.events)
+        if not all(isinstance(event, DonorEvent) for event in events):
+            raise EventSetError("donor index 'events' holds a member that is not a DonorEvent")
+        identifiers = [event.identifier for event in events]
+        if len(set(identifiers)) != len(identifiers):
+            raise EventSetError("donor index 'events' repeats an event identifier")
+        object.__setattr__(self, "events", events)
+
+
+def _event_roles(event: EventSetEvent) -> tuple[str, ...]:
+    """The trace roles an event fills: its class for a rain or surge event, its statistic prefixes for a combined one."""
+    if event.event_class in _ROLES:
+        return (event.event_class,)
+    return tuple(role for role in _ROLES if any(name.startswith(f"{role}_") for name in event.statistics))
+
+
+def build_donor_index(event_set_path: str | Path) -> DonorIndex:
+    """The donor index of the event set file at `path`: its `record` as dataset identifier, its SHA-256 and each event."""
+    document = read_event_set(event_set_path)
+    if not isinstance(document.record, str) or not document.record:
+        raise EventSetError(
+            f"event_set {str(event_set_path)!r} names no 'record': the donor index needs the observed dataset identifier"
+        )
+    digest = hashlib.sha256(Path(event_set_path).read_bytes()).hexdigest()
+    return DonorIndex(
+        observed_event_dataset_id=document.record,
+        event_set_digest=digest,
+        events=tuple(DonorEvent(event.identifier, _event_roles(event)) for event in document.events),
+    )
+
+
+def write_donor_index(path: str | Path, index: DonorIndex) -> None:
+    """Write `index` as `observed_donor_index.json` with schema 1."""
+    if not isinstance(index, DonorIndex):
+        raise EventSetError(f"donor index is {index!r}: it is a DonorIndex")
+    payload = {
+        "schema": SCHEMA,
+        "observed_event_dataset_id": index.observed_event_dataset_id,
+        "event_set_digest": index.event_set_digest,
+        "events": [{"id": event.identifier, "roles": list(event.roles)} for event in index.events],
+    }
+    Path(path).write_text(json.dumps(payload, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+
+
+def publish_donor_index(event_set_path: str | Path) -> Path:
+    """Write the donor index of the event set at `event_set_path` beside it and return the path written."""
+    target = Path(event_set_path).with_name(DONOR_INDEX_FILE)
+    write_donor_index(target, build_donor_index(event_set_path))
+    return target
+
+
+def read_donor_index(path: str | Path) -> DonorIndex:
+    """Read the donor index at `path`, refusing a file that is not schema 1 or lacks a field."""
+    location = str(path)
+    try:
+        document = json.loads(Path(path).read_text(encoding="utf-8"))
+    except OSError as error:
+        raise EventSetError(f"donor index {location!r} cannot be read: {error}") from error
+    except json.JSONDecodeError as error:
+        raise EventSetError(f"donor index {location!r} cannot be read as JSON: {error}") from error
+    schema = document.get("schema") if isinstance(document, Mapping) else None
+    if isinstance(schema, bool) or schema != SCHEMA:
+        raise EventSetError(f"donor index {location!r} is not a schema {SCHEMA} object")
+    raw_events = document.get("events")
+    if not isinstance(raw_events, list) or not all(
+        isinstance(item, Mapping) and isinstance(item.get("roles"), list) for item in raw_events
+    ):
+        raise EventSetError(f"donor index {location!r} holds no 'events' list of objects with a 'roles' list")
+    return DonorIndex(
+        observed_event_dataset_id=document.get("observed_event_dataset_id"),
+        event_set_digest=document.get("event_set_digest"),
+        events=tuple(DonorEvent(item.get("id"), tuple(item["roles"])) for item in raw_events),
+    )
