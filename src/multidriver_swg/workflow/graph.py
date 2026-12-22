@@ -40,6 +40,8 @@ dependencies are the run's rather than the table's. Nor does the table hold the 
 engine options or any body: those are the workflow file's and the command's, and a body that reads this
 table is what makes the split safe.
 
+`GRAPH` is `build_graph(None)`: the fixed rows, then the three-row design branch (`monte_carlo_design_storms`, `timeseries_synthesis_design`, `boundary_condition_output_design`) built for a run that configures no design-storm target. `build_graph(sampling)` takes a `SamplingConfig` and computes the sampler's and publisher's edges from `resolve_target_reads`: each target's reads map to the artifacts that hold them, and a copula identifier adds one `{identifier}.json` output to `dependence_modelling`. The workflow file renders `GRAPH`; no run-level configuration table carries a sampling design yet, so a run's graph is the design-less one.
+
 `method_attribution` is the row whose `reads` is EMPTY because its inputs are computed, and that emptiness
 is a statement rather than an omission: DR-2 gives it every declared output of every rule in the run's
 target list, so its inputs are computed from the run-start record at render time and a shortened run still
@@ -63,7 +65,7 @@ the stub. The table states the graph's shape and nothing about what runs behind 
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from multidriver_swg.workflow.report_items import CITATION, DECISION_VIEWS, OCCURRENCE, SELECTIONS, ReportItem
@@ -478,10 +480,12 @@ _LICENCE_CHECKPOINT_READER = "multidriver_swg.observed_record_assembly.pooling_l
 _FIT_CHECKPOINT_READER = "multidriver_swg.event_frequency_assessment.checkpoint:fit_checkpoint_reader"
 
 
+DONOR_INDEX = "observed_donor_index.json"
+
 # The rules, in execution order. Every `reads` entry names a declared output of an EARLIER row,
 # which is the whole of the ordering guarantee: a consumer can build the tuple's rows in order and never
 # wait for an artifact a later row produces.
-GRAPH: tuple[RuleSpec, ...] = (
+_FIXED_ROWS: tuple[RuleSpec, ...] = (
     RuleSpec(
         name="observed_record_pre_selection",
         system="observed-record-assembly",
@@ -538,7 +542,7 @@ GRAPH: tuple[RuleSpec, ...] = (
         name="combined_event_identification",
         system="combined-event-identification",
         reads=("observed_record.json", "exceedance_fits.json", "per_source_event_sets.json"),
-        outputs=("event_set.json",),
+        outputs=("event_set.json", DONOR_INDEX),
         selection_stage="marginals",
         configuration_table="combined_event_identification",
     ),
@@ -709,24 +713,111 @@ GRAPH: tuple[RuleSpec, ...] = (
         outputs=("validation_results.json",),
         selection_stage="complete",
     ),
-    RuleSpec(
-        name="monte_carlo_design_storms",
-        system="monte-carlo-design-storms",
-        reads=("exceedance_fits.json", "joint_model.json"),
-        outputs=("design_storm_realizations.json",),
-    ),
-    # Empty `reads` by design: its inputs are every declared output of every rule in the run's target
-    # list, so the workflow file renders them at render time and a shortened run attributes exactly what
-    # it built. Its citation section is the graph's one report item: the run's account of the methods it
-    # used is the artifact a reader opens first, and it is an HTML file so the page shows it rather than
-    # offering it as a download.
-    RuleSpec(
-        name="method_attribution",
-        system="method-attribution",
-        outputs=("method_citations.json", "citation_section.html"),
-        report_items=(ReportItem("citation_section.html", CITATION),),
-    ),
 )
+
+# The method-attribution row closes every graph. Empty `reads` by design: its inputs are every declared output of every
+# rule in the run's target list, so the workflow file renders them at render time and a shortened run attributes
+# exactly what it built. Its citation section is the graph's one report item: the run's account of the methods it used
+# is the artifact a reader opens first, and it is an HTML file so the page shows it rather than offering it as a
+# download.
+_ATTRIBUTION_ROW = RuleSpec(
+    name="method_attribution",
+    system="method-attribution",
+    outputs=("method_citations.json", "citation_section.html"),
+    report_items=(ReportItem("citation_section.html", CITATION),),
+)
+
+# The three-row design branch (DR-11): the sampler, the synthesis of its vectors and the publisher of the catalog. The
+# file names are the ones the owning modules write (`row.OUTPUTS`, `ledger.ATTEMPTS_FILE`, `ledger.MODAL_FILE`); this
+# module stays data-only, and a test holds each name against its module's constant.
+DESIGN_SAMPLER_ROW = "monte_carlo_design_storms"
+DESIGN_SYNTHESIS_ROW = "timeseries_synthesis_design"
+DESIGN_PUBLISHER_ROW = "boundary_condition_output_design"
+SAMPLER_OUTPUTS = ("design_storm_targets.json", "design_storm_attempts.json", "design_storm_modal_vectors.json")
+SYNTHESIS_OUTPUTS = ("design_storm_forcing.json", "design_storm_outcomes.json")
+PUBLISHER_OUTPUTS = ("design_storm_catalog.json",)
+
+# The rows whose products are the generator's: they draw synthetic event sets from the joint model. No row of the design
+# branch has any of them as an ancestor, because the design catalog is built from the fitted levels and not from a
+# generated sample.
+GENERATOR_ROWS = (
+    "event_occurrence_candidates",
+    "timeseries_synthesis",
+    "event_frequency_labelling",
+    "boundary_condition_output",
+    "generator_validation",
+)
+
+
+def _copula_files(artifacts: tuple[str, ...], rows: tuple[RuleSpec, ...]) -> tuple[str, ...]:
+    """The names among `artifacts` that no fixed row declares: the per-identifier copula files `dependence_modelling` publishes."""
+    declared = {output for rule in rows for output in rule.outputs}
+    return tuple(name for name in artifacts if name not in declared)
+
+
+def _plain_file_name(name: str) -> bool:
+    return bool(name) and name not in (".", "..") and "/" not in name and "\\" not in name
+
+
+def build_graph(sampling: Any | None = None) -> tuple[RuleSpec, ...]:
+    """Return the run's rule table: the fixed rows, the design branch whose edges `sampling` resolves, then the attribution row.
+
+    `sampling` is a `SamplingConfig` of the Monte Carlo design-storm sampler, or `None` for a run that configures no
+    design-storm target. The sampler row reads the UNION of the targets' resolved read sets, mapped to the artifacts
+    that hold them (`row.read_artifacts`): the marginal fits, the occurrence record, the donor index under
+    `observed_event_rescaling`, and one copula file per copula identifier. A copula file is an output of
+    `dependence_modelling`, which publishes each identifier to a file of its own, so that row declares one output per
+    identifier beside its fixed two. The synthesis row reads the sampler's vector files, and the observed record and
+    donor index under `observed_event_rescaling`; the publisher reads the five outputs of the branch's other rows and
+    the same union. A copula identifier that is not a plain file name, or that names an artifact another row declares,
+    is refused.
+    """
+    fixed = _FIXED_ROWS
+    union: tuple[str, ...] = ()
+    if sampling is not None:
+        from multidriver_swg.monte_carlo_design_storms import row
+
+        union = row.read_artifacts(sampling)
+    copulas = _copula_files(union, fixed)
+    branch_outputs = {*SAMPLER_OUTPUTS, *SYNTHESIS_OUTPUTS, *PUBLISHER_OUTPUTS}
+    for name in copulas:
+        if not _plain_file_name(name) or name in branch_outputs:
+            raise GraphLookupError(
+                f"the read {name!r} is not a copula file the graph can declare: a copula identifier is a plain file "
+                "name that no row's output carries"
+            )
+    rows = (
+        tuple(
+            replace(rule, outputs=(*rule.outputs, *copulas)) if rule.name == "dependence_modelling" else rule
+            for rule in fixed
+        )
+        if copulas
+        else fixed
+    )
+    donor = DONOR_INDEX in union
+    sampler = RuleSpec(
+        name=DESIGN_SAMPLER_ROW,
+        system="monte-carlo-design-storms",
+        reads=union,
+        outputs=SAMPLER_OUTPUTS,
+    )
+    synthesis = RuleSpec(
+        name=DESIGN_SYNTHESIS_ROW,
+        system="timeseries-synthesis",
+        reads=(*SAMPLER_OUTPUTS[1:], *(("observed_record.json", DONOR_INDEX) if donor else ())),
+        outputs=SYNTHESIS_OUTPUTS,
+    )
+    publisher = RuleSpec(
+        name=DESIGN_PUBLISHER_ROW,
+        system="boundary-condition-output",
+        reads=(*SAMPLER_OUTPUTS, *SYNTHESIS_OUTPUTS, *union),
+        outputs=PUBLISHER_OUTPUTS,
+    )
+    return (*rows, sampler, synthesis, publisher, _ATTRIBUTION_ROW)
+
+
+# The shipped table: the graph of a run that configures no design-storm target, so the sampler's union is empty.
+GRAPH: tuple[RuleSpec, ...] = build_graph(None)
 
 
 def rule_named(name: str) -> RuleSpec:

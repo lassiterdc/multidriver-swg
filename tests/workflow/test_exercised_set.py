@@ -41,7 +41,7 @@ from multidriver_swg.workflow.exercised_set import (
     rule_identities,
     write_provenance,
 )
-from multidriver_swg.workflow.graph import GRAPH, IDENTITY_FILE, downstream_of
+from multidriver_swg.workflow.graph import GRAPH, IDENTITY_FILE, downstream_of, rule_named
 from multidriver_swg.workflow.modes import rerun_arguments
 from multidriver_swg.workflow.pre_run import prepare_run
 from multidriver_swg.workflow.run_start import RUN_START_FILE, RunStart, read_run_start
@@ -834,12 +834,12 @@ def test_omitting_one_output_drops_its_producer_unless_another_target_shares_the
     write_record(estate, (*ALL_TARGETS, END_OF_RUN_RECORD), judgement="present")
     completed = engine(toolkit_copy, estate)
     assert completed.returncode == 0, completed.stderr
-    leaf = "monte_carlo_design_storms/design_storm_realizations.json"
+    leaves = [f"monte_carlo_design_storms/{output}" for output in rule_named("monte_carlo_design_storms").outputs]
     run_start = _run_start(ALL_TARGETS)
 
     full = build_provenance(estate.run_output, ALL_TARGETS, run_start, SideRecord({}))
     without = build_provenance(
-        estate.run_output, [target for target in ALL_TARGETS if target != leaf], run_start, SideRecord({})
+        estate.run_output, [target for target in ALL_TARGETS if target not in leaves], run_start, SideRecord({})
     )
 
     assert "monte-carlo-design-storms" in full.identities

@@ -38,9 +38,9 @@ generated: { by: "omp", at: "2026-12-20T05:24:00.409Z" }
 
 # Compose and replay a catalog design storm
 
-`read_design_storm_catalog` in `timeseries_synthesis.design_storms` and `attempt` in `timeseries_synthesis.attempt` are Python library entrypoints. The caller supplies the catalog, selects an entry, and binds the run's inputs; there is no executable design-storm CLI here. The workflow graph declares `monte_carlo_design_storms`, but that row has no registered compute body and does not run the catalog composer.
+`read_design_storm_catalog` in `timeseries_synthesis.design_storms` and `attempt` in `timeseries_synthesis.attempt` are Python library entrypoints. The caller supplies the catalog, selects an entry, and binds the run's inputs; there is no executable design-storm CLI here. The workflow graph declares a three-row design branch: `monte_carlo_design_storms` (the sampler), `timeseries_synthesis_design` and `boundary_condition_output_design`. None of them runs the catalog composer or reads the catalog.
 
-When invoked, that row consumes `exceedance_fits.json` and `joint_model.json` and uses the workflow's empty-output stub for `design_storm_realizations.json`. It neither reads the catalog nor produces replayable catalog outcomes.
+The sampler row writes `design_storm_targets.json`, `design_storm_attempts.json` and `design_storm_modal_vectors.json`. Its edges are the union of the configured targets' resolved read sets: `exceedance_fits.json`, `observed_occurrence.json`, one `{identifier}.json` file per copula that `dependence_modelling` publishes, and `observed_donor_index.json` under `observed_event_rescaling`. It reads no generator product, and its body (`monte_carlo_design_storms.row`) refuses to run when its serialized read set differs from the graph's. The shipped graph is built from no design, so that row reads nothing and writes the three files empty; the synthesis and publisher rows are stubs.
 
 ## Declare the catalog
 

@@ -111,9 +111,9 @@ its readiness adds to the row before it, and a document at readiness `complete` 
 
 | Readiness | Rows built |
 | --- | --- |
-| readiness `none` | `observed_record_pre_selection`, `per_source_event_selection`, `observed_record_licence`, `observed_record_assembly`, `event_frequency_fit` and `method_attribution` |
+| readiness `none` | `observed_record_pre_selection`, `per_source_event_selection`, `observed_record_licence`, `observed_record_assembly`, `event_frequency_fit`, the design branch (`monte_carlo_design_storms`, `timeseries_synthesis_design`, `boundary_condition_output_design`) and `method_attribution` |
 | readiness `marginals` | adds `combined_event_identification`, `marginal_distribution_fitting`, `event_occurrence_modelling`, `interactive_decision_support`, `marginal_acceptance` and `dependence_diagnostics`, so the diagnostics of each candidate setting can be read before a joint fit setting is chosen |
-| readiness `complete` | adds `dependence_modelling`, `timeseries_synthesis`, `event_frequency_labelling`, `boundary_condition_output`, `generator_validation` and `monte_carlo_design_storms` |
+| readiness `complete` | adds `dependence_modelling`, `timeseries_synthesis`, `event_frequency_labelling`, `boundary_condition_output`, `generator_validation` |
 
 The run-start record names the state as its judgement: `kept-absent` at readiness `none`,
 `marginals-selected` at `marginals` and `present` at `complete`.

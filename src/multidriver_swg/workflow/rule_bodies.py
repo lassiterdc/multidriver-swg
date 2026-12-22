@@ -57,7 +57,7 @@ from multidriver_swg.combined_event_identification.configuration import (
     EventDefinitionConfiguration,
     VariableDefinition,
 )
-from multidriver_swg.combined_event_identification.event_set import read_event_set, write_event_set
+from multidriver_swg.combined_event_identification.event_set import publish_donor_index, read_event_set, write_event_set
 from multidriver_swg.combined_event_identification.independence import Event
 from multidriver_swg.combined_event_identification.rules import compose_event_set, compose_per_source_event_sets
 from multidriver_swg.combined_event_identification.source_documents import (
@@ -104,6 +104,7 @@ from multidriver_swg.interactive_decision_support.statistic_evidence import (
 from multidriver_swg.marginal_distribution_fitting.acceptance import run_acceptance
 from multidriver_swg.marginal_distribution_fitting.candidate_fitting import fit_candidates, write_candidate_record
 from multidriver_swg.method_attribution.resolution import attribute_run
+from multidriver_swg.monte_carlo_design_storms.row import run_engine_row
 from multidriver_swg.observed_record_assembly.manifest import write_manifest
 from multidriver_swg.observed_record_assembly.pooling_licence import read_licence, write_licence
 from multidriver_swg.observed_record_assembly.rules import (
@@ -137,7 +138,7 @@ from multidriver_swg.run_configuration.provenance import ImplementationIdentity
 from multidriver_swg.run_configuration.seed_propagation import SeedKeyring, SeedOrigin, seed_keyring
 from multidriver_swg.run_configuration.selection_artifact import load_selection
 from multidriver_swg.timeseries_synthesis.candidate_table import ASSIGNED
-from multidriver_swg.workflow.graph import ENTRY_FILE, GraphLookupError, rule_named
+from multidriver_swg.workflow.graph import DESIGN_SAMPLER_ROW, ENTRY_FILE, GraphLookupError, rule_named
 from multidriver_swg.workflow.run_start import RUN_START_FILE, RunStart, read_run_start
 from multidriver_swg.workflow.selection_summary import write_selection_summary
 from multidriver_swg.workflow.stubs import write_checkpoint_stub, write_stub_outputs
@@ -566,7 +567,7 @@ def combined_event_identification_body(context: RuleContext) -> None:
     another record before any selection runs and writes no file itself.
     """
     observed_record_path, fits_path, per_source_path = context.inputs
-    (output,) = context.outputs
+    output, _donor_index = context.outputs
     run = read_run_start(output.parent.parent / RUN_START_FILE)
     definitions = _event_definitions(run)
     selection = None if run.selection is None else load_selection(run.selection)
@@ -580,6 +581,18 @@ def combined_event_identification_body(context: RuleContext) -> None:
         read_per_source_event_sets(per_source_path),
     )
     write_event_set(output, document)
+    publish_donor_index(output)
+
+
+def monte_carlo_design_storms_body(context: RuleContext) -> None:
+    """Run the sampler row: the design the working directory holds, the paths the engine handed, the three branch files.
+
+    The row's own module checks its serialized read set against the paths the engine resolved from the graph's edges
+    and refuses a difference; a run holding no sampling design writes the three files empty.
+    """
+    working_directory = context.outputs[0].parent.parent
+    run = read_run_start(working_directory / RUN_START_FILE)
+    run_engine_row(context.inputs, context.outputs, working_directory, run.seed)
 
 
 class LabellingRowError(ValueError):
@@ -1430,6 +1443,7 @@ RULE_BODIES: dict[str, RuleBody] = {
     SELECTION_SUMMARY_RULE: RuleBody("selection-summary", selection_summary_body),
     STATISTIC_EVIDENCE_RULE: RuleBody("statistic-evidence", statistic_evidence_body),
     STATISTICS_VIEW_RULE: RuleBody("view", statistics_view_body),
+    DESIGN_SAMPLER_ROW: RuleBody("monte-carlo-design-storms", monte_carlo_design_storms_body),
 }
 
 

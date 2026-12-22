@@ -103,10 +103,12 @@ The workflow separates three owners:
 | `event_frequency_labelling` | `exceedance_fits.json`, `event_set.json`, `synthetic_forcing.json`, `synthesis_statistics.json`, `joint_model.json`, `observed_occurrence.json`, `simulated_occurrence.json` | `univariate_labels.nc`, `multivariate_labels.nc`, `univariate_target_intervals.json` |
 | `boundary_condition_output` | `synthetic_forcing.json` | `boundary_conditions.json` |
 | `generator_validation` | `observed_record.json`, `event_set.json`, `boundary_conditions.json` | `validation_results.json` |
-| `monte_carlo_design_storms` | `exceedance_fits.json`, `joint_model.json` | `design_storm_realizations.json` |
+| `monte_carlo_design_storms` | the union of the configured targets' resolved reads (`resolve_target_reads`); none when no design is configured | `design_storm_targets.json`, `design_storm_attempts.json`, `design_storm_modal_vectors.json` |
+| `timeseries_synthesis_design` | `design_storm_attempts.json`, `design_storm_modal_vectors.json`; `observed_record.json` and `observed_donor_index.json` under `observed_event_rescaling` | `design_storm_forcing.json`, `design_storm_outcomes.json` |
+| `boundary_condition_output_design` | the five outputs of the two rows above, plus the sampler's union | `design_storm_catalog.json` |
 | `method_attribution` | dynamic; see below | `method_citations.json`, `citation_section.html` |
 
-Every fixed read in the 26-row graph has an earlier producer. The row name identifies a job; one system can own several rows. Marginal fitting and acceptance share an owner, and both dependence rows read acceptance outputs. Fit and labelling share an owner, but labelling consumes synthesis rather than gating it.
+Every fixed read in the 30-row graph has an earlier producer. The row name identifies a job; one system can own several rows. Marginal fitting and acceptance share an owner, and both dependence rows read acceptance outputs. Fit and labelling share an owner, but labelling consumes synthesis rather than gating it.
 
 The renderer adds the `lag_supports.json` edge only if the synthesis configuration names an empirical or fitted lag draw. A missing synthesis table, missing lag-supply methods, or a configured-lag-only route does not add that input. This changes scheduling, not which rule body runs.
 
