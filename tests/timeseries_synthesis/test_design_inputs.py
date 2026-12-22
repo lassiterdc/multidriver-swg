@@ -15,7 +15,7 @@ import pytest
 
 from multidriver_swg.monte_carlo_design_storms.vectors import VectorEntry
 from multidriver_swg.timeseries_synthesis import forms, replay
-from multidriver_swg.timeseries_synthesis.admission import UNSUPPORTED_ROLES, Refusal, return_level_refusal
+from multidriver_swg.timeseries_synthesis.admission import UNSUPPORTED_ROLES, Refusal, admit
 from multidriver_swg.timeseries_synthesis.decisions import DECISIONS
 from multidriver_swg.timeseries_synthesis.design_inputs import (
     CONVENTIONAL_SHAPES,
@@ -362,10 +362,10 @@ def test_the_waiver_refusal_leaves_a_positive_target_and_the_refuse_setting_alon
     What kills it: dropping the sign test, or testing the wrong setting.
     Second correct implementation: judging the route's own result for the donor.
     """
-    positive = GateInput("event-1", (DEPTH,), 1.5)
-    negative = GateInput("event-1", (DEPTH,), -1.0)
+    positive = GateInput("event-1", (DEPTH,), 1.5, return_level=True)
+    negative = GateInput("event-1", (DEPTH,), -1.0, return_level=True)
     form = forms.SAMPLED_COMPONENTS
-    assert return_level_refusal(positive, form, _ntr_selection("apply_unscaled")) is None
-    assert return_level_refusal(negative, form, _ntr_selection("refuse")) is None
-    refusal = return_level_refusal(negative, form, _ntr_selection("apply_unscaled"))
+    assert not isinstance(admit(positive, form, _ntr_selection("apply_unscaled")), Refusal)
+    assert "never takes" not in admit(negative, form, _ntr_selection("refuse")).detail
+    refusal = admit(negative, form, _ntr_selection("apply_unscaled"))
     assert isinstance(refusal, Refusal) and "never takes that waiver" in refusal.detail

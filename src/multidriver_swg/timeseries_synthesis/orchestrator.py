@@ -61,7 +61,6 @@ from multidriver_swg.timeseries_synthesis.admission import (
     _resolve,
     admit,
     preflight,
-    return_level_refusal,
 )
 from multidriver_swg.timeseries_synthesis.attempt import AttemptResult, CompositionSelections, attempt
 from multidriver_swg.timeseries_synthesis.candidate_table import (
@@ -559,9 +558,12 @@ def _evaluate(
     keyring: SeedKeyring,
 ) -> _Evaluation:
     """Admit a candidate, walk its unit sequence under the stop rule, and state its outcome, counts, token and statistics."""
-    admitted = admit(candidate.input, candidate.form, selections)
-    if isinstance(admitted, Admitted) and candidate.design_event_id is not None:
-        admitted = return_level_refusal(candidate.input, candidate.form, selections) or admitted
+    admitted_input = (
+        candidate.input
+        if candidate.design_event_id is None
+        else dataclasses.replace(candidate.input, return_level=True)
+    )
+    admitted = admit(admitted_input, candidate.form, selections)
     if isinstance(admitted, Refusal):
         if admitted.reason not in CANDIDATE_REASONS:
             raise ValueError(f"admission refused with {admitted.reason!r}, which is no candidate reason")
