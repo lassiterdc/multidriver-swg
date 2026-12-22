@@ -154,11 +154,13 @@ The table's `source` names a registered design source (`inline` when omitted); a
 | `inline` | `selections`, `targets` | the table's own `selections` and `targets` |
 | `file` | `path` | the `selections` and `targets` of a JSON or TOML file; a relative path is read from the configuration's directory |
 
+A change to the design, a design file's content or the coordinates rebuilds the sampler and publisher rows on the next run.
+
 A further source is added by registering a `DesignSource` (a name, the keys it reads, a check and a load function) in `monte_carlo_design_storms.design_source`; no other module changes.
 
 Every source also accepts `coordinates`: one entry per statistic naming its `unit`, the synthesis route's `role` and `driver` (`rain` or `ntr`), and optionally `duration_hours` and `quantity`. The vector contract binds each target coordinate to these, and no upstream row states them. What a configured run can sample today is bounded by what the workflow produces:
 
-- A univariate target (`MCDS-U`) with no companions is sampled from the stored fit it names in `exceedance_fits.json`.
+- A univariate target (`MCDS-U`) with no companions is sampled from the stored fit it names in `exceedance_fits.json`. The statistic is written as the fit's own key (`window_mean@24h`, or `peak`), in `statistics`, `fits` and `coordinates`; an identifier that names a fit of another statistic is refused.
 - A joint target (`MCDS-OR`, `MCDS-AND`) or a target with companions is refused by name: it reads a per-event margin, and the stored fits are annual-basis laws. Its copula files are also written empty, because `dependence_modelling` computes nothing yet.
 - A target that reads a timing copula is refused by name: no row writes a lag statistic's fitted quantile function.
 

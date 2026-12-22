@@ -13,19 +13,20 @@ from typing import TYPE_CHECKING
 import pytest
 
 from multidriver_swg.event_frequency_assessment.artifact import write
-from multidriver_swg.monte_carlo_design_storms import design_source
+from multidriver_swg.monte_carlo_design_storms import design_source, routes
 from multidriver_swg.monte_carlo_design_storms.design_source import DESIGN_SOURCES, DesignSource, DesignSourceError
 from multidriver_swg.monte_carlo_design_storms.ledger import AttemptLedger
-from multidriver_swg.monte_carlo_design_storms.row import run_engine_row
+from multidriver_swg.monte_carlo_design_storms.row import RowInputError, load_inputs, run_engine_row
 from multidriver_swg.run_configuration.main_configuration import (
     ComputeSystemTables,
     MainConfiguration,
     MainConfigurationError,
 )
+from multidriver_swg.workflow.fingerprint import row_fingerprint
 from multidriver_swg.workflow.graph import GRAPH
 from multidriver_swg.workflow.run_graph import graph_for_tables
 from tests.event_frequency_assessment.test_artifact import INTERVAL, RECORD, _fitted
-from tests.monte_carlo_design_storms import OCCURRENCE, PAIR_COPULA, RAIN
+from tests.monte_carlo_design_storms import OCCURRENCE, PAIR_COPULA, RAIN, config, target
 from tests.test_main_configuration import _document, _toml
 
 if TYPE_CHECKING:
@@ -140,7 +141,7 @@ def test_a_source_registered_in_one_call_is_selectable_without_any_other_change(
     What kills it: a source list kept anywhere but the registry.
     Second correct implementation: the shipped sources, which register the same way.
     """
-    target = json.loads(
+    fixed = json.loads(
         json.dumps(
             {
                 "targets": [
@@ -155,7 +156,7 @@ def test_a_source_registered_in_one_call_is_selectable_without_any_other_change(
             }
         )
     )
-    entry = DesignSource("fixed_test_design", ("note",), lambda table: [], lambda table, base: target)
+    entry = DesignSource("fixed_test_design", ("note",), lambda table: [], lambda table, base: fixed)
     DESIGN_SOURCES.register(entry)
     try:
         tables = SimpleNamespace(monte_carlo_design_storms={"source": "fixed_test_design", "note": "x"})
@@ -180,6 +181,36 @@ def test_coordinates_state_the_specifications_and_roles_each_once() -> None:
         design_source.coordinates_of({"coordinates": [entry, entry]})
 
 
+def univariate_table(statistic: str, identifier: str) -> str:
+    """One inline MCDS-U table whose `statistic` names the stored fit `identifier`."""
+    return f"""
+[monte_carlo_design_storms]
+coordinates = [{{ statistic = "{statistic}", unit = "mm", role = "rain_depth", driver = "rain", duration_hours = 24.0 }}]
+[[monte_carlo_design_storms.targets]]
+formulation = "MCDS-U"
+return_period = 20.0
+statistics = ["{statistic}"]
+realizations = 2
+fits = {{ "{statistic}" = "{identifier}" }}
+"""
+
+
+def sample(tmp_path: Path, table: str) -> list[Path]:
+    """Run the sampler row for the configuration's `table` over a fits file written by the fit row's writer."""
+    write(tmp_path / "exceedance_fits.json", record=RECORD, interval_method=INTERVAL, fits=_fitted())
+    tables = load(tmp_path, table).compute_system_tables()
+    design = design_source.resolve_design(tables.monte_carlo_design_storms, base=tmp_path, seed=7)
+    sampler = row(graph_for_tables(tables, base=tmp_path, seed=7), "monte_carlo_design_storms")
+    outputs = [tmp_path / "sampler" / name for name in sampler.outputs]
+    run_engine_row([tmp_path / name for name in sampler.reads], outputs, design, tables.monte_carlo_design_storms, 7)
+    return outputs
+
+
+def window_fit():
+    """The fixture's fit of `window_mean@24h`."""
+    return next(fit for fit in _fitted() if fit.method == "peaks_over_threshold")
+
+
 def test_a_configured_univariate_target_is_sampled_from_the_stored_fit_it_names(tmp_path: Path) -> None:
     """Property: the sampler row, given the design its configuration states and the fits file the engine hands it, draws attempts at the level the stored fit states.
 
@@ -188,28 +219,99 @@ def test_a_configured_univariate_target_is_sampled_from_the_stored_fit_it_names(
     What kills it: a row that reads no coordinates, loses the fit identifier or draws from another level.
     Second correct implementation: reading the level from the stored law and binding it by hand.
     """
-    write(tmp_path / "exceedance_fits.json", record=RECORD, interval_method=INTERVAL, fits=_fitted())
-    fitted = next(fit for fit in _fitted() if fit.method == "peaks_over_threshold")
-    extra = f"""
-[monte_carlo_design_storms]
-coordinates = [{{ statistic = "rain", unit = "mm", role = "rain_depth", driver = "rain", duration_hours = 24.0 }}]
-[[monte_carlo_design_storms.targets]]
-formulation = "MCDS-U"
-return_period = 20.0
-statistics = ["rain"]
-realizations = 2
-fits = {{ rain = "{fitted.identifier}" }}
-"""
-    tables = load(tmp_path, extra).compute_system_tables()
-    design = design_source.resolve_design(tables.monte_carlo_design_storms, base=tmp_path, seed=7)
-    graph = graph_for_tables(tables, base=tmp_path, seed=7)
-    sampler = row(graph, "monte_carlo_design_storms")
-    outputs = [tmp_path / "sampler" / name for name in sampler.outputs]
+    fitted = window_fit()
 
-    run_engine_row([tmp_path / name for name in sampler.reads], outputs, design, tables.monte_carlo_design_storms, 7)
+    outputs = sample(tmp_path, univariate_table(str(fitted.key), fitted.identifier))
 
     attempts = AttemptLedger.from_bytes(outputs[1].read_bytes()).rows
+    level = pytest.approx(fitted.annual_level(20.0))
     assert [attempt["outcome"] for attempt in attempts] == ["handed_on"] * 2
-    assert [attempt["vector"]["rain_values"] for attempt in attempts] == [
-        {"rain_depth": pytest.approx(fitted.annual_level(20.0))}
-    ] * 2
+    assert [attempt["vector"]["rain_values"] for attempt in attempts] == [{"rain_depth": level}] * 2
+
+
+@pytest.mark.parametrize("statistic", ["rain", "trailing_mean@24h"])
+def test_a_target_naming_the_fit_of_another_statistic_is_refused_and_writes_nothing(
+    tmp_path: Path, statistic: str
+) -> None:
+    """Property: a design that names for a statistic the fit of a different one is refused naming both, and no ledger is written.
+
+    Class: a name no fit has, and the key of another fit in the same file, each naming the `window_mean@24h` fit.
+    Why it is required: a mistyped identifier would otherwise give a design storm from another statistic's law.
+    What kills it: labelling the margin with the configured statistic instead of the stored key.
+    Second correct implementation: making the same comparison when the target is admitted.
+    """
+    fitted = window_fit()
+
+    with pytest.raises(RowInputError, match=f"{statistic}.*window_mean@24h"):
+        sample(tmp_path, univariate_table(statistic, fitted.identifier))
+
+    assert not (tmp_path / "sampler").exists()
+
+
+def test_one_fit_identifier_cannot_serve_two_statistics(tmp_path: Path) -> None:
+    """Property: a joint target naming one fit for two statistics is refused at the statistic the fit is not of."""
+    write(tmp_path / "exceedance_fits.json", record=RECORD, interval_method=INTERVAL, fits=_fitted())
+    fitted = window_fit()
+    key = str(fitted.key)
+    joint = target(routes.MCDS_OR, statistics=[key, "ntr"], fits={key: fitted.identifier, "ntr": fitted.identifier})
+
+    with pytest.raises(RowInputError, match="'ntr'.*window_mean@24h"):
+        load_inputs(config([joint]), [tmp_path / "exceedance_fits.json"])
+
+
+SAMPLED = ("monte_carlo_design_storms", "boundary_condition_output_design")
+
+
+def fingerprints(tmp_path: Path, extra: str) -> dict[str, str]:
+    """The design rows' fingerprints of the configuration followed by `extra`."""
+    configuration = load(tmp_path, extra)
+    graph = graph_for_tables(configuration.compute_system_tables(), base=tmp_path, seed=configuration.seed)
+    return {name: row_fingerprint(row(graph, name), configuration) for name in SAMPLED}
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ("return_period = 20.0", "return_period = 100.0"),
+        ("realizations = 2", "realizations = 300"),
+        ('"mm"', '"cm"'),
+    ],
+    ids=["return-period", "realizations", "coordinates"],
+)
+def test_a_changed_design_changes_the_fingerprint_of_the_sampler_and_publisher_rows(
+    tmp_path: Path, old: str, new: str
+) -> None:
+    """Property: a changed target or coordinate is a changed fingerprint, so the engine rebuilds the design storms.
+
+    Class: one inline design changed in one value.
+    Why it is required: the design is in no input file of the sampler, so only its params can trigger the rebuild.
+    What kills it: a fingerprint that does not cover the design.
+    Second correct implementation: digesting the design table.
+    """
+    table = univariate_table("rain", "f")
+    before = fingerprints(tmp_path, table)
+
+    assert fingerprints(tmp_path, table) == before
+    changed = fingerprints(tmp_path, table.replace(old, new))
+    assert all(changed[name] != before[name] for name in SAMPLED)
+
+
+def test_a_changed_design_file_changes_the_fingerprint_though_the_table_does_not(tmp_path: Path) -> None:
+    """Property: the content of a file source's design is in the fingerprint."""
+    extra = '\n[monte_carlo_design_storms]\nsource = "file"\npath = "design.json"\n'
+    path = tmp_path / "design.json"
+
+    def written(return_period: float) -> dict[str, str]:
+        stated = {
+            "formulation": "MCDS-U",
+            "return_period": return_period,
+            "statistics": ["rain"],
+            "realizations": 3,
+            "fits": {"rain": "f"},
+        }
+        path.write_text(json.dumps({"targets": [stated]}), encoding="utf-8")
+        return fingerprints(tmp_path, extra)
+
+    before, changed = written(50.0), written(100.0)
+
+    assert all(changed[name] != before[name] for name in SAMPLED)

@@ -203,6 +203,9 @@ class RuleSpec:
       it, so a row that shows what it holds names it here and the engine reruns the row after any rewrite of the
       document. Kept out of `reads`, `downstream_of` and the evidence set for the reason `display_inputs` is: it
       declares what a body shows, not an artifact the graph orders on.
+    - `resolved_settings` — settings the run resolved outside the compute-system tables' own values, as one canonical
+      text: the design-storm rows carry their resolved design here (a design file's content included), which no table
+      field states. The fingerprint digests it (see `row_fingerprint`); `None` for every row of `GRAPH`.
 
     Frozen, so a table a consumer holds cannot be edited into a graph no reader checked. A row with no
     declared output is refused, because a rule that writes nothing cannot be a step another rule reads;
@@ -236,6 +239,7 @@ class RuleSpec:
     reached_reads: tuple[ReachedRead, ...] = ()
     display_inputs: tuple[DisplayInput, ...] = ()
     selection_document_input: bool = False
+    resolved_settings: str | None = None
 
     @property
     def checkpoint(self) -> bool:

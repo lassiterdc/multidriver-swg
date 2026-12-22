@@ -230,7 +230,8 @@ def load_inputs(
     """The inputs a design reads, from the artifacts the engine handed the row and the configured coordinates.
 
     - the marginal fits are the stored fits of `exceedance_fits.json`, each read for its annual inverse, which is all a
-      stored fit carries;
+      stored fit carries; a configured statistic is the text of the fit's own key (`window_mean@24h`, `peak`), and an
+      identifier naming a fit of another statistic is refused;
     - each copula is the saved joint model `{identifier}.json` that `dependence_modelling` publishes;
     - the occurrence record is `observed_occurrence.json`;
     - the statistic specifications and attainable roles are the configured `coordinates` of the design table, which no
@@ -266,12 +267,22 @@ def load_inputs(
     copulas: dict[str, Any] = {}
     occurrences: dict[str, OccurrenceBasis] = {}
     for target in config.targets:
-        for statistic, identifier in target.fits:
-            if identifier in margins or identifier not in records:
+        identifiers = dict(target.fits)
+        for statistic in (*target.statistics, *target.companions):
+            identifier = identifiers.get(statistic)
+            if identifier not in records:
                 continue
-            fit = records[identifier].fit
-            shim = SimpleNamespace(key=statistic, identifier=identifier, fit=fit, annual_level=fit.annual_level)
-            margins[identifier] = margin_from_fitted_statistic(shim)  # type: ignore[arg-type]
+            record = records[identifier]
+            if str(record.key) != statistic:
+                raise RowInputError(
+                    f"the design names the fit {identifier!r} for the statistic {statistic!r}, and that fit is of "
+                    f"{str(record.key)!r}: a target's statistic is the key of the fit it names"
+                )
+            if identifier not in margins:
+                shim = SimpleNamespace(
+                    key=record.key, identifier=identifier, fit=record.fit, annual_level=record.fit.annual_level
+                )
+                margins[identifier] = margin_from_fitted_statistic(shim)  # type: ignore[arg-type]
         for read in reads[target.target_id].all():
             if read.kind in (routes.DESIGN_STORM_COPULA, routes.TIMING_COPULA_READ) and read.identifier not in copulas:
                 try:
