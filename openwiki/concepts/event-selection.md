@@ -5,7 +5,7 @@ description: How independent rain and surge candidates become paired, measured a
 tags: [event-selection, rainfall, storm-surge, statistics]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-20T05:24:00.409Z
+    at: 2026-12-22T05:37:45.681Z
 sources:
   - id: openwiki-source-e353ba71172ed7296a6cec0f
     resource: repo://src/multidriver_swg/combined_event_identification/commensurability.py
@@ -27,8 +27,6 @@ sources:
     resource: repo://src/multidriver_swg/combined_event_identification/rain_selection.py
   - id: openwiki-source-ba103bf904a0e603a637b642
     resource: repo://src/multidriver_swg/combined_event_identification/rules.py
-  - id: openwiki-source-4e0ad7a0e05bd81040e6de15
-    resource: repo://src/multidriver_swg/combined_event_identification/source_documents.py
   - id: openwiki-source-28094a838cd966a4574a59bc
     resource: repo://src/multidriver_swg/combined_event_identification/statistics.py
   - id: openwiki-source-44992947d8bed6b047a4e249
@@ -47,7 +45,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
-generated: { by: "omp", at: "2026-12-20T05:24:00.409Z" }
+generated: { by: "omp", at: "2026-12-22T05:37:45.681Z" }
 ---
 
 # Combined event selection, pairing, and typing
@@ -77,9 +75,11 @@ For the multi-duration route the floor is event depth in millimetres for rain an
 
 `per_source_event_selection` reads `pre_selection.json` and the run-start event definitions and side selection. Each surge product is processed once and its selection is shared across rain products; each rain product reads only its own rain series. A method with a candidate phase writes floor-gated events and the floor to `per_source_event_sets.json`, without reading fitted levels. Otherwise it writes kept events and their resolved criterion. When both products are already selected, the rain product's entry also includes their paired and typed events.
 
-`combined_event_identification` reads the merged `observed_record.json` and `exceedance_fits.json`. It rejects fits whose recorded identity differs from the observed record's identity before any selection or level lookup. For a candidate-phase variable it resolves levels from the fits and the run's frequency-method selection, then runs final selection on the assembled series. For a variable without a candidate phase it reuses the merged `selected_events` and their criterion without re-selecting. When both sides were selected per source, it takes the already paired and typed `merged_events`; otherwise it pairs and types the two results here.
+`combined_event_identification` reads the merged `observed_record.json`, `exceedance_fits.json`, and `per_source_event_sets.json`. It rejects fits whose recorded identity differs from the observed record's identity before any selection or level lookup. For a candidate-phase variable it resolves levels from the fits and the run's frequency-method selection, then runs final selection on the assembled series. For a variable without a candidate phase it reuses the merged `selected_events` and their criterion without re-selecting, and reads that variable's missingness measures from the per-source document. When both sides were selected per source, it takes the already paired and typed `merged_events`; otherwise it pairs and types the two results here.
 
-The written `event_set.json` carries event identifiers, spans, classes, measured statistics, record and fit references, criteria and diagnostic sections for missingness, omitted rain depth, rates, predicates, and commensurability. Its reader rejects duplicate event identifiers. The graph passes the event set to marginal fitting and acceptance, dependence fitting, and both occurrence rows. Both event-selection rules, the frequency-fit checkpoint and the two marginal rows have registered compute bodies. Pre-selection and observed-record assembly still produce stub inputs, the licence checkpoint uses its placeholder checkpoint body, and dependence fitting and both occurrence rows still use stubs. Registered selection bodies do not make this a complete run on delivered observations.
+The written `event_set.json` carries event identifiers, spans, classes, measured statistics, record and fit references, criteria and diagnostic sections for missingness, omitted rain depth, rates, predicates, and commensurability. Its reader rejects duplicate event identifiers. The graph passes the event set to marginal fitting and acceptance, dependence fitting, and both occurrence rows. Both event-selection rules, the frequency-fit checkpoint, the two marginal rows, and the upstream pre-selection, licence and assembly rows run registered compute bodies. Dependence fitting and both occurrence rows still use stubs.
+
+`ids_statistic_evidence` ranks and correlates the event set's statistics under the registered conventions without drawing random numbers. The [statistics decision view](../workflows/decision-views.md) reads both that evidence and the event set, using the latter for the measured values plotted alongside the positions.
 
 ## Pairing and observed-event typing
 
@@ -105,7 +105,7 @@ The joint-model fit consumes complete-event copula input, not the original selec
 
 ## Publication and extension
 
-After method selection, the entry point measures each returned event on the source grid over `[start - separation, end + separation)`. Both absent timestamps and missing values count. IDs encode variable, source product, and ISO start time. An explicit ID must match a returned event; a percent-missing threshold excludes only events strictly above it. The returned `Selection` keeps the original method result, the surviving IDs, and a report of measures and exclusion reasons with undefined statistics. Read the surviving IDs for the final event set, not the original criterion result or its rate.
+After method selection, the entry point measures each returned event on the source grid over `[start - separation, end + separation)`. Both absent timestamps and missing values count. IDs encode variable, source product, and ISO start time. Each selection checks explicit IDs in its own variable/product scope and refuses any that match no returned event; per-source composition also refuses IDs in scopes no selection in the run will read. A percent-missing threshold excludes only events strictly above it. The returned `Selection` keeps the original method result, the surviving IDs, and a report of measures and exclusion reasons with undefined statistics. Read the surviving IDs for the final event set, not the original criterion result or its rate.
 
 `register_method` declares a parameter type, the statistic keys derived from it, extra input names, and an optional legacy pair. Configuration reads parameter tables through the variable's registry. Duplicate method names are refused at registration, and the entry points reject undeclared caller inputs. Paired methods dispatch the whole result through `SideSelection`; an unpaired current method can resolve a `Pair`, `AnyOf`, or `AllOf` from candidates and vectors, but a pre-refactor request raises `NoPreRefactorSideError`.
 

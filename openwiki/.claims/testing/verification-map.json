@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:1459c6e89e0c26dfba70a727736369c8c7c18043ed1e4ede04c531657cc31286",
+  "pageVersion": "sha256:419d621f309683cdfa4d17fc442a3b8621277070072833ecfe00cd75261730f6",
   "claims": [
     {
       "id": "claim_5fb84b4aaeac45109ab2925d87a17405",
@@ -29,7 +29,7 @@
           "version": "repo-lines-v1:sha256:5e2805701eb19cbc9356f8b25cf75b219270d7e481912b970f8fcaf902d38614:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU5ZDgwMTU0ZWQ0MmZjNWM3NzliMTMzMTU3OGI1OGI4OWM4MDFlYWNlNzRmMjRjZDQ4ZWI0YTIzNTc5NDBhOTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNiYmU4NWYwYjIwODhmZGFiN2ZlOGIxNTg3YTU0ZjQxYjljZWM0ZDdmMjQ1YjIxNjFmNGQ5YTExYmQ5NTVlODgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZmMWQ3MGQ3MmJhZDIzMWQ0M2M1NzVhY2VmNjk0NjU4MGU0MzljODc5Nzk0ZWQyZWExZjRhNDAzNDAyNDUxNzIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMxNDEyZmZlZmM5OTg4NjE2NjBkMGQwYzg2YmZhOGRmZmYwMTA1ZjhlMGIxNDdmZjU4NWQwNzkzZjM0NTNkN2IifQ"
         },
         {
-          "resource": "repo://pyproject.toml#L55-L95",
+          "resource": "repo://pyproject.toml#L56-L96",
           "version": "repo-lines-v1:sha256:6e90dc69f8ff51afdeb281c358433803cb066fc35351219a736bd3eeaec871f1:eyJzZWxlY3RlZExpbmVDb3VudCI6NDEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRiYjc0OTliMWNlMWM0ZjRiMjUyN2YzYTMyODRjYWM2YjZhMWUzYmY0OTg4YjU2Nzk4MmMzZGM4ZTlhMTdmMjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY5NDE2ZTA5Zjc4YmEzMTZjMDMyNTY4MjEzYjg1NWVlNzU2ZTQxNTY1ZDkxOGYwOTUxOWM4MWZkNjIwZjQwNjAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjUwZDI3Mjk1OTljY2VlYmMwY2FkYmFlNDZjYzU3MWM2Yjc1ZjVjYWVkOGUzMjgwZGExMTA4M2Q5MzYyN2ZjMjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYxMDY1NWMxYjQzNTU5YmE5ZGIxZDc5NzBiZmM4ZmUyZmFiMjJkZWQwZmY1MjUzN2E3YjRjMDRlOWMzNjhkZjkifQ"
         }
       ]
@@ -87,7 +87,7 @@
           "version": "repo-lines-v1:sha256:88d1c5aa597e6c3a867a027a04b4b332c84e23f97c75908e7a2f06e713cb908e:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMxMmJlOTlkM2E3NWQ1NTA2NTgxMDMyM2Y2Nzk4MGQwYzM0MGJkNTZlOTI1ZGVhYmU5YzI3ZjdlYmM4ZDZlZjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJiMmE5NGM3YjNhOWQwNTE2NTllNjJjNzFhZWNjZmM5NzhhODU4N2U0YmRjYmE1MjQ0ZGVjNWFiMDU4MGUyMjEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM5ZjFiZmEyMjNiOGU0OGIwMTRmNzY1MjIxZWMxNDM0Zjk3NWNiMjVmNGVjMzYzMjkwNjcxNzk4NWIxMDY0MzAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         },
         {
-          "resource": "repo://pyproject.toml#L127-L135",
+          "resource": "repo://pyproject.toml#L129-L137",
           "version": "repo-lines-v1:sha256:e89b129afe2bc1242d202b27b9a1b65d0b0911b66bb6c5c070e3c580719b1e1b:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODY3NmU2NDE0NjVhNjU1MWU5ZTljZmZkN2ZhYTFlNmE0MmY5YjcyNDgwOTgxM2M5MDNkN2VkY2I1MmYzMDA2ZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMGI0MzZmYzIxNmNjNjA0YmI3YjAwMjZkYWY5OTk5YWZlOGUxZjg4ZDY3MTAzNzE2Y2Q1Y2JjNTQ3OWY4Y2Y4MCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDU4YTAwMWM3MjEwNGJhMDdmOGE3NjEzMGI0OWE3MjM2ZTdkOTM3MjNiMDQyZDNkN2E5YzVmMzdlMTc0OTcyNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
         }
       ]
@@ -177,8 +177,8 @@
       "statement": "The shipped NRCS loader refuses unknown pattern names and checks file bytes against the packaged manifest before parsing them as cumulative hours-axis patterns.",
       "evidence": [
         {
-          "resource": "repo://pyproject.toml#L100-L109",
-          "version": "repo-lines-v1:sha256:af8f65b5820f96abba3862ec9c0c8da3662096e0d8b70fd4753f4636b236bd9d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU1MWZiNDc3ZTcxZTFkYTZlMmVjZDVlYTJhN2RhMDBjYjJlNGUxZTM2MjZhYmMwODgyNWExNmRmMWVkYTBmMzgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY5NDE2ZTA5Zjc4YmEzMTZjMDMyNTY4MjEzYjg1NWVlNzU2ZTQxNTY1ZDkxOGYwOTUxOWM4MWZkNjIwZjQwNjAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE1Yzk4NjJiNzFhOGViYzA4ZDBjNGViYThkYzAxYzdiNmQ3NjUxY2JmZDU2YmNkM2RmNjc1ZWMzMzlkMThmM2IiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjczOTg2NWZjZDI3ZTQyZDgyNzRkMzYzZDE2NGJjNjc3ZDBlODg1ZmRhODQxYTRjNWQ0NWUzM2UzMmYwNzQ1OWIifQ"
+          "resource": "repo://pyproject.toml#L101-L111",
+          "version": "repo-lines-v1:sha256:d6ee6d450ee949b07db2b83e35da664d0e3e3d2abda163f931edef097ab51051:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU1MWZiNDc3ZTcxZTFkYTZlMmVjZDVlYTJhN2RhMDBjYjJlNGUxZTM2MjZhYmMwODgyNWExNmRmMWVkYTBmMzgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY5NDE2ZTA5Zjc4YmEzMTZjMDMyNTY4MjEzYjg1NWVlNzU2ZTQxNTY1ZDkxOGYwOTUxOWM4MWZkNjIwZjQwNjAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE1Yzk4NjJiNzFhOGViYzA4ZDBjNGViYThkYzAxYzdiNmQ3NjUxY2JmZDU2YmNkM2RmNjc1ZWMzMzlkMThmM2IiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjczOTg2NWZjZDI3ZTQyZDgyNzRkMzYzZDE2NGJjNjc3ZDBlODg1ZmRhODQxYTRjNWQ0NWUzM2UzMmYwNzQ1OWIifQ"
         },
         {
           "resource": "repo://src/multidriver_swg/timeseries_synthesis/patterns.py#L546-L581",
@@ -215,7 +215,7 @@
       "statement": "The test group pins h5netcdf as the second netCDF-4 reader for publication container readback checks.",
       "evidence": [
         {
-          "resource": "repo://pyproject.toml#L90-L95",
+          "resource": "repo://pyproject.toml#L91-L96",
           "version": "repo-lines-v1:sha256:9fb04afc491ed19d7babb1561edd54004dc20cf0602a80aa564cc7fe19f82d7c:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDRkMmNmZjk2Njk1OWNiZjBkNjI4Mjc1MWM4ZmIxNmU0NTBhNDBiMDE4MGFkOWIzYzFjYmQxNTZkNWIwMzAwNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjk0MTZlMDlmNzhiYTMxNmMwMzI1NjgyMTNiODU1ZWU3NTZlNDE1NjVkOTE4ZjA5NTE5YzgxZmQ2MjBmNDA2MCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODk5NGYzZWU5NDNhYmM0ZTY1M2NjMzA5NjQxOWE5YmZiZTEzNGE0MDNjYWRmYmZiOWIzMDQzZjA4NGRmM2E1YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjEwNjU1YzFiNDM1NTliYTlkYjFkNzk3MGJmYzhmZTJmYWIyMmRlZDBmZjUyNTM3YTdiNGMwNGU5YzM2OGRmOSJ9"
         }
       ]
@@ -225,11 +225,11 @@
       "statement": "The project declares lmoments3 for univariate fitting, xarray and netCDF4 for netCDF-4 publication, and Zarr for Zarr publication on Python 3.12 and later; the test group pins Zarr 3.4.2 under the same marker.",
       "evidence": [
         {
-          "resource": "repo://pyproject.toml#L12-L24",
-          "version": "repo-lines-v1:sha256:3a8c2e65b8a41a46e08bf015e06c3ac2ad202bac5e354ed42e71a37ffae7e108:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkyZTc4NWQyMzE2YmM2ZDJlZjkwMjA2N2UwMWE0ZWFjOGM1MTI5NDc2MTAxMDFlNGMzNDE1N2JjMmY4YzJlN2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ3YmY4MWZmODBmNjE5YThhYzA3NTJiNGY4NTkyMTNiY2ZhMDMzMDA4NmU3NTQ5YTZjN2NkODAyMGUyZjc0NWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU2ZTI4MTg5Nzc3Zjg4NTVjOTA5OTUyYzYzZjY2ODNkOTI1NWRmOTdlMTUyMzcwNjA2ZWM2MjJjZGJjZDRlYjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM0NTdlNjNhYzIyMjBkYWZkZTU4YTFiZGU4ZTg5OGJkYjQxNzcwYTJjYzczNTgxYTUxYjAwODcyY2U3NzcxODkifQ"
+          "resource": "repo://pyproject.toml#L12-L25",
+          "version": "repo-lines-v1:sha256:3ebbebd97d1ba82db4d7951eaef8e1bed36864d6750f0e039b78f94f3a51860b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkyZTc4NWQyMzE2YmM2ZDJlZjkwMjA2N2UwMWE0ZWFjOGM1MTI5NDc2MTAxMDFlNGMzNDE1N2JjMmY4YzJlN2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUyMTRkMDBjNmU2Yzc0ZjIzZWY0MTk1MWU2NWUwY2YyMzFjMTA1ZTEyYzQ0ZGY3Zjg0YjE5NWZjZWM3ZGRkNDciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU2ZTI4MTg5Nzc3Zjg4NTVjOTA5OTUyYzYzZjY2ODNkOTI1NWRmOTdlMTUyMzcwNjA2ZWM2MjJjZGJjZDRlYjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM0NTdlNjNhYzIyMjBkYWZkZTU4YTFiZGU4ZTg5OGJkYjQxNzcwYTJjYzczNTgxYTUxYjAwODcyY2U3NzcxODkifQ"
         },
         {
-          "resource": "repo://pyproject.toml#L90-L95",
+          "resource": "repo://pyproject.toml#L91-L96",
           "version": "repo-lines-v1:sha256:9fb04afc491ed19d7babb1561edd54004dc20cf0602a80aa564cc7fe19f82d7c:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDRkMmNmZjk2Njk1OWNiZjBkNjI4Mjc1MWM4ZmIxNmU0NTBhNDBiMDE4MGFkOWIzYzFjYmQxNTZkNWIwMzAwNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjk0MTZlMDlmNzhiYTMxNmMwMzI1NjgyMTNiODU1ZWU3NTZlNDE1NjVkOTE4ZjA5NTE5YzgxZmQ2MjBmNDA2MCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODk5NGYzZWU5NDNhYmM0ZTY1M2NjMzA5NjQxOWE5YmZiZTEzNGE0MDNjYWRmYmZiOWIzMDQzZjA4NGRmM2E1YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjEwNjU1YzFiNDM1NTliYTlkYjFkNzk3MGJmYzhmZTJmYWIyMmRlZDBmZjUyNTM3YTdiNGMwNGU5YzM2OGRmOSJ9"
         }
       ]
@@ -239,11 +239,11 @@
       "statement": "Run-entry composition refuses a project mismatch in the run definition or machine binding before the revision gate can read the declaration from the bound project.",
       "evidence": [
         {
-          "resource": "repo://docs/main-configuration.md#L303-L334",
+          "resource": "repo://docs/main-configuration.md#L305-L336",
           "version": "repo-lines-v1:sha256:edfbf48b03f9ebcaecedacb4f5dd3bed11f5487c462207e110e0d536effbc231:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQzZTk0NGIyZjQ1M2JiZmJmMjBiZWZjNmFkNmJiY2Y1OTc3ZjkzMjExZDYzYmEzMTZmNWYxNWZkNjg1MGM0MjgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU5NGEwODM1MzVjYTE0NzFlNTAwZGQ5Nzg2YTdiYzQyOTdlYzg1YWM5NzE3NDllZjYzYWE3M2RmZGNjY2Q2NmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI3M2Y1YjhlMjQxNGYyYjUxYTBhZTRmOTc2ZWJmZDBlZjRjZTlhMzVlMmRkZmFkZmRkZGUwNTNlYWFlNjMwNjgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM3YzAwYzc2ODk4ZGY2YmEwNmQ0NWFiNWQyNTRiMmE0MTJiNmFiN2U5YzhlMTJhM2IwYTc0Mzk5OGE4ZmJlNTQifQ"
         },
         {
-          "resource": "repo://src/multidriver_swg/workflow/pre_run.py#L535-L544",
+          "resource": "repo://src/multidriver_swg/workflow/pre_run.py#L590-L599",
           "version": "repo-lines-v1:sha256:5e91874e7ffb6f13bf65fc0ac1ae95e0ff15d01db11caf908fc410000817ec57:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ1MjlhNDU5ZGM4NDBlODQ0ODc4ZDUwZmIzZjNhYzI0MGMxYzhjMDE1MGJlOTk4OWJhNmNkODJhNWQyNDhmZjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJmNDA4OWMzMTljODZjZTZmOGIxMTFlMDA0OGIxNjJiODFmMGZjOGVmMGZjZWM0YmU2MzJhMTYzYjQ0Nzk0NjEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE3NGIzNTY3NjUzZGE1ZTdkZjU0YjkzZGNjYmJlMjFkODZjMTNhZmYyMmUzMDM3NzUwZDEzNDFkZWI3ZWUyN2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUwMTVkMTFjYzQ4YTg0ODg1NDdiZmMyZjdiNzRiMTc3ZTMzNDg2MTIzZWIxOTZiMjg0NWQ3MWQ4NGQ5Njk0YmEifQ"
         }
       ]
@@ -253,7 +253,7 @@
       "statement": "The marginal candidate workflow body writes its fit grid without reading selection. The acceptance body uses run-start selection and refuses incomplete or ambiguous selected fit coverage or an unwritable selected lag support before writing accepted marginals, copula input and lag supports.",
       "evidence": [
         {
-          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L346-L377",
+          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L400-L431",
           "version": "repo-lines-v1:sha256:a9ebd958c317e4bfefd4f7cc49b480be27e93888e6cf97fe7cd6a13c1fd1efd0:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY0ZTEyZWQwZTQzNGNhZjI2M2Y1NDg4MmYzMmQyODAwNmEzZjU0MGY3YTY4M2FjYjc5YjNhOWM0Y2U1ZGNiNTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFlOWIyM2YxNTQyM2NmYmI1ZTFjNzY5N2I0MWIzYTA4OTZjODhkMDRiNzZhZjg2NjMxMDc2MmVkZTRiM2RkNGYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhjYzRhN2QxY2M3OTZhYmEzZTQ2NzIzMzI3ZjUxN2U5ZjgxMTk4MmQyNTBmMDcwMjk4NmU0YjU3NjRhZDk1ODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc0NzllMjdmYTRiZmI1ODA4ZTA0NjdhZGMzZmZhNDdkYWZhOTk2MmI5NmY0NmM2MzllMTYyYTk3ODg4NzQ2NjAifQ"
         }
       ]
@@ -291,7 +291,7 @@
           "version": "repo-lines-v1:sha256:8b4aea6a0e2494e44c0039b47b5058f48cdb9d689ec3189510a6513954a59952:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZkZjcwN2EzOTM4MzMyZDc3NDA4OTA5YzE5NDk3MzkzZTM4YzY1ZjY5ODY5NWNlNzhmYmIyYzU2ZDE4ZTExMDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNiYmU4NWYwYjIwODhmZGFiN2ZlOGIxNTg3YTU0ZjQxYjljZWM0ZDdmMjQ1YjIxNjFmNGQ5YTExYmQ5NTVlODgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc1ODJlYWI4YTU5N2E4NzA4NGM2NDExMjE4MTNiMGRlNmY2Mjg3ZDhkNWViMTc4ZjMzNDdmODAwYzQ5ODc5ZWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMxNDEyZmZlZmM5OTg4NjE2NjBkMGQwYzg2YmZhOGRmZmYwMTA1ZjhlMGIxNDdmZjU4NWQwNzkzZjM0NTNkN2IifQ"
         },
         {
-          "resource": "repo://pyproject.toml#L69-L73",
+          "resource": "repo://pyproject.toml#L70-L74",
           "version": "repo-lines-v1:sha256:92033fa7b5a1dc5959859245dad46c772e7ffcb49e50558964f69a13c1ba3b8f:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTczNTlmZTE1YmY5NjI0ZDAwODg0NmU4NmYxYWI5NjE0NzkwZDI4NWNmYTQzMjI1OGJhNzc4ZjI4MmI3M2FkNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmRlNWIyYmI4MGNkOGQ0N2MxMGQ2NzMzNjdlZWEyODc4Njg5NDZjMDY0NjZkZWNhNzA0NGJhNzE3NzZiNWNlOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMmMxZGViZDE5MmRkOTA1MTZhYmJhYjBkOThkOWRlNTU4Njg4MDUyYjg3NDcyYTA0MDczYTE0ZjUzYzU3ZWI3MiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMmQxZWUwYjUxYzZiNTgxMzk3NmRiMzEzMWYwNWFhM2E0NmQ2ODEyZDM4NWJhZGYyNGU0N2M1NDgyM2NjNGFjMyJ9"
         }
       ]
@@ -301,18 +301,36 @@
       "statement": "The Conda development environment installs pytest-admission 0.7.0 in its pip subsection; the CI test dependency group does not declare the plugin.",
       "evidence": [
         {
-          "resource": "repo://environment.yaml#L43-L51",
+          "resource": "repo://environment.yaml#L45-L53",
           "version": "repo-lines-v1:sha256:8ecd835dcfd642f1d8f293d4b0fa0fbd169506eb9d8c4ee0136069697458f193:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODY1NTZlZjk4MzgyNjA2YmM3NmJkOWQ0YjI3M2IyY2I0ZjVhN2YwMTNhZWZmMTc5MmFhOTEyODBhY2NmMzRlNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzk3ODg4NjJhMzBkNmMzMzVlNzJjZDA1NDJjZjI2ZjNmMDYzNDMwZDBhMWQ3NGQyZjQ1MWI1MTg1YjdmYTRjYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiN2UyMGQ2ZmFlMDIxNzliNTFkNGY1YWY0ZDUyZDhiZWI2MjUzY2U5OTNlZjg5YmQ4OTM2MDEyODEwZGVjZmE4NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
         },
         {
-          "resource": "repo://pyproject.toml#L55-L95",
+          "resource": "repo://pyproject.toml#L56-L96",
           "version": "repo-lines-v1:sha256:6e90dc69f8ff51afdeb281c358433803cb066fc35351219a736bd3eeaec871f1:eyJzZWxlY3RlZExpbmVDb3VudCI6NDEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRiYjc0OTliMWNlMWM0ZjRiMjUyN2YzYTMyODRjYWM2YjZhMWUzYmY0OTg4YjU2Nzk4MmMzZGM4ZTlhMTdmMjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY5NDE2ZTA5Zjc4YmEzMTZjMDMyNTY4MjEzYjg1NWVlNzU2ZTQxNTY1ZDkxOGYwOTUxOWM4MWZkNjIwZjQwNjAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjUwZDI3Mjk1OTljY2VlYmMwY2FkYmFlNDZjYzU3MWM2Yjc1ZjVjYWVkOGUzMjgwZGExMTA4M2Q5MzYyN2ZjMjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYxMDY1NWMxYjQzNTU5YmE5ZGIxZDc5NzBiZmM4ZmUyZmFiMjJkZWQwZmY1MjUzN2E3YjRjMDRlOWMzNjhkZjkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_24a45d61ccb44385b5d4559208ceea76",
+      "statement": "The validation row consumes the observed record, event set and boundary conditions; it composes seeded per-cell evidence, validates its JSON record before writing, and delivers figures to the caller without publishing a run verdict.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/generator_validation/record.py#L168-L196",
+          "version": "repo-lines-v1:sha256:12d48bd39c717491cf3a5d14f46f90fc3f415f553676eb1d25f2a5eb6a34e70d:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlmYzYzOWQwNDQ2N2RmMmRlM2U0NDFjYTg5MGNkYzM1ZGMzYjllYjg4MmM1NjFlYjNjNzFhZjQ4YmRkNjQxYWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgyNWNlOTE1MDRlNTUzN2U5ZTczMzUzMjQ4MDhjOTk0ZmYyODNlZmNlYmQ3ZTBjNzM4OGYzNjI1NDY5ZjA1YmEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFjZGFlYTgxNmE2ODMwNWRiMmNkYmJkMjYyZTViMmI1MmU1NzE2OWJkZDE2YWMzMTNmZjY0YmRlMTE5YTU1ZGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk4ODIwYzM1ZTYxMjZkMmY4NzM1MGNhYmI2YThjZTgzNDgzY2EzMjc0NjEzZTY1MWZjZDQzMGFiZGZmOGQ3YzAifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/generator_validation/rule.py#L138-L169",
+          "version": "repo-lines-v1:sha256:e758e5b9efc8d03580801a45b95bfa4e6243777405c7a787a70d6724eb9c669c:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ5OTA0ZDMyOGY0NmU5NWUzMTc2ZmNjOTQxYzgwZjdjMThkZDU3MjM0MDViYjBiYzUwNzk2OTJhMzM1Yzk3NjgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM0MTc4N2E5MTg5YjU5MjM3NmY2NGNiOTkwNWU4ZDY4NTMxNzlkNWRkNzA5MzZhODVjNTJkNWE1NmE4YTEwYWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM3YzZiZGJlMWJiZWY0OWJkNzhlNjcxN2FhZGQ5NjdhOWRjOTExYWZlODNkZGZlMWVhMDgwN2JlNTczMGYyZDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNiMjM2N2JkMGRmMGE2MmRmYzNkMTIxOTkxYjI5OGZlNGU5YzNkMzI2NzUyZTY5ODU1OTQzYjZjZjRiMjQ4M2QifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/workflow/graph.py#L705-L711",
+          "version": "repo-lines-v1:sha256:1ec7aca09e52463ddb7be652696172997c1cd4d3fabcfe9e6ed094d98b0a63d2:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmEyODI4Yzk4Nzk2NzIxODQ0ZGE4OWU3OGM4OTQ2MDFhYzY3OTJjNzJiYWNhZTNkNDQ3NjAzZTM0MjE2NWUzNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzAyYzQxNGI1NGNmODZkZmI0ZjkwZGZlN2Q3YmRiZmE2NjZiN2RkZGQzMmYxMjg2ZjIzMGE1YjUzMjQxODE4YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODMyNzlkMWUyNDA5NWRkY2Y0NmE1NGI3OWVmNWMzMmE2MWZiMWVmNjNkM2I5MTNkOWNiYjU5MmQzZTA3NDIzOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODFmZDIxYTI3NjIwNTkxMzdlMmE4ZjFkNGI2MjljNDVmMTE4NzliNDM4YWQzNzlmNjZiODZmZDU5YTNjMjlkYyJ9"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-20T05:24:00.409Z"
+    "at": "2026-12-22T05:37:45.681Z"
   }
 }

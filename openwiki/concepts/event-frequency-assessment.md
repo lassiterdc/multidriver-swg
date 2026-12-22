@@ -5,7 +5,7 @@ description: Record-year exposure, annual maxima and threshold exceedances, pers
 tags: [frequency-analysis, return-levels, bootstrap, workflow]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-20T05:24:00.409Z
+    at: 2026-12-22T05:37:45.681Z
 sources:
   - id: openwiki-source-fe24b01cf79121f927abed14
     resource: repo://src/multidriver_swg/event_frequency_assessment/artifact.py
@@ -29,9 +29,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/ruling_stop.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
-  - id: openwiki-source-de9274ba9e42deec3d3631b9
-    resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-20T05:24:00.409Z" }
+generated: { by: "omp", at: "2026-12-22T05:37:45.681Z" }
 ---
 
 # Univariate event-frequency assessment
@@ -61,7 +59,7 @@ The artifact stores the SHA-256 of the input file bytes and one record per stati
 
 The checkpoint reader asks only about the fitted statistics that the configured event-selection methods read. A choice must match the fitted family and, when both methods fitted that statistic, must name the method. A non-empty answer excludes the checkpoint's downstream targets, not the fit output itself. A run resumed with usable choices can continue beyond that cut, subject to the remaining selection and workflow requirements.
 
-A run without the assessment table writes a valid empty `fits` list and still hashes the input file. This is not a successful calibration. The shipped assembly stub does not write the candidate/calendar document needed by a configured fit; a real fit needs that input.
+A run without the assessment table writes a valid empty `fits` list and still hashes the input file. This is not a successful calibration. For configured members, the fit reads the covered-day calendar and variable-specific candidates and floors from `observed_record.json`, written by the registered priority-merge assembly row after the pooling licence checkpoint. It also needs the run-start event definitions for thinning and censoring.
 
 The later [event-frequency labelling workflow](../workflows/event-frequency-labelling.md) consumes the fits alongside observed events and synthesis artifacts. Its registered body writes `univariate_labels.nc`, `multivariate_labels.nc` and `univariate_target_intervals.json`; it does not refit the checkpoint's laws. With no assessment table or no fits it writes empty label tables and an inactive interval document.
 

@@ -5,7 +5,7 @@ description: How event statistics become candidate fits, explicitly accepted mar
 tags: [marginals, model-selection, copula, bootstrap, lag-support]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-20T05:24:00.409Z
+    at: 2026-12-22T05:37:45.681Z
 sources:
   - id: openwiki-source-1df0e69fba6ae1edbac5cb55
     resource: repo://src/multidriver_swg/combined_event_identification/event_set.py
@@ -27,14 +27,14 @@ sources:
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
-generated: { by: "omp", at: "2026-12-20T05:24:00.409Z" }
+generated: { by: "omp", at: "2026-12-22T05:37:45.681Z" }
 ---
 
 # Marginal fitting, acceptance, and copula inputs
 
 ## Workflow boundary
 
-The `marginal_distribution_fitting` row reads `event_set.json` and writes `candidate_marginals.json` without consulting model selection. `marginal_acceptance` reads the candidates and the same event set, takes the recorded [selection](../configuration/model-selection.md), and deterministically builds `accepted_marginals.json`, `copula_input.json`, and `lag_supports.json`. Both rows have registered compute bodies. The upstream [combined identification](event-selection.md) rule writes the structured event set. The candidate reader uses the shared schema reader: an empty `events` list is valid, but a zero-byte or malformed file is refused.
+The `marginal_distribution_fitting` row reads the structured `event_set.json` written by [combined identification](event-selection.md) and writes `candidate_marginals.json`. It uses the fitting configuration and implementation side saved at run start, but does not read the model-selection artifact. `marginal_acceptance` reads the candidates, the same event set, and the recorded [selection](../configuration/model-selection.md), then deterministically builds `accepted_marginals.json`, `copula_input.json`, and `lag_supports.json`. Both rows have registered compute bodies. The shared event-set reader accepts an empty `events` list, but refuses a zero-byte or malformed file.
 
 The accepted marginals and copula input feed [dependence diagnostics and fitting](dependence-modelling.md); joint fitting also reads the original event set. The synthesis row declares a reached read of `lag_supports.json`, rather than an unconditional input.
 

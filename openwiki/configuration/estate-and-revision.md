@@ -5,7 +5,7 @@ description: Flat and layered TOML, pointer bases, machine and project ownership
 tags: [configuration, estate, paths, reproducibility]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-20T05:24:00.409Z
+    at: 2026-12-22T05:37:45.681Z
 sources:
   - id: openwiki-source-b98a31da6c93ba1cdb628ccb
     resource: repo://docs/main-configuration.md
@@ -15,6 +15,8 @@ sources:
     resource: repo://src/multidriver_swg/event_frequency_assessment/checkpoint.py
   - id: openwiki-source-5ecb7f1965f3f4ae30c4ac49
     resource: repo://src/multidriver_swg/event_occurrence_modelling/count_routes.py
+  - id: openwiki-source-ea5a4dfd97624b9d4aee409b
+    resource: repo://src/multidriver_swg/observed_record_assembly/rules.py
   - id: openwiki-source-7030645839129425893ea6ad
     resource: repo://src/multidriver_swg/run_configuration/main_configuration.py
   - id: openwiki-source-aad4c9e5762f6ebc3cfec001
@@ -41,7 +43,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/run_start.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
-generated: { by: "omp", at: "2026-12-20T05:24:00.409Z" }
+generated: { by: "omp", at: "2026-12-22T05:37:45.681Z" }
 ---
 
 # Estate forms, project binding, and revision admission
@@ -75,7 +77,7 @@ Before revision lookup, the loader checks that the entry's project directory lie
 
 ## Flat main configuration and shared validation
 
-The flat file's exact version literal is `main-configuration:1`. Its closed top-level keys are `rule`, `estate_root`, `bindings`, `project`, `mode`, `seed`, `marginal_distribution_fitting`, `event_occurrence_modelling`, `pre_refactor_method`, `pre_refactor_pairs`, `judgement`, `local`, `slurm`, `version_stacking`, `dependence_modelling`, `timeseries_synthesis`, `event_frequency_assessment`, `combined_event_identification`, and `reconciliation`. The loader refuses unknown keys rather than ignoring them.
+The flat file's exact version literal is `main-configuration:1`. Its closed top-level keys are `rule`, `estate_root`, `bindings`, `project`, `mode`, `seed`, `marginal_distribution_fitting`, `event_occurrence_modelling`, `pre_refactor_method`, `pre_refactor_pairs`, `judgement`, `local`, `slurm`, `version_stacking`, `dependence_modelling`, `timeseries_synthesis`, `event_frequency_assessment`, `combined_event_identification`, `generator_validation`, `reconciliation`, and `observed_record_assembly`. The loader refuses unknown keys rather than ignoring them.
 
 Required scalars include the rule, an absolute estate root, a non-empty relative bindings path, a two-segment project, a mode, and an explicit non-negative integer `seed` (zero allowed; no default or booleans). Project segments use the logical-key grammar; `shared` is forbidden as the project segment. These checks establish syntax, not that the estate or project exists. Checking that `bindings` is relative does not establish canonical containment under the estate root.
 
@@ -101,7 +103,9 @@ Preparation resolves an omitted `count_route` to `resample_record_years`. It rec
 
 `[event_frequency_assessment]` is optional. If present it must declare `members`, `methods`, `plotting_convention`, and `min_valid_replicate_share`; the loader resolves defaults for other fit settings. Omitting it does not choose a default fit: the fit row writes `exceedance_fits.json` with no fits. If any member is enabled, the row requires `[combined_event_identification]` for the variable's separation and inactive level.
 
-`[combined_event_identification]` is optional at load time, where it is accepted as a table. Preparation validates a supplied table through the event-definition reader, using the selection-method and route registries and the fit schedule's modelled durations. The same reader is shared with the fit body and checkpoint. After computing the initial target list, preparation refuses an absent table if the targets include `per_source_event_sets.json` or `event_set.json`. This check runs before checkpoint pruning. Supplying the table is not equivalent to enabling a fit.
+When the frequency table is present, preparation also checks its multivariate route names against the multivariate registries. An unknown route is refused before launch.
+
+`[combined_event_identification]` is optional at load time, where it is accepted as a table. Preparation validates a supplied table through the event-definition reader, using the selection-method and route registries. Fit-backed thresholds require a modelled duration for an enabled fit member; methods that threshold configured rain depth or surge peak/count evidence do not need a fit. The same reader is shared with the fit body and checkpoint. After computing the initial target list, preparation refuses an absent table if the targets include `per_source_event_sets.json` or `event_set.json`. This check runs before checkpoint pruning. Supplying the table is not equivalent to enabling a fit.
 
 `[timeseries_synthesis]` is optional at load time. The loader checks the shape of the named decision tables, including `pattern_resampling`, `huff_derivation`, `surge_shape_derivation`, `surge_source`, `acceptance_policy`, and `window`, and the ordered `lag_supply.methods` list. It checks route text, not registry membership. Named route tables take `route` and optional `parameters`. A file that supplies `[timeseries_synthesis]` must supply `[reconciliation]` with explicit finite, non-negative `rtol` and `atol` for each registered reconciliation pair.
 
@@ -113,7 +117,7 @@ The catalog reader separately validates the JSON catalog, including its pattern 
 
 `[version_stacking]` defaults to no `rerun_rules` and `allow_mixed_versions = false`. Preparation validates rerun names and refuses checkpoint-crossing lists that would leave stale outputs; the launcher passes accepted names to Snakemake via `--forcerun`. The mixed-version switch controls completion, not which rules run. See [run provenance](../concepts/provenance-and-randomness.md).
 
-`run-start:4` snapshots compute-system tables (required marginal fitting and occurrence, plus synthesis, frequency assessment, combined event identification, and reconciliation when present), seed, side selection and the mixed-version switch, but not the rerun list. Closing provenance copies the compute-system tables from the snapshot rather than rereading TOML. The run-start reader accepts an omitted `known_issues` field as an empty report.
+`run-start:4` snapshots the compute-system tables, seed, side selection and the mixed-version switch, but not the rerun list. Closing provenance copies the compute-system tables from the snapshot rather than rereading TOML. The run-start reader accepts an omitted `known_issues` field as an empty report.
 
 Preparation also records the dependence procedure outcome separately from judgement readiness: `interactive`, `elected-not-called` (already complete or awaiting diagnostics), or `called` (the procedure wrote the selection). A reader of a record without the outcome treats it as interactive for display routing.
 
@@ -128,6 +132,12 @@ Quote the **entire** dotted key. Unquoted dots create TOML nested tables; the lo
 Every value must be an absolute string without `$` or `{`. This rejects unresolved shell/template tokens, including `${...}`; the resolver does not expand them. This placeholder refusal belongs to binding values, not a general promise that every text field in every configuration rejects placeholders. Validated paths are exposed read-only.
 
 `resolve()` returns the bound `Path` or raises `UnboundPathKeyError` listing the requested key, document, and available keys. It invents no fallback and does not establish that the returned path exists or contains the intended data. The separate `estate_root()` helper likewise requires an explicit absolute argument rather than consulting environment, hostname, working directory, or defaults.
+
+### Observed source products
+
+`[observed_record_assembly]` is optional at load time. If supplied, set `n_bootstrap`, `n_per_sample`, `alpha`, and a nonempty `products` table. Each product declares `legacy_product`, `priority`, and a logical `path_key`. Priorities must be distinct positive integers; the lowest rank takes precedence.
+
+Preparation resolves each product key through the same binding document as the three fixed project keys, hashes the file bytes, and snapshots `resolved_path` and `sha256` in the run-start copy of the table. The source TOML must not supply either prepared field. The pre-selection reader checks the snapped digest against the bytes it opens and refuses a source changed after preparation. See [Observed record](../concepts/observed-record.md) for how the products are used.
 
 ## Revision authority
 

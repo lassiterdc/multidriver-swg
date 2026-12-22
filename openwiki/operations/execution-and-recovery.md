@@ -5,7 +5,7 @@ description: How local and SLURM launches bind resources, classify completion, r
 tags: [execution, slurm, recovery]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-20T05:24:00.409Z
+    at: 2026-12-22T05:37:45.681Z
 sources:
   - id: openwiki-source-642add6b4a8bd8436dd0bc71
     resource: repo://docs/usage.md
@@ -17,6 +17,12 @@ sources:
     resource: repo://src/multidriver_swg/event_frequency_assessment/checkpoint.py
   - id: openwiki-source-5ecb7f1965f3f4ae30c4ac49
     resource: repo://src/multidriver_swg/event_occurrence_modelling/count_routes.py
+  - id: openwiki-source-8b776fe3b5f0e43128b53341
+    resource: repo://src/multidriver_swg/interactive_decision_support/apply.py
+  - id: openwiki-source-fc6372b3c2905a5d03013e30
+    resource: repo://src/multidriver_swg/observed_record_assembly/pooling_licence.py
+  - id: openwiki-source-ea5a4dfd97624b9d4aee409b
+    resource: repo://src/multidriver_swg/observed_record_assembly/rules.py
   - id: openwiki-source-7030645839129425893ea6ad
     resource: repo://src/multidriver_swg/run_configuration/main_configuration.py
   - id: openwiki-source-60c33f0ac03652c4787f3080
@@ -45,9 +51,11 @@ sources:
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
   - id: openwiki-source-685829dfcc70e72379d29f44
     resource: repo://src/multidriver_swg/workflow/ruling_stop.py
+  - id: openwiki-source-0456890892b7dbb86ee83807
+    resource: repo://src/multidriver_swg/workflow/selection_summary.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
-generated: { by: "omp", at: "2026-12-20T05:24:00.409Z" }
+generated: { by: "omp", at: "2026-12-22T05:37:45.681Z" }
 ---
 
 # Local and SLURM execution, exits, and recovery
@@ -82,11 +90,15 @@ Allocation scripts additionally export all three guards as `1`. The script is `e
 
 Submission classification reads the last nonempty stdout candidate before an optional `;cluster` suffix. It does not query scheduler accounting or independently verify that the candidate is a valid numeric job ID. These are subprocess-output semantics, not a live scheduler status guarantee. OS process-launch failures are not caught by `_run_engine`; do not assume every exceptional failure is normalized into a band.
 
+`multidriver-swg select apply FRAGMENT RUN_DIR` is a separate command, not an engine invocation. It returns `0` on success, `2` for a check or staging refusal, and `1` for a failed rename. For threshold or exclusion changes, a failed configuration rename can leave the selection note committed; the `Selections` report suppresses notes that do not match the choice in force. See [Model selection](../configuration/model-selection.md#apply-a-decision-and-see-the-choices-in-force).
+
 ### Selection-related preparation failures
 
 The default interactive route preserves the selection document. If `judgement.automatic_selection` names an unregistered route, preparation refuses before launch. The supported `lowest-bic-calibrated` procedure requires marginal choices first. A marginal-only document without the diagnostic file is not a failure: the run targets diagnostics and can be invoked again. Once diagnostics exist, an unreadable or empty diagnostic record or failed calibration prevents launch; repair the named input or choose a joint setting interactively. A successful delegation writes the completed selection during preparation, before the rerun-reach check and engine launch; a later refusal does not undo that document update.
 
 Preparation also refuses to launch if the initial target list includes `per_source_event_sets.json` or `event_set.json` but the configuration omits `[combined_event_identification]`. A later checkpoint cut cannot waive this preparation check.
+
+Configured observed source products must resolve through the estate bindings and be readable during preparation. An unbound key or unreadable file is a refusal before launch. If a reached pre-selection job sees bytes that differ from the digest in `run_start.json`, it fails during execution instead. Restore the intended source or invoke the CLI again to prepare against the intended new bytes.
 
 ### Occurrence route refusals and warnings
 
@@ -123,6 +135,8 @@ For parallel Zarr, a commit timeout waiting for active writers leaves the privat
 
 A checkpoint that reports missing rulings cuts its downstream targets without failing the invocation. Attribution and the closing record still describe the retained work. Supply the missing [pooling rulings or frequency choices](../configuration/model-selection.md), then invoke the same configuration again. Preparation rereads the selection and recomputes the initial targets; the engine reevaluates the checkpoint against the updated choices. Do not unlock for a ruling stop or force completed rows merely to supply a choice.
 
+At the assembly licence checkpoint, `do-not-pool` keeps a rejected entry stopped; only a `pool` ruling releases it. Leave the run shortened if pooling is not justified rather than treating any recorded ruling as authorization to merge.
+
 An unreadable checkpoint artifact is different. For example, when the fit checkpoint is reached, it parses `exceedance_fits.json` before looking for missing frequency choices. A missing or invalid artifact raises rather than returning a list that would let the workflow finish early. This is an engine failure (band `3` once started), not a shortened success. Diagnose the failed producer or its inputs before resuming.
 
 ## Selective rebuilds and mixed versions
@@ -132,6 +146,8 @@ A newly declared checkout revision does not itself invalidate existing rule outp
 Changed settings can trigger reruns without `--forcerun`. Every rendered row exposes a fingerprint in Snakemake `params`, computed from the prepared run's seed and that row's declared compute settings. For `event_frequency_fit` this includes its own fit table, occurrence year settings and the optional combined-event table (including its absence). Candidate floors are already in the declared `observed_record.json` input and are tracked as file changes.
 
 Declared display outcomes are non-file inputs too. For `ids_dependence`, the procedure outcome participates in `params`; the prepared selection is an additional file input only on the `called` route. Editing a complete interactive selection does not make it a procedure result.
+
+The `selection_summary` report row is different: it tracks the file whenever run-start names a selection document. A note-only edit can therefore rerun the summary without switching the dependence display route.
 
 Preparation refuses unknown names and checks rebuild reach over the **initial target set**. Snakemake replans after rebuilt checkpoints, so a producer rebuilt above a checkpoint may not trigger a targeted consumer below it. Preparation computes the stranded rows, including attribution when affected, and reports the exact additions in graph order. Add those names and reissue the command; the preflight does not add them silently or require rebuilding rows outside the target set.
 

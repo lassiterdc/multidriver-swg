@@ -5,7 +5,7 @@ description: Read and admit a design-storm catalog, bind rainfall and coastal in
 tags: [design-storms, rainfall, storm-tide, preflight, replay]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-20T05:24:00.409Z
+    at: 2026-12-22T05:37:45.681Z
 sources:
   - id: openwiki-source-a8cb4e7d8305f878b0a1a8f4
     resource: repo://src/multidriver_swg/boundary_condition_output/artifact_table.toml
@@ -33,14 +33,14 @@ sources:
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
   - id: openwiki-source-de9274ba9e42deec3d3631b9
     resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-20T05:24:00.409Z" }
+generated: { by: "omp", at: "2026-12-22T05:37:45.681Z" }
 ---
 
 # Compose and replay a catalog design storm
 
 `read_design_storm_catalog` in `timeseries_synthesis.design_storms` and `attempt` in `timeseries_synthesis.attempt` are Python library entrypoints. The caller supplies the catalog, selects an entry, and binds the run's inputs; there is no executable design-storm CLI here. The workflow graph declares `monte_carlo_design_storms`, but that row has no registered compute body and does not run the catalog composer.
 
-When invoked, that row consumes `exceedance_fits.json` and `joint_model.json` and uses the workflow's empty-output stub for `design_storm_realizations.json`. It neither reads the catalog nor produces replayable catalog outcomes.
+The `monte_carlo_design_storms` row declares `exceedance_fits.json` and `joint_model.json` as inputs. Its stub does not interpret either input: it writes an empty `design_storm_realizations.json`, not replayable catalog outcomes.
 
 ## Declare the catalog
 

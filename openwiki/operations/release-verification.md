@@ -5,7 +5,7 @@ description: Ordered tag and artifact gates, reproducible lock checks, release-s
 tags: [release, packaging, licensing, provenance]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-20T05:24:00.409Z
+    at: 2026-12-22T05:37:45.681Z
 sources:
   - id: openwiki-source-3c099d9af7cba6b30d6eaf07
     resource: repo://.gitattributes
@@ -25,6 +25,8 @@ sources:
     resource: repo://CONTRIBUTING.md
   - id: openwiki-source-14586213345f63fc2ffbcb43
     resource: repo://docs/installation.md
+  - id: openwiki-source-790678b0228405d401f13444
+    resource: repo://environment.yaml
   - id: openwiki-source-b4c7d61b6f51857cafec6c56
     resource: repo://examples/worked_example/deposit.toml
   - id: openwiki-source-c3ce713cfe96ca8849b49b7f
@@ -59,6 +61,8 @@ sources:
     resource: repo://src/multidriver_swg/boundary_condition_output/label_tables.toml
   - id: openwiki-source-5c3e43fed260b644fb71dec6
     resource: repo://src/multidriver_swg/boundary_condition_output/reconciliation.toml
+  - id: openwiki-source-5f121377ec661c6274c447dd
+    resource: repo://src/multidriver_swg/generator_validation/record.py
   - id: openwiki-source-2098a825fc812226a4ddfc20
     resource: repo://src/multidriver_swg/interactive_decision_support/vendor/tabulator/manifest.json
   - id: openwiki-source-cbe72cc984be72be9238163e
@@ -67,7 +71,7 @@ sources:
     resource: repo://src/multidriver_swg/timeseries_synthesis/patterns.py
   - id: openwiki-source-791e0e46b9654521e0ed0c20
     resource: repo://src/multidriver_swg/timeseries_synthesis/patterns/manifest.json
-generated: { by: "omp", at: "2026-12-20T05:24:00.409Z" }
+generated: { by: "omp", at: "2026-12-22T05:37:45.681Z" }
 ---
 
 # Release gates, distribution bytes, licensing, and identifiers
@@ -110,7 +114,7 @@ The `documentation-and-examples` system declares `examples/**` released under `A
 | --- | --- |
 | Git source archive | Committed `.gitattributes` controls `git archive`. It keeps the worked example and excludes `openwiki/`, tests, CI, legacy sources, corpus records, and refactor tools. |
 | sdist | Built from a checkout; `.gitattributes` does not govern it. `MANIFEST.in` includes `pylock.toml` and `requirements.txt` and prunes `tests/`. Check enumeration for actual contents, rather than assuming every source-archive exclusion applies. |
-| Wheel | `pyproject.toml` declares the divergence ledger, method register, Snakefile, `timeseries_synthesis/patterns/*`, `boundary_condition_output/*.toml`, the decision-view controller JavaScript and `interactive_decision_support/vendor/tabulator/*` as runtime package data. The worked-example installation instructions use a checkout, not the installed wheel. |
+| Wheel | `pyproject.toml` declares the divergence ledger, method register, Snakefile, generator-validation results schema, `timeseries_synthesis/patterns/*`, `boundary_condition_output/*.toml`, the decision-view controller JavaScript and `interactive_decision_support/vendor/tabulator/*` as runtime package data. The worked-example installation instructions use a checkout, not the installed wheel. |
 
 The pattern glob covers the four NRCS 24-hour CSVs (Types I, IA, II, and III) and their `manifest.json`. At runtime the pattern loader reads these as package resources and checks a selected CSV's SHA-256 against the manifest before parsing it. The boundary-condition glob covers the attribute registry, artifact table, drift register and drift pin, plus the publication checks, reconciliation and label-table declarations. These declarations describe intended inclusion; consult the post-build release enumeration for what a particular wheel actually contains.
 
@@ -127,6 +131,8 @@ The declared resolution cutoff is `2026-11-16T00:00:00Z`. The renderer resolves 
 The runtime declaration pins `pyvinecopulib==1.0.1` and `scipy==1.17.1` for dependence modelling and `scikit-learn==1.9.1` for synthesis donor selection. It also requires `lmoments3` for L-moment fitting and `xarray` and `netCDF4` for netCDF-4 publication. The test group pins all six and adds the test-only `h5netcdf` read-back engine. Zarr publication has its own runtime constraint, `zarr>=3.1.5,<4` on Python 3.12 and later; the test group pins `zarr==3.4.2` under the same condition. This marker does not raise the package minimum from Python 3.11.
 
 Both committed runtime locks contain the three exact runtime pins, `lmoments3==1.0.8`, `xarray==2026.9.0`, `netCDF4==1.7.5.1.post1`, and `zarr==3.4.2` marked for Python 3.12 and later. Whole-suite CI runs on Python 3.12 and installs hashed `requirements.txt`, installs the editable package without dependencies, then installs the test group separately. A whole-suite result is therefore not proof that the runtime locks match a fresh resolution; the release performs a separate lock comparison.
+
+Generator validation uses `jsonschema` to validate its results record against the packaged schema. The decision-view `apply` command uses `tomlkit` to preserve configuration comments and layout. Both are direct runtime dependencies, and both committed locks resolve them to `jsonschema==4.26.0` and `tomlkit==0.15.2`. The separate Conda development environment declares both and uses Python 3.12; it is not the hashed installation used by whole-suite CI.
 
 Python 3.11 is the minimum. A library installation can use the released distribution, but workflow execution requires an editable install from the declared clean checkout.
 

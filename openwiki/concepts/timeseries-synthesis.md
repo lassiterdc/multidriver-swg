@@ -5,12 +5,14 @@ description: How the synthesis library admits candidates, composes and gates for
 tags: [time-series, synthesis, rainfall, water-level]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-20T05:24:00.409Z
+    at: 2026-12-22T05:37:45.681Z
 sources:
   - id: openwiki-source-39ccdd774090cab494a239ef
     resource: repo://src/multidriver_swg/combined_event_identification/pairing.py
   - id: openwiki-source-01aaf7f7fd43de6706409663
     resource: repo://src/multidriver_swg/event_frequency_assessment/generated.py
+  - id: openwiki-source-610a14e4e1f44c5e57959f11
+    resource: repo://src/multidriver_swg/generator_validation/inputs.py
   - id: openwiki-source-57635c94b7662644faa5b8e2
     resource: repo://src/multidriver_swg/timeseries_synthesis/admission.py
   - id: openwiki-source-4dc20ed7a6f2a2905d3d3aad
@@ -49,7 +51,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
-generated: { by: "omp", at: "2026-12-20T05:24:00.409Z" }
+generated: { by: "omp", at: "2026-12-22T05:37:45.681Z" }
 ---
 
 # Time-series synthesis, acceptance, and outputs
@@ -106,5 +108,11 @@ The publisher returns an in-memory xarray dataset, a candidate statistics frame 
 The active frequency labelling body reads both declared synthesis outputs. Its generated-event reader takes only `assigned` rows from the `statistics` table and joins them to the forcing series by `emission_identity`. The identity must be a slot key (`{event_type}_{year}_{event_number}`), not a design-event ID. Duplicate assigned keys and keys present on only one side are errors. Rejected and admissible-but-unassigned draws are not realized events and supply no label inputs.
 
 The reader treats a zero-byte input as empty for that side of the join, so the two empty synthesis stub outputs yield no generated events. That does not mean synthesis ran. If generated events are present, active labelling also requires the synthetic year count from `simulated_occurrence.json`.
+
+## Handoff to generator validation
+
+The [validation library](../workflows/generator-validation.md) requires both synthesis files. Despite the `.json` names, it opens the `tables/statistics` group and the forcing root as NetCDF-4. Unlike labelling, validation rejects either file when it is zero bytes. Its simulated-statistic input uses assigned rows' `__realized` columns and looks up each unique emission identity in the separately supplied `simulated_labels.json`; it does not infer the validation class from the candidate's event type.
+
+This library input contract is not the current graph wiring. The `generator_validation` row declares reads of the observed record, event set, and boundary-condition output, and still runs a stub; it does not connect these synthesis files to the validation library.
 
 See [System boundaries](../architecture/system-boundaries.md) for graph ownership and [Estate and revision](../configuration/estate-and-revision.md) for configuration and run preparation.
