@@ -54,14 +54,18 @@ from multidriver_swg.workflow.end_of_run import (  # noqa: E402
     run_side_record,
     write_end_of_run_record,
 )
-from multidriver_swg.workflow.graph import GRAPH, reached_artifacts  # noqa: E402
+from multidriver_swg.workflow.graph import reached_artifacts  # noqa: E402
 from multidriver_swg.workflow.graph_start import require_graph_start  # noqa: E402
 from multidriver_swg.workflow.report_items import DIVERGENCE  # noqa: E402
 from multidriver_swg.workflow.rule_runner import run_rule  # noqa: E402
+from multidriver_swg.workflow.run_graph import run_graph  # noqa: E402
 from multidriver_swg.workflow.ruling_stop import resolve_reader, stop_targets  # noqa: E402
 from multidriver_swg.workflow.run_start import PROCEDURE_OUTCOMES  # noqa: E402
 
 RUN_START = require_graph_start()
+
+# The run's rule table: the fixed rows, and the design-storm branch built from the design its configuration selects.
+GRAPH = run_graph(RUN_START)
 
 # Every artifact name the table declares, mapped to the path its producing rule writes it to.
 PRODUCERS = {output: f"{spec.name}/{output}" for spec in GRAPH for output in spec.outputs}
@@ -83,7 +87,7 @@ def run_targets(wildcards):
         output = Path(getattr(checkpoints, spec.name).get().output[0])
         return resolve_reader(spec.checkpoint_reader)(output, selection)
 
-    return list(stop_targets(RUN_START.targets, lacks))
+    return list(stop_targets(RUN_START.targets, lacks, table=GRAPH))
 
 
 def attribution_inputs(spec):

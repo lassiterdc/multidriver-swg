@@ -32,6 +32,7 @@ from multidriver_swg.event_frequency_assessment.artifact import assembled_candid
 from multidriver_swg.observed_record_assembly.pooling_licence import read_licence
 from multidriver_swg.run_configuration.main_configuration import MainConfiguration
 from multidriver_swg.run_configuration.selection_artifact import SelectionArtifact
+from multidriver_swg.workflow.design_graph import DESIGN_ROWS
 from multidriver_swg.workflow.end_of_run import END_OF_RUN_RECORD
 from multidriver_swg.workflow.exercised_set import PROVENANCE_FILE, read_provenance
 from multidriver_swg.workflow.graph import GRAPH, IDENTITY_FILE, RuleSpec, downstream_of
@@ -170,6 +171,7 @@ def _lacking(*names: str) -> Callable[[RuleSpec], tuple[str, ...]]:
 
 # The three rows before the merge, the no-read view rows the licence stop leaves in the kept-absent target
 # list, and the attribution row: the directories a stopped run builds.
+# The design branch reads nothing a checkpoint writes in the design-less graph, so a stopped run still builds it.
 STOPPED_DIRECTORIES = {
     "observed_record_pre_selection",
     "per_source_event_selection",
@@ -461,7 +463,7 @@ def test_stop_targets_on_the_kept_absent_list_drops_the_merge_row_and_keeps_the_
 
     stopped = stop_targets(kept_absent, _lacking(CHECKPOINT.name))
 
-    assert {target.split("/", 1)[0] for target in stopped} == STOPPED_DIRECTORIES | {"end_of_run"}
+    assert {target.split("/", 1)[0] for target in stopped} == STOPPED_DIRECTORIES | set(DESIGN_ROWS) | {"end_of_run"}
     assert "method_attribution/citation_section.html" in stopped
     assert END_OF_RUN_RECORD in stopped
     assert "observed_record_assembly/observed_record.json" not in stopped
@@ -638,7 +640,7 @@ def test_a_licence_requirement_no_ruling_covers_ends_the_run_after_the_licence_a
 
     assert first.returncode == 0, first.stderr
     # The summary row has no input but the selection document, so the resumed run rebuilds it and it is not a preserved row.
-    assert _built(estate) == set(preserved_rows) | {"selection_summary", "method_attribution"}
+    assert _built(estate) == set(preserved_rows) | {"selection_summary", "method_attribution", *DESIGN_ROWS}
     assert not (estate.run_output / next_row).exists()
     preserved_mtimes = {
         path: path.stat().st_mtime_ns
@@ -653,6 +655,7 @@ def test_a_licence_requirement_no_ruling_covers_ends_the_run_after_the_licence_a
         "combined-event-identification",
         "interactive-decision-support",
         "method-attribution",
+        "monte-carlo-design-storms",
         "observed-record-assembly",
         "workflow-orchestration",
     ]
@@ -671,8 +674,9 @@ def test_a_licence_requirement_no_ruling_covers_ends_the_run_after_the_licence_a
     document = read_provenance(estate.run_output / END_OF_RUN_RECORD / PROVENANCE_FILE)
     invoked = document["invocation_rules"]
     assert isinstance(invoked, list)
-    assert set(preserved_rows).isdisjoint(invoked)
-    assert {rule.name for rule in GRAPH} - set(preserved_rows) <= set(invoked)
+    kept = {*preserved_rows, *DESIGN_ROWS}
+    assert kept.isdisjoint(invoked)
+    assert {rule.name for rule in GRAPH} - kept <= set(invoked)
     assert {path: path.stat().st_mtime_ns for path in preserved_mtimes} == preserved_mtimes
 
 

@@ -21,7 +21,11 @@ import dataclasses
 import pytest
 
 import multidriver_swg.workflow as workflow
+import multidriver_swg.workflow.design_graph as design_graph
 import multidriver_swg.workflow.graph as graph
+from multidriver_swg.combined_event_identification import event_set
+from multidriver_swg.monte_carlo_design_storms import ledger, routes
+from multidriver_swg.monte_carlo_design_storms import row as row_module
 from multidriver_swg.workflow.graph import (
     ENTRY_FILE,
     GRAPH,
@@ -35,6 +39,7 @@ from multidriver_swg.workflow.graph import (
 )
 from multidriver_swg.workflow.report_items import OCCURRENCE, ReportItem
 from multidriver_swg.workflow.rule_bodies import RULE_BODIES
+from tests.monte_carlo_design_storms import DESIGN_COPULA, DONOR_INDEX, NTR, PAIR_COPULA, RAIN, VOLUME, config, target
 
 # The owning system of each row, in execution order, as the approved rows state them. Kept as a tuple so the
 # order is asserted too: a table reordered without its edges moving would invert an edge and still hold
@@ -66,6 +71,8 @@ EXPECTED_SYSTEMS = (
     "event-frequency-assessment",
     "boundary-condition-output",
     "generator-validation",
+    "monte-carlo-design-storms",
+    "monte-carlo-design-storms",
     "monte-carlo-design-storms",
     "method-attribution",
 )
@@ -114,7 +121,7 @@ EXPECTED_ROWS = (
         "combined-event-identification",
         ("observed_record.json", "exceedance_fits.json", "per_source_event_sets.json"),
         "marginals",
-        ("event_set.json",),
+        ("event_set.json", "observed_donor_index.json"),
     ),
     (
         "marginal_distribution_fitting",
@@ -273,9 +280,29 @@ EXPECTED_ROWS = (
     (
         "monte_carlo_design_storms",
         "monte-carlo-design-storms",
-        ("exceedance_fits.json", "joint_model.json"),
+        (),
         "none",
-        ("design_storm_realizations.json",),
+        ("design_storm_targets.json", "design_storm_attempts.json", "design_storm_modal_vectors.json"),
+    ),
+    (
+        "timeseries_synthesis_design",
+        "monte-carlo-design-storms",
+        ("design_storm_attempts.json", "design_storm_modal_vectors.json"),
+        "none",
+        ("design_storm_forcing.json", "design_storm_outcomes.json"),
+    ),
+    (
+        "boundary_condition_output_design",
+        "monte-carlo-design-storms",
+        (
+            "design_storm_targets.json",
+            "design_storm_attempts.json",
+            "design_storm_modal_vectors.json",
+            "design_storm_forcing.json",
+            "design_storm_outcomes.json",
+        ),
+        "none",
+        ("design_storm_catalog.json",),
     ),
     (
         "method_attribution",
@@ -309,7 +336,6 @@ EXPECTED_DOWNSTREAM = {
         "event_frequency_labelling",
         "boundary_condition_output",
         "generator_validation",
-        "monte_carlo_design_storms",
     ),
     "marginal_distribution_fitting": (
         "marginal_acceptance",
@@ -323,7 +349,6 @@ EXPECTED_DOWNSTREAM = {
         "event_frequency_labelling",
         "boundary_condition_output",
         "generator_validation",
-        "monte_carlo_design_storms",
     ),
     "dependence_modelling": (
         "event_occurrence_candidates",
@@ -331,11 +356,10 @@ EXPECTED_DOWNSTREAM = {
         "event_frequency_labelling",
         "boundary_condition_output",
         "generator_validation",
-        "monte_carlo_design_storms",
     ),
     "dependence_diagnostics": ("ids_dependence",),
     "boundary_condition_output": ("generator_validation",),
-    "monte_carlo_design_storms": (),
+    "monte_carlo_design_storms": ("timeseries_synthesis_design", "boundary_condition_output_design"),
     "method_attribution": (),
 }
 
@@ -783,3 +807,139 @@ def test_the_workflow_package_reexports_the_graph_surface() -> None:
     assert "IDENTITY_FILE" not in workflow.__all__
     assert "ENTRY_FILE" not in workflow.__all__
     assert workflow.__all__ == sorted(workflow.__all__)
+
+
+def _ancestors(rows: tuple[RuleSpec, ...], name: str) -> set[str]:
+    """The rows `name` reads from, directly or through another row."""
+    producers = {output: rule.name for rule in rows for output in rule.outputs}
+    found: set[str] = set()
+    pending = [name]
+    while pending:
+        current = pending.pop()
+        for read in next(rule for rule in rows if rule.name == current).reads:
+            producer = producers[read]
+            if producer not in found:
+                found.add(producer)
+                pending.append(producer)
+    return found
+
+
+def _design_graph(*targets: dict) -> tuple[RuleSpec, ...]:
+    return design_graph.build_graph(config(list(targets)))
+
+
+def rule_in(rows: tuple[RuleSpec, ...], name: str) -> RuleSpec:
+    return next(rule for rule in rows if rule.name == name)
+
+
+def test_the_sampler_and_publisher_edges_equal_the_resolved_union_and_the_branch_outputs() -> None:
+    """Property: the sampler reads exactly the union of the targets' resolved read sets as graph artifacts, and the publisher reads the five outputs of the branch plus that union.
+
+    Class: a joint target and a second target of another formulation naming a second copula, so the union holds two copulas.
+    Why it is required: DR-11 builds the edges from `resolve_target_reads`; a hand-listed edge set would drift from the registries.
+    What kills it: reading `joint_model.json`, reading one target's set only, or a publisher that omits the sampler's inputs.
+    Second correct implementation: expanding each read of each target by hand, as this test does.
+    """
+    rows = _design_graph(
+        target(routes.MCDS_OR),
+        target(routes.MCDS_AND, copula=DESIGN_COPULA, statistics=[RAIN, NTR], companions=[VOLUME]),
+    )
+    union = {"exceedance_fits.json", "observed_occurrence.json", f"{PAIR_COPULA}.json", f"{DESIGN_COPULA}.json"}
+
+    assert set(rule_in(rows, "monte_carlo_design_storms").reads) == union
+    assert rule_in(rows, "monte_carlo_design_storms").outputs == (
+        "design_storm_targets.json",
+        "design_storm_attempts.json",
+        "design_storm_modal_vectors.json",
+    )
+    five = {
+        "design_storm_targets.json",
+        "design_storm_attempts.json",
+        "design_storm_modal_vectors.json",
+        "design_storm_forcing.json",
+        "design_storm_outcomes.json",
+    }
+    assert set(rule_in(rows, "boundary_condition_output_design").reads) == five | union
+    assert {f"{PAIR_COPULA}.json", f"{DESIGN_COPULA}.json"} <= set(rule_in(rows, "dependence_modelling").outputs)
+    assert "observed_donor_index.json" not in rule_in(rows, "timeseries_synthesis_design").reads
+
+
+def test_the_donor_index_is_on_the_sampler_synthesis_and_publisher_rows_under_observed_event_rescaling() -> None:
+    """Property: a target selecting observed_event_rescaling puts the donor index on the sampler, the synthesis row and the publisher, and the event-identification row declares it.
+
+    Class: one rescaling target against one target of the default structure.
+    Why it is required: the index reaches three rows by three routes (DR-8), and a row without it cannot check donor provenance.
+    What kills it: leaving the index off the synthesis row, or reading it under the default structure.
+    Second correct implementation: reading the index name from the registry's temporal inputs.
+    """
+    rescaled = _design_graph(
+        target(routes.MCDS_OR, temporal_structure=routes.OBSERVED_EVENT_RESCALING, donor_index=DONOR_INDEX)
+    )
+    plain = _design_graph(target(routes.MCDS_OR))
+
+    for name in ("monte_carlo_design_storms", "timeseries_synthesis_design", "boundary_condition_output_design"):
+        assert "observed_donor_index.json" in rule_in(rescaled, name).reads, name
+        assert "observed_donor_index.json" not in rule_in(plain, name).reads, name
+    assert "observed_donor_index.json" in rule_in(rescaled, "combined_event_identification").outputs
+
+
+def test_no_generator_row_is_an_ancestor_of_any_row_of_the_design_branch() -> None:
+    """Property: the sampler, the synthesis row and the publisher have none of the generator's rows among their ancestors.
+
+    Class: the branch of a graph built from a rescaling target, whose donor index and copulas come from the fitting side only.
+    Why it is required: the catalog is built from fitted levels, so a read of a generator product would tie it to a sample.
+    What kills it: the old stub's read of `joint_model.json`, or a read of `synthetic_forcing.json`.
+    Second correct implementation: forward reachability from each generator row.
+    """
+    rows = _design_graph(
+        target(routes.MCDS_OR, temporal_structure=routes.OBSERVED_EVENT_RESCALING, donor_index=DONOR_INDEX)
+    )
+
+    for name in ("monte_carlo_design_storms", "timeseries_synthesis_design", "boundary_condition_output_design"):
+        assert not _ancestors(rows, name) & set(design_graph.GENERATOR_ROWS), name
+        assert "joint_model.json" not in rule_in(rows, name).reads
+
+
+def test_a_built_graph_orders_every_read_after_its_producer_and_keeps_output_names_unique() -> None:
+    """Property: in a graph built from a design, every read resolves to an earlier row's output and no output name repeats.
+
+    Class: the built graph with copula files added to `dependence_modelling`.
+    Why it is required: the engine renders each name as one edge; a copula file declared after its reader would wait on nothing.
+    What kills it: appending the copula outputs to a later row, or a copula named like another output.
+    Second correct implementation: running the engine over the graph.
+    """
+    rows = _design_graph(target(routes.MCDS_OR))
+    seen: set[str] = set()
+    for rule in rows:
+        assert set(rule.reads) <= seen, rule.name
+        assert not set(rule.outputs) & seen, rule.name
+        seen |= set(rule.outputs)
+
+
+def test_a_copula_identifier_that_is_not_a_plain_file_name_or_names_another_output_is_refused() -> None:
+    """Property: a copula identifier naming a path or a branch output is refused at graph build.
+
+    Class: one path-like identifier and one identifier equal to a branch output's stem.
+    Why it is required: `publish_copulas` writes `{identifier}.json` in one folder, and a name with a separator escapes it.
+    What kills it: declaring any identifier as an output.
+    Second correct implementation: validating in the sampling design.
+    """
+    with pytest.raises(GraphLookupError, match="plain file"):
+        design_graph.build_graph(config([target(routes.MCDS_OR, copula="../escape")]))
+    with pytest.raises(GraphLookupError, match="plain file"):
+        design_graph.build_graph(config([target(routes.MCDS_OR, copula="design_storm_catalog")]))
+
+
+def test_the_branch_file_names_are_the_ones_the_owning_modules_write() -> None:
+    """Property: the graph's sampler output names equal the sampler row's own and the ledger's constants, and the old output is gone.
+
+    Class: the three names against the constants.
+    Why it is required: the graph stays data-only, so its literals are checked against the modules that write the files.
+    What kills it: renaming a file in one place.
+    Second correct implementation: importing the constants into the graph.
+    """
+    sampler = rule_named("monte_carlo_design_storms")
+    assert sampler.outputs == row_module.OUTPUTS
+    assert sampler.outputs[1:] == (ledger.ATTEMPTS_FILE, ledger.MODAL_FILE)
+    assert event_set.DONOR_INDEX_FILE in rule_named("combined_event_identification").outputs
+    assert design_graph.DONOR_INDEX == event_set.DONOR_INDEX_FILE

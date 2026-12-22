@@ -35,7 +35,7 @@ EXPECTED_CALL_ORDER = (
     "_resolved_keys(",
     "_require_declared_revision(",
     "_require_selection_form(",
-    "compute_targets(",
+    "_targets_of(",
     "record.write(",
 )
 

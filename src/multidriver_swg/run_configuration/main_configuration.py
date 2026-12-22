@@ -190,6 +190,7 @@ _TOP_LEVEL_KEYS = (
     "generator_validation",
     "reconciliation",
     "observed_record_assembly",
+    "monte_carlo_design_storms",
 )
 
 # The entry form composes `main-configuration:1` from three files, so each top-level key above is held
@@ -428,6 +429,7 @@ _OPTIONAL_COMPUTE_SYSTEM_TABLE_KEYS = (
     "generator_validation",
     "reconciliation",
     "observed_record_assembly",
+    "monte_carlo_design_storms",
 )
 
 # The closed key set of `[generator_validation]`: one key per decision generator-validation registers, and the
@@ -1491,6 +1493,7 @@ class ComputeSystemTables:
     generator_validation: GeneratorValidationConfiguration | None = None
     reconciliation: ReconciliationConfiguration | None = None
     observed_record_assembly: ObservedRecordAssemblyConfiguration | None = None
+    monte_carlo_design_storms: Mapping[str, object] | None = None
 
     def to_document(self) -> dict[str, object]:
         """Return the tables as a one-level document mapping each table's name to its own fields.
@@ -1514,6 +1517,8 @@ class ComputeSystemTables:
             document["reconciliation"] = self.reconciliation.to_document()
         if self.observed_record_assembly is not None:
             document["observed_record_assembly"] = self.observed_record_assembly.to_document()
+        if self.monte_carlo_design_storms is not None:
+            document["monte_carlo_design_storms"] = dict(self.monte_carlo_design_storms)
         return document
 
     @classmethod
@@ -1596,6 +1601,11 @@ class ComputeSystemTables:
                 observed_record_assembly=(
                     _observed_record_assembly_value(optional_declared["observed_record_assembly"], prepared=True)
                     if "observed_record_assembly" in optional_declared
+                    else None
+                ),
+                monte_carlo_design_storms=(
+                    _monte_carlo_design_storms_value(optional_declared["monte_carlo_design_storms"])
+                    if "monte_carlo_design_storms" in optional_declared
                     else None
                 ),
             )
@@ -1772,6 +1782,9 @@ class MainConfiguration:
     observed_record_assembly: ObservedRecordAssemblyConfiguration | None = None
     """The `[observed_record_assembly]` table, or `None` when the file omits it; a run that assembles no record names none of its values."""
 
+    monte_carlo_design_storms: Mapping[str, object] | None = None
+    """The `[monte_carlo_design_storms]` table: the design source the run selects, its keys and the coordinates of the synthesis route, or `None` when the file omits it; a run that configures no design-storm target names none."""
+
     def __post_init__(self) -> None:
         """Refuse a value outside the form, then the fields the chosen mode requires but this one omits."""
         if self.rule != MAIN_CONFIGURATION_RULE:
@@ -1879,6 +1892,7 @@ class MainConfiguration:
             generator_validation=self.generator_validation,
             reconciliation=self.reconciliation,
             observed_record_assembly=self.observed_record_assembly,
+            monte_carlo_design_storms=self.monte_carlo_design_storms,
         )
 
     def _validated_project(self) -> None:
@@ -2102,6 +2116,9 @@ class MainConfiguration:
             generator_validation=_generator_validation_configuration(document),
             reconciliation=_reconciliation_configuration(document),
             observed_record_assembly=_observed_record_assembly_configuration(document),
+            monte_carlo_design_storms=_monte_carlo_design_storms_value(
+                _table(document, "monte_carlo_design_storms", "monte_carlo_design_storms")
+            ),
             pre_refactor_method=_optional_boolean(document, "pre_refactor_method", "pre_refactor_method"),
             pre_refactor_pairs=_pre_refactor_pairs(document),
         )
@@ -2882,6 +2899,19 @@ def _table(table: Mapping[str, object], key: str, label: str) -> Mapping[str, ob
             "of another kind carries no field this loader can read"
         )
     return value
+
+
+def _monte_carlo_design_storms_value(table: Mapping[str, object] | None) -> Mapping[str, object] | None:
+    """Return the `[monte_carlo_design_storms]` table as a mapping, refused by the design-source registry, or `None` when absent."""
+    if table is None:
+        return None
+    from multidriver_swg.monte_carlo_design_storms.design_source import DesignSourceError, check_table
+
+    try:
+        check_table(table)
+    except DesignSourceError as error:
+        raise MainConfigurationError(str(error)) from error
+    return dict(table)
 
 
 def _judgement_configuration(document: Mapping[str, object]) -> JudgementConfiguration:

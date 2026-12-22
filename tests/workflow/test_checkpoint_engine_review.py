@@ -9,6 +9,7 @@ import pytest
 
 from multidriver_swg.event_frequency_assessment.artifact import assembled_candidates
 from multidriver_swg.observed_record_assembly.pooling_licence import read_licence
+from multidriver_swg.workflow.design_graph import DESIGN_ROWS
 from multidriver_swg.workflow.end_of_run import END_OF_RUN_RECORD
 from multidriver_swg.workflow.exercised_set import PROVENANCE_FILE, read_provenance
 from multidriver_swg.workflow.graph import GRAPH
@@ -54,6 +55,8 @@ UP_TO_LICENCE = (
     "observed_record_licence",
     "ids_thresholds",
     "ids_exclusion",
+    # The design-less graph's design branch reads nothing a checkpoint writes, so it is built before the first stop.
+    *DESIGN_ROWS,
 )
 UP_TO_FIT = (*UP_TO_LICENCE, "observed_record_assembly", "event_frequency_fit", "ids_pooling")
 

@@ -20,6 +20,10 @@ travels in the candidate group of `observed_record.json` — a file input the en
 that moves reruns the row through the input trigger. A row therefore declares the settings that are in NO file
 it reads, and a floor read declared here would state a value the configuration does not carry.
 
+A SETTING RESOLVED FROM OUTSIDE THE TABLE IS THE ROW'S `resolved_settings`. The design-storm rows are the case: their
+design may live in a file the table only names, so the graph builder states the resolved design on the row and the
+digest covers it. A row without it carries no `resolved` entry, so its digest is unchanged.
+
 THE CONFIGURATION IS EITHER VALUE THAT CARRIES THE RUN'S SETTINGS: `RunStart` (which a parse holds,
 having read the record the preparing step wrote) states them as a field, and `MainConfiguration` (which
 the command loads) states them behind its `compute_system_tables()` accessor, so one signature serves
@@ -113,6 +117,7 @@ def row_fingerprint(spec: RuleSpec, configuration: Recorded | Loaded) -> str:
             else {}
         ),
         **({"display": _display_outcomes(configuration, spec)} if spec.display_inputs else {}),
+        **({"resolved": spec.resolved_settings} if spec.resolved_settings is not None else {}),
     }
     text = json.dumps(payload, sort_keys=True, separators=(",", ":"))
     return f"{DIGEST_NAME}:{hashlib.sha256(text.encode('utf-8')).hexdigest()}"
