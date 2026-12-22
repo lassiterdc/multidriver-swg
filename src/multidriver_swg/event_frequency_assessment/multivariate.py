@@ -367,9 +367,9 @@ def joint_exceedance_probability(
     except regular_exceedance.RegularExceedanceError as error:
         raise MultivariateError(str(error)) from error
     period = None
-    if chosen is not None:
+    if chosen is not None and scale is not None:
         try:
-            period = chosen.forward(min(max(probability, 0.0), 1.0), scale)  # type: ignore[arg-type]
+            period = chosen.forward(min(max(probability, 0.0), 1.0), scale)
         except conversions.ConversionError as error:
             raise MultivariateError(str(error)) from error
     return JointExceedance(probability, gradient, period)

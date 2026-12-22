@@ -58,7 +58,10 @@ class Conversion:
 def _number(value: object, label: str, description: str) -> float:
     if isinstance(value, bool) or not isinstance(value, int | float):
         raise ConversionError(f"{label} is {value!r}: it is {description}")
-    return float(value)
+    try:
+        return float(value)
+    except OverflowError:
+        raise ConversionError(f"{label} is {value!r}: it is {description}") from None
 
 
 def _probability(probability: object) -> float:
@@ -95,11 +98,15 @@ def _check_rate(rate: object) -> float:
 
 
 def _check_count(count: object) -> float:
-    if isinstance(count, bool) or not isinstance(count, int | float) or float(count) != math.floor(float(count)):
-        raise ConversionError(f"the annual event count is {count!r}: it is a positive whole number")
-    value = float(count)
-    if not math.isfinite(value) or value < 1.0:
-        raise ConversionError(f"the annual event count is {count!r}: it is a positive whole number")
+    message = f"the annual event count is {count!r}: it is a finite positive whole number"
+    if isinstance(count, bool) or not isinstance(count, int | float):
+        raise ConversionError(message)
+    try:
+        value = float(count)
+    except OverflowError:
+        raise ConversionError(message) from None
+    if not math.isfinite(value) or value < 1.0 or value != math.floor(value):
+        raise ConversionError(message)
     return value
 
 

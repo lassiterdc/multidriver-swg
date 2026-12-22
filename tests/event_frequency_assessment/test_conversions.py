@@ -112,10 +112,29 @@ def test_the_poisson_inverse_refuses_a_bad_rate_a_bad_period_and_a_probability_o
         conversions.inverse(POISSON_ANNUAL, period, rate)
 
 
-@pytest.mark.parametrize(("period", "count"), [(1.0, 3), (10.0, 0), (10.0, 2.5), (10.0, -1)])
-def test_the_fixed_count_inverse_refuses_a_bad_period_and_a_bad_count(period: float, count: float) -> None:
+@pytest.mark.parametrize(
+    ("period", "count"),
+    [(1.0, 3), (10.0, 0), (10.0, 2.5), (10.0, -1), (10.0, math.inf), (10.0, math.nan), (10.0, 10**400)],
+)
+def test_the_fixed_count_inverse_refuses_a_bad_period_and_a_bad_count_by_name(period: float, count: float) -> None:
     with pytest.raises(ConversionError):
         conversions.inverse(FIXED_ANNUAL_COUNT, period, count)
+
+
+@pytest.mark.parametrize("count", [math.inf, -math.inf, math.nan, 10**400])
+def test_a_non_finite_count_is_refused_naming_the_count_by_both_directions(count: float) -> None:
+    with pytest.raises(ConversionError, match="annual event count"):
+        conversions.forward(FIXED_ANNUAL_COUNT, 0.1, count)
+    with pytest.raises(ConversionError, match="annual event count"):
+        conversions.inverse(FIXED_ANNUAL_COUNT, 10.0, count)
+
+
+@pytest.mark.parametrize("rate", [math.inf, math.nan, 10**400])
+def test_a_non_finite_rate_is_refused_naming_the_rate_by_both_directions(rate: float) -> None:
+    with pytest.raises(ConversionError, match="event rate"):
+        conversions.forward(POISSON_ANNUAL, 0.1, rate)
+    with pytest.raises(ConversionError, match="event rate"):
+        conversions.inverse(POISSON_ANNUAL, 10.0, rate)
 
 
 def test_average_recurrence_with_poisson_annual_is_refused_by_name_and_fixed_count_admits_it() -> None:
