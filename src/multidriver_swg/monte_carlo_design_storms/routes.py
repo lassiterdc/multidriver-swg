@@ -34,6 +34,7 @@ from dataclasses import dataclass, field
 from typing import Generic, TypeVar
 
 from multidriver_swg.dependence_modelling.regular_exceedance import AND, KINDS, OR
+from multidriver_swg.timeseries_synthesis import design_inputs as synthesis
 
 # The decisions, as a configuration and a refusal name them.
 FORMULATION = "formulation"
@@ -67,11 +68,11 @@ MODAL_OPTIMISER = "modal_optimiser"
 ATTAINED_ROLES = "attained_roles"
 AUDIT_COORDINATES = "audit_coordinates"
 
-# Temporal structures.
-CONVENTIONAL_SHAPES = "conventional_shapes"
-PATTERN_DRAW = "pattern_draw"
-OBSERVED_EVENT_RESCALING = "observed_event_rescaling"
-TIMING_COPULA = "timing_copula"
+# Temporal structures: the names `timeseries_synthesis` registers, read from there.
+CONVENTIONAL_SHAPES = synthesis.CONVENTIONAL_SHAPES
+PATTERN_DRAW = synthesis.PATTERN_DRAW
+OBSERVED_EVENT_RESCALING = synthesis.OBSERVED_EVENT_RESCALING
+TIMING_COPULA = synthesis.TIMING_COPULA
 
 # Return-period scales.
 ANNUAL_EXCEEDANCE = "annual_exceedance"
@@ -86,7 +87,7 @@ DESIGN_PRODUCTS = (MONTE_CARLO_SAMPLE, MOST_LIKELY_DESIGN_STORM)
 MARGINAL_FIT = "marginal_fit"
 DESIGN_STORM_COPULA = "design_storm_copula"
 OCCURRENCE_RECORD = "occurrence_record"
-TIMING_COPULA_READ = "timing_copula"
+TIMING_COPULA_READ = TIMING_COPULA  # the read kind is named by the structure that reads it
 OBSERVED_DONOR_INDEX = "observed_donor_index"
 READ_KINDS = (MARGINAL_FIT, DESIGN_STORM_COPULA, OCCURRENCE_RECORD, TIMING_COPULA_READ, OBSERVED_DONOR_INDEX)
 
@@ -314,7 +315,9 @@ FORMULATIONS: Registry[Formulation] = Registry(FORMULATION, None, Formulation)
 TARGET_DEFINITIONS: Registry[TargetDefinition] = Registry(TARGET_DEFINITION, FITTED_LEVEL, TargetDefinition)
 PLACEMENT_LAWS: Registry[PlacementLaw] = Registry(PLACEMENT_LAW, CONDITIONAL_THIN_BAND, PlacementLaw)
 COORDINATE_SCOPES: Registry[CoordinateScope] = Registry(COORDINATE_SCOPE, ATTAINED_ROLES, CoordinateScope)
-TEMPORAL_STRUCTURES: Registry[TemporalStructure] = Registry(TEMPORAL_STRUCTURE, CONVENTIONAL_SHAPES, TemporalStructure)
+TEMPORAL_STRUCTURES: Registry[TemporalStructure] = Registry(
+    TEMPORAL_STRUCTURE, synthesis.TEMPORAL_STRUCTURES.default, TemporalStructure
+)
 
 REGISTRIES: Mapping[str, Registry] = {
     FORMULATION: FORMULATIONS,
@@ -345,42 +348,22 @@ COORDINATE_SCOPES.register(
     shipped=True,
 )
 
-TEMPORAL_STRUCTURES.register(
-    TemporalStructure(
-        CONVENTIONAL_SHAPES,
-        (),
-        "no temporal value is drawn: the synthesis route's conventional hyetograph shapes apply",
-        ("temporal_structure",),
-    ),
-    shipped=True,
-)
-TEMPORAL_STRUCTURES.register(
-    TemporalStructure(
-        PATTERN_DRAW,
-        (),
-        "synthesis draws a pattern from its own stream keyed on the design event identifier",
-        ("temporal_structure", "pattern_identifier"),
-    ),
-    shipped=True,
-)
-TEMPORAL_STRUCTURES.register(
-    TemporalStructure(
-        OBSERVED_EVENT_RESCALING,
-        (OBSERVED_DONOR_INDEX,),
-        "synthesis rescales an observed donor event drawn from the observed donor index",
-        ("temporal_structure", "donor_index_identifier", "donor_index_digest", "donor_event_identifier"),
-    ),
-    shipped=True,
-)
-TEMPORAL_STRUCTURES.register(
-    TemporalStructure(
-        TIMING_COPULA,
-        (TIMING_COPULA_READ,),
-        "the lag is drawn from the auxiliary timing copula given the placed values, on the timing substream",
-        ("temporal_structure", "timing_copula_identifier", "lag", "lag_sign_convention"),
-    ),
-    shipped=True,
-)
+# The temporal structures are the ones `timeseries_synthesis` registers, and this registry holds each with the kinds of
+# input the sampler adds to a target's read set for it; their names, draw laws and provenance fields are stated there.
+_STRUCTURE_READS = {
+    OBSERVED_EVENT_RESCALING: (OBSERVED_DONOR_INDEX,),
+    TIMING_COPULA: (TIMING_COPULA_READ,),
+}
+for _structure in synthesis.TEMPORAL_STRUCTURES.routes():
+    TEMPORAL_STRUCTURES.register(
+        TemporalStructure(
+            _structure.name,
+            _STRUCTURE_READS.get(_structure.name, ()),
+            _structure.draw_law,
+            _structure.provenance_fields,
+        ),
+        shipped=True,
+    )
 
 __all__ = [
     "ANNUAL_EXCEEDANCE",
