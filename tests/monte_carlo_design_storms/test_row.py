@@ -18,7 +18,8 @@ from multidriver_swg.monte_carlo_design_storms.row import (
     run_row,
     serialize_read_set,
 )
-from multidriver_swg.workflow.graph import build_graph, rule_named
+from multidriver_swg.workflow.design_graph import build_graph
+from multidriver_swg.workflow.graph import rule_named
 from tests.monte_carlo_design_storms import (
     DESIGN_COPULA,
     NTR,
@@ -132,7 +133,7 @@ def _engine_paths(tmp_path: Path, reads: tuple[str, ...]) -> tuple[list[Path], l
 
 
 def test_the_engine_body_with_no_design_writes_the_three_files_empty(tmp_path: Path):
-    """Property: a working directory holding no sampling design yields three files holding no row, under an empty read set.
+    """Property: a run configuring no design yields three files holding no row, under an empty read set.
 
     Class: the design-less run the shipped graph is built for.
     Why it is required: the shipped graph's sampler reads nothing, and the engine must still find its three outputs.
@@ -141,33 +142,32 @@ def test_the_engine_body_with_no_design_writes_the_three_files_empty(tmp_path: P
     """
     inputs, outputs = _engine_paths(tmp_path, ())
 
-    run_engine_row(inputs, outputs, tmp_path / "work", SEED)
+    run_engine_row(inputs, outputs, None, None, SEED)
 
     assert ledger.AttemptLedger.from_bytes(outputs[1].read_bytes()).rows == ()
     assert json.loads(outputs[0].read_text())["rows"] == []
 
 
-def test_the_engine_body_refuses_inputs_that_are_not_the_designs_and_a_design_it_holds_no_inputs_for(tmp_path: Path):
-    """Property: a design file is checked against the engine's inputs first, and a matching design with targets is refused by name.
+def test_the_engine_body_refuses_inputs_that_are_not_the_designs_and_names_an_input_it_cannot_read(tmp_path: Path):
+    """Property: a design is checked against the engine's inputs first, and a matching design whose input file cannot be read is refused naming the file.
 
-    Class: the same design file under inputs of another design, then under its own.
-    Why it is required: the row samples only from inputs it read; it has no run-level source of the margins and roles.
-    What kills it: sampling with whatever inputs were handed, or reading the design before checking the set.
-    Second correct implementation: constructing the inputs from artifacts, once a run-level source states the roles.
+    Class: the same design under the inputs of another design, then under its own, whose files are the stubs' empty ones.
+    Why it is required: the row samples only from inputs it read, and a stub's empty copula is no copula.
+    What kills it: sampling with whatever inputs were handed, or reading the inputs before checking the set.
+    Second correct implementation: reading the files by hand.
     """
-    design = {"targets": [target(routes.MCDS_OR)]}
-    work = tmp_path / "work"
-    work.mkdir()
-    (work / row.DESIGN_FILE).write_text(json.dumps(design))
-    parsed = config(design["targets"])
+    design = config([target(routes.MCDS_OR)])
 
     inputs, outputs = _engine_paths(tmp_path, ("exceedance_fits.json",))
     with pytest.raises(ReadSetMismatchError):
-        run_engine_row(inputs, outputs, work, SEED)
+        run_engine_row(inputs, outputs, design, None, SEED)
 
-    inputs, outputs = _engine_paths(tmp_path, _sampler_reads(parsed))
-    with pytest.raises(RowInputError):
-        run_engine_row(inputs, outputs, work, SEED)
+    inputs, outputs = _engine_paths(tmp_path, _sampler_reads(design))
+    for path in inputs:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"")
+    with pytest.raises(RowInputError, match="cannot be read"):
+        run_engine_row(inputs, outputs, design, None, SEED)
 
 
 def test_the_graphs_sampler_outputs_are_the_ones_the_row_writes():

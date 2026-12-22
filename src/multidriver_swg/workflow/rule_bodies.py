@@ -104,6 +104,7 @@ from multidriver_swg.interactive_decision_support.statistic_evidence import (
 from multidriver_swg.marginal_distribution_fitting.acceptance import run_acceptance
 from multidriver_swg.marginal_distribution_fitting.candidate_fitting import fit_candidates, write_candidate_record
 from multidriver_swg.method_attribution.resolution import attribute_run
+from multidriver_swg.monte_carlo_design_storms.design_source import resolve_design
 from multidriver_swg.monte_carlo_design_storms.row import run_engine_row
 from multidriver_swg.observed_record_assembly.manifest import write_manifest
 from multidriver_swg.observed_record_assembly.pooling_licence import read_licence, write_licence
@@ -138,7 +139,8 @@ from multidriver_swg.run_configuration.provenance import ImplementationIdentity
 from multidriver_swg.run_configuration.seed_propagation import SeedKeyring, SeedOrigin, seed_keyring
 from multidriver_swg.run_configuration.selection_artifact import load_selection
 from multidriver_swg.timeseries_synthesis.candidate_table import ASSIGNED
-from multidriver_swg.workflow.graph import DESIGN_SAMPLER_ROW, ENTRY_FILE, GraphLookupError, rule_named
+from multidriver_swg.workflow.design_graph import DESIGN_SAMPLER_ROW
+from multidriver_swg.workflow.graph import ENTRY_FILE, GraphLookupError, rule_named
 from multidriver_swg.workflow.run_start import RUN_START_FILE, RunStart, read_run_start
 from multidriver_swg.workflow.selection_summary import write_selection_summary
 from multidriver_swg.workflow.stubs import write_checkpoint_stub, write_stub_outputs
@@ -585,14 +587,17 @@ def combined_event_identification_body(context: RuleContext) -> None:
 
 
 def monte_carlo_design_storms_body(context: RuleContext) -> None:
-    """Run the sampler row: the design the working directory holds, the paths the engine handed, the three branch files.
+    """Run the sampler row: the run's configured design, the paths the engine handed, the three branch files.
 
-    The row's own module checks its serialized read set against the paths the engine resolved from the graph's edges
-    and refuses a difference; a run holding no sampling design writes the three files empty.
+    The design is the one the run's `[monte_carlo_design_storms]` table selects. The row's own module checks its
+    serialized read set against the paths the engine resolved from the graph's edges and refuses a difference; a run
+    configuring no design writes the three files empty.
     """
     working_directory = context.outputs[0].parent.parent
     run = read_run_start(working_directory / RUN_START_FILE)
-    run_engine_row(context.inputs, context.outputs, working_directory, run.seed)
+    table = run.compute_system_tables.monte_carlo_design_storms
+    design = resolve_design(table, base=Path(run.main_configuration).parent, seed=run.seed)
+    run_engine_row(context.inputs, context.outputs, design, table, run.seed)
 
 
 class LabellingRowError(ValueError):

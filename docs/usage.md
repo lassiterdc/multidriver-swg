@@ -143,6 +143,27 @@ a `:2` marginal selection is refused naming the missing `copula_input.copula_inp
 document with a `dependence` block is refused like a `:3` one. `:1` remains refused naming the
 selection session.
 
+## The design-storm table
+
+A run that samples design storms names its design in the run configuration's `[monte_carlo_design_storms]` table, and the run's rule table is built from it: the sampler row reads what the configured targets read (the marginal fits, the occurrence record, the donor index under `observed_event_rescaling`, and one `{identifier}.json` file per copula that `dependence_modelling` publishes), and the synthesis and publisher rows follow it. A configuration without the table builds the design-less graph, whose sampler row reads nothing and writes its three files empty.
+
+The table's `source` names a registered design source (`inline` when omitted); a key the source does not read is refused at load.
+
+| source | reads | the design is |
+| --- | --- | --- |
+| `inline` | `selections`, `targets` | the table's own `selections` and `targets` |
+| `file` | `path` | the `selections` and `targets` of a JSON or TOML file; a relative path is read from the configuration's directory |
+
+A further source is added by registering a `DesignSource` (a name, the keys it reads, a check and a load function) in `monte_carlo_design_storms.design_source`; no other module changes.
+
+Every source also accepts `coordinates`: one entry per statistic naming its `unit`, the synthesis route's `role` and `driver` (`rain` or `ntr`), and optionally `duration_hours` and `quantity`. The vector contract binds each target coordinate to these, and no upstream row states them. What a configured run can sample today is bounded by what the workflow produces:
+
+- A univariate target (`MCDS-U`) with no companions is sampled from the stored fit it names in `exceedance_fits.json`.
+- A joint target (`MCDS-OR`, `MCDS-AND`) or a target with companions is refused by name: it reads a per-event margin, and the stored fits are annual-basis laws. Its copula files are also written empty, because `dependence_modelling` computes nothing yet.
+- A target that reads a timing copula is refused by name: no row writes a lag statistic's fitted quantile function.
+
+The synthesis and publisher rows compute nothing yet, so the run ends with the sampler's three files and no built catalog.
+
 ## The end-of-run record
 
 Every completed run ends with one directory in its run output, `end_of_run/record`. It is the run's closing

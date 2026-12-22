@@ -21,15 +21,12 @@ every target through admission, the coordinate binding, the timing plan, the att
 and the modal product, and writes the three files of the branch: `design_storm_targets.json` (one row per configured
 target: its identities, routes and resolved reads), `design_storm_attempts.json` and `design_storm_modal_vectors.json`.
 
-THE ENGINE BODY. `run_engine_row` is the body the engine runs: it reads the sampling design the run's working directory
-holds (`sampling_design.json`; a run that holds none samples no target), checks the read set against the paths the
-engine handed the rule, and writes the three files. A design that names targets needs the inputs `SamplerInputs`
-carries (the per-event margins, the attainable roles and statistic specifications of the synthesis route, and the lag
-margin), and no run-level source states those, so the engine body refuses such a design by name rather than
-sampling from inputs it did not read.
-
-Not established: that the graph's read set is the one a run's configuration resolves to, when the run holds no
-sampling design: the shipped graph is built from none.
+THE ENGINE BODY. `run_engine_row` is the body the engine runs: it takes the design the run's configuration selects (through
+`design_source`), checks the read set against the paths the engine handed the rule, loads the inputs with `load_inputs`
+(the fits, copulas and occurrence record from the engine's input paths, the specifications and roles from the configured
+`coordinates`) and runs `run_row`. A run that configures no design writes the three files empty. The lag margin of a
+timing copula has no producer, so a target that reads one is refused by name, and so is a target that reads a
+per-event margin (a joint level or a conditional companion draw), because a stored fit is an annual-basis law.
 """
 
 from __future__ import annotations
@@ -38,6 +35,7 @@ import json
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 from multidriver_swg.monte_carlo_design_storms import routes
@@ -55,7 +53,6 @@ from multidriver_swg.monte_carlo_design_storms.sampling_config import (
     Read,
     SamplingConfig,
     TargetConfig,
-    parse_sampling_design,
     resolve_target_reads,
 )
 from multidriver_swg.monte_carlo_design_storms.target_level import resolve_target_level
@@ -68,7 +65,6 @@ from multidriver_swg.monte_carlo_design_storms.vectors import (
     complete_modal,
 )
 
-DESIGN_FILE = "sampling_design.json"
 TARGETS_FILE = "design_storm_targets.json"
 TARGETS_KIND = "design_storm_targets"
 SCHEMA = 1
@@ -217,37 +213,122 @@ def run_row(
     return targets_path, attempts_path, modal_path
 
 
-def run_engine_row(inputs: Sequence[Path], outputs: Sequence[Path], working_directory: Path, seed: int) -> None:
-    """The engine's body of the sampler row: the design the working directory holds, the paths the engine handed, the three files.
+def _read_fit_records(path: Path) -> dict[str, Any]:
+    """The stored fits of `exceedance_fits.json` by fit identifier."""
+    from multidriver_swg.event_frequency_assessment import artifact as fits_artifact
 
-    `inputs` are the paths the engine resolved from the graph's edges for this row and `outputs` its declared outputs,
-    in the order the graph declares them (`OUTPUTS`). A working directory with no `sampling_design.json` holds no
-    target, so the row writes the three files empty: a run that configured no design-storm target has nothing to
-    sample, and the read set it serializes is empty, which the graph built from no design also reads.
+    try:
+        fits = fits_artifact.read(path)
+    except (OSError, ValueError) as error:
+        raise RowInputError(f"the fits {path.name!r} cannot be read: {error}") from error
+    return {record.identifier: record for by_method in fits.fits.values() for record in by_method.values()}
+
+
+def load_inputs(
+    config: SamplingConfig, inputs: Sequence[Path], table: Mapping[str, Any] | None = None
+) -> SamplerInputs:
+    """The inputs a design reads, from the artifacts the engine handed the row and the configured coordinates.
+
+    - the marginal fits are the stored fits of `exceedance_fits.json`, each read for its annual inverse, which is all a
+      stored fit carries;
+    - each copula is the saved joint model `{identifier}.json` that `dependence_modelling` publishes;
+    - the occurrence record is `observed_occurrence.json`;
+    - the statistic specifications and attainable roles are the configured `coordinates` of the design table, which no
+      upstream row states.
+
+    The lag margin of a timing copula has no producer in the workflow (no row writes a lag statistic's fitted quantile
+    function), so a target that reads a timing copula is refused by `prepare_timing`, by name, and no lag margin is
+    invented. A file that cannot be read is refused naming it.
+    """
+    from multidriver_swg.dependence_modelling import artifact as joint_artifact
+    from multidriver_swg.dependence_modelling.artifact import DESIGN_STORM_ROLE
+    from multidriver_swg.event_occurrence_modelling.occurrence_record import (
+        OccurrenceRecordError,
+        read_occurrence_record,
+    )
+    from multidriver_swg.monte_carlo_design_storms import design_source
+    from multidriver_swg.monte_carlo_design_storms.design_inputs import (
+        MarginFit,
+        OccurrenceBasis,
+        margin_from_fitted_statistic,
+    )
+
+    by_name = {path.name: path for path in inputs}
+
+    def held(name: str) -> Path:
+        if name not in by_name:
+            raise RowInputError(f"the engine handed the sampler row no {name!r}")
+        return by_name[name]
+
+    records = _read_fit_records(held(FITS_ARTIFACT)) if FITS_ARTIFACT in by_name else {}
+    reads = resolve_target_reads(config)
+    margins: dict[str, MarginFit] = {}
+    copulas: dict[str, Any] = {}
+    occurrences: dict[str, OccurrenceBasis] = {}
+    for target in config.targets:
+        for statistic, identifier in target.fits:
+            if identifier in margins or identifier not in records:
+                continue
+            fit = records[identifier].fit
+            shim = SimpleNamespace(key=statistic, identifier=identifier, fit=fit, annual_level=fit.annual_level)
+            margins[identifier] = margin_from_fitted_statistic(shim)  # type: ignore[arg-type]
+        for read in reads[target.target_id].all():
+            if read.kind in (routes.DESIGN_STORM_COPULA, routes.TIMING_COPULA_READ) and read.identifier not in copulas:
+                try:
+                    copulas[read.identifier] = joint_artifact.read(held(f"{read.identifier}.json"))
+                except (OSError, ValueError) as error:
+                    raise RowInputError(f"the copula {read.identifier!r} cannot be read: {error}") from error
+            elif read.kind == routes.OCCURRENCE_RECORD and read.identifier not in occurrences:
+                try:
+                    record = read_occurrence_record(held(OCCURRENCE_ARTIFACT))
+                except (OSError, OccurrenceRecordError) as error:
+                    raise RowInputError(f"the occurrence record cannot be read: {error}") from error
+                occurrences[read.identifier] = OccurrenceBasis.from_record(read.identifier, record)
+    return_period_set = tuple(
+        sorted(
+            {
+                name
+                for artifact in copulas.values()
+                if artifact.model_role == DESIGN_STORM_ROLE
+                for name in artifact.statistics
+            }
+            | {name for target in config.targets if target.copula is None for name in target.statistics}
+        )
+    )
+    specs, roles = design_source.coordinates_of(table)
+    return SamplerInputs(DesignInputs(return_period_set, margins, copulas, occurrences), specs, roles, None)
+
+
+def run_engine_row(
+    inputs: Sequence[Path],
+    outputs: Sequence[Path],
+    design: SamplingConfig | None,
+    table: Mapping[str, Any] | None = None,
+    seed: int = 0,
+) -> None:
+    """The engine's body of the sampler row: the run's configured design, the paths the engine handed, the three files.
+
+    `inputs` are the paths the engine resolved from the graph's edges for this row and `outputs` its declared outputs, in
+    the order the graph declares them (`OUTPUTS`). A run that configures no design has no target, so the row writes the
+    three files empty under an empty read set, which the graph built from no design also reads; a configured design is
+    checked against the engine's inputs and run through `run_row` with the inputs `load_inputs` reads.
     """
     if tuple(path.name for path in outputs) != OUTPUTS:
         raise RowError(f"the sampler row writes {list(OUTPUTS)}, and the engine handed {[p.name for p in outputs]}")
     graph_reads = [path.name for path in inputs]
-    design_path = working_directory / DESIGN_FILE
-    if not design_path.is_file():
-        config = SamplingConfig(seed=seed, targets=(), unused_selections=())
-        check_read_set(serialize_read_set(config), graph_reads)
-        directory = outputs[0].parent
+    directory = outputs[0].parent
+    if design is None:
+        empty = SamplingConfig(seed=seed, targets=(), unused_selections=())
+        check_read_set(serialize_read_set(empty), graph_reads)
         directory.mkdir(parents=True, exist_ok=True)
-        outputs[0].write_bytes(targets_document(config))
+        outputs[0].write_bytes(targets_document(empty))
         write_ledgers(directory, AttemptLedger(), ModalLedger())
         return
-    config = parse_sampling_design(json.loads(design_path.read_text(encoding="utf-8")), seed=seed)
-    check_read_set(serialize_read_set(config), graph_reads)
-    raise RowInputError(
-        f"{design_path.name} names {len(config.targets)} target(s), and the run holds no source of the per-event "
-        "margins, the attainable roles and statistic specifications of the synthesis route, or the lag margin that "
-        "`SamplerInputs` carries; the row samples from `run_row` given those inputs and from nothing it did not read"
-    )
+    check_read_set(serialize_read_set(design), graph_reads)
+    run_row(design, load_inputs(design, inputs, table), directory, graph_reads=graph_reads)
 
 
 __all__ = [
-    "DESIGN_FILE",
     "DONOR_INDEX_ARTIFACT",
     "FITS_ARTIFACT",
     "OCCURRENCE_ARTIFACT",
@@ -261,6 +342,7 @@ __all__ = [
     "check_read_set",
     "read_artifact",
     "read_artifacts",
+    "load_inputs",
     "run_engine_row",
     "run_row",
     "serialize_read_set",

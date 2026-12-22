@@ -79,6 +79,8 @@ from multidriver_swg.event_frequency_assessment import multivariate
 from multidriver_swg.event_frequency_assessment.checkpoint import read_event_definitions
 from multidriver_swg.event_occurrence_modelling import count_routes
 from multidriver_swg.marginal_distribution_fitting.chain_maps import ChainMapsError, refuse_rank_on_pre_refactor_side
+from multidriver_swg.monte_carlo_design_storms.design_source import DesignSourceError
+from multidriver_swg.monte_carlo_design_storms.sampling_config import SamplingConfigError
 from multidriver_swg.run_configuration.main_configuration import (
     ComputeSystemTables,
     MainConfiguration,
@@ -115,6 +117,7 @@ from multidriver_swg.workflow.graph import (
     downstream_of,
     rule_named,
 )
+from multidriver_swg.workflow.run_graph import graph_for_tables
 from multidriver_swg.workflow.run_start import RUN_START_FILE, RunStart
 
 # The declaration's fixed file name inside the project directory, as the configuration module's contract
@@ -169,19 +172,24 @@ def compute_targets(readiness: str, delegated: bool) -> tuple[str, ...]:
             f"readiness is {readiness!r}: the selection document's readiness is one of "
             f"{', '.join(repr(stage) for stage in SELECTION_STAGES)}"
         )
-    if delegated:
-        return (*(f"{rule.name}/{output}" for rule in GRAPH for output in rule.outputs), END_OF_RUN_RECORD)
+    return _targets_of(GRAPH, readiness, delegated)
 
-    producers = {output: rule.name for rule in GRAPH for output in rule.outputs}
+
+def _targets_of(rows: tuple[RuleSpec, ...], readiness: str, delegated: bool) -> tuple[str, ...]:
+    """The target list of `compute_targets` over the rows of one run's table."""
+    if delegated:
+        return (*(f"{rule.name}/{output}" for rule in rows for output in rule.outputs), END_OF_RUN_RECORD)
+
+    producers = {output: rule.name for rule in rows for output in rule.outputs}
     reached = SELECTION_STAGES.index(readiness)
     built: set[str] = set()
-    for rule in GRAPH:
+    for rule in rows:
         if SELECTION_STAGES.index(rule.selection_stage) > reached:
             continue
         if all(producers[read] in built for read in rule.reads if read in producers):
             built.add(rule.name)
     built.add(ATTRIBUTION_RULE)
-    targets = [f"{rule.name}/{output}" for rule in GRAPH if rule.name in built for output in rule.outputs]
+    targets = [f"{rule.name}/{output}" for rule in rows if rule.name in built for output in rule.outputs]
     return (*targets, END_OF_RUN_RECORD)
 
 
@@ -384,6 +392,13 @@ def prepare_run(configuration: MainConfiguration, configuration_path: str | Path
                 f"so no row would read it: {error}"
             ) from error
 
+    try:
+        graph = graph_for_tables(tables, base=Path(configuration_path).resolve().parent, seed=configuration.seed)
+    except (DesignSourceError, SamplingConfigError, GraphLookupError) as error:
+        raise PreRunError(
+            f"the configuration's [monte_carlo_design_storms] table does not give a graph: {error}"
+        ) from error
+
     for name in configuration.version_stacking.rerun_rules:
         try:
             rule_named(name)
@@ -417,7 +432,7 @@ def prepare_run(configuration: MainConfiguration, configuration_path: str | Path
         )
     except ChainMapsError as error:
         raise PreRunError(str(error)) from error
-    targets = compute_targets(readiness, delegated)
+    targets = _targets_of(graph, readiness, delegated)
     if event_definitions is None and any(target.split("/", 1)[-1] in _EVENT_RULE_OUTPUTS for target in targets):
         raise PreRunError(
             "the configuration has no [combined_event_identification] table: the run's target list builds "
@@ -426,9 +441,9 @@ def prepare_run(configuration: MainConfiguration, configuration_path: str | Path
         )
 
     rerun_rules = configuration.version_stacking.rerun_rules
-    rows_to_add = _rerun_additions(rerun_rules, targets)
+    rows_to_add = _rerun_additions(rerun_rules, targets, table=graph)
     if rows_to_add:
-        plan = _rerun_plan(rerun_rules, targets, GRAPH)
+        plan = _rerun_plan(rerun_rules, targets, graph)
         raise PreRunError(
             f"the configuration's version_stacking.rerun_rules lists {', '.join(rerun_rules)}, and the rebuild "
             f"would stop at the checkpoint {', '.join(plan.checkpoints)}: the engine plans the rows below a "

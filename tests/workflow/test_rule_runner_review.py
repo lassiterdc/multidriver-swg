@@ -283,7 +283,7 @@ def test_the_runner_creates_the_rule_directory_and_accepts_an_existing_one(
 
 
 def test_the_table_holds_the_pre_selection_licence_merge_attribution_fit_candidate_fitting_acceptance_labelling_summary_and_decision_view_rows_and_every_other_name_is_the_stub():
-    """Property: the table's keys are the pre-selection, licence, merge, attribution, fit, per-source, combined-event, candidate-fitting, acceptance, labelling, selection-summary and statistic-view rows, and a name it does not hold answers the stub itself."""
+    """Property: the table's keys are the pre-selection, licence, merge, attribution, fit, per-source, combined-event, candidate-fitting, acceptance, labelling, selection-summary, statistic-view and design-sampler rows, and a name it does not hold answers the stub itself."""
     assert set(RULE_BODIES) == {
         PRE_SELECTION_RULE,
         LICENCE_RULE,
@@ -298,6 +298,7 @@ def test_the_table_holds_the_pre_selection_licence_merge_attribution_fit_candida
         "selection_summary",
         "ids_statistic_evidence",
         "ids_statistics",
+        "monte_carlo_design_storms",
     }
     assert RULE_BODIES["event_frequency_fit"].implementation == "exceedance-fit"
     assert RULE_BODIES["per_source_event_selection"].implementation == "event-rules"

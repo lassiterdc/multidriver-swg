@@ -21,6 +21,7 @@ import dataclasses
 import pytest
 
 import multidriver_swg.workflow as workflow
+import multidriver_swg.workflow.design_graph as design_graph
 import multidriver_swg.workflow.graph as graph
 from multidriver_swg.combined_event_identification import event_set
 from multidriver_swg.monte_carlo_design_storms import ledger, routes
@@ -824,7 +825,7 @@ def _ancestors(rows: tuple[RuleSpec, ...], name: str) -> set[str]:
 
 
 def _design_graph(*targets: dict) -> tuple[RuleSpec, ...]:
-    return graph.build_graph(config(list(targets)))
+    return design_graph.build_graph(config(list(targets)))
 
 
 def rule_in(rows: tuple[RuleSpec, ...], name: str) -> RuleSpec:
@@ -895,7 +896,7 @@ def test_no_generator_row_is_an_ancestor_of_any_row_of_the_design_branch() -> No
     )
 
     for name in ("monte_carlo_design_storms", "timeseries_synthesis_design", "boundary_condition_output_design"):
-        assert not _ancestors(rows, name) & set(graph.GENERATOR_ROWS), name
+        assert not _ancestors(rows, name) & set(design_graph.GENERATOR_ROWS), name
         assert "joint_model.json" not in rule_in(rows, name).reads
 
 
@@ -924,9 +925,9 @@ def test_a_copula_identifier_that_is_not_a_plain_file_name_or_names_another_outp
     Second correct implementation: validating in the sampling design.
     """
     with pytest.raises(GraphLookupError, match="plain file"):
-        graph.build_graph(config([target(routes.MCDS_OR, copula="../escape")]))
+        design_graph.build_graph(config([target(routes.MCDS_OR, copula="../escape")]))
     with pytest.raises(GraphLookupError, match="plain file"):
-        graph.build_graph(config([target(routes.MCDS_OR, copula="design_storm_catalog")]))
+        design_graph.build_graph(config([target(routes.MCDS_OR, copula="design_storm_catalog")]))
 
 
 def test_the_branch_file_names_are_the_ones_the_owning_modules_write() -> None:
@@ -937,6 +938,8 @@ def test_the_branch_file_names_are_the_ones_the_owning_modules_write() -> None:
     What kills it: renaming a file in one place.
     Second correct implementation: importing the constants into the graph.
     """
-    assert graph.SAMPLER_OUTPUTS == row_module.OUTPUTS
-    assert graph.SAMPLER_OUTPUTS[1:] == (ledger.ATTEMPTS_FILE, ledger.MODAL_FILE)
-    assert graph.DONOR_INDEX == event_set.DONOR_INDEX_FILE
+    sampler = rule_named("monte_carlo_design_storms")
+    assert sampler.outputs == row_module.OUTPUTS
+    assert sampler.outputs[1:] == (ledger.ATTEMPTS_FILE, ledger.MODAL_FILE)
+    assert event_set.DONOR_INDEX_FILE in rule_named("combined_event_identification").outputs
+    assert design_graph.DONOR_INDEX == event_set.DONOR_INDEX_FILE
