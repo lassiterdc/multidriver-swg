@@ -28,7 +28,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -48,7 +48,7 @@ FIELDS = frozenset(
 
 # `model_role` is written only for a role other than `event_class`, so the bytes of every event-class artifact are
 # what they were before the role existed, and a file without the field is an event-class model.
-OPTIONAL_FIELDS = frozenset({"model_role"})
+OPTIONAL_FIELDS = frozenset({"model_role", "population", "admissible_sets"})
 
 EVENT_CLASS_ROLE = "event_class"
 DESIGN_STORM_ROLE = "design_storm"
@@ -83,6 +83,21 @@ def role_refusal(model_role: str, statistics: Iterable[str]) -> str | None:
     return None
 
 
+def _record_refusal(population: Any, admissible: Any, statistics: Iterable[str]) -> str | None:
+    """Why the record of a published copula is not well formed, or `None`: both of its parts are held together."""
+    if not isinstance(population, str) or not population:
+        return f"population is {population!r}, and a published copula carries a non-empty eligible-event population identifier"
+    if not isinstance(admissible, list | tuple) or not all(
+        isinstance(names, list | tuple) and all(isinstance(name, str) for name in names) for names in admissible
+    ):
+        return "admissible_sets is not a list of lists of statistic names"
+    known = set(statistics)
+    stray = sorted({name for names in admissible for name in names} - known)
+    if stray:
+        return f"admissible_sets names {stray}, which are not among the statistics {list(statistics)}"
+    return None
+
+
 @dataclass(frozen=True)
 class JointModelArtifact:
     """The content of one saved joint model, with the library's fitted vine as its own JSON object."""
@@ -94,6 +109,8 @@ class JointModelArtifact:
     fit_threads: int
     model: dict[str, Any]
     model_role: str = EVENT_CLASS_ROLE
+    population: str | None = None
+    admissible_sets: tuple[tuple[str, ...], ...] | None = None
 
     def vinecop(self) -> pv.Vinecop:
         """The fitted vine, loaded through the library from the embedded JSON."""
@@ -163,6 +180,12 @@ def write(path: Path | str, artifact: JointModelArtifact) -> None:
     }
     if artifact.model_role != EVENT_CLASS_ROLE:
         content["model_role"] = artifact.model_role
+    if artifact.population is not None or artifact.admissible_sets is not None:
+        recorded = _record_refusal(artifact.population, artifact.admissible_sets, artifact.statistics)
+        if recorded is not None:
+            raise ArtifactError(f"event class {artifact.event_class!r}: {recorded}")
+        content["population"] = artifact.population
+        content["admissible_sets"] = [list(names) for names in artifact.admissible_sets or ()]
     Path(path).write_bytes(serialise(content).encode("utf-8"))
 
 
@@ -213,6 +236,17 @@ def read(path: Path | str) -> JointModelArtifact:
         fit_threads=content["fit_threads"],
         model=content["model"],
         model_role=model_role,
+    )
+    population = content.get("population")
+    admissible = content.get("admissible_sets")
+    if population is not None or admissible is not None:
+        recorded = _record_refusal(population, admissible, content["statistics"])
+        if recorded is not None:
+            raise ArtifactError(f"{path}: {recorded}")
+    artifact = replace(
+        artifact,
+        population=population,
+        admissible_sets=None if admissible is None else tuple(tuple(names) for names in admissible),
     )
     artifact.vinecop()
     return artifact

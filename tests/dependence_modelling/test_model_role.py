@@ -81,3 +81,71 @@ def test_the_writer_and_the_reader_refuse_a_design_storm_that_holds_the_lag(tmp_
 def test_a_lag_statistic_is_one_named_with_the_word_lag_and_no_other():
     names = ("lag", "peak_lag_hours", "duration_lags", "flag", "lagoon", "volume")
     assert lag_statistics(names) == ("lag", "peak_lag_hours", "duration_lags")
+
+
+# ---- the record each published copula carries, and the file each copula is published to ---------------------------------
+
+
+def _published(identifier="wet", statistics=WITHOUT_LAG, population="pop-A", **kwargs):
+    return identifier, _fit(statistics, population=population, **kwargs)
+
+
+def test_a_fit_given_a_population_records_it_the_statistic_order_and_the_sets_admissible_sets_returns(tmp_path):
+    from multidriver_swg.dependence_modelling.sampling import admissible_sets
+
+    _, artifact = _published()
+    path = tmp_path / "wet.json"
+    write(path, artifact)
+    content = json.loads(path.read_text(encoding="utf-8"))
+    assert content["population"] == "pop-A"
+    assert content["statistics"] == list(WITHOUT_LAG)
+    assert content["admissible_sets"] == [list(names) for names in admissible_sets(artifact)]
+    assert content["admissible_sets"], "a three-statistic vine admits at least one conditioning set"
+    read_back = read_artifact(path)
+    assert (read_back.population, read_back.statistics, read_back.admissible_sets) == (
+        "pop-A",
+        WITHOUT_LAG,
+        admissible_sets(artifact),
+    )
+
+
+def test_each_copula_is_published_to_its_own_file_named_by_its_identifier(tmp_path):
+    from multidriver_swg.dependence_modelling.fit import publish_copulas
+
+    artifacts = {
+        "design": _fit(WITHOUT_LAG, population="pop-A", model_role="design_storm"),
+        "timing": _fit(WITH_LAG, population="pop-B", model_role="auxiliary_timing"),
+    }
+    paths = publish_copulas(artifacts, tmp_path / "copulas")
+    assert sorted(path.name for path in (tmp_path / "copulas").iterdir()) == ["design.json", "timing.json"]
+    for identifier, path in paths.items():
+        assert read_artifact(path) == artifacts[identifier]
+    assert read_artifact(paths["timing"]).population == "pop-B"
+    assert read_artifact(paths["design"]).model_role == "design_storm"
+
+
+def test_a_copula_without_its_record_or_under_a_path_like_identifier_is_refused_and_nothing_is_written(tmp_path):
+    from multidriver_swg.dependence_modelling.fit import publish_copulas
+
+    complete = _fit(WITHOUT_LAG, population="pop-A")
+    bare = _fit(WITHOUT_LAG)
+    with pytest.raises(FitError, match="'bare'"):
+        publish_copulas({"good": complete, "bare": bare}, tmp_path / "copulas")
+    with pytest.raises(FitError, match="plain file name"):
+        publish_copulas({"../escape": complete}, tmp_path / "copulas")
+    assert not (tmp_path / "copulas").exists()
+    assert not (tmp_path / "escape.json").exists()
+
+
+def test_the_reader_refuses_a_record_naming_a_statistic_the_model_lacks_or_a_missing_population(tmp_path):
+    _, artifact = _published()
+    path = tmp_path / "wet.json"
+    write(path, artifact)
+    content = json.loads(path.read_text(encoding="utf-8"))
+    path.write_bytes(serialise({**content, "admissible_sets": [["volume", "ghost"]]}).encode("utf-8"))
+    with pytest.raises(ArtifactError, match="ghost"):
+        read_artifact(path)
+    without_population = {key: value for key, value in content.items() if key != "population"}
+    path.write_bytes(serialise(without_population).encode("utf-8"))
+    with pytest.raises(ArtifactError, match="population"):
+        read_artifact(path)

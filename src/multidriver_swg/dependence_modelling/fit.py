@@ -32,6 +32,7 @@ from __future__ import annotations
 import json
 import tempfile
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -42,6 +43,7 @@ import multidriver_swg.dependence_modelling.artifact as _artifact
 from multidriver_swg.dependence_modelling.artifact import JointModelArtifact
 from multidriver_swg.dependence_modelling.census import build_census, write_census
 from multidriver_swg.dependence_modelling.fit_input import ClassFitInput
+from multidriver_swg.dependence_modelling.sampling import admissible_sets
 from multidriver_swg.run_configuration import FitSetting
 
 # Every fit runs on one thread. The thread count is part of the effective controls two fits must share to be
@@ -124,6 +126,7 @@ def refit(
     fit_setting: FitSetting,
     generator: np.random.Generator,
     model_role: str = _artifact.EVENT_CLASS_ROLE,
+    population: str | None = None,
 ) -> JointModelArtifact:
     """The vine of `table` under `fit_setting`, in the saved form of a joint model.
 
@@ -132,6 +135,9 @@ def refit(
 
     `model_role` is the use the fitted copula serves. A `design_storm` fit refuses a declaration holding a time-lag
     statistic, naming it, and an `auxiliary_timing` fit admits the lag; the refusal comes before any library call.
+    `population` is the identifier of the eligible-event population the table was read from. When it is given, the
+    artifact also records it and the conditioning sets `admissible_sets` returns for the fitted vine, which is what a
+    published copula carries; without it the artifact is the saved form it always was.
     """
     if not isinstance(generator, np.random.Generator):
         raise TypeError(
@@ -158,7 +164,7 @@ def refit(
             f"class {event_class!r}: the vine library cannot fit the {data.shape[0]} complete events under "
             f"{_setting_record(fit_setting)}: {error}"
         ) from error
-    return JointModelArtifact(
+    artifact = JointModelArtifact(
         event_class=event_class,
         statistics=statistics,
         fit_setting=_setting_record(fit_setting),
@@ -167,6 +173,9 @@ def refit(
         model=json.loads(vine.to_json()),
         model_role=model_role,
     )
+    if population is None:
+        return artifact
+    return replace(artifact, population=population, admissible_sets=admissible_sets(artifact))
 
 
 def _written_content(artifact: JointModelArtifact) -> dict[str, Any]:
@@ -240,12 +249,39 @@ def read_joint_models(path: str | Path) -> dict[str, JointModelArtifact]:
     return artifacts
 
 
+def publish_copulas(artifacts: Mapping[str, JointModelArtifact], folder: str | Path) -> dict[str, Path]:
+    """Write each copula to a JSON file of its own, `{identifier}.json` in `folder`, and return the path of each.
+
+    The identifier is the key the artifact sits under. Each artifact must carry its record (the eligible-event
+    population identifier and the admissible conditioning sets, which `refit` fills when it is given a population),
+    and a copula without one is refused, as is an identifier that is not a plain file name. Every artifact is checked
+    before any file is written, so a refusal for one leaves the folder as it was.
+    """
+    for identifier, artifact in artifacts.items():
+        if not identifier or identifier in (".", "..") or Path(identifier).name != identifier or "\\" in identifier:
+            raise FitError(f"the copula identifier {identifier!r} is not a plain file name")
+        if artifact.population is None or artifact.admissible_sets is None:
+            raise FitError(
+                f"copula {identifier!r}: it carries no eligible-event population and admissible sets, so it is not "
+                "published; fit it with a population"
+            )
+        with tempfile.TemporaryDirectory() as check:
+            _artifact.write(Path(check) / "artifact.json", artifact)
+    directory = Path(folder)
+    directory.mkdir(parents=True, exist_ok=True)
+    paths = {identifier: directory / f"{identifier}.json" for identifier in artifacts}
+    for identifier, artifact in artifacts.items():
+        _artifact.write(paths[identifier], artifact)
+    return paths
+
+
 __all__ = [
     "FIT_THREADS",
     "INDEPENDENCE_THRESHOLD",
     "MINIMUM_EVENTS",
     "FitError",
     "final_fit",
+    "publish_copulas",
     "read_joint_models",
     "refit",
 ]
