@@ -1,11 +1,11 @@
 ---
 type: concept
-title: Observed inputs, coverage, and time alignment
-description: How delivered rainfall and water-level inputs are normalized, aligned and counted for coverage, and how frequency fitting and event selection read the observed record.
+title: Observed record assembly and pooling
+description: How delivered rainfall and water-level records are verified, normalized and aligned, then pass a pooling decision and priority merge before frequency fitting and event selection.
 tags: [observed-record, rainfall, water-level, time-series]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-20T05:24:00.409Z
+    at: 2026-12-22T05:37:45.681Z
 sources:
   - id: openwiki-source-58d270f56db6b6279ab1d325
     resource: repo://_old_code_to_refactor/README.md
@@ -27,22 +27,36 @@ sources:
     resource: repo://src/multidriver_swg/observed_record_assembly/calendar.py
   - id: openwiki-source-9998bef4023a0716e957f2a0
     resource: repo://src/multidriver_swg/observed_record_assembly/figures.py
+  - id: openwiki-source-16466bee73c696279b8fc62b
+    resource: repo://src/multidriver_swg/observed_record_assembly/manifest.py
+  - id: openwiki-source-fc6372b3c2905a5d03013e30
+    resource: repo://src/multidriver_swg/observed_record_assembly/pooling_licence.py
+  - id: openwiki-source-70736f8b570239c53a5c7735
+    resource: repo://src/multidriver_swg/observed_record_assembly/priority_merge.py
+  - id: openwiki-source-ea5a4dfd97624b9d4aee409b
+    resource: repo://src/multidriver_swg/observed_record_assembly/rules.py
   - id: openwiki-source-0291526ace84cbe2617c129d
     resource: repo://src/multidriver_swg/observed_record_assembly/source_inputs.py
   - id: openwiki-source-b27a2f93c215033e37aa355a
     resource: repo://src/multidriver_swg/workflow/graph.py
+  - id: openwiki-source-f0ef694cda92c207cdb31d2a
+    resource: repo://src/multidriver_swg/workflow/pre_run.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
-generated: { by: "omp", at: "2026-12-20T05:24:00.409Z" }
+  - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
+    resource: repo://src/multidriver_swg/workflow/Snakefile
+generated: { by: "omp", at: "2026-12-22T05:37:45.681Z" }
 ---
 
-# Observed inputs, coverage, and time alignment
+# Observed record assembly and pooling
 
-`observed_record_assembly` starts with delivered products. Acquisition and upstream processing belong to `hydro-fetch`; the library does not download observations. The installed workflow declares pre-selection, per-source selection, the licence checkpoint, and final assembly in that order. Pre-selection and final assembly still use ordinary stubs; the licence checkpoint writes a placeholder checkpoint document. Per-source selection has a registered body, but it consumes a prepared document rather than invoking the delivered-product normalization APIs below.
+`observed_record_assembly` starts with delivered products. Acquisition and upstream processing belong to `hydro-fetch`; the library does not download observations. The installed workflow runs pre-selection, per-source event selection, the licence checkpoint, and final assembly in that order. Per-source selection consumes the prepared document rather than opening or normalizing delivered files itself.
 
 ## Declare and normalize the delivered table
 
 The caller resolves a logical `PathKey` to a local path. `read_legacy_product` hashes the file bytes it reads and uses product-specific CSV arguments and an adapter to produce a `DeliveredProduct`. The identity is the supplied key plus `sha256:<digest>` of the original bytes, not a digest of the normalized frame.
+
+In the workflow, run preparation resolves each configured product key through the estate bindings, hashes the original file bytes, and saves the resolved path and digest in the run-start record. Pre-selection uses those frozen paths and digests, not live bindings or the main configuration: it refuses an unprepared product or a digest mismatch and parses the same bytes it checked.
 
 | Delivered product | Declared step | Values and source clock |
 | --- | --- | --- |
@@ -82,15 +96,25 @@ Observed-record assembly defines whether a day has readings; it does not decide 
 
 For correspondence comparisons, pass the registered legacy callable where the API accepts a gauge marker handler, water-level fill, gauge end handler, or nearest matcher. These are explicit choices: the defaults do not silently fall back to zero markers, unbounded carry, an extra zero at the end, or unlimited-distance matches. The two product-calendar sides are also independently callable.
 
-## Source and assembled document interfaces
+## Pre-selection and the pooling checkpoint
 
-`per_source_event_selection` reads `pre_selection.json`, which carries rain and surge series by product key plus a joint covered-day calendar. It writes `per_source_event_sets.json`, with a candidate or selected entry per product. Those are the interfaces around the selection rule, not evidence that the pre-selection or assembly stub produces records from delivered observations.
+Pre-selection computes product calendars on normalized readings before aligning them. It writes five-minute rain and surge series by product and joint covered dates to `pre_selection.json`, and radar status separately to `pre_selection_status.json`. `per_source_event_selection` reads the first document and writes `per_source_event_sets.json` with a candidate or selected entry per product.
+
+For each statistic with values in two or more products of the same variable, the checkpoint compares every unordered pair of products that carries it. Any of the seven full-sample tests can reject a statistic; resample p-values and annual-count tests are evidence, not gate verdicts. `licence.json` records the tests, draws, annual counts and entries requiring a decision. The separate `licence_pairs.json` holds the radar–gridded rain comparison when both products exist, with hourly means by event filtered on radar status and then summed by event.
+
+The checkpoint stops downstream targets for every rejected statistic whose ruling is missing or is not exactly `pool` in the recorded selection's pooling table. The assembly body enforces the same requirement when called outside the workflow and checks it before loading the pre-selection and event-set inputs. A rejection calls for an explicit decision; it is not a scientific conclusion that pooling is impossible.
+
+## Priority merge and outputs
+
+Assembly merges rain and surge separately in ascending configured priority rank. The current merge keeps events whole: a lower-priority event can replace overlapping retained events only if it contains a valid reading and none of those retained events does. A lower-priority event with no overlap is admitted. The output **series** follows a separate rule: each step uses the highest-priority product with a reading at that step.
+
+`observed_record.json` carries the merged series, upstream joint coverage dates, each variable's kept events and floor (or `null`) for fitting, and selected events and criteria where available. When both variables were selected upstream, it also carries their paired events whose members all survived the merge. `assembly_manifest.json` records product identities in priority order, declared alignment operations, the covered-date range, count and digest, licence verdicts, and applied `pool` rulings with writer and justification.
 
 ### Frequency-fit reader
 
 The graph routes `observed_record.json` from `observed_record_assembly` into the registered `event_frequency_fit` checkpoint. When fitting is configured, the reader expects `covered_day_calendar`, a nonempty list of unique joint-coverage dates in `YYYY-MM-DD` form, and `assembled_candidates`, with a group for each requested variable. Each group carries its selection floor (or `null`) and candidate events with identifiers, start/end times and statistic vectors. An absent group is an error, not a declaration of zero candidates.
 
-The assembly stub does not create that scientific record. An invocation without the frequency-assessment table can write a no-fit artifact by hashing the input bytes without reading these fields; that does not validate the input as an assembled record. See [Event frequency assessment](event-frequency-assessment.md) for fitting and checkpoint decisions.
+An invocation without the frequency-assessment table writes a no-fit artifact by hashing the assembly output without reading these fields; that branch does not validate the input as an assembled record. See [Event frequency assessment](event-frequency-assessment.md) for fitting and checkpoint decisions.
 
 ### Combined-event reader
 

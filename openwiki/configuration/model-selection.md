@@ -5,16 +5,20 @@ description: The versioned modelling-choice TOML contract, from marginal and joi
 tags: [configuration, selection, marginals, dependence, provenance]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-20T05:24:00.409Z
+    at: 2026-12-22T05:37:45.681Z
 sources:
   - id: openwiki-source-311eb5e8577b5019287e5d89
     resource: repo://src/multidriver_swg/dependence_modelling/selection_procedure.py
   - id: openwiki-source-537855d51c8182373b454e4d
     resource: repo://src/multidriver_swg/event_frequency_assessment/checkpoint.py
+  - id: openwiki-source-8b776fe3b5f0e43128b53341
+    resource: repo://src/multidriver_swg/interactive_decision_support/apply.py
   - id: openwiki-source-a88c847960ca511076de24d3
     resource: repo://src/multidriver_swg/marginal_distribution_fitting/acceptance.py
   - id: openwiki-source-62154a2ba3ebe2a0e0084cb7
     resource: repo://src/multidriver_swg/marginal_distribution_fitting/chain_maps.py
+  - id: openwiki-source-fc6372b3c2905a5d03013e30
+    resource: repo://src/multidriver_swg/observed_record_assembly/pooling_licence.py
   - id: openwiki-source-9fe9d3061e612c252889a866
     resource: repo://src/multidriver_swg/run_configuration/seed_propagation.py
   - id: openwiki-source-643c9664231d31231875d321
@@ -29,11 +33,13 @@ sources:
     resource: repo://src/multidriver_swg/workflow/ruling_stop.py
   - id: openwiki-source-e6732b5e2c894519d2f82693
     resource: repo://src/multidriver_swg/workflow/run_start.py
+  - id: openwiki-source-0456890892b7dbb86ee83807
+    resource: repo://src/multidriver_swg/workflow/selection_summary.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
   - id: openwiki-source-de9274ba9e42deec3d3631b9
     resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-20T05:24:00.409Z" }
+generated: { by: "omp", at: "2026-12-22T05:37:45.681Z" }
 ---
 
 # Model selection, frequency choices, and pooling rulings
@@ -42,7 +48,7 @@ generated: { by: "omp", at: "2026-12-20T05:24:00.409Z" }
 
 `run_configuration/selection_artifact.py` validates recorded choices; it does not fit distributions, write the document, or implement the interactive emission surface. Passing validation does not establish scientific validity or consumer adoption.
 
-`load_selection(path)` reads the explicit TOML file named by `{project}.selection`. The current `modelled-selection:4` allows only `rule`, `pooling`, `selection`, `dependence`, `stamp`, `copula_input`, `frequency`, and `lag_supports`. Older `:3` and `:2` documents are accepted only without marginal or dependence selection; `:2` permits only the first five keys and uses four-key seed origins. Rewrite marginal choices under `:4`, and reselect old joint entries rather than inferring settings from their structures and families. `:1` is refused.
+`load_selection(path)` reads the explicit TOML file named by `{project}.selection`. The current `modelled-selection:4` allows only `rule`, `pooling`, `selection`, `dependence`, `stamp`, `copula_input`, `frequency`, `lag_supports`, `statistics`, and `justifications`. Older `:3` and `:2` documents are accepted only without marginal or dependence selection; `:2` permits only the first five keys and uses four-key seed origins. Rewrite marginal choices under `:4`, and reselect old joint entries rather than inferring settings from their structures and families. `:1` is refused.
 
 ## Marginal identifiers: four axes
 
@@ -86,7 +92,7 @@ Run preparation refuses `rank` when the run selects the pre-refactor side of the
 
 The [frequency fit checkpoint](../concepts/event-frequency-assessment.md) checks only fitted statistics that the configured rain or surge selection methods read, using the event definitions in `run_start.json`. It splits each fitted statistic key at `@` to look up the statistic and duration. A choice must match the fitted family. It may omit `method` when exactly one method was fitted; otherwise name a fitted method. Missing or mismatched choices are reported as `<statistic>.<duration>` and stop dependent rows. A fitted statistic no configured selection method reads requires no choice. This stop is independent of marginal and joint readiness.
 
-`[pooling.<statistic>]` records a decision and its writer, plus optional justification. It carries no fit or test statistic. Checkpoint requirements can name `event_class.statistic`, but the reader matches the statistic alone. A frequency choice or marginal fit does not meet a missing ruling. An unmet ruling prunes downstream targets, leaving the checkpoint, attribution, and closing record.
+`[pooling.<statistic>]` records a decision and its writer, plus optional justification. It carries no fit or test statistic. The assembly licence names required entries with a prefix and a pooling key separated by a dot; the checkpoint looks up the key after the dot. Only `pool` releases a required entry. A missing ruling, `do-not-pool`, a frequency choice, or a marginal fit does not release it. Unreleased entries prune downstream targets, leaving the checkpoint, attribution, and closing record.
 
 ## Lag support requests
 
@@ -115,7 +121,7 @@ Before `capture()`, nested TOML input tables and arrays become read-only proxies
 | Marginal selection without joint fit setting | Absolute path | `marginals-selected` |
 | Complete selection | Absolute path | `present` |
 
-Marginal readiness allows marginal acceptance, dependence diagnostics, and occurrence counts once their input producers are admitted. Occurrence candidate supply needs the joint model and complete selection or successful delegation. Complete readiness targets the full graph. Attribution and the final record remain in all initial lists. Checkpoints may cut the list further.
+Marginal readiness allows marginal acceptance and dependence diagnostics once their input producers are admitted. Occurrence counts need no marginal choice of their own; they can run once the observed record and event set are admitted. Occurrence candidate supply needs the joint model and complete selection or successful delegation. Complete readiness targets the full graph. Attribution and the final record remain in all initial lists. Checkpoints may cut the list further.
 
 Readiness schedules the rule; it does not accept any fit. The registered `marginal_acceptance` body reads the recorded selection, candidate fit record, and event set. For each class named by the selection it requires exactly one passing fit per modelled statistic, matching class and statistic components rather than substrings. A passing fit needs a calibrated p-value at or above the candidate record's lower threshold and `m_out` within the selection's bound. Coverage, fit, and lag-support refusals are collected before writing `accepted_marginals.json`, `copula_input.json`, or `lag_supports.json`. The rule does not refit or substitute candidates.
 
@@ -134,6 +140,14 @@ The `dependence` procedure outcome describes what preparation did, not what the 
 | `called` | Procedure ran and wrote its result | `delegated` |
 
 The `ids_dependence` row uses the outcome as a display input; absent outcomes mean `interactive`. Only `called` adds the prepared selection as a file input. A complete person-supplied document therefore does not by itself select procedure-result display.
+
+## Apply a decision and see the choices in force
+
+`statistics` maps an event class to a nonempty ordered list of distinct statistic identifiers. Like justifications, statistic choices do not by themselves create marginal or complete readiness. `justifications` entries store `writer`, `text`, and the canonical `choice` at the decision address.
+
+`multidriver-swg select apply FRAGMENT RUN_DIR` checks the fragment's evidence digests against the named run and validates the selected identifiers against the candidate domain for its choice key. It stages and validates edits before committing. Threshold and exclusion changes belong in the main configuration; their notes belong in the selection document. The command renames the selection file first, then the configuration if the value changes. If the second rename fails, the first is not rolled back. A note-only change for the value already in force does not rewrite the configuration.
+
+The `Selections` report shows choices in force. For justifications it displays a note only when the stored canonical choice matches the active value, so a failed configuration rename cannot attach the new note to the old value. Pooling rulings carry their own author and optional note. See [Decision views](../workflows/decision-views.md).
 
 ## Errors and repair boundaries
 

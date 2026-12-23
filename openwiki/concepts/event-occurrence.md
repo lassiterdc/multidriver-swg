@@ -5,7 +5,7 @@ description: How calendar coverage and classified events become annual counts, s
 tags: [event-occurrence, coverage, simulation, sampling]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-20T05:24:00.409Z
+    at: 2026-12-22T05:37:45.681Z
 sources:
   - id: openwiki-source-b98a31da6c93ba1cdb628ccb
     resource: repo://docs/main-configuration.md
@@ -35,7 +35,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
   - id: openwiki-source-de9274ba9e42deec3d3631b9
     resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-20T05:24:00.409Z" }
+generated: { by: "omp", at: "2026-12-22T05:37:45.681Z" }
 ---
 
 # Event occurrence, slots, and candidate supply
@@ -73,6 +73,8 @@ For a generated-series boundary-condition publication, the gate checks both the 
 The graph declares `event_occurrence_counts` to produce observed and simulated occurrence records, slots, and a report figure. `event_occurrence_candidates` reads those slots with the joint model, accepted marginals, and event set, and declares candidate pools, rejected draws, and a second report figure. Both occurrence rows still write placeholders; their callable library APIs do not depend on the stubs. Synthesis declares the slots and pools as inputs but is itself a stub.
 
 The registered [frequency-labelling row](../workflows/event-frequency-labelling.md) declares both occurrence records as dependencies. For generated labels it reads `year_count` from `simulated_occurrence.json`, not from the number of slots or assigned events. A zero-byte occurrence placeholder supplies no year count; if there are generated events on the active labelling path, the row refuses that input.
+
+For current multivariate labelling with available joint models, the observed occurrence record supplies the class event rate and record-year count. A zero-byte observed occurrence placeholder is refused on that path.
 
 ## Related pages
 

@@ -5,7 +5,7 @@ description: Configured CI checks, pinned test environments, generated documenta
 tags: [testing, ci, environments, evidence]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-20T05:24:00.409Z
+    at: 2026-12-22T05:37:45.681Z
 sources:
   - id: openwiki-source-4cd1f7cdaad0608a7dcfb6b8
     resource: repo://.github/workflows/anonymization-guard.yml
@@ -39,6 +39,10 @@ sources:
     resource: repo://scripts/check_release_tag.py
   - id: openwiki-source-24b0845566d5fdd0475e171a
     resource: repo://src/multidriver_swg/boundary_condition_output/zarr_store.py
+  - id: openwiki-source-5f121377ec661c6274c447dd
+    resource: repo://src/multidriver_swg/generator_validation/record.py
+  - id: openwiki-source-900b7bcace9a83f152c4a8db
+    resource: repo://src/multidriver_swg/generator_validation/rule.py
   - id: openwiki-source-4dc20ed7a6f2a2905d3d3aad
     resource: repo://src/multidriver_swg/timeseries_synthesis/attempt.py
   - id: openwiki-source-6aa56301a05baa87e38a7e49
@@ -49,11 +53,13 @@ sources:
     resource: repo://src/multidriver_swg/timeseries_synthesis/patterns.py
   - id: openwiki-source-55aaf3a62e93b2869707d9b5
     resource: repo://src/multidriver_swg/timeseries_synthesis/replay.py
+  - id: openwiki-source-b27a2f93c215033e37aa355a
+    resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-f0ef694cda92c207cdb31d2a
     resource: repo://src/multidriver_swg/workflow/pre_run.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
-generated: { by: "omp", at: "2026-12-20T05:24:00.409Z" }
+generated: { by: "omp", at: "2026-12-22T05:37:45.681Z" }
 ---
 
 # Verification environments and available evidence
@@ -92,6 +98,9 @@ These are focused checks to select in a checkout containing the committed suite,
 | Event rules | `tests/combined_event_identification/test_rules.py` distinguishes candidate-only multi-duration sources from selected events and checks refusal of fits from another observed record. |
 | Event-frequency labelling | `tests/event_frequency_assessment/test_labelling.py` covers realised statistics, missing labels and interval behaviour; `tests/workflow/test_labelling_row.py` checks inactive output, active input refusal and reconciliation of label coverage. |
 | Interactive decision views | `tests/interactive_decision_support/test_view_rows.py` checks the judgement-to-rule and input boundary; `test_controller.py` drives the JavaScript under Node and parses emitted TOML fragments; `test_offline_report.py` drives the zipped report with an offline Chromium context. |
+| Observed-record pooling and merge | In `tests/observed_record_assembly/`, start with `test_pooling_licence.py` for draw order and explicit `pool` rulings, and `test_priority_merge.py` for the boundary between overlap, replacement of empty higher-priority spans, and non-overlap. |
+| Generator validation | In `tests/generator_validation/`, use `test_record.py` for schema refusals and JSON pointers, and `test_rule.py` for seed reproducibility, missing-input refusal, and delivery of figures to the caller. These checks target publication of evidence, not a generator pass/fail verdict. |
+| Publication conformance | Use `tests/conformance/register/test_register.py` for equation-register shape and `tests/conformance/test_binding_coverage.py` for the relationship between equation bindings and tests. That is distinct from checking stored boundary-condition artifacts. |
 
 The test group pins `h5netcdf` as the second netCDF reader for publication readback checks.
 
@@ -105,6 +114,7 @@ See [event-frequency assessment](../concepts/event-frequency-assessment.md), [ev
 | Marginal fitting | `candidate_fitting_body` writes `candidate_marginals.json` before selection. `marginal_acceptance_body` uses the recorded selection and writes accepted marginals, copula input and lag supports; a missing or ambiguous passing fit or an unwritable selected lag support refuses all three outputs. |
 | Synthesis acceptance | The linear candidate walk records skips without charging them against the attempt budget. It stops at the first passing composition or the budget limit, so a pass on the last allowed attempt differs from exhaustion. |
 | Zarr publication | After admitted writers finish, region commit requires completion records for every declared region, runs the artifact checks, consolidates metadata and commits without clobbering. A missing completion record refuses; a timeout waiting for an active writer leaves staging intact. |
+| Validation evidence | The graph declares observed record, event set and boundary conditions as inputs to the validation row. The validation rule composes per-cell evidence with seeded generators, validates the record before writing it, and hands figures to the caller; neither the writer nor a successful schema check issues a run verdict. |
 
 ## Environment declaration
 

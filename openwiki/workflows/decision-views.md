@@ -1,16 +1,22 @@
 ---
 type: workflow
-title: Decision evidence and offline report views
-description: Maps modelling judgements to their evidence and choice keys, and distinguishes the callable offline renderer from the workflow's empty decision-view outputs.
+title: Decision evidence, offline views, and applying selections
+description: Follow statistics evidence from the event set to offline comparison figures, then validate and apply a decision fragment to the run's documents.
 tags: [decision-support, evidence, reporting, selection]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-20T05:24:00.409Z
+    at: 2026-12-22T05:37:45.681Z
 sources:
+  - id: openwiki-source-771d8899838a4b811bf33c63
+    resource: repo://src/multidriver_swg/interactive_decision_support/adapters/statistics.py
+  - id: openwiki-source-8b776fe3b5f0e43128b53341
+    resource: repo://src/multidriver_swg/interactive_decision_support/apply.py
   - id: openwiki-source-7115e31ca7cbbb17b17e68ad
     resource: repo://src/multidriver_swg/interactive_decision_support/judgements.py
   - id: openwiki-source-533c43261d73b8d8dc2d2e08
     resource: repo://src/multidriver_swg/interactive_decision_support/static/controller.js
+  - id: openwiki-source-e2878a50e4612d65f670d733
+    resource: repo://src/multidriver_swg/interactive_decision_support/statistic_evidence.py
   - id: openwiki-source-cbe72cc984be72be9238163e
     resource: repo://src/multidriver_swg/interactive_decision_support/views.py
   - id: openwiki-source-b27a2f93c215033e37aa355a
@@ -21,14 +27,16 @@ sources:
     resource: repo://src/multidriver_swg/workflow/rule_runner.py
   - id: openwiki-source-e6732b5e2c894519d2f82693
     resource: repo://src/multidriver_swg/workflow/run_start.py
+  - id: openwiki-source-0456890892b7dbb86ee83807
+    resource: repo://src/multidriver_swg/workflow/selection_summary.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
   - id: openwiki-source-de9274ba9e42deec3d3631b9
     resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-20T05:24:00.409Z" }
+generated: { by: "omp", at: "2026-12-22T05:37:45.681Z" }
 ---
 
-# Decision evidence and offline report views
+# Decision evidence, offline views, and applying selections
 
 ## Which judgement uses which evidence?
 
@@ -38,18 +46,22 @@ generated: { by: "omp", at: "2026-12-20T05:24:00.409Z" }
 | --- | --- | --- |
 | Thresholds | `threshold_sweep.json` | Variable → threshold field in main configuration |
 | Pooling | `licence.json`, `licence_pairs.json` | Statistic → selection `pooling` ruling |
-| Exclusion | Missing-data measure | Run → main-configuration exclusions table |
+| Exclusion | `event_set.json` | Run → main-configuration exclusions table |
 | Statistics | `statistic_evidence.json` | Event class → selection statistic set |
 | Marginals | `candidate_marginals.json`, `event_set.json` | Event class and statistic → selection fit identifier |
 | Lag supports | `candidate_marginals.json`, `event_set.json` | Event class and lag statistic → selection lag-support request |
 | Dependence | `dependence_diagnostics.json` | Event class → selection dependence setting |
 | Frequency | `exceedance_fits.json` | Statistic and duration → selection frequency setting |
 
-A row adapter supplies candidates and comparison units separately. A candidate is a choice-keyed selectable identifier with metrics and figure inputs. A comparison unit contains one identifier or a pair; the absence of a comparable pair does not disable an otherwise available choice. Adapter resolution is lazy (`module:object`). None of the eight judgement records currently registers an adapter; calling the generic body for them yields no candidates or comparison units.
+A row adapter supplies candidates and comparison units separately. A candidate is a choice-keyed selectable identifier with metrics and figure inputs. A comparison unit contains one identifier or a pair; the absence of a comparable pair does not disable an otherwise available choice. Adapter resolution is lazy (`module:object`). Only the statistics judgement registers an adapter; the generic body supplies empty candidate and comparison collections for the other judgements.
 
 ## From evidence bytes to an offline page
 
 `run_view` reads each evidence input once, computes SHA-256 over those exact bytes, and parses the same bytes for the adapter. The page gets run-relative paths and digests rather than a reference to an external evidence service. `write_view` embeds candidates, comparison units, evidence and normalized display state as JSON in `index.html`, alongside a local controller and the Tabulator JavaScript, CSS and MIT licence. The page loads its assets by relative paths.
+
+`ids_statistic_evidence` reads `event_set.json` and writes `statistic_evidence.json`. The artifact records each event class's positions under the plotting-position and tie-rule registries and pair coefficients and sample counts under the correlation registry. Undefined coefficients are null. `ids_statistics` reads both artifacts: `statistic_evidence.json` is the decision evidence; `event_set.json` supplies raw values for the figures and is not listed or hashed in the fragment.
+
+The statistics adapter offers one candidate per statistic per event class and one comparison unit per pair row, keyed to its class so identical statistic names in two classes cannot mix figures. It writes SVG variants for the plotting-position conventions, using Cunnane initially when available. A class with one statistic can still offer that choice without showing a pair.
 
 The dependence row alone declares a display input. Preparation records the outcome under `procedure_outcome` in `run_start.json`; the Snakefile supplies the outcome to the row and appends the prepared selection path only for `called`. That selection is display context, not scientific evidence for the page or a member of the fragment's evidence header.
 
@@ -63,7 +75,15 @@ The dependence row alone declares a display input. Preparation records the outco
 
 The controller generates copyable TOML for a selected choice, not an applied decision. Its header names the judgement, the interactive writer and the evidence path/digest pairs. Its body carries the entry type, selected identifiers, the choice-key fields and optional justification. It neither edits the prepared selection nor updates the main configuration; those remain the responsibility of the designated writer and loader.
 
-The Snakemake graph declares eight `ids_*` directory report items with `index.html`. Their reads are only the available subset of the judgement evidence: thresholds, exclusion and statistics read none; pooling reads only `licence.json`. Although the library defines `VIEW_BODY`, the workflow's `RULE_BODIES` does not register it for any of the eight rows. When an `ids_*` row runs, the fallback writes an empty `index.html`; report attachment is not evidence that it rendered a functioning view. The runner records the implementation as `stub`.
+The workflow declares eight `ids_*` view directories with `index.html`, but only `ids_statistics` has a registered rendering body. The other seven write empty indexes with stub identity when reached. For example, pooling's graph row currently reads only `licence.json` although its judgement names both licence records, and thresholds and exclusion have no graph evidence reads. A report attachment alone does not establish that a view rendered.
+
+## Apply a fragment
+
+Save the emitted text as a TOML file and run `multidriver-swg select apply FRAGMENT RUN_DIR`. Apply requires exactly the judgement's evidence records, recomputes their digests under the run directory, and rejects a mismatch before staging writes. It resolves paths from `run_start.json` and the main configuration, then verifies that each chosen identifier belongs to its own choice key. Neither the figure-only inputs nor the prepared selection used for procedure display belong in the fragment's evidence header.
+
+Apply validates staged writes before committing. Selection-target judgements update their addressed entries in the selection document. Threshold and exclusion edits can stage both a note in the selection document and a main-configuration edit. The selection file is renamed first: if the configuration rename fails, the command reports incomplete application but cannot roll back the committed note. Reapplying an unchanged configuration choice with a new note updates the note without rewriting the configuration.
+
+The separate `selection_summary.html` report reads the choices currently in force and shows a justification only when its recorded choice matches the canonical value at that address. A note left by a failed configuration rename therefore does not explain a different value.
 
 ## Related pages
 

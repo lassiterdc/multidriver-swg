@@ -5,7 +5,7 @@ description: How frozen stormy source relates to import-time implementation pair
 tags: [legacy, correspondence, provenance, divergence]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-20T05:24:00.409Z
+    at: 2026-12-22T05:37:45.681Z
 sources:
   - id: openwiki-source-3bd4cb6c4bcb18e7402fe74b
     resource: repo://_old_code_to_refactor/LICENSE
@@ -45,7 +45,7 @@ sources:
     resource: repo://src/multidriver_swg/side_record.py
   - id: openwiki-source-0a1a55ae1a1203be303d69b5
     resource: repo://src/multidriver_swg/workflow/end_of_run.py
-generated: { by: "omp", at: "2026-12-20T05:24:00.409Z" }
+generated: { by: "omp", at: "2026-12-22T05:37:45.681Z" }
 ---
 
 # Legacy corpus, paired implementations, and deliberate divergence
@@ -56,9 +56,9 @@ generated: { by: "omp", at: "2026-12-20T05:24:00.409Z" }
 
 A second corpus section pins `_old_code_to_refactor_flood_frequency/` to `lassiterdc/flood-frequency-toolkit` revision `a53adf20910bbe6e0fc0e686cf8fe2592071548d`, branch `develop`. It records a separate manifest and a dated result of four upstream-sourced files being byte-identical (three scripts and the license).
 
-The test-tree correspondence ledger gives the late flood-frequency section 75 unit dispositions across its three scripts: 14 scoped into event-frequency assessment and 61 discarded. The 14 scoped units have stored extracts and one `refactor_reminder` test each. Those reminders deliberately fail when selected and describe the replacement checks still needed; they are not passing comparisons, registered replacement callables, or evidence that the original scripts run. This scope ledger is distinct from the installed divergence ledger below.
+The test-tree correspondence ledger scopes legacy units; that scope is distinct from the installed divergence ledger below. A stored extract or `refactor_reminder` is not a passing comparison, a registered replacement callable, or evidence that an original script runs. The installed multivariate frequency pairs now identify specific replacements for parts of the late flood-frequency corpus.
 
-The committed tests `tests/correspondence/test_review_late_section_rulings.py` and `tests/correspondence/test_review_late_section_tests.py` check those dispositions and reminders. The checkout used for this update contains the correspondence directory structure but not those test files; committed files are not evidence of a local passing run. The State check workflow excludes both `refactor_reminder` and `equivalence` tests.
+The State check workflow excludes both `refactor_reminder` and `equivalence` tests. A green State check does not establish agreement with the frozen corpus.
 
 The corpus is not a claim that all scripts execute. The record marks the water-level acquisition, NCEI, and abandoned water-level-generator scripts `DOES-NOT-RUN`, while other files are generally `UNESTABLISHED`, not certified runnable. Stop-site entries distinguish unconditional exits from exits inside functions or loops that require those paths to execute. The README assigns acquisition and preprocessing work to `hydro-fetch` rather than this toolkit.
 
@@ -68,7 +68,7 @@ Licenses have separate scopes: the corpus `LICENSE` is MIT, while `pyproject.tom
 
 A stable pair identifier associates a `pre_refactor` function with its `current` replacement. `@pair_side(pair="...", side="...")` registers at module import and returns the original callable unchanged. Registration does not discover or import every implementation automatically. A second registration for the same pair/side raises `DuplicatePairRegistration`; invalid side names are refused. Literal decorator arguments support the source-scanning contract documented by the module.
 
-`EXPECTED_PAIR_COUNT` is **46**: six observed-record pairs, six combined-event-identification, two generator-validation, eight dependence-modelling, four event-occurrence, ten timeseries-synthesis, one boundary-condition-output, seven marginal-distribution-fitting, and two event-frequency-assessment. The expected count is a coverage check, not an equivalence result. Both sides are declared in source; the live registry contains only what has been imported.
+`EXPECTED_PAIR_COUNT` is **49**. The expected count is a coverage check against the registry and a static scan, not an equivalence result. Both sides are declared in source; the live registry contains only what has been imported.
 
 `SideSelection` defaults to `current`, with per-pair overrides copied into an immutable mapping. Side spellings are validated at construction; registry membership is checked later because imports populate the registry. `side_for()` only resolves policy. `function_for()` consults the live registry and returns the selected callable. Unknown requested pairs or overrides raise `UnknownPairError`; a missing selected side raises `UnregisteredSideError`. **There is no fallback to the other implementation.** `selected_sides()` validates every registered pair and returns choices sorted by identifier.
 
@@ -87,15 +87,17 @@ The packaged `divergence_ledger.toml` distinguishes:
 - **Pair entries:** both implementations' callable/fingerprint descriptions, plus `diverges`. A true flag requires `changed`, `why`, and `judged_correct_when`; a false flag forbids those reason fields, making agreement explicit.
 - **Unpaired departure entries:** legacy unit/site, allowed kind (`licensed`, `finding-3`, or `finding-4`), register or triage grounds, replacement status, reason, and correctness criterion. Fingerprints may be added when replacement code is registered. `finding-4` requires a `future_pair`; other kinds cannot carry one.
 
-The packaged ledger has 46 pair entries and 35 top-level departure entries. Five pairs mark agreement (`diverges = false`): joint calendar, two-sample tests, empirical joint probability, CvM distance, and synthesis attempt reading. The other 41 mark intentional changes. For example, the current gauge adapter keeps a marked missing hour missing rather than replacing it with zero, and nearest surge alignment refuses a reading outside half the target step rather than matching at any distance.
+The packaged ledger has 49 pair entries and 35 top-level departures. Four pairs mark agreement (`diverges = false`): joint calendar, empirical joint probability, CvM distance, and synthesis attempt reading. The other 45 mark intentional changes. For example, the current gauge adapter keeps a marked missing hour missing rather than replacing it with zero, and nearest surge alignment refuses a reading outside half the target step rather than matching at any distance.
 
-Departure records still mark duration-based reclassification and partial-overlap merging as `new_code = "not yet written"`. Density-product underflow is no longer a placeholder: the ledger now records summing log densities and the chain's log-derivative instead of multiplying densities. Other recorded changes include upper-tail refitting CvM, seeded copula sampling, and occurrence candidate filtering and seed isolation. Some entries, such as tide shift and tide year, retain the placeholder even with a fingerprint. Neither the status text nor a fingerprint alone establishes that a correction runs in the workflow.
+Duration-based reclassification still has a `new_code = "not yet written"` departure. The partial-overlap merge departure now documents whole-event priority merging: an overlapping added event cannot truncate a preferred event with any valid reading. The ledger also records summing log densities and the chain's log-derivative instead of multiplying densities, upper-tail refitting CvM, seeded copula sampling, and occurrence candidate filtering and seed isolation. Tide shift and tide year retain the placeholder even with a fingerprint. Neither the status text nor a fingerprint alone establishes that a correction runs in the workflow.
 
 The later entries make three boundaries explicit: marginal acceptance matches identifier components and refuses incomplete or duplicate coverage instead of relying on substring matches and warnings; synthesis finalises per attempt and publishes only events that pass the gate rather than finalising and writing all events of a type in one pass; boundary-condition output uses the exact international-foot factor `0.3048` on the current side and the rounded reciprocal on the pre-refactor side. See [Marginal distribution fitting](marginal-distribution-fitting.md), [Timeseries synthesis](timeseries-synthesis.md), and [Boundary-condition publication](../workflows/boundary-condition-publication.md).
 
 Read `new_code` as the status recorded for that legacy site, not as a census of callable library behavior. For example, the simulated reclassification departure still says `not yet written`, while the `simulated-type` pair already documents and implements current typing by the two resolved criteria.
 
 The two univariate frequency pairs are deliberate divergences. `univariate-assignment` labels observed and generated events from a fitted law on the current side; the legacy side instead derives empirical return periods from generated rain depths and surge peaks only. `univariate-target-interval` uses stored fit replicates on the current side and resamples synthetic years on the pre-refactor side. Each empirical replicate has its own run-derived seed; a replicate drawing no event year contributes no row, and an all-empty bootstrap reports the interval as unavailable. See [Event frequency assessment](event-frequency-assessment.md).
+
+The two multivariate frequency pairs also diverge. The current assignment uses fitted joint exceedance; the pre-refactor side estimates empirical AND and OR periods on generated events, binding the simulated year count that the original combination function left unbound. The current target interval uses record-year bootstraps; the pre-refactor side resamples generated years with a separate, run-derived `mv-bs/{bs_id}` seed per replicate.
 
 The original study's saved joint models are a distinct replay path. `pre_refactor_models` resolves estate path keys to the original vine JSON files and fitted-CDF input files, rather than embedding machine paths. It compares refits against saved models leaf by leaf and also reports differences in draws made with the original literal seed `[24]`. These legacy files are not the current joint-model artifact schema. See [Dependence diagnostics](dependence-diagnostics.md) for the distinctions between current, legacy and manuscript checks.
 

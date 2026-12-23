@@ -5,7 +5,7 @@ description: How runtime method tags, producer records, and equation status dete
 tags: [method-attribution, citations, conformance, workflow]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-20T05:24:00.409Z
+    at: 2026-12-22T05:37:45.681Z
 sources:
   - id: openwiki-source-858f8095aec9f647d9896eb7
     resource: repo://docs/method-register.md
@@ -39,7 +39,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/rule_runner.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
-generated: { by: "omp", at: "2026-12-20T05:24:00.409Z" }
+generated: { by: "omp", at: "2026-12-22T05:37:45.681Z" }
 ---
 
 # Method attribution and citation artifacts
@@ -65,9 +65,9 @@ The AST scanner counts source tags and parsed modules without importing the scan
 
 `method_attribution/method_citations.json` carries the register schema and content revision, toolkit and code versions, scan counts, status-table availability, and the resolved entries with producer and equation evidence. `method_attribution/citation_section.html` renders that same record under the report's **Citation** heading. Sorted data and the absence of timestamps, hosts and job names make both artifacts deterministic for the same code and inputs. The MkDocs method-register page instead renders the shipped register (or an empty-state message); it has no run producer or equation-disposition data.
 
-**Citation** is the category for `citation_section.html`; the corresponding JSON is a workflow artifact, not a report item. Other categories include **Event occurrence** for occurrence figures and **Decision views** for the interactive-decision-support directories, which open at `index.html`. The Snakefile separately flags the closing HTML under **Divergence report**. Published categories depend on which targets the run reaches.
+**Citation** is the category for `citation_section.html`; the corresponding JSON is a workflow artifact, not a report item. Other categories include **Event occurrence** for occurrence figures, **Decision views** for the interactive-decision-support directories (opened at `index.html`), and **Selections** for `selection_summary.html`. The Snakefile separately flags the closing HTML under **Divergence report**. Published categories depend on which targets the run reaches.
 
-Report flags affect presentation, not attribution's input selection. A surviving decision-view target names its producer like any other target; the prepared selection document that `ids_dependence` receives only when its procedure outcome is `called` is a display input to that row, not a separate producer input to attribution.
+Report flags affect presentation, not which surviving targets attribution reads. A surviving decision-view target names its producer like any other target. The prepared selection document is a display input to `ids_dependence` only when the procedure outcome is `called`; it is not a separate attribution producer input. By contrast, the selection summary takes the recorded selection document whenever one is named, so a rewrite that changes only a note can rebuild the summary.
 
 ## Embedding in boundary-condition output
 

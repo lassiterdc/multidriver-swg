@@ -5,7 +5,7 @@ description: How per-rule identity and seed origins become cumulative run proven
 tags: [provenance, randomness, workflow, reporting]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-20T05:24:00.409Z
+    at: 2026-12-22T05:37:45.681Z
 sources:
   - id: openwiki-source-032771d5644a544086219fbf
     resource: repo://src/multidriver_swg/boundary_condition_output/identity.py
@@ -25,6 +25,10 @@ sources:
     resource: repo://src/multidriver_swg/event_frequency_assessment/artifact.py
   - id: openwiki-source-1d1a67c887dbbd4b9eb92913
     resource: repo://src/multidriver_swg/event_frequency_assessment/fit.py
+  - id: openwiki-source-ccbcb97d64bb5caa2f97deff
+    resource: repo://src/multidriver_swg/event_frequency_assessment/multivariate.py
+  - id: openwiki-source-3cacb88653612514272fc6bb
+    resource: repo://src/multidriver_swg/event_frequency_assessment/pre_refactor_multivariate.py
   - id: openwiki-source-833513205ca6ee57d95ef779
     resource: repo://src/multidriver_swg/event_frequency_assessment/pre_refactor.py
   - id: openwiki-source-3c408f5f548517cb55b2580a
@@ -57,7 +61,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/rule_runner.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
-generated: { by: "omp", at: "2026-12-20T05:24:00.409Z" }
+generated: { by: "omp", at: "2026-12-22T05:37:45.681Z" }
 ---
 
 # Producer identity, run provenance, reports, and seed contracts
@@ -94,7 +98,7 @@ An implementation identity describes a producer, not its data. For frequency ass
 
 `row_fingerprint()` is a separate `row-fingerprint:1` hash of non-file inputs: row name, the run-start seed, the row's own table, declared foreign fields, and any declared optional foreign tables (including their absence). The Snakefile binds it into `params` for both checkpoint and ordinary rows so the engine can rerun when those settings change. Candidate floors reach the fit through `observed_record.json`, a tracked file input, not through a duplicate fingerprint field.
 
-Rows with display inputs also fingerprint their declared decisions' procedure outcomes; a missing outcome means `interactive`. For example, `ids_dependence` declares the `dependence` outcome. The Snakefile passes that outcome to the runner and appends the prepared selection as a file input only when the procedure was `called`. The outcome tracks the display route; the file input tracks the result on that route.
+Rows with display inputs also fingerprint their declared decisions' procedure outcomes; a missing outcome means `interactive`. For example, `ids_dependence` declares the `dependence` outcome. The Snakefile passes that outcome to the runner and appends the prepared selection as a display input only when the procedure was `called`. Separately, `selection_summary` declares a selection-document input whenever run-start names a document, so even a note-only rewrite can rerun that row.
 
 ## Completion persistence and report ownership
 
@@ -104,9 +108,9 @@ The current `end-of-run-provenance:4` envelope contains `format`, `inputs`, `see
 
 Divergence text and HTML are written only when the side record selects at least one `pre_refactor` side. HTML escapes the text actually written inside a `pre` block. The closing step fills the pair registry and resolves the side selection saved in run-start, including configured overrides. This is a record of choices, not proof of function invocation.
 
-The final step writes report artifacts, not the engine's assembled report. The Snakefile flags declared report outputs using graph `report_items`, flags the final directory's HTML under `Divergence report`, and keeps the final rule local to the driver. `ReportItem` requires a nonempty heading and a case-sensitive page-native suffix (`.html`, `.svg`, `.png`, `.jpg`, `.jpeg`, or `.gif`) on the file or on the entry page of a directory. The graph requires the item to name its own declared output. The `ids_*` view directories use `index.html` under `Decision views`.
+The final step writes report artifacts, not the engine's assembled report. The Snakefile flags declared report outputs using graph `report_items`, flags the final directory's HTML under `Divergence report`, and keeps the final rule local to the driver. `ReportItem` requires a nonempty heading and a case-sensitive page-native suffix (`.html`, `.svg`, `.png`, `.jpg`, `.jpeg`, or `.gif`) on the file or on the entry page of a directory. The graph requires the item to name its own declared output. The `ids_*` view directories use `index.html` under `Decision views`; the selection summary appears under `Selections`.
 
-The graph flags `citation_section.html` under `Citation`, and `occurrence_figures.html` and `candidate_figures.html` under `Event occurrence`. The occurrence-count row can enter the target list at marginal-selection readiness once its observed-record and event-set inputs are admitted; the candidate row needs complete selection or delegation and its own input producers. Checkpoint pruning can still remove either row. Both occurrence rows are stubs: a report flag does not mean a scientific figure was rendered.
+The graph flags `citation_section.html` under `Citation`, and `occurrence_figures.html` and `candidate_figures.html` under `Event occurrence`. The occurrence-count row can enter the target list once its observed-record and event-set producers are admitted; the candidate row needs complete selection or delegation and its own input producers. Checkpoint pruning can still remove either row. Both occurrence rows are stubs: a report flag does not mean a scientific figure was rendered.
 
 ## Random streams and their origins
 
@@ -120,7 +124,7 @@ Stochastic functions take a caller-owned `numpy.random.Generator` named `rng`, w
 
 `marginal_distribution_fitting` uses the same per-object pattern: calibrated candidates draw from streams keyed by their fit identifiers. The rule writes `candidate_marginals.json` and reports an origin only when the keyring has object extensions, so an empty event set or the legacy screen adds no seed entry. The separate marginal-acceptance body draws nothing.
 
-On the pre-refactor target-interval route, `event_frequency_labelling` requests an integer seed per bootstrap replicate for its local legacy random state. It returns the keyring origin after writing the outputs only if extensions were recorded; a no-draw route adds no origin.
+On the pre-refactor target-interval routes, `event_frequency_labelling` requests an integer seed per bootstrap replicate for the local legacy random state. Current multivariate calculations instead use object generators keyed by class for refits and by class, subset, and event for queries. After writing the outputs, the body returns the shared keyring's origin only if extensions were recorded; a no-draw route adds no origin.
 
 ## Dependence-specific random streams
 

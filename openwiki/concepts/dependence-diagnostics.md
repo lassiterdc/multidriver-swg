@@ -5,7 +5,7 @@ description: Candidate-grid diagnostics, bootstrap calibration, model selection,
 tags: [dependence, diagnostics, validation, statistics]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-20T05:24:00.409Z
+    at: 2026-12-22T05:37:45.681Z
 sources:
   - id: openwiki-source-d3d1000fc9a1ee02f232a7ee
     resource: repo://src/multidriver_swg/dependence_modelling/cvm.py
@@ -19,14 +19,10 @@ sources:
     resource: repo://src/multidriver_swg/dependence_modelling/source_comparison.py
   - id: openwiki-source-a1639dcb27b826450899f7a9
     resource: repo://src/multidriver_swg/event_frequency_assessment/empirical.py
-  - id: openwiki-source-edd589681d83870ac46d6e48
-    resource: repo://src/multidriver_swg/generator_validation/__init__.py
   - id: openwiki-source-837763a1bbeb4790003ee4ee
     resource: repo://src/multidriver_swg/generator_validation/figures.py
   - id: openwiki-source-38f344696798e1bcc39198d5
     resource: repo://src/multidriver_swg/generator_validation/shared_tests.py
-  - id: openwiki-source-cbe72cc984be72be9238163e
-    resource: repo://src/multidriver_swg/interactive_decision_support/views.py
   - id: openwiki-source-b27a2f93c215033e37aa355a
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-f0ef694cda92c207cdb31d2a
@@ -37,7 +33,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/Snakefile
   - id: openwiki-source-de9274ba9e42deec3d3631b9
     resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-20T05:24:00.409Z" }
+generated: { by: "omp", at: "2026-12-22T05:37:45.681Z" }
 ---
 
 # Dependence diagnostics and generator validation
@@ -46,7 +42,7 @@ generated: { by: "omp", at: "2026-12-20T05:24:00.409Z" }
 
 `dependence_modelling.diagnostics.pre_selection` reads `accepted_marginals.json` and `copula_input.json` with the same fit-input reader as the final fit. It takes a class vocabulary, ordered grid of `FitSetting` values and a generator per class. It rejects an empty or duplicate-setting grid and refits each setting once per class using the common fit implementation. The output is a class-keyed collection in grid order, optionally written to `dependence_diagnostics.json` only after all classes finish.
 
-Each candidate records log likelihood, AIC, BIC, CvM calibration, marginal screen, pairwise tau results and the other settings producing identical model text. The CvM record includes the generator's seed sequence and state at the start of the test; prior candidates consume the same class stream. The graph declares a pre-selection diagnostics row, but its workflow body remains a stub.
+Each candidate records log likelihood, AIC, BIC, CvM calibration, marginal screen, pairwise tau results and the other settings producing identical model text. The CvM record includes the generator's seed sequence and state at the start of the test; prior candidates consume the same class stream. Shared tests take resolved validation routes, and a randomized two-sample battery needs a separate test generator. The graph declares a pre-selection diagnostics row, but its workflow body remains a stub.
 
 The registered `marginal_acceptance` body is the graph producer of both diagnostics inputs. The diagnostics row has no selection stage of its own: the target planner can reach it with a marginal selection, because its producer needs `marginals`; without that selection the fixed dependency keeps it out of the target list. That does not make the row a calculator: use the callable `pre_selection` to build a diagnostic record rather than treating the stub's output as candidate evidence.
 
@@ -74,11 +70,11 @@ The legacy fit tests retain the legacy computation and seeding as paired pre-ref
 
 ## Shared generator validation
 
-`generator_validation.shared_tests` owns the pairwise Kendall tau-b test and seven-test two-sample battery. The tau test drops missing rows for each observed pair, independently draws tables of the matching row count through the caller's draw function and generator, and reports the percentile rank of the nearest simulated tau with a two-tail verdict. The battery runs CvM, KS, Mann–Whitney U, Wilcoxon rank-sum, equal-variance Student t, Welch t and Anderson–Darling tests; each rejects if its p-value is below alpha.
+`generator_validation.shared_tests` owns pairwise Kendall tests and the route-selected two-sample battery. The pairwise test drops missing rows for each observed pair and calls the caller's draw function for a matching reference size. Too few complete reference rows produce `not tested`, not a verdict. The battery rejects tested rows below alpha; empty or undefined results are `not tested`.
 
-`source_comparison.compare_sources` uses the battery for each non-tag statistic of each copula source, bootstrapping both samples with replacement at the observed sample size, and also testing the full samples. It returns result tables and unsaved figures. `generator_validation.figures.pairwise_realspace_comparison` instead calls the shared tau test with a bootstrap of the simulated table, saves a figure for each pair into the source folder, and returns the test results. Both use the caller's generator.
+`source_comparison.compare_sources` uses the battery for each non-tag statistic of each copula source, bootstrapping both samples with replacement at the observed sample size, and also testing the full samples. It returns result tables and unsaved figures. `generator_validation.figures.pairwise_realspace_comparison` instead calls the shared pairwise test with a bootstrap of the simulated table, sends each named contour figure to a caller-provided save callback, and returns the test results. The callback owns the destination.
 
-The `generator_validation` graph row declares the observed record, event set and boundary conditions as inputs and `validation_results.json` as its output. It needs a complete selection but has no registered scientific body; the library tests and figures above are callable separately, not produced by that row.
+The `generator_validation` graph row declares the observed record, event set and boundary conditions as inputs and `validation_results.json` as its output. It needs a complete selection but has no registered scientific body. See [Generator validation](../workflows/generator-validation.md) for library orchestration and the validation record contract.
 
 ## Related pages
 

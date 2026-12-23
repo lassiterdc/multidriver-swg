@@ -5,7 +5,7 @@ description: Assemble and publish checked netCDF-4 or Zarr artifacts, compute st
 tags: [boundary-conditions, netcdf, identity, hhemt]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-20T05:24:00.409Z
+    at: 2026-12-22T05:37:45.681Z
 sources:
   - id: openwiki-source-a8cb4e7d8305f878b0a1a8f4
     resource: repo://src/multidriver_swg/boundary_condition_output/artifact_table.toml
@@ -33,6 +33,8 @@ sources:
     resource: repo://src/multidriver_swg/boundary_condition_output/identity.py
   - id: openwiki-source-d6233d5c021bd8062c3c3cc4
     resource: repo://src/multidriver_swg/boundary_condition_output/label_tables.py
+  - id: openwiki-source-0ef749bd915931c053482f60
+    resource: repo://src/multidriver_swg/boundary_condition_output/label_tables.toml
   - id: openwiki-source-a6409b1fc26ce45d9d3b60d5
     resource: repo://src/multidriver_swg/boundary_condition_output/projection.py
   - id: openwiki-source-71d880f82ecc03278b00eda2
@@ -57,7 +59,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
   - id: openwiki-source-de9274ba9e42deec3d3631b9
     resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-20T05:24:00.409Z" }
+generated: { by: "omp", at: "2026-12-22T05:37:45.681Z" }
 ---
 
 # Publish and inspect boundary-condition artifacts
@@ -66,7 +68,7 @@ generated: { by: "omp", at: "2026-12-20T05:24:00.409Z" }
 
 `boundary_condition_output` is a library for callers with an assembled xarray dataset and optional tabular data. In the Snakemake graph, the row of the same name still consumes `synthetic_forcing.json` and writes a `boundary_conditions.json` stub. It does not call `write_file` or produce a netCDF publication.
 
-The separate `event_frequency_labelling` row does write netCDF-4: `univariate_labels.nc` contains `tables/labels_univariate`, and `multivariate_labels.nc` contains `tables/labels_multivariate`, currently with zero rows. It builds one `label_tables` publication per file, takes nullable columns from the label contract, and calls `write_file` with `NetCDF4Container` directly. This is workflow interchange, not a call to `gate.publish`; it does not get the gate's ordered checks or no-clobber commit. The labelling row checks its own coverage before writing active current-side univariate labels.
+The separate `event_frequency_labelling` row writes netCDF-4: `univariate_labels.nc` contains `tables/labels_univariate`, and `multivariate_labels.nc` contains `tables/labels_multivariate`. An inactive run writes two empty tables; an active run writes the multivariate rows returned by its selected assignment route and carries unlabelled and unresolved entries in root attributes. The shared contract keys the tables by `(event, statistic, duration)` and `(event, statistic_subset, kind)` respectively. The row builds one `label_tables` publication per file, takes nullable columns from the contract, and calls `write_file` with `NetCDF4Container` directly. This is workflow interchange, not a call to `gate.publish`; it does not get the gate's ordered checks or no-clobber commit. The labelling row checks its own coverage before writing active current-side univariate labels.
 
 ## Assemble the publication
 

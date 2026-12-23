@@ -5,7 +5,7 @@ description: Complete-event copula input, per-class vine fitting and persistence
 tags: [dependence, copula, modelling, sampling]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-20T05:24:00.409Z
+    at: 2026-12-22T05:37:45.681Z
 sources:
   - id: openwiki-source-eaa7c87e315eeef87b542a2e
     resource: repo://src/multidriver_swg/dependence_modelling/__init__.py
@@ -37,7 +37,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
-generated: { by: "omp", at: "2026-12-20T05:24:00.409Z" }
+generated: { by: "omp", at: "2026-12-22T05:37:45.681Z" }
 ---
 
 # Joint dependence modelling
@@ -85,6 +85,8 @@ The graph declares the same handoff as an artifact dependency: `event_occurrence
 `query.exceedance` estimates AND, OR and each single-statistic exceedance from the same scrambled quasi-random sample per replicate. It uses at least eight independently seeded replicates, one seed per replicate and one library thread. Counting on shared vectors ensures AND is no greater than any single estimate and each is no greater than OR. No separate CDF evaluations are combined.
 
 The result carries counts, mean probability, standard error across replicates and an approximate t interval. All-zero or all-full counts without support-based certainty yield `unresolved-precision`, withholding relative standard error and interval instead of reporting false precision. With real-space maps, the query returns the caller-supplied out-of-interval marginal mass `m_out` alongside the results. Argument validation precedes the first draw.
+
+The registered [frequency labelling](../workflows/event-frequency-labelling.md) row is another consumer of saved joint models. For current multivariate assignment, it reads class models, gets marginal maps from accepted fits and rates from the observed occurrence record, and labels observed and generated events by class. A missing or zero-byte joint-model artifact contributes no model classes; this does not turn the dependence fit stub into a model producer.
 
 ## Related pages
 
