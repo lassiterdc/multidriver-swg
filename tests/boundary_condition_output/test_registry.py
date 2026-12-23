@@ -143,7 +143,7 @@ def test_an_unknown_key_in_either_file_is_refused_at_load(tmp_path: Path):
         load_attribute_registry(_write(tmp_path / "typo.toml", f"[attributes.t]\n{_ATTRIBUTE}tiers = 1\n"), good)
     with pytest.raises(RegistryError, match="not in the table"):
         load_attribute_registry(
-            _write(tmp_path / "kind.toml", f"[attributes.t]\n{_ATTRIBUTE.replace('["a"]', '["zz"]')}"), good
+            _write(tmp_path / "kind.toml", "[attributes.t]\n" + _ATTRIBUTE.replace('["a"]', '["zz"]')), good
         )
     with pytest.raises(RegistryError, match="scope"):
         load_attribute_registry(
