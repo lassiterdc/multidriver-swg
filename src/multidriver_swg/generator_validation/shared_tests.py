@@ -400,8 +400,7 @@ def pairwise_tau_test(
                 raise TypeError(f"a draw returns a pandas DataFrame and returned {type(sampled).__name__}")
             if first not in sampled.columns or second not in sampled.columns:
                 raise ValueError(
-                    f"a drawn table lacks the pair's columns {first!r} and {second!r}: it holds "
-                    f"{list(sampled.columns)}"
+                    f"a drawn table lacks the pair's columns {first!r} and {second!r}: it holds {list(sampled.columns)}"
                 )
             drawn = sampled[[first, second]].dropna()
             if len(drawn) < n:
@@ -440,11 +439,7 @@ def pairwise_tau_test(
             )
             continue
 
-        calibration = (
-            MATCHED
-            if not observed_has_missing and contract is not None and exchangeable
-            else NOMINAL
-        )
+        calibration = MATCHED if not observed_has_missing and contract is not None and exchangeable else NOMINAL
         # The report route returns the fields it publishes and the decision taken on a matched reference.
         fields, decision = report(observed_tau, simulated_taus, alpha, calibration)
         fields = _report_fields(fields)
@@ -523,9 +518,7 @@ def two_sample_tests(
     `not tested`, with its reason, a NaN p-value and the conclusion `not_tested`, and never raises.
     """
     if not isinstance(routes, ValidationRoutes):
-        raise TypeError(
-            f"two_sample_tests takes a ValidationRoutes record and was given {type(routes).__name__}"
-        )
+        raise TypeError(f"two_sample_tests takes a ValidationRoutes record and was given {type(routes).__name__}")
     battery = routes.two_sample_battery
     tests = battery.interface
     if not isinstance(tests, tuple):
