@@ -99,12 +99,14 @@ class PreflightMode(Enum):
 class SynthesisInput:
     """What `admit` reads of one input vector: its identity, the rain roles it carries and its NTR peak target.
 
-    `ntr_peak_target` is None for an input that carries no NTR target.
+    `ntr_peak_target` is None for an input that carries no NTR target. `return_level` marks a design event, whose NTR
+    peak is the target of its return period: `admit` refuses one whose target would take the `apply_unscaled` waiver.
     """
 
     identity: str
     rain_roles: tuple[str, ...] = ()
     ntr_peak_target: float | None = None
+    return_level: bool = False
 
     def __post_init__(self) -> None:
         """Freeze the roles as a tuple."""
@@ -212,6 +214,23 @@ def admit(input: SynthesisInput, form: str, selections: Mapping[str, RouteSelect
             f"input {input.identity!r} carries NTR peak target {ntr_target!r}, which is not a finite number",
         )
     ntr = selections.get(NTR_DECISION)
+    if (
+        input.return_level
+        and ntr is not None
+        and row.ntr_basis != forms.NTR_NOT_APPLICABLE
+        and ntr.entry.name == PEAK_RATIO_ROUTE
+        and ntr.parameters.get(NONPOSITIVE_TARGET_HANDLING) == "apply_unscaled"
+        and input.ntr_peak_target is not None
+        and input.ntr_peak_target <= 0
+    ):
+        return Refusal(
+            UNSUPPORTED_ROLES,
+            NTR_DECISION,
+            "ntr_peak_target",
+            f"return-level input {input.identity!r} carries NTR peak target {input.ntr_peak_target!r}, which route "
+            f"{PEAK_RATIO_ROUTE!r} would apply unscaled under {NONPOSITIVE_TARGET_HANDLING} = 'apply_unscaled': "
+            "a return-level event never takes that waiver",
+        )
     if (
         ntr is not None
         and row.ntr_basis != forms.NTR_NOT_APPLICABLE

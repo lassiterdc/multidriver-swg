@@ -51,7 +51,8 @@ PROJECT = "smoke.run"
 # The paths an absent selection with the judgement kept builds: the four rows before the fit (the pre-selection row
 # declares two outputs, the series document and its status document; the licence row two, the licence and its pairs;
 # the merge row two, the record and its manifest), the fit itself, the five view rows whose reads
-# the pre-selection rows already produce, the attribution rule, and the end-of-run record last, in table order.
+# the pre-selection rows already produce, the three design-branch rows (a graph built from no design reads nothing of
+# the generator or the fits), the attribution rule, and the end-of-run record last, in table order.
 # Hand-computed from the table, not from the implementation.
 KEPT_TARGETS = (
     "observed_record_pre_selection/pre_selection.json",
@@ -67,6 +68,12 @@ KEPT_TARGETS = (
     "ids_exclusion/ids_exclusion_view",
     "ids_frequency/ids_frequency_view",
     "selection_summary/selection_summary.html",
+    "monte_carlo_design_storms/design_storm_targets.json",
+    "monte_carlo_design_storms/design_storm_attempts.json",
+    "monte_carlo_design_storms/design_storm_modal_vectors.json",
+    "timeseries_synthesis_design/design_storm_forcing.json",
+    "timeseries_synthesis_design/design_storm_outcomes.json",
+    "boundary_condition_output_design/design_storm_catalog.json",
     "method_attribution/method_citations.json",
     "method_attribution/citation_section.html",
     END_OF_RUN_RECORD,
@@ -196,7 +203,7 @@ def test_the_pure_target_function_takes_exactly_the_two_facts() -> None:
 def test_an_absent_selection_keeps_the_pre_choice_rows_and_the_attribution_row() -> None:
     """Property: `compute_targets("none", False)` is exactly the kept rows' outputs plus the attribution row's.
 
-    Class: the kept-absent branch, over the stub graph's twenty-six rows.
+    Class: the kept-absent branch, over the stub graph's thirty rows.
     Why it is required: this is the cut the run makes when no selection exists — every rule that neither
     reads the selection nor is downstream of a reader, plus the row whose inputs are that list — and a
     wrong cut either strands a rule or builds the judgement branch with nothing to read.
@@ -223,7 +230,6 @@ def test_an_absent_selection_keeps_the_pre_choice_rows_and_the_attribution_row()
         "event_frequency_labelling/univariate_labels.nc",
         "boundary_condition_output/boundary_conditions.json",
         "generator_validation/validation_results.json",
-        "monte_carlo_design_storms/design_storm_realizations.json",
     ):
         assert excluded not in targets
 
@@ -375,6 +381,9 @@ NONE_ROWS = (
     "ids_exclusion",
     "ids_frequency",
     "selection_summary",
+    "monte_carlo_design_storms",
+    "timeseries_synthesis_design",
+    "boundary_condition_output_design",
 )
 MARGINALS_ADDED = (
     "combined_event_identification",
@@ -396,7 +405,7 @@ def _rows_of(targets: tuple[str, ...]) -> set[str]:
 
 
 def test_each_readiness_targets_the_rows_its_stage_and_producers_allow() -> None:
-    """Property: readiness `none` builds the eleven pre-selection and no-read view rows, `marginals` adds the eight rows that need only the marginal fits, and `complete` builds all twenty-six.
+    """Property: readiness `none` builds the fourteen pre-selection, no-read view and design-branch rows, `marginals` adds the eight rows that need only the marginal fits, and `complete` builds all thirty.
 
     Class: the three readiness states the selection document can hold.
     Why it is required: the marginals state exists so the diagnostics can run before a joint fit setting is
@@ -414,7 +423,7 @@ def test_each_readiness_targets_the_rows_its_stage_and_producers_allow() -> None
     assert marginals - none == set(MARGINALS_ADDED)
     assert none < marginals < complete
     assert complete == {rule.name for rule in GRAPH}
-    assert len(complete) == 28
+    assert len(complete) == len(GRAPH)
     for readiness in ("none", "marginals", "complete"):
         assert compute_targets(readiness, False)[-1] == END_OF_RUN_RECORD
 

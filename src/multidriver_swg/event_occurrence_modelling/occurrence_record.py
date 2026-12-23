@@ -21,6 +21,7 @@ from typing import Any
 
 import pandas as pd
 
+from multidriver_swg.event_frequency_assessment.conversions import registered
 from multidriver_swg.event_occurrence_modelling.record_years import (
     FIRST_DAY,
     UNCOVERED_DAYS,
@@ -54,7 +55,9 @@ class OccurrenceRecord:
     with and `covered_days` is the joint calendar's covered-day total; a simulated record leaves all three at None
     unless its route carries them over. `observed_year_count` and `distinct_count_vectors` describe a simulated
     record (None for an observed one). Two records are equal when their fields are and their frames hold the same
-    values.
+    values. An observed record built by `observed_record` also declares `occurrence_model` (the name of a conversion
+    registered in `event_frequency_assessment.conversions`) and `population` (the identifier of the eligible-event
+    population its events are drawn from); `record_year_count` and the event rate `event_rate` (lambda) are read off it.
     """
 
     kind: str
@@ -65,6 +68,8 @@ class OccurrenceRecord:
     covered_days: int | None = None
     observed_year_count: int | None = None
     distinct_count_vectors: int | None = None
+    occurrence_model: str | None = None
+    population: str | None = None
 
     def __eq__(self, other: object) -> bool:
         """Equal fields and frames of equal values and columns; a frame's index labels are not compared."""
@@ -76,6 +81,18 @@ class OccurrenceRecord:
         return same_fields and self.counts.reset_index(drop=True).equals(other.counts.reset_index(drop=True))
 
     __hash__ = None  # type: ignore[assignment]  (a frame is not hashable)
+
+    @property
+    def record_year_count(self) -> int:
+        """The number of record years the record holds: the year count."""
+        return self.year_count
+
+    @property
+    def event_rate(self) -> float | None:
+        """The event rate lambda: the record's events of every type per record year; None for a record with no year."""
+        if self.year_count <= 0 or "any" not in self.counts.columns:
+            return None
+        return int(self.counts["any"].sum()) / self.year_count
 
     def to_document(self) -> dict[str, Any]:
         """The record as plain data: its fields and one dict per row, in the form `from_document` reads."""
@@ -101,6 +118,10 @@ class OccurrenceRecord:
             "covered_days": self.covered_days,
             "observed_year_count": self.observed_year_count,
             "distinct_count_vectors": self.distinct_count_vectors,
+            "occurrence_model": self.occurrence_model,
+            "population": self.population,
+            "record_year_count": self.record_year_count,
+            "lambda": self.event_rate,
             "rows": rows,
         }
 
@@ -151,7 +172,36 @@ class OccurrenceRecord:
             counts[FIRST_DAY] = pd.to_datetime(counts[FIRST_DAY])
         else:
             counts[SOURCE_YEAR] = counts[SOURCE_YEAR].astype("Int64")
-        return cls(kind, counts, year_count, year_start=year_start, **optional)
+        occurrence_model = _text(document, "occurrence_model")
+        if occurrence_model is not None:
+            require_registered_model(occurrence_model)
+        return cls(
+            kind,
+            counts,
+            year_count,
+            year_start=year_start,
+            occurrence_model=occurrence_model,
+            population=_text(document, "population"),
+            **optional,
+        )
+
+
+def require_registered_model(occurrence_model: str) -> str:
+    """The occurrence model name `occurrence_model`, refused by name when no conversion of that name is registered."""
+    if not isinstance(occurrence_model, str) or occurrence_model not in registered():
+        raise OccurrenceRecordError(
+            f"the occurrence model {occurrence_model!r} is not a registered conversion; the registered names are "
+            f"{', '.join(registered())}"
+        )
+    return occurrence_model
+
+
+def _text(mapping: Mapping[str, Any], name: str) -> str | None:
+    """The text the mapping holds under `name`, or None when absent; a value that is not text is refused by name."""
+    value = mapping.get(name)
+    if value is not None and not isinstance(value, str):
+        raise OccurrenceRecordError(f"field {name} is {value!r}, not text")
+    return value
 
 
 def _whole(mapping: Mapping[str, Any], name: str, *, where: str = "", allow_none: bool = False) -> int | None:

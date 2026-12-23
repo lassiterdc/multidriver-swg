@@ -86,6 +86,7 @@ __all__ = [
     "chicago_pattern",
     "derive_huff_curve",
     "derive_surge_shape",
+    "draw_pattern",
     "huff_derivation_decision",
     "parse_pattern_csv",
     "read_event_set",
@@ -908,3 +909,21 @@ def register_derivation_decisions(registry: DecisionRegistry = DECISIONS) -> tup
 
 
 HUFF_DERIVATION_RECORD, SURGE_SHAPE_DERIVATION_RECORD = register_derivation_decisions()
+
+
+def draw_pattern(pool: Sequence[str], generator: numpy.random.Generator, recorded: str | None = None) -> str:
+    """The pattern the `pattern_draw` temporal structure names for one design event: one of `pool`, drawn uniformly.
+
+    `pool` is the names of the patterns a design event may take, in the order the caller states them; the draw is one
+    integer from `generator`, which the caller builds from the run's seed interface keyed on the design event
+    identifier, so the draw of one event does not depend on any other. A `recorded` name (a replay) is validated
+    against the pool and returned with no draw.
+    """
+    names = tuple(pool)
+    if not names or len(set(names)) != len(names):
+        raise PatternError(f"the pattern pool {list(names)} is empty or repeats a name")
+    if recorded is not None:
+        if recorded not in names:
+            raise PatternError(f"the recorded pattern {recorded!r} is not in the pool {list(names)}")
+        return recorded
+    return names[int(generator.integers(len(names)))]

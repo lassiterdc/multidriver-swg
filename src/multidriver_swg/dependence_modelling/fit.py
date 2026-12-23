@@ -22,6 +22,12 @@ fits of one table under one setting give the same model text), so no seed reache
 caller's generator and refuses anything else, because the callers that replicate a fit hand every random operation of
 a replicate the same generator; it does not read the generator, so a fit never moves the stream a caller draws from.
 
+A REPLICATE YEAR LIST (DR-9). `refit` takes an optional `years` list with the `EventYears` of its table: the input is then
+built by concatenating, once per occurrence in the list, the rows of the events of that year, so a year drawn twice
+contributes its events twice and a year with no event contributes none (its year of exposure belongs to the rate, not
+to a vine). The list is never reduced to a membership filter. The draw of the list belongs to the registered
+resampling scheme in `event_occurrence_modelling.observed_occurrence`.
+
 WHAT IS REFUSED, before any library call: a table that is not a two-dimensional array of finite numbers with one column
 per statistic, a statistic named twice, a generator that is not one, and a class whose complete events are fewer than
 the library needs to estimate a vine at all. The table is used as given: no row is dropped and no value is imputed.
@@ -31,7 +37,8 @@ from __future__ import annotations
 
 import json
 import tempfile
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Hashable, Mapping, Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -42,6 +49,12 @@ import multidriver_swg.dependence_modelling.artifact as _artifact
 from multidriver_swg.dependence_modelling.artifact import JointModelArtifact
 from multidriver_swg.dependence_modelling.census import build_census, write_census
 from multidriver_swg.dependence_modelling.fit_input import ClassFitInput
+from multidriver_swg.dependence_modelling.sampling import admissible_sets
+from multidriver_swg.event_occurrence_modelling.observed_occurrence import (
+    EventYears,
+    ResamplingError,
+    replicate_rows,
+)
 from multidriver_swg.run_configuration import FitSetting
 
 # Every fit runs on one thread. The thread count is part of the effective controls two fits must share to be
@@ -117,17 +130,50 @@ def _check_table(event_class: str, statistics: Sequence[str], table: object) -> 
     return np.ascontiguousarray(array, dtype=float)
 
 
+def _replicate_table(
+    event_class: str, table: np.ndarray, years: Sequence[Hashable] | None, event_years: EventYears | None
+) -> np.ndarray:
+    """The table of the replicate input for `years`: the rows of each listed year, once per occurrence."""
+    if years is None and event_years is None:
+        return table
+    if years is None or event_years is None:
+        raise FitError(
+            f"class {event_class!r}: a refit on a year list takes the year list and the event years together"
+        )
+    array = np.asarray(table)
+    if array.ndim != 2:
+        return table  # the table check refuses it by shape
+    try:
+        rows = replicate_rows(array.shape[0], event_years, years)
+    except ResamplingError as error:
+        raise FitError(f"class {event_class!r}: {error}") from error
+    return array[rows]
+
+
 def refit(
     event_class: str,
     statistics: Sequence[str],
     table: np.ndarray,
     fit_setting: FitSetting,
     generator: np.random.Generator,
+    model_role: str = _artifact.EVENT_CLASS_ROLE,
+    population: str | None = None,
+    years: Sequence[Hashable] | None = None,
+    event_years: EventYears | None = None,
 ) -> JointModelArtifact:
     """The vine of `table` under `fit_setting`, in the saved form of a joint model.
 
     `table` has one row per complete event and one column per statistic in the order of `statistics`. The generator
     is the caller's; the fit reads none of it. Two calls with equal arguments give equal artifacts.
+
+    `model_role` is the use the fitted copula serves. A `design_storm` fit refuses a declaration holding a time-lag
+    statistic, naming it, and an `auxiliary_timing` fit admits the lag; the refusal comes before any library call.
+    `population` is the identifier of the eligible-event population the table was read from. When it is given, the
+    artifact also records it and the conditioning sets `admissible_sets` returns for the fitted vine, which is what a
+    published copula carries; without it the artifact is the saved form it always was.
+
+    `years` is a replicate year list and `event_years` the record year of each row of `table` with every record year of
+    the record; together they make the fit's input the concatenated events of the listed years, once per occurrence.
     """
     if not isinstance(generator, np.random.Generator):
         raise TypeError(
@@ -137,12 +183,15 @@ def refit(
     if not isinstance(fit_setting, FitSetting):
         raise TypeError(f"refit takes a FitSetting, and was given {type(fit_setting).__name__}")
     statistics = tuple(statistics)
+    refusal = _artifact.role_refusal(model_role, statistics)
+    if refusal is not None:
+        raise FitError(f"class {event_class!r}: {refusal}")
     unknown = [name for name in fit_setting.conditioning_set if name not in statistics]
     if unknown:
         raise FitError(
             f"class {event_class!r}: the fit setting conditions on {unknown}, which are not among {list(statistics)}"
         )
-    data = _check_table(event_class, statistics, table)
+    data = _check_table(event_class, statistics, _replicate_table(event_class, table, years, event_years))
     controls = _controls(fit_setting, statistics)
     try:
         vine = pv.Vinecop.from_data(data, controls=controls)
@@ -151,14 +200,18 @@ def refit(
             f"class {event_class!r}: the vine library cannot fit the {data.shape[0]} complete events under "
             f"{_setting_record(fit_setting)}: {error}"
         ) from error
-    return JointModelArtifact(
+    artifact = JointModelArtifact(
         event_class=event_class,
         statistics=statistics,
         fit_setting=_setting_record(fit_setting),
         fit_controls=_artifact.fit_controls_record(controls),
         fit_threads=FIT_THREADS,
         model=json.loads(vine.to_json()),
+        model_role=model_role,
     )
+    if population is None:
+        return artifact
+    return replace(artifact, population=population, admissible_sets=admissible_sets(artifact))
 
 
 def _written_content(artifact: JointModelArtifact) -> dict[str, Any]:
@@ -232,12 +285,39 @@ def read_joint_models(path: str | Path) -> dict[str, JointModelArtifact]:
     return artifacts
 
 
+def publish_copulas(artifacts: Mapping[str, JointModelArtifact], folder: str | Path) -> dict[str, Path]:
+    """Write each copula to a JSON file of its own, `{identifier}.json` in `folder`, and return the path of each.
+
+    The identifier is the key the artifact sits under. Each artifact must carry its record (the eligible-event
+    population identifier and the admissible conditioning sets, which `refit` fills when it is given a population),
+    and a copula without one is refused, as is an identifier that is not a plain file name. Every artifact is checked
+    before any file is written, so a refusal for one leaves the folder as it was.
+    """
+    for identifier, artifact in artifacts.items():
+        if not identifier or identifier in (".", "..") or Path(identifier).name != identifier or "\\" in identifier:
+            raise FitError(f"the copula identifier {identifier!r} is not a plain file name")
+        if artifact.population is None or artifact.admissible_sets is None:
+            raise FitError(
+                f"copula {identifier!r}: it carries no eligible-event population and admissible sets, so it is not "
+                "published; fit it with a population"
+            )
+        with tempfile.TemporaryDirectory() as check:
+            _artifact.write(Path(check) / "artifact.json", artifact)
+    directory = Path(folder)
+    directory.mkdir(parents=True, exist_ok=True)
+    paths = {identifier: directory / f"{identifier}.json" for identifier in artifacts}
+    for identifier, artifact in artifacts.items():
+        _artifact.write(paths[identifier], artifact)
+    return paths
+
+
 __all__ = [
     "FIT_THREADS",
     "INDEPENDENCE_THRESHOLD",
     "MINIMUM_EVENTS",
     "FitError",
     "final_fit",
+    "publish_copulas",
     "read_joint_models",
     "refit",
 ]

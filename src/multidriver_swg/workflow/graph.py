@@ -40,6 +40,8 @@ dependencies are the run's rather than the table's. Nor does the table hold the 
 engine options or any body: those are the workflow file's and the command's, and a body that reads this
 table is what makes the split safe.
 
+`GRAPH` ends with the three-row design branch (`monte_carlo_design_storms`, `timeseries_synthesis_design`, `boundary_condition_output_design`) as it reads for a run that configures no design-storm target. `design_graph.build_graph` states the same rows for a configured design: the sampler's and publisher's edges follow `resolve_target_reads`, and a copula identifier adds one `{identifier}.json` output to `dependence_modelling`.
+
 `method_attribution` is the row whose `reads` is EMPTY because its inputs are computed, and that emptiness
 is a statement rather than an omission: DR-2 gives it every declared output of every rule in the run's
 target list, so its inputs are computed from the run-start record at render time and a shortened run still
@@ -201,6 +203,9 @@ class RuleSpec:
       it, so a row that shows what it holds names it here and the engine reruns the row after any rewrite of the
       document. Kept out of `reads`, `downstream_of` and the evidence set for the reason `display_inputs` is: it
       declares what a body shows, not an artifact the graph orders on.
+    - `resolved_settings` — settings the run resolved outside the compute-system tables' own values, as one canonical
+      text: the design-storm rows carry their resolved design here (a design file's content included), which no table
+      field states. The fingerprint digests it (see `row_fingerprint`); `None` for every row of `GRAPH`.
 
     Frozen, so a table a consumer holds cannot be edited into a graph no reader checked. A row with no
     declared output is refused, because a rule that writes nothing cannot be a step another rule reads;
@@ -234,6 +239,7 @@ class RuleSpec:
     reached_reads: tuple[ReachedRead, ...] = ()
     display_inputs: tuple[DisplayInput, ...] = ()
     selection_document_input: bool = False
+    resolved_settings: str | None = None
 
     @property
     def checkpoint(self) -> bool:
@@ -538,7 +544,7 @@ GRAPH: tuple[RuleSpec, ...] = (
         name="combined_event_identification",
         system="combined-event-identification",
         reads=("observed_record.json", "exceedance_fits.json", "per_source_event_sets.json"),
-        outputs=("event_set.json",),
+        outputs=("event_set.json", "observed_donor_index.json"),
         selection_stage="marginals",
         configuration_table="combined_event_identification",
     ),
@@ -709,11 +715,32 @@ GRAPH: tuple[RuleSpec, ...] = (
         outputs=("validation_results.json",),
         selection_stage="complete",
     ),
+    # The design branch (DR-11): the sampler, the synthesis of its vectors and the publisher of the catalog. All three belong
+    # to the design-storm system, so a rerun that rebuilds the branch rebuilds one system at one version. This is the
+    # design-less table: the sampler reads nothing because no target is configured. `design_graph.build_graph` states the
+    # same rows for a configured design, whose sampler and publisher edges follow `resolve_target_reads`.
     RuleSpec(
         name="monte_carlo_design_storms",
         system="monte-carlo-design-storms",
-        reads=("exceedance_fits.json", "joint_model.json"),
-        outputs=("design_storm_realizations.json",),
+        outputs=("design_storm_targets.json", "design_storm_attempts.json", "design_storm_modal_vectors.json"),
+    ),
+    RuleSpec(
+        name="timeseries_synthesis_design",
+        system="monte-carlo-design-storms",
+        reads=("design_storm_attempts.json", "design_storm_modal_vectors.json"),
+        outputs=("design_storm_forcing.json", "design_storm_outcomes.json"),
+    ),
+    RuleSpec(
+        name="boundary_condition_output_design",
+        system="monte-carlo-design-storms",
+        reads=(
+            "design_storm_targets.json",
+            "design_storm_attempts.json",
+            "design_storm_modal_vectors.json",
+            "design_storm_forcing.json",
+            "design_storm_outcomes.json",
+        ),
+        outputs=("design_storm_catalog.json",),
     ),
     # Empty `reads` by design: its inputs are every declared output of every rule in the run's target
     # list, so the workflow file renders them at render time and a shortened run attributes exactly what

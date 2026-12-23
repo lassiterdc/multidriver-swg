@@ -69,6 +69,7 @@ EXPECTED_IMPLEMENTATIONS = {
     "marginal_distribution_fitting": "marginal-fitting",
     "marginal_acceptance": "marginal-fitting",
     "event_frequency_labelling": "labelling",
+    "monte_carlo_design_storms": "monte-carlo-design-storms",
 }
 
 UNBUILT_BY_THAT_RUN = {

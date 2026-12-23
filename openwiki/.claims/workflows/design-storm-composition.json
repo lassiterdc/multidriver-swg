@@ -4,7 +4,7 @@
   "claims": [
     {
       "id": "claim_3bb7e7d1ffb04e0ba51e6df4af28526e",
-      "statement": "Catalog composition through attempt is a Python library seam, not the compute body of monte_carlo_design_storms. The graph row reads exceedance_fits.json and joint_model.json, not a catalog, and falls back to an empty design_storm_realizations.json stub without replayable catalog outcomes.",
+      "statement": "Catalog composition through attempt is a Python library seam, not the compute body of monte_carlo_design_storms. The graph's design branch (monte_carlo_design_storms, timeseries_synthesis_design, boundary_condition_output_design) reads the sampler's resolved read set and its own outputs, not a catalog, and produces no replayable catalog outcomes.",
       "evidence": [
         {
           "resource": "repo://src/multidriver_swg/timeseries_synthesis/attempt.py#L559-L595",

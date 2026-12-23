@@ -78,6 +78,9 @@ from multidriver_swg.timeseries_synthesis.tide import (
     resolve_window,
 )
 from multidriver_swg.timeseries_synthesis.timing import (
+    CARRIED_DELAY,
+    SIGN_NTR_MINUS_RAIN,
+    CarriedDelay,
     LagResult,
     LagSequence,
     LagToken,
@@ -133,6 +136,7 @@ class CompositionSelections:
     reference_time: float | None = None
     window: RouteSelection | None = None
     policy: AcceptancePolicy | None = None
+    carried_delay: CarriedDelay | None = None
 
 
 @dataclass(frozen=True)
@@ -379,7 +383,12 @@ def _compose_sampled(
             selections.lag_sequence, ident, "lag_sequence", "a combined target needs the run's lag sequence"
         )
         unit = LagUnit(identity=ident, configured_lag=entry.configured_lag_hours)
-        lag = supply_lag(unit, LagVector(places_lag=True), sequence, outcomes.lag)
+        delay = selections.carried_delay
+        if delay is None and isinstance(outcomes.lag, LagToken) and outcomes.lag.method == CARRIED_DELAY:
+            # A replay applies the recorded lag as the delay it was: no method is consulted and nothing is drawn.
+            assert outcomes.lag.lag is not None
+            delay = CarriedDelay(outcomes.lag.lag, SIGN_NTR_MINUS_RAIN)
+        lag = supply_lag(unit, LagVector(delay=delay, places_lag=True), sequence, outcomes.lag)
         lag_token = lag_outcome(unit, lag, sequence)
         if lag.lag is None:
             raise DesignStormError(

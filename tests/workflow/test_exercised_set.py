@@ -60,6 +60,9 @@ from tests.workflow.conftest import (
 )
 from tests.workflow.test_ruling_stop import stubbed_bodies
 
+# The rows of the design-storm branch: in the design-less graph none reads another row's output, so a rerun reaches none of them.
+DESIGN_ROWS = {rule.name for rule in GRAPH if rule.system == "monte-carlo-design-storms"}
+
 
 @pytest.fixture
 def toolkit_copy(toolkit_copy: ToolkitCopy, request: pytest.FixtureRequest) -> ToolkitCopy:
@@ -776,6 +779,7 @@ def test_a_full_run_names_the_twelve_systems_with_the_copys_commit(
         "exceedance-fit",
         "event-rules",
         "selection-summary",
+        "monte-carlo-design-storms",
     }
     assert {entry["code_version"] for entry in identities.values()} == {toolkit_copy.commit}
     assert set(document["side_record"].values()) <= {"current"}  # type: ignore[attr-defined]
@@ -834,12 +838,17 @@ def test_omitting_one_output_drops_its_producer_unless_another_target_shares_the
     write_record(estate, (*ALL_TARGETS, END_OF_RUN_RECORD), judgement="present")
     completed = engine(toolkit_copy, estate)
     assert completed.returncode == 0, completed.stderr
-    leaf = "monte_carlo_design_storms/design_storm_realizations.json"
+    leaves = [
+        f"{rule.name}/{output}"
+        for rule in GRAPH
+        if rule.system == "monte-carlo-design-storms"
+        for output in rule.outputs
+    ]
     run_start = _run_start(ALL_TARGETS)
 
     full = build_provenance(estate.run_output, ALL_TARGETS, run_start, SideRecord({}))
     without = build_provenance(
-        estate.run_output, [target for target in ALL_TARGETS if target != leaf], run_start, SideRecord({})
+        estate.run_output, [target for target in ALL_TARGETS if target not in leaves], run_start, SideRecord({})
     )
 
     assert "monte-carlo-design-storms" in full.identities
@@ -991,6 +1000,7 @@ def test_an_admitted_rerun_list_rebuilds_every_row_below_it(
             "ids_pooling",
             "ids_exclusion",
             "selection_summary",
+            *DESIGN_ROWS,
         }
     else:
         bind_three_keys(estate, estate.project_directory / "selection.toml")

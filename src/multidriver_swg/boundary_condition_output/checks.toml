@@ -32,4 +32,19 @@ required = ["label_keys", "identity", "attributes"]
 function = "multidriver_swg.boundary_condition_output.label_tables:check_label_keys"
 
 [kinds.design_storm_catalog]
-required = ["year_count", "identity", "attributes"]
+required = ["design_keys", "design_counts", "design_parentage", "design_donor_provenance", "design_policy", "year_count", "identity", "attributes"]
+
+[checks.design_keys]
+function = "multidriver_swg.boundary_condition_output.catalog:check_design_keys"
+
+[checks.design_counts]
+function = "multidriver_swg.boundary_condition_output.catalog:check_design_counts"
+
+[checks.design_parentage]
+function = "multidriver_swg.boundary_condition_output.catalog:check_design_parentage"
+
+[checks.design_donor_provenance]
+function = "multidriver_swg.boundary_condition_output.catalog:check_design_donor_provenance"
+
+[checks.design_policy]
+function = "multidriver_swg.boundary_condition_output.catalog:check_design_policy"

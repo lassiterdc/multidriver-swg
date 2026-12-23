@@ -64,6 +64,7 @@ import numpy as np
 import pandas as pd
 
 import multidriver_swg.dependence_modelling as dependence_modelling
+from multidriver_swg.dependence_modelling import regular_exceedance
 from multidriver_swg.dependence_modelling.adapter import INCREASING, MarginalMap
 from multidriver_swg.dependence_modelling.artifact import JointModelArtifact
 from multidriver_swg.dependence_modelling.fit import MINIMUM_EVENTS
@@ -76,7 +77,7 @@ from multidriver_swg.dependence_modelling.query import (
     exceedance,
 )
 from multidriver_swg.dependence_modelling.seed import vine_seeds
-from multidriver_swg.event_frequency_assessment import intervals
+from multidriver_swg.event_frequency_assessment import conversions, intervals
 from multidriver_swg.event_frequency_assessment.fit import INTERVAL_LEVEL
 from multidriver_swg.event_occurrence_modelling import occurrence_record
 from multidriver_swg.event_occurrence_modelling.occurrence_record import EVENT_TYPES, OBSERVED
@@ -121,6 +122,7 @@ DEFAULT_INTERVAL_METHOD = "record_year_bootstrap"
 DEFAULT_SUBSET_RULE = "size-range"
 DEFAULT_UNRESOLVED_POLICY = "report"
 DEFAULT_RATE_RECORD = "observed"
+DEFAULT_JOINT_EXCEEDANCE_ROUTE = "regular_joint_exceedance"
 
 DEFAULT_MAX_SUBSET_SIZE = 3
 DEFAULT_JOINT_QUERY_POINTS = 1_000_000
@@ -281,21 +283,96 @@ def require_event_class(event_class: str) -> str:
 
 
 def annual_period(probability: float, rate: float) -> float:
-    """The annual return period `1 / (1 - exp(-rate * probability))`, infinite where the denominator is zero."""
-    if isinstance(probability, bool) or not isinstance(probability, int | float):
-        raise MultivariateError(f"the joint probability is {probability!r}: it is a number in [0, 1]")
-    value = float(probability)
-    if not math.isfinite(value) or not 0.0 <= value <= 1.0:
-        raise MultivariateError(f"the joint probability is {probability!r}: it is a finite number in [0, 1]")
-    if isinstance(rate, bool) or not isinstance(rate, int | float):
-        raise MultivariateError(f"the event rate is {rate!r}: it is a finite non-negative number")
-    lam = float(rate)
-    if not math.isfinite(lam) or lam < 0.0:
-        raise MultivariateError(f"the event rate is {rate!r}: it is a finite non-negative number")
-    denominator = -math.expm1(-lam * value)
-    if denominator <= 0.0:
-        return math.inf
-    return 1.0 / denominator
+    """The `poisson_annual` annual return period of a joint probability: the conversion registry's forward."""
+    try:
+        return conversions.forward(conversions.POISSON_ANNUAL, probability, rate)
+    except conversions.ConversionError as error:
+        raise MultivariateError(str(error)) from error
+
+
+class JointExceedance(NamedTuple):
+    """The forward evaluation of one placed vector: its per-event probability, gradient and annual return period.
+
+    `period` is `None` when the call named no conversion, so the probability alone was wanted.
+    """
+
+    probability: float
+    gradient: np.ndarray
+    period: float | None
+
+
+def regular_route(
+    fit: JointModelArtifact,
+    subset: Sequence[str],
+    kind: str,
+    vector: Sequence[float],
+    *,
+    evaluator: str | None = None,
+) -> tuple[float, np.ndarray]:
+    """The `regular_joint_exceedance` route: the dependence-modelling registry's evaluator at the marginal levels."""
+    return regular_exceedance.regular_joint_exceedance(fit, subset, kind, vector, evaluator=evaluator)
+
+
+JOINT_EXCEEDANCE_ROUTES: Mapping[str, RouteEntry] = MappingProxyType(
+    {
+        DEFAULT_JOINT_EXCEEDANCE_ROUTE: RouteEntry("DR-3", DEFAULT_JOINT_EXCEEDANCE_ROUTE, regular_route),
+    }
+)
+
+
+def joint_exceedance_probability(
+    fit: JointModelArtifact,
+    subset: Sequence[str],
+    kind: str,
+    vector: Sequence[float] | Mapping[str, float],
+    route: str = DEFAULT_JOINT_EXCEEDANCE_ROUTE,
+    *,
+    conversion: str | None = None,
+    scale: float | None = None,
+    target: str | None = None,
+    evaluator: str | None = None,
+) -> JointExceedance:
+    """The forward evaluator of a placed vector: its joint exceedance, and its annual return period through a conversion.
+
+    `vector` holds the marginal non-exceedance probabilities of `subset`, in the subset's order or keyed by statistic,
+    and `route` names the registered route that evaluates them: `regular_joint_exceedance` dispatches to
+    `dependence_modelling.regular_exceedance`, with `evaluator` naming one of its evaluators. When `conversion` names a
+    registered occurrence conversion, `scale` (its rate or count) and the conversion annualise the probability; a
+    `target` the conversion refuses (T-8: `average_recurrence` with `poisson_annual`) is refused by name before any
+    evaluation. An unknown route, a conversion without a scale or a scale without a conversion is refused by name.
+    """
+    entry = _resolve(JOINT_EXCEEDANCE_ROUTES, route, "joint_exceedance_route")
+    chosen = None
+    if conversion is not None:
+        try:
+            chosen = conversions.require_target(conversion, target)
+        except conversions.ConversionError as error:
+            raise MultivariateError(str(error)) from error
+        if scale is None:
+            raise MultivariateError(
+                f"conversion {conversion!r} needs its {', '.join(chosen.inputs)}, and none was given"
+            )
+    elif scale is not None or target is not None:
+        raise MultivariateError("a scale or target is given with no conversion to annualise it through")
+    subset = tuple(subset)
+    if isinstance(vector, Mapping):
+        missing = [name for name in subset if name not in vector]
+        if missing:
+            raise MultivariateError(f"the vector holds no level for {missing} of the subset {list(subset)}")
+        levels: Sequence[float] = [vector[name] for name in subset]
+    else:
+        levels = vector
+    try:
+        probability, gradient = entry.function(fit, subset, kind, levels, evaluator=evaluator)
+    except regular_exceedance.RegularExceedanceError as error:
+        raise MultivariateError(str(error)) from error
+    period = None
+    if chosen is not None and scale is not None:
+        try:
+            period = chosen.forward(min(max(probability, 0.0), 1.0), scale)
+        except conversions.ConversionError as error:
+            raise MultivariateError(str(error)) from error
+    return JointExceedance(probability, gradient, period)
 
 
 def marginal_maps(accepted_document: Mapping[str, Any], event_class: str) -> MarginalMaps:
@@ -1625,6 +1702,7 @@ __all__ = [
     "CURRENT_GENERATED",
     "CURRENT_OBSERVED",
     "DEFAULT_INTERVAL_METHOD",
+    "DEFAULT_JOINT_EXCEEDANCE_ROUTE",
     "DEFAULT_JOINT_QUERY_POINTS",
     "DEFAULT_JOINT_QUERY_REPLICATES",
     "DEFAULT_JOINT_QUERY_REPLICATE_POINTS",
@@ -1635,6 +1713,7 @@ __all__ = [
     "DEFAULT_SUBSET_RULE",
     "DEFAULT_UNRESOLVED_POLICY",
     "INTERVAL_METHOD_ROUTES",
+    "JOINT_EXCEEDANCE_ROUTES",
     "KIND_AND",
     "KIND_OR",
     "KINDS",
@@ -1652,6 +1731,7 @@ __all__ = [
     "SUBSET_RULE_ROUTES",
     "UNRESOLVED_POLICY_ROUTES",
     "EventRate",
+    "JointExceedance",
     "MarginalMaps",
     "MultivariateError",
     "MultivariateEvent",
@@ -1659,12 +1739,14 @@ __all__ = [
     "PolicyOutcome",
     "ReplicateRefit",
     "annual_period",
+    "joint_exceedance_probability",
     "marginal_maps",
     "multivariate_labels",
     "observed_rate",
     "planned_work",
     "record_year_bootstrap",
     "record_year_refits",
+    "regular_route",
     "report_unresolved",
     "require_event_class",
     "subset_key",
