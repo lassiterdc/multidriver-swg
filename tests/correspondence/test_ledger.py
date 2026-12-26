@@ -18,13 +18,10 @@ D_TOML = "_d_build_water_level_generator.toml"
 
 
 def _ledger_fixture(tmp_path: Path) -> Path:
-    """Copy every input the ledger checks read into a staged git repository at `tmp_path`; return it."""
+    """Materialise the ledger's inputs into a staged git repository at `tmp_path`; return it."""
     root = corpus_record.REPO_ROOT
-    listed = subprocess.run(
-        ["git", "ls-files", "-z", "--", "_old_code_to_refactor"], cwd=root, capture_output=True, check=True
-    ).stdout.decode("utf-8")
-    paths = [p for p in listed.split("\0") if p]
-    paths += [corpus_record.RECORD_NAME, "tests/correspondence/system_scope.toml"]
+    corpus_record.materialise(root, tmp_path)
+    paths = ["tests/correspondence/system_scope.toml"]
     paths += [str(p.relative_to(root)) for p in (root / ledger.LEDGER_DIR).glob("*.toml")]
     for rel in paths:
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)

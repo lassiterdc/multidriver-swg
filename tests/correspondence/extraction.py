@@ -157,22 +157,39 @@ def cut(root: Path, section: str, file: str, first: int, last: int) -> bytes:
     needs from this that the bytes are exactly the file's own for those lines: each line keeps its
     terminator, a last line with none stays without, and nothing is decoded or stripped.
 
-    The file is read only if git tracks it in that section's directory, so an untracked or ignored
-    file lying there is refused instead of cut. A file whose line count under `str.splitlines()`
-    differs from its count under `bytes.splitlines()`, a file that is not UTF-8, and a range outside
-    the file are refused, each naming the file. A tracked file missing from the working tree is
-    refused too, so the failure reads as a refusal and not as an `OSError`.
+    A corpus file's bytes come from `corpus_record.section_files`, so a record naming a
+    `preserved_commit` cuts the committed file; a modern-port source is read from its recorded
+    location. A file missing from the section's files, one whose line count under
+    `str.splitlines()` differs from its count under `bytes.splitlines()`, a file that is not UTF-8,
+    and a range outside the file are refused, each naming the file. A tracked file missing from the
+    working tree is refused too, so the failure reads as a refusal and not as an `OSError`.
     """
     _check_range(first, last, file)
     relative = _source_relative(root, section, file)
-    if relative not in set(corpus_record.tracked_files(root)):
-        raise ExtractionError(
-            f"{file}: git does not track {relative}, and only a tracked file of section {section!r} is cut"
-        )
-    try:
-        data = (root / relative).read_bytes()
-    except OSError as exc:
-        raise ExtractionError(f"{file}: tracked and not readable from the working tree ({type(exc).__name__})") from exc
+    modern = any(source["section"] == section and source["file"] == file for source in modern_sources(root))
+    if modern:
+        if relative not in set(corpus_record.tracked_files(root)):
+            raise ExtractionError(
+                f"{file}: git does not track {relative}, and only a tracked file of section {section!r} is cut"
+            )
+        try:
+            data = (root / relative).read_bytes()
+        except OSError as exc:
+            raise ExtractionError(
+                f"{file}: tracked and not readable from the working tree ({type(exc).__name__})"
+            ) from exc
+    else:
+        files = corpus_record.section_files(root, section)
+        if file not in files:
+            raise ExtractionError(
+                f"{file}: git does not track {relative}, and only a tracked file of section {section!r} is cut"
+            )
+        try:
+            data = files[file]
+        except corpus_record.CorpusReadError as exc:
+            raise ExtractionError(
+                f"{file}: tracked and not readable from the working tree ({type(exc.__cause__).__name__})"
+            ) from exc
     try:
         extent_count = len(data.decode("utf-8").splitlines())
     except UnicodeDecodeError as exc:

@@ -31,11 +31,8 @@ def _tree(tmp_path: Path, tests: list[tuple[str, str, str, str | None]] = ()) ->
     a part of None writes no `part=` keyword.
     """
     root = corpus_record.REPO_ROOT
-    listed = subprocess.run(
-        ["git", "ls-files", "-z", "--", "_old_code_to_refactor"], cwd=root, capture_output=True, check=True
-    ).stdout.decode("utf-8")
-    paths = [p for p in listed.split("\0") if p]
-    paths += [corpus_record.RECORD_NAME, str(system_scope.SCOPE_PATH)]
+    corpus_record.materialise(root, tmp_path)
+    paths = [str(system_scope.SCOPE_PATH)]
     paths += [str(p.relative_to(root)) for p in (root / ledger.LEDGER_DIR).glob("*.toml")]
     for rel in paths:
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)

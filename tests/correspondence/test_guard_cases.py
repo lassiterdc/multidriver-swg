@@ -63,11 +63,8 @@ def test_the_helper_names_every_failing_check(tmp_path):
     although it selects no guard case.
     """
     root = corpus_record.REPO_ROOT
-    listed = subprocess.run(
-        ["git", "ls-files", "-z", "--", "_old_code_to_refactor"], cwd=root, capture_output=True, check=True
-    ).stdout.decode("utf-8")
-    paths = [p for p in listed.split("\0") if p]
-    paths += [corpus_record.RECORD_NAME, str(system_scope.SCOPE_PATH)]
+    corpus_record.materialise(root, tmp_path)
+    paths = [str(system_scope.SCOPE_PATH)]
     paths += [str(p.relative_to(root)) for p in (root / ledger.LEDGER_DIR).glob("*.toml")]
     # The real tree's family-test files come along, so a copied scoped-in row keeps the tests the
     # ownership checks look for and fails none of them; they are found from the git listing, tracked or

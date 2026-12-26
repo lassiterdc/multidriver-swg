@@ -5,7 +5,6 @@ repository inside `tmp_path` (staged, never committed), so key resolution meets 
 `git ls-files` and reads nothing outside the copy.
 """
 
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -19,14 +18,8 @@ TEXTS = 'defect = "a defect"\nkind = "a kind"\nreason = "a reason"\n'
 
 
 def _fixture(tmp_path: Path, scope: str, command: str, entries: str = "") -> Path:
-    """Copy the corpus and record into a staged git repository at `tmp_path`, write a register there; return it."""
-    root = corpus_record.REPO_ROOT
-    listed = subprocess.run(
-        ["git", "ls-files", "-z", "--", "_old_code_to_refactor"], cwd=root, capture_output=True, check=True
-    ).stdout.decode("utf-8")
-    for rel in [p for p in listed.split("\0") if p] + [corpus_record.RECORD_NAME]:
-        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(root / rel, tmp_path / rel)
+    """Materialise the corpus and record into a staged git repository at `tmp_path`, write a register there; return it."""
+    corpus_record.materialise(corpus_record.REPO_ROOT, tmp_path)
     register = tmp_path / known_defects.REGISTER_PATH
     register.parent.mkdir(parents=True, exist_ok=True)
     register.write_text(

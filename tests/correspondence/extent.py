@@ -17,7 +17,7 @@ comment-only cell — and then gives every remaining line an owner by a seven-pa
    unless the split is refused for one of nine causes, which leaves the cell uncut and reports the cause.
 
 Which files are retained is read from the `group` field of every section of the corpus record, and the files are
-read through `tracked_files(root)`. A candidate file's name occurs in one section only (`corpus_record`
+read through `corpus_record.section_files(root, section)`. A candidate file's name occurs in one section only (`corpus_record`
 refuses a record in which it occurs in two), so `section_of` resolves a file to its section. Run as a script it
 prints one summary line and exits 0 when the partition holds, 1 otherwise.
 """
@@ -73,18 +73,17 @@ def _section(root: Path) -> dict:
 
 
 def retained_files(root: Path = REPO_ROOT) -> list[str]:
-    """Return the retained files' names, from the corpus record's `group` field, that git tracks, over every section."""
-    tracked_all = corpus_record.tracked_files(root)
+    """Return the retained files' names, from the corpus record's `group` field, that the section files hold, over every section."""
     found: list[str] = []
     for section in sections(root):
-        prefix = section["directory"].rstrip("/") + "/"
-        tracked = {p[len(prefix) :] for p in tracked_all if p.startswith(prefix)}
-        found.extend(e["path"] for e in section["file"] if e.get("group") == "retained" and e["path"] in tracked)
+        present = corpus_record.section_files(root, section)
+        found.extend(e["path"] for e in section["file"] if e.get("group") == "retained" and e["path"] in present)
     return sorted(found)
 
 
 def _read(root: Path, name: str) -> str:
-    return (root / section_of(root, name)["directory"] / name).read_text(encoding="utf-8")
+    section = section_of(root, name)
+    return corpus_record.section_files(root, section)[name].decode("utf-8")
 
 
 def units(text: str) -> list[tuple[int, set[int], str | None]]:

@@ -309,9 +309,10 @@ def test_cut_of_a_whole_real_file_is_the_file_and_its_line_count_is_the_extent_r
     """
     candidates = _real_candidates()
     assert len(candidates) == 15
+    files = corpus_record.section_files(corpus_record.REPO_ROOT, "stormy")
     for entry in candidates:
         name = entry["path"]
-        data = (corpus_record.REPO_ROOT / "_old_code_to_refactor" / name).read_bytes()
+        data = files[name]
         n = entry["lines"]
         assert extent.extents(name, data.decode("utf-8"))[1]["lines"] == n, name
         assert extraction.cut(corpus_record.REPO_ROOT, "stormy", name, 1, n) == data, name

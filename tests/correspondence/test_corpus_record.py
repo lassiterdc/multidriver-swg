@@ -5,9 +5,7 @@ real record and the real tracked corpus files; they are staged, never committed,
 git identity is needed.
 """
 
-import shutil
 import subprocess
-import tomllib
 from pathlib import Path
 
 import pytest
@@ -20,17 +18,8 @@ CORPUS = "_old_code_to_refactor"
 
 
 def _corpus_fixture(tmp_path: Path) -> Path:
-    """Copy the record and every tracked corpus file into a fresh git repository and stage them."""
-    record_path = corpus_record.REPO_ROOT / corpus_record.RECORD_NAME
-    sections = tomllib.loads(record_path.read_text(encoding="utf-8"))["section"]
-    directories = [section["directory"] for section in sections]
-    listed = subprocess.run(
-        ["git", "ls-files", "-z", "--", *directories], cwd=corpus_record.REPO_ROOT, capture_output=True, check=True
-    ).stdout.decode("utf-8")
-    for rel in (p for p in listed.split("\0") if p):
-        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(corpus_record.REPO_ROOT / rel, tmp_path / rel)
-    shutil.copyfile(record_path, tmp_path / corpus_record.RECORD_NAME)
+    """Materialise the record and corpus into a fresh git repository and stage them."""
+    corpus_record.materialise(corpus_record.REPO_ROOT, tmp_path)
     subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
     subprocess.run(["git", "add", "-A"], cwd=tmp_path, check=True)
     return tmp_path
@@ -63,6 +52,68 @@ def test_record_matches_a_copied_corpus(tmp_path):
     root = _corpus_fixture(tmp_path)
     findings = corpus_record.record_findings(root)
     assert not findings, "\n".join(findings)
+
+
+def _add_preserved_commit(root: Path, commit: str) -> None:
+    """Write a top-level `preserved_commit` field into the record under `root`."""
+    path = root / corpus_record.RECORD_NAME
+    text = path.read_text(encoding="utf-8")
+    rule = f'rule = "{corpus_record.RECORD_RULE}"\n'
+    assert text.count(rule) == 1
+    path.write_text(
+        text.replace(rule, f'{rule}{corpus_record.PRESERVED_COMMIT_FIELD} = "{commit}"\n', 1), encoding="utf-8"
+    )
+
+
+def test_section_files_reads_a_preserved_commit_after_the_working_tree_moved(tmp_path):
+    """Property: with `preserved_commit` set, `section_files` returns the committed bytes even when the working tree lacks them.
+
+    Class: a record naming a committed corpus whose working-tree directory has moved away. Why: after the
+    removal the files live only in the tagged commit, so every reader must get the committed bytes. Killed by:
+    reading the working tree regardless of `preserved_commit`. Second correct implementation: `git show
+    {commit}:{path}` per file returns the same bytes.
+    """
+    root = _corpus_fixture(tmp_path)
+    subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "corpus"],
+        cwd=root,
+        check=True,
+    )
+    commit = (
+        subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, check=True)
+        .stdout.decode("utf-8")
+        .strip()
+    )
+    original = (root / CORPUS / "_inputs.py").read_bytes()
+    (root / CORPUS).rename(root / "moved")
+    _add_preserved_commit(root, commit)
+    files = corpus_record.section_files(root, "stormy")
+    assert files["_inputs.py"] == original
+    assert corpus_record.record_findings(root) == []
+    destination = root / "materialised"
+    corpus_record.materialise(root, destination)
+    assert "preserved_" not in (destination / corpus_record.RECORD_NAME).read_text(encoding="utf-8")
+    assert (destination / CORPUS / "_inputs.py").read_bytes() == original
+
+
+def test_commit_absent_from_a_clone_reports_not_measured(tmp_path):
+    """Property: a record naming a commit this clone lacks is a corpus-record finding and makes dependents skip as not measured.
+
+    Class: a record whose `preserved_commit` object is absent from the object store. Why: a fresh clone that did
+    not fetch the tag cannot read the corpus, and must report not measured rather than read nothing as a pass.
+    Killed by: treating a missing commit as an empty section. Second correct implementation: checking
+    `git cat-file -e` before listing gives the same refusal.
+    """
+    root = _corpus_fixture(tmp_path)
+    _add_preserved_commit(root, "f" * 40)
+    with pytest.raises(corpus_record.PreservedCommitAbsentError):
+        corpus_record.section_files(root, "stormy")
+    findings = corpus_record.record_findings(root)
+    assert findings and any("preserved_commit" in f for f in findings), "\n".join(findings)
+    with pytest.raises(pytest.skip.Exception) as skipped:
+        corpus_record.require_record(root)
+    assert str(skipped.value).startswith(corpus_record.NOT_MEASURED)
+    assert corpus_record.main(root) == 1
 
 
 def test_a_changed_byte_is_named_by_file_and_field(tmp_path):

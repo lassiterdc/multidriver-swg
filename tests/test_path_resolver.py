@@ -549,10 +549,6 @@ _DOCS_SCAN = re.compile("|".join(_DOCS_ARMS))
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 
-# The one tracked file in this repository that carries a real data root — the frozen legacy corpus's
-# hardcoded one — and so the only drive-letter input this corpus offers as a control.
-_LEGACY_DATA_ROOT = Path("_old_code_to_refactor") / "_inputs.py"
-
 # The file whose own `_src_path` value carries a home-directory path, and which carries the synced-folder
 # token nowhere — the property that makes it an arm-attributable control.
 _COPIER_ANSWERS = Path(".copier-answers.yml")
@@ -634,11 +630,11 @@ def test_the_docs_tree_carries_no_absolute_path_or_private_token() -> None:
     assert matched == []
 
 
-def test_the_drive_letter_arm_fires_on_the_legacy_corpus_data_root() -> None:
+def test_the_drive_letter_arm_fires_on_a_planted_drive_path(tmp_path) -> None:
     """Property: the package scan's drive-letter arm fires on a line that carries a drive-letter path.
 
-    Class: the arm text `_PACKAGE_SCAN` itself splices in, exercised against the frozen legacy corpus's
-    hardcoded data root, which is the one piece of real data-root text this repository still carries.
+    Class: the arm text `_PACKAGE_SCAN` itself splices in, exercised against a line written into a temporary
+    file, since no tracked file in this repository needs to carry a real data root.
     Why it is required: the package scan is a ZERO-MATCH check, and a pattern that cannot fire and a
     tree that carries nothing return the same zero, so without this control the absence above certifies
     nothing. It is needed twice over for THIS arm, because the obvious control for a drive-letter path
@@ -652,12 +648,16 @@ def test_the_drive_letter_arm_fires_on_the_legacy_corpus_data_root() -> None:
     Second correct implementation: `grep -nE` over the same file with the same arm text, reading its
     matched line; it reports the same single line.
     """
-    text = (_REPO_ROOT / _LEGACY_DATA_ROOT).read_text(encoding="utf-8")
-    composed = [line for line in text.splitlines() if _PACKAGE_SCAN.search(line)]
-    matched = [line for line in text.splitlines() if re.search(_DRIVE_LETTER_ARM, line)]
+    document = tmp_path / "planted_data_root.py"
+    document.write_text('DATA_ROOT = "D:/corpus/season"\n', encoding="utf-8")
+    scanned, composed_matches = _scanned_and_matched(tmp_path, _PACKAGE_SCAN)
+    _, matched = _scanned_and_matched(tmp_path, re.compile(_DRIVE_LETTER_ARM))
+    assert scanned
+    composed = [line for _, _, line in composed_matches]
     assert composed != []
-    assert len(matched) == 1
-    assert "D:/" in matched[0]
+    assert [line for _, _, line in matched] == composed
+    assert len(composed) == 1
+    assert "D:/" in composed[0]
 
 
 def test_the_home_directory_arm_fires_where_the_synced_folder_token_cannot() -> None:
@@ -688,7 +688,7 @@ def test_the_home_directory_arm_fires_where_the_synced_folder_token_cannot() -> 
 # The memberships no tracked file in this repository can exercise on its own, each given an input WRITTEN
 # for it rather than found. The samples are synthetic on purpose: a control's job is to show that its arm
 # fires, and writing a value is cheaper and more portable than hunting the corpus one arm at a time.
-# `docs-scan-drive-letter` is here even though the drive-letter ARM has a corpus control, because that
+# `docs-scan-drive-letter` is here even though the drive-letter ARM has a planted control, because that
 # control fires under the package scan: an arm being live says nothing about a second scan that splices
 # it, and that second membership is what a control at this granularity has to reach.
 _WRITTEN_MEMBERSHIPS = (
@@ -748,7 +748,7 @@ def test_every_remaining_membership_fires_on_a_written_known_bearing_input(tmp_p
 # The arm-by-arm control, closed without a corpus input. A zero-match scan needs a must-fire control
 # for EVERY arm it splices in, because a control that exercises one arm is silent about the rest —
 # and an arm that has gone dead keeps returning the same zero a clean tree returns. The comment above
-# records that only two arms have a real bearing file in this tree; that is a limit of the CORPUS and
+# records that only one arm has a real bearing file in this tree; that is a limit of the CORPUS and
 # not of the instrument, because a control needs a KNOWN-BEARING INPUT and one can be written as
 # readily as found. Each arm below is therefore exercised both ways: a bearing probe must fire it, and
 # a benign probe that differs in the property the arm encodes must not — a liveness assertion alone is

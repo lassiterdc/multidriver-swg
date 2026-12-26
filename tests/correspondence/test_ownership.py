@@ -53,17 +53,14 @@ def _listed_family_files(root: Path) -> list[str]:
 
 
 def _fixture(tmp_path: Path, family_tests: bool = True) -> Path:
-    """Copy every input the four checks read into a staged git repository at `tmp_path`; return it.
+    """Materialise every input the four checks read into a staged git repository at `tmp_path`; return it.
 
     The real tree's family-test files are copied too, unless `family_tests` is false, so that every
     real scoped-in row of the copied ledger keeps the tests that make checks 4 to 7 clean on it.
     """
     root = corpus_record.REPO_ROOT
-    listed = subprocess.run(
-        ["git", "ls-files", "-z", "--", "_old_code_to_refactor"], cwd=root, capture_output=True, check=True
-    ).stdout.decode("utf-8")
-    paths = [p for p in listed.split("\0") if p]
-    paths += [corpus_record.RECORD_NAME, str(system_scope.SCOPE_PATH)]
+    corpus_record.materialise(root, tmp_path)
+    paths = [str(system_scope.SCOPE_PATH)]
     paths += [str(p.relative_to(root)) for p in (root / ledger.LEDGER_DIR).glob("*.toml")]
     if family_tests:
         paths += _listed_family_files(root)

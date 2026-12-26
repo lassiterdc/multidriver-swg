@@ -12,8 +12,10 @@ from collections import Counter
 
 import pytest
 
-from tests.correspondence import divergence_ledger_load, extent, inventory, known_defects
+from tests.correspondence import corpus_record, divergence_ledger_load, extent, inventory, known_defects
 from tests.equivalence import test_recorded_rulings as rulings_check
+
+pytestmark = pytest.mark.state_check
 
 ROOT = known_defects.REPO_ROOT
 FIRST = "_old_code_to_refactor"
@@ -73,7 +75,9 @@ def departures():
 
 
 def _line(directory: str, key: str, line: int) -> str:
-    return (ROOT / directory / key.split(":")[0]).read_text(encoding="utf-8").splitlines()[line - 1]
+    section = next(section for section in extent.sections(ROOT) if section["directory"] == directory)
+    data = corpus_record.section_files(ROOT, section)[key.split(":", 1)[0]]
+    return data.decode("utf-8").splitlines()[line - 1]
 
 
 @pytest.mark.parametrize("key,line,kind,directory,pattern", EXPECTED)
