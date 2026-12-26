@@ -2,8 +2,7 @@
 # develop, this job runs the state checks of the pre-refactor correspondence:
 # every test that carries the `state_check` marker, which pyproject.toml
 # registers. A later check joins this job by carrying that marker, with no edit
-# here. The equivalence tests never carry it, because they stay failing until
-# porting ends. A repository ruleset requires this job on `main`; on every other
+# here. A repository ruleset requires this job on `main`; on every other
 # branch its result is a report and stops nothing.
 name: State check
 
@@ -28,4 +27,4 @@ jobs:
       - name: Install the toolkit and the test runner
         run: python -m pip install --disable-pip-version-check "pip>=25.1" && python -m pip install --disable-pip-version-check -e . --group test
       - name: Run the state checks
-        run: python -m pytest -m "state_check and not equivalence and not refactor_reminder" -p no:cacheprovider -ra
+        run: python -m pytest -m "state_check and not refactor_reminder" -p no:cacheprovider -ra

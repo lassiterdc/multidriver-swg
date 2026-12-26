@@ -20,7 +20,7 @@ pytestmark = pytest.mark.state_check
 
 SLUG = system_scope.slugs()[0]
 CROSS_CHECK = "test_the_inventory_equals_collection"
-JOB_EXPRESSION = "state_check and not equivalence and not refactor_reminder"  # the State check job's `-m`
+JOB_EXPRESSION = "state_check and not refactor_reminder"  # the State check job's `-m`
 LANDING = "test inventory: 0 tests in 0 files over families equivalence, refactor_reminder, conformance; reminders per system: none"
 
 

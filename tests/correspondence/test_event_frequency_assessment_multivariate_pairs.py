@@ -4,8 +4,10 @@ The oracle of both pairs is the stored extraction of each modern-port unit under
 `tests/correspondence/extractions/flood-frequency-toolkit/event_statistics/`, executed with the names its module read
 (the duplicate-value switch, the year aliases, the return-period conversion) bound in the test namespace. The bootstrap
 oracle seeds numpy's global state with each `bs_id`'s `object_seed` integer and restores it at the end, and the negative
-control substitutes `default_rng` for the keyed `RandomState`, which must turn the equality red. The two legacy units
-`__utils.py:2127-2211` and `:2212-2339` are asserted by the `NameError` they raise for the unbound `n_years`.
+control substitutes `default_rng` for the keyed `RandomState`, which must turn the equality red. The legacy units
+`__utils.py:1904-1915`, `:2127-2211`, `:2212-2339`, `:2497-2508`, `:2509-2519` and `:2520-2573` are asserted against
+their stored text: `:2127-2211` by the `NameError` it raises for the unbound `n_years`, `:2212-2339` by its seeded draw
+seam, and the other four by hand-computed answers on fixed samples.
 """
 
 from __future__ import annotations
@@ -71,7 +73,11 @@ ORACLE_REPAIRS = {
         ),
     ),
 }
-LEGACY_RANGES = ("1513-1525", "1904-1915", "2127-2211", "2212-2339", "2520-2573")
+LEGACY_RANGES = ("1513-1525", "1904-1915", "2127-2211", "2212-2339", "2497-2508", "2509-2519", "2520-2573")
+RULINGS = {
+    "__utils.py:2127-2211": {2166: "LICENSED"},
+    "__utils.py:2212-2339": {2226: "LICENSED"},
+}
 PAIR_ASSIGNMENT = "event-frequency-assessment.multivariate-assignment"
 PAIR_TARGET = "event-frequency-assessment.multivariate-target-interval"
 EVENT_INDEX = ["event_type", "year", "event_id"]
@@ -234,6 +240,21 @@ def test_shorten_rain_stat_name_equals_the_extracted_unit() -> None:
     legacy_shorten = modern_namespace()["_shorten_rain_stat_name"]
     for varname in ("max_24hr_0min_mm", "max_0hr_5min_mm", "max_1hr_0min_mm", "max_0hr_30min_mm"):
         assert pre_refactor_multivariate._shorten_rain_stat_name(varname) == legacy_shorten(varname)
+
+
+@pytest.mark.equivalence(unit="__utils.py:1904-1915", system="event-frequency-assessment")
+def test_create_bar_label_one_line_equals_hand_computed_labels() -> None:
+    """__utils.py:1904-1915: the stored label normalisation matches hand-computed labels on fixed names."""
+    legacy_label = legacy_namespace()["create_bar_label_one_line"]
+    expected = {
+        "max_0hr_5min_mm": "5min",
+        "max_1hr_0min_mm": "1hr",
+        "max_24hr_0min_mm": "24hr",
+        "max_1hr_30min_mm": "1hr_30min",
+        "max_waterlevel_m": "waterlevel",
+        "max_1hr_0min_mm.two": "1hr, two",
+    }
+    assert {formulation: legacy_label(formulation) for formulation in expected} == expected
 
 
 @pytest.mark.parametrize("assign_dup", [False, True])
@@ -640,6 +661,7 @@ def test_the_target_interval_refuses_an_unusable_argument_by_name(override: dict
         pre_refactor_multivariate.empirical_multivariate_target_interval(None, TARGETS, **arguments)  # type: ignore[arg-type]
 
 
+@pytest.mark.equivalence(unit="__utils.py:2127-2211", system="event-frequency-assessment")
 def test_the_legacy_combination_unit_raises_name_error_for_the_unbound_year_count() -> None:
     """__utils.py:2127-2211: on aligned NA-free inputs the legacy function raises NameError at its first combination."""
     namespace = legacy_namespace()
@@ -666,6 +688,176 @@ def test_the_legacy_bootstrap_unit_raises_the_same_name_error_through_its_combin
     finally:
         np.random.set_state(state)
     assert raised.value.name == "n_years"
+
+
+def _exceedance_fixture() -> pd.DataFrame:
+    """Fixed samples whose pairwise exceedances distinguish the any-row count from the all-row count."""
+    return pd.DataFrame(
+        {"first": [1.0, 4.0, 3.0], "second": [2.0, 2.0, 5.0]},
+        index=pd.MultiIndex.from_tuples([("rain", 0, 0), ("rain", 0, 1), ("rain", 1, 0)], names=EVENT_INDEX),
+    )
+
+
+@pytest.mark.equivalence(unit="__utils.py:2497-2508", system="event-frequency-assessment")
+def test_the_legacy_and_rank_term_equals_hand_computed_values() -> None:
+    """__utils.py:2497-2508: stored AND rank term matches hand-computed values on rows distinguishing any from all."""
+    namespace = legacy_namespace()
+    samples = _exceedance_fixture()
+    actual = [
+        float(
+            namespace["compute_AND_multivar_return_period_for_sample"](
+                samples.iloc[position], samples, n_samples=len(samples), alpha=0.5, beta=0.5
+            )
+        )
+        for position in range(len(samples))
+    ]
+    assert actual == [1.5 / 3.0, 2.5 / 3.0, 2.5 / 3.0]
+    assert actual != [0.5 / 3.0, 1.5 / 3.0, 1.5 / 3.0]
+
+
+@pytest.mark.equivalence(unit="__utils.py:2509-2519", system="event-frequency-assessment")
+def test_the_legacy_or_rank_term_equals_hand_computed_values() -> None:
+    """__utils.py:2509-2519: stored OR rank term matches hand-computed values on a mixed-exceedance fixture."""
+    namespace = legacy_namespace()
+    samples = _exceedance_fixture()
+    actual = [
+        float(
+            namespace["compute_OR_multivar_return_period_for_sample"](
+                samples.iloc[position], samples, n_samples=len(samples), alpha=0.5, beta=0.5
+            )
+        )
+        for position in range(len(samples))
+    ]
+    assert actual == [0.5 / 3.0, 1.5 / 3.0, 1.5 / 3.0]
+
+
+@pytest.mark.equivalence(unit="__utils.py:2520-2573", system="event-frequency-assessment")
+def test_the_legacy_multivariate_return_periods_equals_hand_computed_values() -> None:
+    """__utils.py:2520-2573: the stored isolated AND/OR arithmetic matches hand-computed values on fixed samples."""
+    namespace = legacy_namespace()
+    namespace.update(ALPHA=0.5, BETA=0.5, ASSIGN_DUP_VALS_MAX_RETURN=False)
+    samples = _exceedance_fixture()
+    result = namespace["empirical_multivariate_return_periods"](samples.copy(), 6)
+    assert result["empirical_multivar_cdf_AND"].tolist() == [1.5 / 3.0, 2.5 / 3.0, 2.5 / 3.0]
+    assert result["empirical_multivar_cdf_OR"].tolist() == [0.5 / 3.0, 1.5 / 3.0, 1.5 / 3.0]
+    assert result["empirical_multivar_rtrn_yrs_AND"].tolist() == pytest.approx([4.0, 12.0, 12.0])
+    assert result["empirical_multivar_rtrn_yrs_OR"].tolist() == pytest.approx([2.4, 4.0, 4.0])
+    assert list(result.index) == list(samples.index)
+
+
+def draw_seam_events() -> tuple[GeneratedEvent, ...]:
+    """Four events in synthetic years 0 and 1, two events per year, for the legacy draw seam."""
+    return (
+        _event(0, 0, [1.0, 2.0, 3.0, 4.0], [2.0, 3.0, 4.0, 5.0]),
+        _event(0, 1, [2.0, 1.0, 4.0, 3.0], [1.0, 2.0, 3.0, 4.0]),
+        _event(1, 0, [5.0, 1.0, 2.0, 2.0], [6.0, 2.0, 1.0, 3.0]),
+        _event(1, 1, [3.0, 3.0, 1.0, 1.0], [2.0, 2.0, 7.0, 1.0]),
+    )
+
+
+class _DrawCaptureError(Exception):
+    """Stops the stored draw at its combination call once the selected frames are captured."""
+
+
+class _SwitchedGeneratorRandom:
+    """A `default_rng`-backed stand-in for `np.random` in the generator-switch control."""
+
+    def __init__(self) -> None:
+        self._seed: int | None = None
+
+    def seed(self, seed: int) -> None:
+        self._seed = seed
+
+    def choice(self, a: object, size: int | None = None, replace: bool = True, p: object = None) -> np.ndarray:
+        assert self._seed is not None
+        return np.random.default_rng(self._seed).choice(a, size=size, replace=replace, p=p)
+
+
+class _SwitchedGeneratorNumpy:
+    """A stand-in for numpy in the generator-switch control: only `arange` and `random` are read."""
+
+    def __init__(self) -> None:
+        self.random = _SwitchedGeneratorRandom()
+
+    def arange(self, *args: object) -> np.ndarray:
+        return np.arange(*args)
+
+
+def _draw_capture_namespace(captured: list[tuple[pd.DataFrame, pd.DataFrame]]) -> dict[str, object]:
+    namespace = legacy_namespace()
+    namespace["N_YEARS_SYNTHESIZED"] = 2
+
+    def capture(df_rain_return_pds_bs: pd.DataFrame, df_wlevel_return_pds_bs: pd.DataFrame) -> None:
+        captured.append((df_rain_return_pds_bs.copy(), df_wlevel_return_pds_bs.copy()))
+        raise _DrawCaptureError
+
+    namespace["compute_all_multivariate_return_period_combinations"] = capture
+    return namespace
+
+
+@pytest.mark.equivalence(unit="__utils.py:2212-2339", system="event-frequency-assessment")
+def test_the_legacy_draw_seam_selects_the_seeded_year_subsets_and_restores_global_state() -> None:
+    """__utils.py:2212-2339: the stored draw seam selects E1, E2, E1 for seeds s1, s2, s1; the switch control fails.
+
+    This is the legacy draw seam only, not a sampler-output or modern draw-law test. The frames captured at the
+    combination call on line 2243 equal the hand-stated post-selection event indices, each call is preceded
+    immediately by its own `np.random.seed`, numpy's global state is restored afterwards, and a control whose
+    generator is switched to `default_rng` selects different frames.
+    """
+    events = draw_seam_events()
+    dataset = pre_refactor._legacy_dataset(events)
+    df_wlevel, df_rain = pre_refactor.compute_univariate_event_return_periods(
+        dataset,
+        n_years=2,
+        rain_windows_min=[60],
+        alpha=ALPHA,
+        beta=BETA,
+        assign_dup_vals_max_return=False,
+    )
+    s1, s2 = 3, 1
+    e1 = [("rain", 0, 0), ("rain", 0, 0), ("rain", 0, 1), ("rain", 0, 1)]
+    e2 = [("rain", 1, 0), ("rain", 1, 0), ("rain", 1, 1), ("rain", 1, 1)]
+    expected = [
+        (df_rain.loc[e1, :], df_wlevel.loc[e1, :]),
+        (df_rain.loc[e2, :], df_wlevel.loc[e2, :]),
+        (df_rain.loc[e1, :], df_wlevel.loc[e1, :]),
+    ]
+    captured: list[tuple[pd.DataFrame, pd.DataFrame]] = []
+    namespace = _draw_capture_namespace(captured)
+    state = np.random.get_state()
+    try:
+        for seed in (s1, s2, s1):
+            np.random.seed(seed)
+            with pytest.raises(_DrawCaptureError):
+                namespace["bs_samp_of_multivar_event_return_period"](
+                    0, pd.DataFrame(), dataset, df_rain, df_wlevel, list(TARGETS)
+                )
+    finally:
+        np.random.set_state(state)
+    restored = np.random.get_state()
+    assert restored[0] == state[0]
+    assert np.array_equal(restored[1], state[1])
+    assert restored[2:] == state[2:]
+    assert len(captured) == 3
+    for (rain_frame, wlevel_frame), (expected_rain, expected_wlevel) in zip(captured, expected, strict=True):
+        assert rain_frame.equals(expected_rain)
+        assert wlevel_frame.equals(expected_wlevel)
+    assert not captured[0][0].equals(captured[1][0])
+    assert captured[2][0].equals(captured[0][0]) and captured[2][1].equals(captured[0][1])
+
+    control_captured: list[tuple[pd.DataFrame, pd.DataFrame]] = []
+    control_namespace = _draw_capture_namespace(control_captured)
+    switched = _SwitchedGeneratorNumpy()
+    control_namespace["np"] = switched
+    for seed in (s1, s2, s1):
+        switched.random.seed(seed)
+        with pytest.raises(_DrawCaptureError):
+            control_namespace["bs_samp_of_multivar_event_return_period"](
+                0, pd.DataFrame(), dataset, df_rain, df_wlevel, list(TARGETS)
+            )
+    assert len(control_captured) == 3
+    for (rain_frame, wlevel_frame), (expected_rain, expected_wlevel) in zip(control_captured, expected, strict=True):
+        assert not (rain_frame.equals(expected_rain) and wlevel_frame.equals(expected_wlevel))
 
 
 def test_the_stored_modern_bootstrap_and_aggregation_cannot_complete_without_the_oracle_repairs(tmp_path: Path) -> None:
