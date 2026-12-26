@@ -30,7 +30,10 @@ states the formula; the candidate list (lines 325-387) is read from the vocabula
 by `legacy_fit_identifier`; the warning of the final-selection cell is the pre-refactor side of the pair
 `marginal-distribution-fitting.coverage-refusals`; and the thresholds the loading cell takes from the class samples are
 the pre-refactor side of the pair `marginal-distribution-fitting.fit-bounds`. The loading cell reads event tables and
-names files, which no component of the new code does, so its callable is the cell's own reading of the tables.
+names files, which no component of the new code does, so its callable is the cell's own reading of the tables. The
+fitted-probability pivot (`_utils.py:410-420`) is likewise the cell's own reading of the long table, pivoted and
+complete rows kept; the final-selection function (`_utils.py:1198-1238`) shares the final cell's helper over the two
+event types and chosen fits its lift states.
 """
 
 from __future__ import annotations
@@ -546,6 +549,37 @@ def _through_csv(table, index=False):
     return pandas.read_csv(io.StringIO(buffer.getvalue()))
 
 
+def _fitted_cdf_pivot(table, verbose, printed):
+    """The long table of fitted probabilities pivoted to one column per statistic, dropping rows with a missing value."""
+    data = table[["observation_id", "data", "cdf_fit"]]
+    observations = data.pivot(index="observation_id", columns="data", values="cdf_fit")
+    missing = int(observations.isnull().any(axis=1).sum())
+    if missing > 0:
+        observations = observations.dropna()
+        if verbose:
+            printed.append(
+                f"Dropping {missing} obs. with missing rain or surge data from dataset leaving {len(observations)} "
+                "observations for fitting"
+            )
+    return observations
+
+
+@registers(unit="_utils.py:410-420")
+def fitted_cdf_values_for_copula_input(part, inputs):
+    """The table of fitted probabilities, one column per statistic, with its message when observations are dropped."""
+    table = inputs["msel_cdf_long"].copy()
+    printed = []
+    data = {}
+    for prefix, verbose in (("verbose", True), ("quiet", False)):
+        observations = _fitted_cdf_pivot(table, verbose, printed)
+        data[f"{prefix}__index"] = (f"{prefix}__row", numpy.asarray(observations.index.to_numpy(), dtype=float))
+        data[f"{prefix}__columns"] = (f"{prefix}__column", numpy.asarray(list(observations.columns), dtype=str))
+        for column in observations.columns:
+            data[f"{prefix}__{column}"] = (f"{prefix}__row", observations[column].to_numpy(dtype=float))
+    data["printed"] = ("line", numpy.asarray(printed, dtype=str))
+    return xarray.Dataset(data)
+
+
 @registers(unit="_b4_selecting_marginals.py:23-65")
 def event_statistics_loading_cell(part, inputs):
     """The event tables by type, the thresholds, the statistics each type kept, the folders asked for and the lines printed."""
@@ -834,20 +868,28 @@ def _final_fit(summary, performance, statistics, key, name, printed, folders):
     return record, table, _figure_record(record, table, fitted_family)
 
 
-@registers(unit="_b4_selecting_marginals.py:268-316")
-def final_marginal_selection_cell(part, inputs):
-    """The two tables written for each event type, the figures saved (path, keywords, title, panels), the folders asked for and the lines printed."""
+# The fits the final-selection function of `_utils.py:1198-1238` redraws: the rain-only type's fourth statistic is left
+# unmodelled, so that the function warns.
+FINAL_UTILS_FITS = {
+    "surge_events": FINAL_FITS["surge_events"],
+    "rain_events": FINAL_FITS["rain_events"][:3],
+}
+
+
+def _final_selection(inputs, keys, chosen, *, announce):
+    """The two tables written for each event type, the figures saved, the folders asked for and the lines printed."""
     printed = []
     folders = []
     saved = []
     data = {}
-    for key in ("surge_events", "rain_events", "compound_events"):
+    for key in keys:
         summary = inputs[f"msel_{key}"]
         performance = inputs[f"msel_perf_{key}"]
-        printed.append(f"Plotting {key} distributions.")
+        if announce:
+            printed.append(f"Plotting {key} distributions.")
         fits = []
         values = []
-        for name in FINAL_FITS[key]:
+        for name in chosen[key]:
             record, table, figure = _final_fit(summary, performance, FINAL_STATISTICS[key], key, name, printed, folders)
             saved.append((f"{FINAL_DIRECTORY}plots_{key}/slxn_final/{name}.png", SAVE_KEYWORDS, figure))
             columns = table.columns.tolist()
@@ -864,7 +906,7 @@ def final_marginal_selection_cell(part, inputs):
             table = table.reset_index().rename(columns={"index": "observation_id"})
             order = ["event_type", "observation_id", "data", "data_source", "any_transformation", "distribution"]
             values.append(table[order + columns].set_index(["event_type", "observation_id", "data"]))
-        warning = legacy_coverage_warning(LEGACY_EVENT_KEY_CLASS[key], FINAL_STATISTICS[key], FINAL_FITS[key])
+        warning = legacy_coverage_warning(LEGACY_EVENT_KEY_CLASS[key], FINAL_STATISTICS[key], chosen[key])
         if warning is not None:
             printed.append(warning)
         _pack_table(data, f"fits_{key}", _through_csv(pandas.concat(fits, axis=1).T.reset_index(drop=True)))
@@ -892,3 +934,15 @@ def final_marginal_selection_cell(part, inputs):
         )
         data[f"{tag}__legend"] = (f"{tag}__entry", numpy.asarray([x for a in axes for x in a["legend"]], dtype=str))
     return xarray.Dataset(data)
+
+
+@registers(unit="_b4_selecting_marginals.py:268-316")
+def final_marginal_selection_cell(part, inputs):
+    """The two tables written for each event type, the figures saved (path, keywords, title, panels), the folders asked for and the lines printed."""
+    return _final_selection(inputs, ("surge_events", "rain_events", "compound_events"), FINAL_FITS, announce=True)
+
+
+@registers(unit="_utils.py:1198-1238")
+def final_selection_plot_and_write_csv(part, inputs):
+    """The fit and empirical-versus-fitted tables, the seven figures, the folders and the warning for an unmodelled statistic."""
+    return _final_selection(inputs, ("surge_events", "rain_events"), FINAL_UTILS_FITS, announce=False)
