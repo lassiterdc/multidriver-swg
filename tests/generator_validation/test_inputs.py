@@ -36,6 +36,8 @@ from tests.generator_validation.fixtures import (
     write_complete_run,
 )
 
+RULINGS = {"_b7.1_qaqc_simulated_events.py:1-116": {72: "LICENSED"}}
+
 
 def _named(name: str) -> str:
     return name.replace(".", r"\.")
