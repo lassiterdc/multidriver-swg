@@ -433,6 +433,7 @@ grounds = { register = { key = "_utils.py:1198-1238", line = 1225 } }
 new_code = "The acceptance rule matches each modelled statistic to the selected fits whose event class and statistic components equal it (acceptance.match_selection), and refuses a statistic that no selected fit names and one that two name."
 why = "The legacy code matches a statistic to a selected fit's name by a substring test."
 judged_correct_when = "A statistic is matched to a fit only when the fit's identifier components name that statistic, and a statistic whose name is part of another's is not matched to the other's fit."
+fingerprint = { callable = "src.multidriver_swg.marginal_distribution_fitting.acceptance:match_selection", combined = "canon-ast:1:6fbfdb19661a9cf358638fdb8adc96f62b7139d0b4c7e668b4323094e839359a", functions = { "multidriver_swg.marginal_distribution_fitting.acceptance:match_selection" = "canon-ast:1:5e3ecae33179181158e1d6f05bd7d4852a2f4c53365824fc093e4c7f4339a11e" } }
 
 [[departure]]
 unit = "_utils.py:1198-1238"
@@ -442,6 +443,7 @@ grounds = { register = { key = "_utils.py:1198-1238", line = 1233 } }
 new_code = "The acceptance rule collects every uncovered, doubly covered, unknown and failing selected fit, each naming its class and statistic and the reason, raises them together and writes neither accepted_marginals.json nor copula_input.json."
 why = "The legacy code prints a warning for a statistic with no selected fit and still writes the distributions and fitted-values tables."
 judged_correct_when = "A run with a modelled statistic that has no selected fit is refused with the statistic named, and no table is written for it."
+fingerprint = { callable = "src.multidriver_swg.marginal_distribution_fitting.acceptance:coverage_refusals", combined = "canon-ast:1:3f527e80add20819dbd46299ee95ab0f7a5d13423bff85b5443307eff6524117", functions = { "multidriver_swg.marginal_distribution_fitting.acceptance:coverage_refusals" = "canon-ast:1:d12a9a3626ae061d3608176f72204bff1572ba18748fd876f1048046f8cf260e", "multidriver_swg.marginal_distribution_fitting.acceptance:match_selection" = "canon-ast:1:5e3ecae33179181158e1d6f05bd7d4852a2f4c53365824fc093e4c7f4339a11e" } }
 
 [[departure]]
 unit = "_utils.py:1239-1256"

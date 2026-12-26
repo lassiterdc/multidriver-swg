@@ -5,7 +5,9 @@ the unit's lift reads. A callable produces the components of the unit's output t
 system's functions, packed the way the unit's lift packs them. The statistics unit and the two rain-selection units are
 their pair's pre-refactor side, fetched through `multidriver_swg.dispatch.function_for` with a selection whose default
 side is `pre_refactor`, because the equivalence tests compare the legacy run; the per-year chart is called directly,
-because the chart is no pair.
+because the chart is no pair. The loaded-and-labelled tables of `_b3_event_analysis.py` use this system's typing, the
+event rain-depth chart is drawn here as the legacy cell drew it, and the settings cell of `_inputs.py` returns the
+ledger's ported settings.
 """
 
 from __future__ import annotations
@@ -34,6 +36,7 @@ from multidriver_swg.combined_event_identification import (
     event_thresholds,
     event_type,
     surge_histogram_figure,
+    surge_selection,
     surge_selection_report,
 )
 from multidriver_swg.dispatch import SideSelection, function_for
@@ -95,6 +98,30 @@ ANNUAL_CHART_THRESHOLD = 55.0
 ANNUAL_CHART_RATE = 2.4
 ANNUAL_CHART_TITLE = "Rain events"
 ANNUAL_CHART_UNITS = "mm"
+
+
+def _whole(value):
+    """Whole numbers as int so a fraction still differs."""
+    return int(value) if value == int(value) else value
+
+
+# The event-selection and tide settings the legacy settings cell states and the ledger row ports (`_inputs.py:152-163`).
+SUMMARY_DURATIONS_HOURS = tuple(int(duration / pandas.Timedelta(hours=1)) for duration in DURATIONS)
+TARGET_EVENTS_PER_YEAR = 5
+MIN_INTER_EVENT_HOURS = 12
+MAX_EVENT_DURATION_HOURS = _whole(surge_selection.LEGACY_SURGE.max_event_duration / pandas.Timedelta(hours=1))
+SURGE_EVENT_LIMIT_FT = _whole(surge_selection.LEGACY_SURGE.event_limit_level)
+TIDE_SHIFT_WINDOW_HOURS = 2 * 7 * 24
+TIDE_LOOKBACK_YEARS = 4
+
+# The chart of the radar-paired events' rain depths (`_b3_event_analysis.py:62-97`): the first year of record it keeps, the
+# bar width and the figure size and resolution the cell drew it at.
+EVENT_RAIN_DEPTH_FIRST_YEAR = "2015"
+EVENT_RAIN_DEPTH_BAR_WIDTH = pandas.Timedelta(days=5)
+EVENT_RAIN_DEPTH_FIGSIZE = (6, 4)
+EVENT_RAIN_DEPTH_DPI = 300
+EVENT_RAIN_DEPTH_XLABEL = "date time"
+EVENT_RAIN_DEPTH_YLABEL = "precipitation intensity"
 
 
 @registers(unit="_utils.py:1540-1577")
@@ -461,7 +488,12 @@ def _stem(duration, aggregation, variable):
 
 def _pack(prefix, frame):
     """One variable per column (and index level) of `frame`, named for the output, on a row dimension of its own."""
-    flat = frame.reset_index()
+    return _pack_rows(prefix, frame.reset_index())
+
+
+def _pack_rows(prefix, frame):
+    """One variable per column of `frame` without its index, named for the output, on a row dimension of its own."""
+    flat = frame.reset_index(drop=True)
     return {
         f"{prefix}__{column}": (
             f"{prefix}__row",
@@ -550,6 +582,19 @@ LEGACY_TYPE_LABELS = {
 }
 
 
+def _labelled_events(table):
+    """The summary with its legacy `event_type` labels added, each row typed by `event_type` from its two flags."""
+    table = table.copy()
+    both = table["compound"].astype(bool)  # legacy column name (G1Q1)
+    rain = table["rain_event"].astype(bool) | both
+    surge = table["surge_event"].astype(bool) | both
+    table["event_type"] = [
+        LEGACY_TYPE_LABELS[event_type(bool(rain_reached), bool(surge_reached))]
+        for rain_reached, surge_reached in zip(rain, surge, strict=True)
+    ]
+    return table
+
+
 @registers(unit="_utils.py:2060-2071")
 def event_type_labels(part, inputs):
     """The label of each event of two rainfall sources' summaries, read from the single flags-to-type mapping.
@@ -560,16 +605,74 @@ def event_type_labels(part, inputs):
     """
     data = {}
     for source in ("mrms", "ncei"):
-        table = inputs[f"rb_{source}_summary"].copy()
-        both = table["compound"].astype(bool)  # legacy column name (G1Q1)
-        rain = table["rain_event"].astype(bool) | both
-        surge = table["surge_event"].astype(bool) | both
-        table["event_type"] = [
-            LEGACY_TYPE_LABELS[event_type(bool(rain_reached), bool(surge_reached))]
-            for rain_reached, surge_reached in zip(rain, surge, strict=True)
-        ]
-        data.update(_pack(source, table))
+        data.update(_pack(source, _labelled_events(inputs[f"rb_{source}_summary"])))
     return xarray.Dataset(data)
+
+
+@registers(unit="_b3_event_analysis.py:24-41")
+def combined_event_tables_loaded_and_labelled(part, inputs):
+    """The six combined-event tables the analysis reads back: the labelled summaries and the series for the three sources.
+
+    Each summary is typed by the single flags-to-type mapping, and each series has the legacy `_mm` column renamed to `mm`
+    where the file carried it. Every component is this system's, and every column is otherwise the fixture's own.
+    """
+    data = {}
+    for source in ("mrms", "aorc", "ncei"):
+        data.update(_pack_rows(f"{source}_summary", _labelled_events(inputs[f"rb_{source}_summary"])))
+        tseries = inputs[f"rb_{source}_tseries"].copy()
+        if "_mm" in tseries.columns:  # legacy column name (G1Q1)
+            tseries = tseries.rename(columns={"_mm": "mm"})  # legacy column name (G1Q1)
+        data.update(_pack_rows(f"{source}_tseries", tseries))
+    return xarray.Dataset(data)
+
+
+@registers(unit="_b3_event_analysis.py:62-97")
+def event_rain_depth_chart(part, inputs):
+    """The bars, labels and geometry of the chart of radar-paired events' rain depths from 2015 on.
+
+    The source is the classified radar summary from `EVENT_RAIN_DEPTH_FIRST_YEAR` on with the events that observed a depth,
+    and the bars are drawn at each event's start with the legacy width, labels, figure size and resolution.
+    """
+    from matplotlib.figure import Figure
+
+    table = inputs["rb_mrms_classified"].set_index("event_start").loc[EVENT_RAIN_DEPTH_FIRST_YEAR:]
+    source = table.loc[table["precip_depth_mm"].dropna().index]
+    figure = Figure(dpi=EVENT_RAIN_DEPTH_DPI, figsize=EVENT_RAIN_DEPTH_FIGSIZE)
+    axes = figure.subplots()
+    axes.bar(source.index, source["precip_depth_mm"], width=EVENT_RAIN_DEPTH_BAR_WIDTH)
+    axes.set_xticklabels("")
+    axes.set_yticklabels("")
+    axes.set_xlabel(EVENT_RAIN_DEPTH_XLABEL)
+    axes.set_ylabel(EVENT_RAIN_DEPTH_YLABEL)
+    figure.tight_layout()
+    data = _pack_rows("source", source.reset_index())
+    data["bar_left"] = ("bar", numpy.asarray([bar.get_x() for bar in axes.patches], dtype=float))
+    data["bar_width"] = ("bar", numpy.asarray([bar.get_width() for bar in axes.patches], dtype=float))
+    data["bar_height"] = ("bar", numpy.asarray([bar.get_height() for bar in axes.patches], dtype=float))
+    data["xlabel"] = ((), axes.get_xlabel())
+    data["ylabel"] = ((), axes.get_ylabel())
+    data["figure_inches"] = ("size", numpy.asarray(figure.get_size_inches(), dtype=float))
+    data["figure_dpi"] = ((), float(figure.get_dpi()))
+    return xarray.Dataset(data)
+
+
+@registers(unit="_inputs.py:37-199")
+def event_selection_and_tide_settings(part, inputs):
+    """The seven event-selection and tide settings the legacy settings cell states and the ledger row ports."""
+    return xarray.Dataset(
+        {
+            "lst_time_durations_h_to_analyze": ("duration", numpy.asarray(SUMMARY_DURATIONS_HOURS)),
+            "target_events_per_year": ((), TARGET_EVENTS_PER_YEAR),
+            "max_event_duration_h": ((), MAX_EVENT_DURATION_HOURS),
+            "surge_threshold_to_determine_event_limits": ((), SURGE_EVENT_LIMIT_FT),
+            "min_interevent_time": (
+                (),
+                numpy.timedelta64(pandas.Timedelta(hours=MIN_INTER_EVENT_HOURS).value, "ns"),
+            ),
+            "t_window_h_to_shift_tidal_tseries": ((), TIDE_SHIFT_WINDOW_HOURS),
+            "n_years_to_look_back_for_tidal_tseries": ((), TIDE_LOOKBACK_YEARS),
+        }
+    )
 
 
 # The buffer settings the legacy combined-statistics cell read as module-level values, as the lifts bind them.
