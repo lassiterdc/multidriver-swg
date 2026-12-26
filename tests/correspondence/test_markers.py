@@ -6,6 +6,7 @@ strictness test runs an inner session against a copy of the toolkit's own pytest
 strictness it grades is the toolkit's and no working-tree file is touched.
 """
 
+import json
 import tomllib
 
 import pytest
@@ -101,6 +102,15 @@ def test_a_family_marker_from_a_parametrize_case_stops_collection(pytester):
     assert any("parametrize" in _words(line) for line in lines), result.stderr.str()
 
 
+def _toml_value(value: object) -> str:
+    """Render one pytest-table value as TOML, with string quotes and escapes that TOML accepts."""
+    if isinstance(value, str):
+        return json.dumps(value)
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    raise TypeError(f"the pytest table holds a {type(value).__name__}, which this renderer does not write")
+
+
 def _pytest_table() -> str:
     """The toolkit's `[tool.pytest.ini_options]` table, rendered as the text of a standalone pyproject file."""
     table = tomllib.loads((corpus_record.REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["pytest"][
@@ -108,8 +118,11 @@ def _pytest_table() -> str:
     ]
     lines = ["[tool.pytest.ini_options]"]
     for key, value in table.items():
-        rendered = "[" + ", ".join(repr(v) for v in value) + "]" if isinstance(value, list) else repr(value).lower()
-        lines.append(f"{key} = {rendered}".replace("'", '"'))
+        if isinstance(value, list):
+            rendered = "[" + ", ".join(_toml_value(item) for item in value) + "]"
+        else:
+            rendered = _toml_value(value)
+        lines.append(f"{key} = {rendered}")
     return "\n".join(lines) + "\n"
 
 

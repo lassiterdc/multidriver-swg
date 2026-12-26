@@ -11,6 +11,8 @@ from pathlib import Path
 
 import pytest
 
+pytestmark = pytest.mark.state_check
+
 SCOPE_ID = "event-frequency-assessment/3ee5d80f"
 LEDGER_DIR = Path(__file__).parent / "ledger"
 LATE_FILES = ("d0_computing_event_statistic_probabilities", "__utils", "__inputs")

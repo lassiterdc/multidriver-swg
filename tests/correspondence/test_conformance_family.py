@@ -56,6 +56,12 @@ def test_a_conformance_marked_test_collects_passes_and_selects_under_the_real_ro
     """
     inner = tmp_path / "inner"
     (inner / "tests").mkdir(parents=True)
+    (inner / "tests" / "conftest.py").write_text(
+        "def pytest_configure(config):\n"
+        '    config.addinivalue_line("markers", "equivalence(unit, system, part): a legacy equivalence test")\n'
+        '    config.addinivalue_line("markers", "refactor_reminder(unit, system, part): a legacy refactor reminder")\n',
+        encoding="utf-8",
+    )
     (inner / "tests" / "test_probe.py").write_text(
         "import pytest\n\n"
         '@pytest.mark.conformance(unit="equation-register", '
