@@ -5,7 +5,7 @@ description: How calendar coverage and classified events become annual counts, s
 tags: [event-occurrence, coverage, simulation, sampling]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-22T05:37:45.681Z
+    at: 2026-12-26T05:53:26.385Z
 sources:
   - id: openwiki-source-b98a31da6c93ba1cdb628ccb
     resource: repo://docs/main-configuration.md
@@ -15,6 +15,8 @@ sources:
     resource: repo://src/multidriver_swg/boundary_condition_output/counts.py
   - id: openwiki-source-1f0e6350284393662b2d8414
     resource: repo://src/multidriver_swg/boundary_condition_output/year_count.py
+  - id: openwiki-source-776546cd08e327c5d67b2c65
+    resource: repo://src/multidriver_swg/dependence_modelling/fit.py
   - id: openwiki-source-3c408f5f548517cb55b2580a
     resource: repo://src/multidriver_swg/event_occurrence_modelling/candidate_supply.py
   - id: openwiki-source-5ecb7f1965f3f4ae30c4ac49
@@ -27,15 +29,21 @@ sources:
     resource: repo://src/multidriver_swg/event_occurrence_modelling/occurrence_record.py
   - id: openwiki-source-499e980284684fb25ff57c00
     resource: repo://src/multidriver_swg/event_occurrence_modelling/record_years.py
+  - id: openwiki-source-1d3f9918f6fcdf5f3f6e47a8
+    resource: repo://src/multidriver_swg/marginal_distribution_fitting/candidate_fitting.py
+  - id: openwiki-source-daf4751ab732654a5a7adc3d
+    resource: repo://src/multidriver_swg/monte_carlo_design_storms/row.py
+  - id: openwiki-source-88af7f9962049e47542f191c
+    resource: repo://src/multidriver_swg/monte_carlo_design_storms/uncertainty.py
   - id: openwiki-source-62fcd54400593fae524757b0
     resource: repo://src/multidriver_swg/timeseries_synthesis/orchestrator.py
+  - id: openwiki-source-c7dd7424a5e091be0ce95938
+    resource: repo://src/multidriver_swg/workflow/design_graph.py
   - id: openwiki-source-b27a2f93c215033e37aa355a
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
-  - id: openwiki-source-de9274ba9e42deec3d3631b9
-    resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-22T05:37:45.681Z" }
+generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
 ---
 
 # Event occurrence, slots, and candidate supply
@@ -48,7 +56,15 @@ Occurrence modelling separates **how many events to synthesize** from **which st
 
 `observed_record` counts rain, surge, and compound events by their start day, only if the day is jointly covered and the year was retained. A retained year without events still has a zero row. The record keeps the year settings and total jointly covered days across the input calendar. `write_occurrence_record` refuses an observed record with no years and can check a simulated record against the configured year count before writing JSON. `rate` divides each type's total by the record's year count; the separate legacy comparison divides by jointly covered days divided by 365.
 
+An observed record also declares the eligible-event `population` and the registered annual occurrence conversion, defaulting to `poisson_annual`. The conversion name is checked before counting; it is distinct from the route used to simulate yearly counts.
+
 The implemented `event_frequency_fit` checkpoint reuses `record_years` with the same `year_start` and `missing_day_limit`. It builds its calendar from the assembled record's covered-day list and uses the retained years as exposure for univariate fits. It does not read the observed occurrence JSON or wait for either occurrence row.
+
+## Resampling for design-level uncertainty
+
+The default registered `record_year_bootstrap` draws one label per retained year, uniformly with replacement from all retained years, including zero-event years. A label is the calendar year in which the record year starts. This is a refit input, not a simulated slot table.
+
+Marginal and dependence refits concatenate event rows in drawn-year order, repeating the rows for every occurrence of a label. A zero-event year contributes no rows, but it adds one exposure year to a `rate_refit`; repeated labels count repeatedly in both the numerator and denominator. A joint design target's resample plan records the ordered year list and identifier for each replicate on a target-keyed stream, with a `fixed_rate` or `resampled_rate` scope.
 
 ## Simulated years and slot identity
 
@@ -75,6 +91,8 @@ The graph declares `event_occurrence_counts` to produce observed and simulated o
 The registered [frequency-labelling row](../workflows/event-frequency-labelling.md) declares both occurrence records as dependencies. For generated labels it reads `year_count` from `simulated_occurrence.json`, not from the number of slots or assigned events. A zero-byte occurrence placeholder supplies no year count; if there are generated events on the active labelling path, the row refuses that input.
 
 For current multivariate labelling with available joint models, the observed occurrence record supplies the class event rate and record-year count. A zero-byte observed occurrence placeholder is refused on that path.
+
+Separately, when a configured design target requires occurrence data, the [design-storm sampler](design-storm-sampling.md) declares `observed_occurrence.json` as an input and reads it as a structured occurrence record. This is a separate branch, not an implementation of the occurrence-count row.
 
 ## Related pages
 

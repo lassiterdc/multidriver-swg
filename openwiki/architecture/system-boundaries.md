@@ -5,12 +5,14 @@ description: The scientific library APIs, the installed workflow's artifact and 
 tags: [architecture, workflow, scientific-computing]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-22T05:37:45.681Z
+    at: 2026-12-26T05:53:26.385Z
 sources:
   - id: openwiki-source-58d270f56db6b6279ab1d325
     resource: repo://_old_code_to_refactor/README.md
   - id: openwiki-source-237081be6decbd2758994ca4
     resource: repo://src/multidriver_swg/__init__.py
+  - id: openwiki-source-6c4154aa2df032b30d5f9a2f
+    resource: repo://src/multidriver_swg/boundary_condition_output/catalog.py
   - id: openwiki-source-0d2cddab5b6db90c9948de8c
     resource: repo://src/multidriver_swg/boundary_condition_output/container.py
   - id: openwiki-source-a6409b1fc26ce45d9d3b60d5
@@ -25,6 +27,8 @@ sources:
     resource: repo://src/multidriver_swg/event_occurrence_modelling/__init__.py
   - id: openwiki-source-3a10c8a620aceddcc9ceacf7
     resource: repo://src/multidriver_swg/method_attribution/resolution.py
+  - id: openwiki-source-daf4751ab732654a5a7adc3d
+    resource: repo://src/multidriver_swg/monte_carlo_design_storms/row.py
   - id: openwiki-source-1f8e9f3cb81fce4b82aa20ba
     resource: repo://src/multidriver_swg/observed_record_assembly/__init__.py
   - id: openwiki-source-366d5c0f5370b0d8004e489b
@@ -33,6 +37,10 @@ sources:
     resource: repo://src/multidriver_swg/timeseries_synthesis/orchestrator.py
   - id: openwiki-source-104db43f5abe7c4d0ddc8ce2
     resource: repo://src/multidriver_swg/timeseries_synthesis/timing.py
+  - id: openwiki-source-c7dd7424a5e091be0ce95938
+    resource: repo://src/multidriver_swg/workflow/design_graph.py
+  - id: openwiki-source-5e9410740dc9e2cc20ec239e
+    resource: repo://src/multidriver_swg/workflow/fingerprint.py
   - id: openwiki-source-b27a2f93c215033e37aa355a
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
@@ -41,11 +49,13 @@ sources:
     resource: repo://src/multidriver_swg/workflow/rule_runner.py
   - id: openwiki-source-685829dfcc70e72379d29f44
     resource: repo://src/multidriver_swg/workflow/ruling_stop.py
+  - id: openwiki-source-bf0baac1e6499a4b9ba451d5
+    resource: repo://src/multidriver_swg/workflow/run_graph.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
   - id: openwiki-source-de9274ba9e42deec3d3631b9
     resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-22T05:37:45.681Z" }
+generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
 ---
 
 # System boundaries and scientific workflow graph
@@ -64,17 +74,19 @@ The observed-record spine is registered: pre-selection reads the prepared produc
 
 `event_frequency_labelling` writes empty NetCDF tables and a reason when inactive. When active it writes univariate labels and target intervals, and publishes multivariate rows returned by the selected assignment side. With current assignment and joint models, it needs accepted marginals and the observed occurrence record; the registered consumer does not make those upstream stub products available.
 
-Method attribution runs `use-resolution`. The two dependence rows, the two occurrence rows, synthesis, boundary-condition output, generator validation, and Monte Carlo design storms still use the ordinary stub. The boundary-condition library provides container, projection and writer primitives independently of the publication row. Neither `timeseries_synthesis` nor `monte_carlo_design_storms` calls the synthesis orchestrator.
+Method attribution runs `use-resolution`. The two dependence rows, the two occurrence rows, stochastic synthesis, stochastic boundary-condition output, and generator validation still use the ordinary stub.
+
+The design branch has three rows under one system owner. Only the sampler has a registered body: it resolves the run's design and checks that the engine inputs match the design's read set. With no configured design it writes an empty design result. With a design, declared copula and occurrence inputs can still come from stub producers; the design synthesis and catalog publisher rows are themselves stubs. The synthesis orchestrator and design catalog publisher are callable library APIs, not a working end-to-end catalog workflow.
 
 The workflow separates three owners:
 
-- `workflow/graph.py` owns rule rows, their systems, artifact edges, checkpoint readers, selection flags, and report declarations.
+- `workflow/graph.py` declares the design-less rows, their owners, artifact edges, checkpoint readers, selection flags, and reports. `workflow/run_graph.py` resolves the configured design and `workflow/design_graph.py` adds its edges and copula outputs.
 - `workflow/Snakefile` validates graph start, renders the rows, resolves dynamic targets, and closes the run.
 - `workflow/rule_bodies.py` chooses the computation. `workflow/rule_runner.py` runs it and writes the method entries and implementation identity.
 
 ## Artifact graph
 
-`GRAPH` is an ordered tuple of frozen `RuleSpec` records. Each output name resolves to `<producing-rule>/<output>`. The following table describes the declared data interfaces, **not implemented scientific calculations**.
+`graph.GRAPH` is the ordered tuple of frozen `RuleSpec` records for a run with no design table. The Snakefile renders `run_graph(RUN_START)` instead, so a configured run gets design-specific fixed edges. Each output resolves to `<producing-rule>/<output>`. The table describes declared interfaces, not guarantees that the files contain scientific results.
 
 | Rule | Input artifacts (fixed unless noted) | Declared output artifacts |
 | --- | --- | --- |
@@ -83,7 +95,7 @@ The workflow separates three owners:
 | `observed_record_licence` (checkpoint) | `pre_selection.json`, `pre_selection_status.json`, `per_source_event_sets.json` | `licence.json`, `licence_pairs.json` |
 | `observed_record_assembly` | `licence.json`, `pre_selection.json`, `per_source_event_sets.json` | `observed_record.json`, `assembly_manifest.json` |
 | `event_frequency_fit` (checkpoint) | `observed_record.json` | `exceedance_fits.json` |
-| `combined_event_identification` | `observed_record.json`, `exceedance_fits.json`, `per_source_event_sets.json` | `event_set.json` |
+| `combined_event_identification` | `observed_record.json`, `exceedance_fits.json`, `per_source_event_sets.json` | `event_set.json`, `observed_donor_index.json` |
 | `marginal_distribution_fitting` | `event_set.json` | `candidate_marginals.json` |
 | `event_occurrence_counts` | `observed_record.json`, `event_set.json` | `observed_occurrence.json`, `simulated_occurrence.json`, `event_slots.json`, `occurrence_figures.html` |
 | `marginal_acceptance` | `candidate_marginals.json`, `event_set.json` | `accepted_marginals.json`, `copula_input.json`, `lag_supports.json` |
@@ -96,7 +108,7 @@ The workflow separates three owners:
 | `ids_dependence` | `dependence_diagnostics.json`; prepared selection if the procedure ran | `ids_dependence_view` |
 | `ids_frequency` | `exceedance_fits.json` | `ids_frequency_view` |
 | `selection_summary` | Run-start configuration; selection document when named | `selection_summary.html` |
-| `dependence_modelling` | `accepted_marginals.json`, `copula_input.json`, `event_set.json` | `joint_model.json`, `fit_input_census.json` |
+| `dependence_modelling` | `accepted_marginals.json`, `copula_input.json`, `event_set.json` | `joint_model.json`, `fit_input_census.json`, plus one file per copula identifier read by the configured design |
 | `event_occurrence_candidates` | `event_slots.json`, `joint_model.json`, `accepted_marginals.json`, `event_set.json` | `candidate_pools.json`, `rejected_draws.json`, `candidate_figures.html` |
 | `timeseries_synthesis` | `joint_model.json`, `event_slots.json`, `candidate_pools.json`, `observed_record.json`; `lag_supports.json` when reached | `synthetic_forcing.json`, `synthesis_statistics.json` |
 | `event_frequency_labelling` | `exceedance_fits.json`, `event_set.json`, `synthetic_forcing.json`, `synthesis_statistics.json`, `joint_model.json`, `accepted_marginals.json`, `observed_occurrence.json`, `simulated_occurrence.json` | `univariate_labels.nc`, `multivariate_labels.nc`, `univariate_target_intervals.json` |
@@ -108,6 +120,8 @@ The workflow separates three owners:
 | `method_attribution` | dynamic; see below | `method_citations.json`, `citation_section.html` |
 
 Every fixed read has an earlier producer. The row name identifies a job; one system can own several rows. Marginal fitting and acceptance share an owner, and both dependence rows read acceptance outputs. Fit and labelling share an owner, but labelling consumes synthesis rather than gating it.
+
+The design branch does not depend on stochastic generator outputs. The configured target read sets instead determine the sampler's input union, which the publisher also reads. The sampler and publisher carry the resolved targets and configured coordinates in their row fingerprints, so changing a design file can invalidate the rows even when the graph edges stay the same.
 
 The renderer adds the `lag_supports.json` edge only if the synthesis configuration names an empirical or fitted lag draw. A missing synthesis table, missing lag-supply methods, or a configured-lag-only route does not add that input. This changes scheduling, not which rule body runs.
 
@@ -123,13 +137,13 @@ At parse time the Snakefile puts this checkout's `src` first on `sys.path` and c
 
 `method_attribution` consumes the surviving targets except its own outputs and `END_OF_RUN_RECORD`. It reads the reached producers' method-entry files and publishes the citation record and HTML section. `end_of_run` is a local rule outside `GRAPH`; it waits on all surviving targets other than its own record directory, including attribution.
 
-The renderer derives producer paths and report flags from `GRAPH`. Both rendering branches bind `system` and `rule_name` into job `params` and call the same runner, so the job uses its own row rather than the rendering loop's last value.
+The renderer derives producer paths and report flags from the run's rule table. Both rendering branches bind `system` and `rule_name` into job `params` and call the same runner, so the job uses its own row rather than the rendering loop's last value.
 
 ## Stub lifecycle and extension boundary
 
 Ordinary stubs write zero-byte declared files, or a directory containing an empty index for directory report items. Both installed checkpoints use registered bodies and read their real artifacts. The runner records the bound system, the body implementation, and running revision. It writes method entries and `implementation_identity.json` only after the body returns a valid result. Neither side file is a declared scientific output. A hand-called runner is responsible for supplying the correct rule/owner and artifact paths.
 
-To wire in a scientific implementation, register its body in `RULE_BODIES` and update the row if its interfaces or reader change; do not add dependency logic to the shared renderer. `RuleSpec` rejects empty outputs, repeated edges, self-reads, invalid selection stages, and invalid or duplicate report items. `downstream_of()` follows fixed transitive consumers only, not attribution's run-specific edges or configuration-reached reads.
+To wire in a scientific implementation, register its body in `RULE_BODIES` and update the row if its interfaces or reader change; do not add dependency logic to the shared renderer. `RuleSpec` rejects empty outputs, repeated edges, self-reads, invalid selection stages, and invalid or duplicate report items. `downstream_of()` follows the fixed edges in the supplied table, including design edges already resolved into `reads`. It excludes renderer-only reached reads such as optional lag supports, and dynamic attribution edges.
 
 ## Legacy and acquisition boundary
 

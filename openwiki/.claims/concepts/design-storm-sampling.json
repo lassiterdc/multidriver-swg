@@ -1,0 +1,206 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:2551970631bc385d13b73ab1b86ed9608a8f310f3c6a931d1e917c2ff6b9381c",
+  "claims": [
+    {
+      "id": "claim_b9682b81052b4e93a5929d8bccfd33a9",
+      "statement": "Registered design sources resolve inline targets or read them from a JSON or TOML file relative to the run configuration; source-independent coordinates supply statistics and synthesis roles that upstream artifacts do not declare, and unknown source keys are refused.",
+      "evidence": [
+        {
+          "resource": "repo://docs/usage.md#L148-L163",
+          "version": "repo-lines-v1:sha256:61a4f83a8c0ffa9bc99c4142a486b45fa8022844b72d6d49b112952c8bc9393a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZiY2U0NjVkNDZlMjZiN2QxODE2MDU5NTE2YjU1MzRkNDY5M2I3ZjcxOGFiYjc0NTc3NzQzYjliYWY0YmFhZTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBiY2UxMDRhNWJjZGMyZDgwNTMyMTYwMGU4M2QyMzZlMmYxMDUxNzM0MTkxNjRhZmVjYWFkYWMwOTMwOTdiMTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImViMzdjNzU5MDRlYmJlMWEwNzI1ODU1MmMxYTg3YzQwM2I5MWFmYTMyZWVkOGQ1NzY1MmIzYTA0MDEzMDczNTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBhNWU2Y2MzOWY2MTJkNjZkZjMwNjcwNmIzODUzNWUwMzc4NzJmZGYyNGY2NzM5MjgzZDQwN2RmNWY1MjE2YzcifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/monte_carlo_design_storms/design_source.py#L3-L25",
+          "version": "repo-lines-v1:sha256:0eac0597d2defe7dc79e3c48a3a878617d4d326e86111cb3ec09da7c7547ae8c:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFhNzM3OGRiZWU4NmNiN2EyYjJhMmUyMTgxZTNlZDdjYTZkMWNhZjViYWY2Njg5MWZkOWRiYTkxOWQ2MzAxYmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjExZmZmOTU2NGZmNDdlYjdkNzlkN2Q0NzNkZDdhMDgzZDMwNTYzNTY1ZDQ3ZDEzNWRhY2UzODU4OTc0NzRmMTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjoyLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM0MDJlMmUwZTY3ZDdhYzYzNjQ3NWNhNGZhM2NhMGI3Y2M2MjFiMDA1OTAyYjlmMzc5YWM2NmU3YTE3ZGE4ODMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFhYWY3NjM3Y2I2ZTdlNWRiODVkNjM0Mjc0NjAxNGRmMDQxY2NkNTU4YTkyMGIyOWViNmFjNzE5ZDdiYWY1YzIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_3c1cd952a3884bb185ee65cfda2ba27f",
+      "statement": "Targets must name a formulation; applicable registered choices record whether they were configured or defaulted, and unregistered choices are refused rather than defaulted.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/monte_carlo_design_storms/sampling_config.py#L3-L13",
+          "version": "repo-lines-v1:sha256:50a56ac618ff488660e8fa5f3ea2d9cec562b14ce06be85a06953943a8a8b397:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMxMzg2MjRlNTdmN2EzZjFmNDE0MDlhZDFhMGU0YzNlN2E1NGYxNWMwYTE0OWIxZWI3MjY3OWU0ZGViNjY1NDEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRlOTkwMjc3NzMzOWI1NDg2NTQyMWI5MzM4MTY2Njg2Y2IzZmYwMjk3MDdlNTBkZGEyZmFjMmQ1NGIzMThkMjYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjoyLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjYzNTIwNWQzOGE0OTIwYzRiMzc2NWFkYTk0ZTkzMWVmYTkyYmM0MTEyY2VmZjgwZDIwYWRmMmU5NDM4MDNiNTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMyNTAzOGJhOTAzNTVhYWRlZDljMjQwZTE0NmFjNzU3MTI4ZGQ1Yjc5ZjY1YTY3NDhiMzc3MGRjZmU2Y2M1OTIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_593d408737d44a83ba440cbd3adc6783",
+      "statement": "Target input sets combine the resolved magnitude, companion and temporal reads. The configured graph unions those sets for the sampler and the engine row checks that its supplied inputs match.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/monte_carlo_design_storms/row.py#L313-L339",
+          "version": "repo-lines-v1:sha256:f112ef385bcebce0d266f4369feb962989468ae3652984459bd3532872c2f25b:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE0ZDhiN2QxOGQ3ZTM2YzlmMTA1MDg4NDUwMDVmODBmZWM2NzRhMzMyMjQ0ZWQzMmUyYjliZjE1YzE2Y2Q0YjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY2NTMxMWY4M2NlOTBiMGYzZTQ1NGM0MDAxZTVkY2M5NDQxN2RkZjg4MGI0MGRhNTM1NWFiZGJiOWFiZTVmNDUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ0YzQ4NzNiMjE3MGQzZjE4N2QzMTUxYTFmNmYzNDljNTQ5MDdmZDdmNDRmNDkxM2NiNjhmYmQyNGJjMDNlYmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNiMjM2N2JkMGRmMGE2MmRmYzNkMTIxOTkxYjI5OGZlNGU5YzNkMzI2NzUyZTY5ODU1OTQzYjZjZjRiMjQ4M2QifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/monte_carlo_design_storms/sampling_config.py#L29-L33",
+          "version": "repo-lines-v1:sha256:1f67a48a0d0ade312af71606b16a22eb208af3f4aec00734d8697ee8d8aa1408:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiM2Y0ZjZjOGZkMTg0ZjM2NmY0MDFhM2E3MjU4NTQ2NGQ0MmI5MTllNjQ3NWNjYzQ0OGZiZWUwNTE5MjYyNWQyOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjY4MGMyMGExMDJlODdiN2IxZWU3MjBmNWQyY2UyYzJjYzZkMjQyMDY3NmJiODc0ZDhkN2IxZGU4ZjFhYzg4NyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNmEzMjI5OWM2YmViNmYyZjBiNWM4M2Q1ZThkODBiNTAzOWJmYWEwY2Y5OGE4N2U0ZTYxOGEyMDIwZDg4NjE3MyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWFhZjc2MzdjYjZlN2U1ZGI4NWQ2MzQyNzQ2MDE0ZGYwNDFjY2Q1NThhOTIwYjI5ZWI2YWM3MTlkN2JhZjVjMiJ9"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/workflow/design_graph.py#L49-L74",
+          "version": "repo-lines-v1:sha256:890e33bd26d4d91edb103d50fac521251f0aef44d741c8cc8bfb9d151ec06c53:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQzNmZiMjg5YzUwYmI0NDgxOWMwZTQyNWUxN2NkZGVhMWQwOTdmMTZjYjYwYTkxNDVhMTIxNjhhYTEzNjhiYzEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFiNzRjNGUzNWI5OGIyNjg0MGUzMmNjYzFlNmMyZTg4OGYxZDhjNTQ2ZTA4NTIwNTQ3MWI3ZjhhOTIwMzQ1M2EiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVkNzhmMzNmYTgzNWIzNmJmOTdiYzRjNmExYzczNDAxZWRkNTgyMDEzYjM2NTRkNjFmMDk3YWQ0ZWRhYmQzZGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI5NWJlNWNjYTIwYTJkMWM0Y2M1MTExNDQxMjcxYjhlOTk0YWZhOWU3Y2YzMjI2MGIxOGFlZmYwZWJmY2M4ZGYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_ba7755d8c18347cfb828d2c5480ba1b3",
+      "statement": "Placement and companion streams use the magnitude key while timing uses the target ID; each keys on seed, stream and attempt index, so temporal variants can share magnitude draws and refusals do not shift later attempts.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/monte_carlo_design_storms/sampling_config.py#L15-L27",
+          "version": "repo-lines-v1:sha256:d76da0d41de925b1cb45587946f58f0d4b00a590bf8d2d54fee5e45e18a24c85:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk3YjVhYjYzOWExYmYyOWI0M2YxYWI3MTcwZGI0YjcxMTE1MzA2MDQ0MjkwYjcyMWM5MTllMDczYjVhZTE3OTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRlYjI1ZDljNzVhMjJkN2JlY2M0Y2Y3NTQ0YWY0YTY4Zjk3MGRhYzdjMGZlYzQ1ZTgxZDUzODdhYTNlMmU5NWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI3Yzg0OTRlMjFkNmIzYzFjNDhmY2Y3MjkzY2ExYmM5MzA3Zjc5OTljY2U0ODAxNTQ3MTNkNDNkY2Y1ZjgyYWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA2ZDkyNDI4MjU0ODZmYjI1YWYxMDljODliOTM5ZmFiYWI2Yzg0Njg5M2FhZGE4ZWRmYWJkZmM3NzdjODQ1OWIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1945d02b43574991b996378c79f127d2",
+      "statement": "A fitted univariate target uses its annual inverse at the requested period; a component-wise target applies each marginal annual inverse without assigning a joint period, while a fitted joint target inverts its occurrence conversion to a per-event probability.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/monte_carlo_design_storms/target_level.py#L59-L128",
+          "version": "repo-lines-v1:sha256:7a6f02edbb7240bdef3d6cd68b1c452120ed8b8e59e6ef715dea477d7d9f2c4f:eyJzZWxlY3RlZExpbmVDb3VudCI6NzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZjNzEyZDIzNjJlNDk4Y2Q2ZGJmYTQ4ZDdiYmM0NDNjZTEyN2VhMmFkYzNlZWEzN2RjMjU5MGYyMGNkMTA1OTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5MDlhNTNhNjE4ZDAyOGUxZDMwMDBjMGE3YWJjZWVjYmU1ZmIzN2Y0ZTUxMWVmZTQ2NjQzZmFkNmU2Njg3MmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImEyMzNjZDEyODkwZGMxZjBhYjQwZGEzOTE3NGY1NDE0ZTIyY2UwNDRlNTQ2MWNjMTUyYmRmNjgwNTJmNjhkNmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFhZTg4OWE3MTBiNDJlMjMxNjZjMWU4N2U0NDhmYTQwYzIzNTk2ZGM0NjYxMjE0NDNlY2MwZmU3NzRkMTAxYTgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_f890bdcba557452291e9156564c58f73",
+      "statement": "Joint placement brackets the exceedance level set in an anti-diagonal chart and selects points from a registered placement law, with the thin-band and density-times-arc-length laws using different chart weights. Refused levels are not replaced and successful stochastic placements retain solver and forward period diagnostics.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/monte_carlo_design_storms/companions.py#L190-L243",
+          "version": "repo-lines-v1:sha256:2a8b34d588c36ae34acfa72db1550e0261ef3bf080a032e6e1cfba0e0f8dbe2b:eyJzZWxlY3RlZExpbmVDb3VudCI6NTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdiMDg0NDQ1YjI2ZDkzYzlkOGRhMDdmNGNlNTkwNmE3NmVmMTgyNjM2ODQxOWU3YWQ0Y2ZjNmQwY2QyZWE1NjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2YjA0NDkxNDY5NzIyZTgzNjNhOTRlNDA0NDUzOGUwMTNhMmEyMTdlMzZiMWU1NjhiYTYwYWNiN2I0YzhmMmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZjMGI1MjY2YjgxYWNhNjFiOWM2ZGQzOGIwYWQ3OWIxYjVjZTY0MDdjZjhkYTFiYTMzODU5MmQyNzljN2QwYTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMzYmZmMmNlODA2ODJjZTkyNjY0YWM0M2U5MjQ5MzYxMTk5ODE4YjhkOGRmOWIwMjdjZWRhYmRmMDViMGQwMWYifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/monte_carlo_design_storms/placement.py#L1-L32",
+          "version": "repo-lines-v1:sha256:6887deb9390691b2d31d7183c89f092fe68981e44e184d8a2bd53861d999028b:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZjMThhYjk3OTA2NGE5MDlhODgwN2NhNmY0OTgzYzZkNDhkZDhjYTMxNzQ2ZGUyMTBhMmZkMWVhMDllOTAwNWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNjZmFlYmZjNTMwYWUxZDc2MjNkOWZlYTNiNGY2MTBjM2RiZWZkNmYzYjhhN2RiYWUwNWZjOWFkZDBjY2U2MjIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFhYWY3NjM3Y2I2ZTdlNWRiODVkNjM0Mjc0NjAxNGRmMDQxY2NkNTU4YTkyMGIyOWViNmFjNzE5ZDdiYWY1YzIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_42af6fb8a1d5487cbdead7f13af5bf20",
+      "statement": "Companions are conditional return-period copula draws, while timing draws condition a separate auxiliary copula on the carried coordinates and yield a lag with its own quantile function and sign convention, not a return-period coordinate.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/monte_carlo_design_storms/companions.py#L249-L278",
+          "version": "repo-lines-v1:sha256:85dec1ab27682aaea7cec05f8a4ddb74fb0293ce4458cc25061f3280d327b64d:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZhNjc3OWQ2YzY3Y2Q5M2UwYTc2YmJjZjY2NTc3ZjU2NjQ2Y2ZkMGRjNjJmN2E0ZTA3NGU4ZGUyNDI2ZGQ2ODkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdlYzM1ZmUzNmJkNDA5MDA0YWRmZTYwZmI0Y2EzMDM3NGMyNWI3MTE0N2Y4OTA3NThkZWNkODBhMDEwOWMyMWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdmYmUzZTFkZDhiOGQxMjBhMjFjNjllNDJkNmI3ZmQ0NDU5ZWZjMDUzYWIyY2RjNDQzNzRlMzE4YWQxMmUyYTkifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/monte_carlo_design_storms/timing_draw.py#L1-L16",
+          "version": "repo-lines-v1:sha256:e14ad554ee46906e1827a282ccac535d25d757668948f053e2c86a6875797316:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY4MTBjYjIzOWNhOTcxMDY0MGMxMjkxNDljNDQzMzNmZTA1YmM4NjkzN2RjMGY3ZWIxMjM5OGYxMGZhZjQzZDUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUxOGIyN2E5YjNkY2QyNDk1ZGE1N2Y3MzZjMTgwYTFjYjM5MGUwNmM5MTE3M2NmMmI3NmVmMGJjN2NjMDRhYzgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFhYWY3NjM3Y2I2ZTdlNWRiODVkNjM0Mjc0NjAxNGRmMDQxY2NkNTU4YTkyMGIyOWViNmFjNzE5ZDdiYWY1YzIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_9290d8ffae594cdc9d322f806812519c",
+      "statement": "Sampler admission binds coordinates to attainable synthesis roles by statistic, unit and duration before drawing, with audit-only coordinates excluded from forcing constraints. Completed attempts check timing and attainability, pass accepted vectors to the synthesis input contract and keep refusals without redraw.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/monte_carlo_design_storms/row.py#L186-L213",
+          "version": "repo-lines-v1:sha256:abbeaa886779b904f76bf2c83da78032fcab697396288d0a67683c9cd5ec7d04:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2MDQwOWM3NjI0ZjgxNGM0ZGM1MTkyNWU3ZTU3ZWY1MmMyMGUxZTZiZjU1MTFiNDc5MmUwNDNjYmYyYWVkOTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY0NTljZTcwZDVmNDM0ODg3Yjk1ZGIxMDEwZTBkZWExYjRhNTQxMGUzNDM5OWI2YWE4NDYzOWU4YjEzYWUwMzEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY5NTgzZTdkOGM1ZjMxZmRkNjk5ZjU2M2I0NTI0OTJlMjA4Y2NmYWZkYWMyMGRkZDk4MGZjOTI4NTQ3NjJiM2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFlNzBkNWNmODgwOTczYzI2ZWQ4MDA1MDkwYmE2NjZiM2VkZjkyYWYyOGI3MjFiZWI3ZDI5MWJiNGRmZTc4OWYifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/monte_carlo_design_storms/vectors.py#L1-L33",
+          "version": "repo-lines-v1:sha256:4085cf66f14bb3dedd1d31ba9085ba395216c4de284de4dc8ee2637485081c0a:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRlYTg2NDZhZjYzYzBkNmViMGMyZWM0MjI0MTgyOTAxM2U5ODJmNjhkMjhlMmMyYTgwMTNjNzE3YWRiZTYxZGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk4ZTg2Y2IwM2I2NTc4MzQ2MmIxODM5YTUzMjMwZDVkNDRmYzlkMTc0NWJkNDU1ZTZhZjM2OTQ3YmI4OTYwYTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFhYWY3NjM3Y2I2ZTdlNWRiODVkNjM0Mjc0NjAxNGRmMDQxY2NkNTU4YTkyMGIyOWViNmFjNzE5ZDdiYWY1YzIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_5ee716d56fa2431389ff67054015495f",
+      "statement": "The sampler publishes targets in design order and separate attempt and modal ledgers. The attempt ledger has one terminal record per design event and preserves earlier values on later refusal; synthesis outcomes and level intervals are not part of these attempt rows.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/monte_carlo_design_storms/ledger.py#L1-L16",
+          "version": "repo-lines-v1:sha256:95d002b45384836478c5385a5be3115426fe9adb969dc4c6b8dc189a9246c74c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY1ODIwOTZkYTRlYzYyMjdhZDY0NDQzODA5YjAzOTQ1ZmVjMTI3YWVmMDRlYzcwYTU5MWYwMmZkMTQ3YTEzYmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVmZGZlMDlkYWZkZDVlOGVkZjYzZDA0Mjk3OWIxNzJlNDcwZWExNDIxYjE4YzRmOTY1MzJkZWY1NDJiYzEwNjgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFhYWY3NjM3Y2I2ZTdlNWRiODVkNjM0Mjc0NjAxNGRmMDQxY2NkNTU4YTkyMGIyOWViNmFjNzE5ZDdiYWY1YzIifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/monte_carlo_design_storms/row.py#L178-L213",
+          "version": "repo-lines-v1:sha256:2e43f05fa57d695b0907f9aaac7b53fda1f6e0cf67aa19b0231260bf2d0add2b:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUxNGZkZGU4MjdjYWY5YWY2MzQ0OWI2N2Q1NzZmMTgxMjVhZGU0YjU3ZWRkZjIxOWIwYTViODc2ZTU3YjJkYjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY0NTljZTcwZDVmNDM0ODg3Yjk1ZGIxMDEwZTBkZWExYjRhNTQxMGUzNDM5OWI2YWE4NDYzOWU4YjEzYWUwMzEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRmYmQwMDkzMTRiYzI3MDg0MTY3MzRhMDJhZTVmZjM5YTFlNDhhMDUwYmU5MWY0M2IyZmFhOTIwMDJjNjJiZmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFlNzBkNWNmODgwOTczYzI2ZWQ4MDA1MDkwYmE2NjZiM2VkZjkyYWYyOGI3MjFiZWI3ZDI5MWJiNGRmZTc4OWYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_099883ef221340a39158a7ba43f15875",
+      "statement": "A modal product is not an attempt and has no timing draw. A joint modal product maximizes copula times marginal density in physical units on the level set, and companion modes require the full complement. The separate most_likely_point placement law can use the mode for each attempt instead.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/monte_carlo_design_storms/most_likely.py#L1-L18",
+          "version": "repo-lines-v1:sha256:17f9524ecb4ff4767724dfc8486b10366d81228302ef4a98d86750510b2ed936:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQyMTQ0NTdjYjBjYjNhZDkyMTc2YjIwY2ZhYTVhOTEyMDk1OTAzMmQ3ZWU2OGFkZjIwYzFjZTg3ZjZjNDA4YWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMyZGU2OGViOWJiYzMxODNhZWM5NDhlOWEzMjU3NDE2YzVjNzUxNGQ5Y2QxOTlkMWUzZTdmYmFjY2EwZDE1MGIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFhYWY3NjM3Y2I2ZTdlNWRiODVkNjM0Mjc0NjAxNGRmMDQxY2NkNTU4YTkyMGIyOWViNmFjNzE5ZDdiYWY1YzIifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/monte_carlo_design_storms/vectors.py#L25-L33",
+          "version": "repo-lines-v1:sha256:c9787396bc511927f633d200ffc314e4f63240600d065f41c3b863bbff7c33f8:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDllM2RmZTEzNTg0MDE1NDljODEyZTIxN2ZhMDRiOTc3Y2RlN2Y3NmVkZTE5OGMzZWVkNzA2MGUxYjY0ZGI4MyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOThlODZjYjAzYjY1NzgzNDYyYjE4MzlhNTMyMzBkNWQ0NGZjOWQxNzQ1YmQ0NTVlNmFmMzY5NDdiYjg5NjBhMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiM2E0NDQ5MWVjZTYyM2FmYWI0MWE5MGE5NjRiMDMwNGE3NzUwNjQ5NWNlNDQzNDc1NjZjNTk4ZjgzMmRiMmFkZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWFhZjc2MzdjYjZlN2U1ZGI4NWQ2MzQyNzQ2MDE0ZGYwNDFjY2Q1NThhOTIwYjI5ZWI2YWM3MTlkN2JhZjVjMiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_507d6ffb1f9a4505be09ac5bf1a161bd",
+      "statement": "Uncertainty is for the level at the fixed configured period, not the period or the point-fit attempts. Univariate intervals evaluate each stored replicate's own annual inverse; absent or unsupported fits contribute to failure counts without replacement.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/monte_carlo_design_storms/uncertainty.py#L1-L10",
+          "version": "repo-lines-v1:sha256:0a8f7571ffe2a44bd3aacdbbebb6afbfb33997cac1e522a1e946ca6452857cbc:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFmNmI4ZjI3ZWM4MGU5Njg1YmM4ZGVmMjIyNDM2MGI0OGViOTU3MWFkNzgwMjJmMjNkODQ5NzYwOTFmNTAwMGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFlNWRiNWVkMWJhZjg4MGM3NTBiN2FiOGNlZjFkYTM5NDYwMzdiMTc3ZTUzNGQ0YzA3MzUxYTVhYmQ1YTU4NjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQwZWU2ZDQyMDlhYjQxMjAyOTE0NmQ3ZDE0ODE0N2ZhMjA1ZmZiYjU3NzA4N2JiNTJhZjYxYjIwNTVjNTRhYmYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_bd9001cea78e4f628102f12ab38e8e09",
+      "statement": "Joint intervals join refits by ID to a seeded shared year plan over all record years, distinguish fixed and resampled occurrence rates, and find each crossing on one fixed physical-space ray. Bounds are withheld for no replicates, low valid share or coincident bounds.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/monte_carlo_design_storms/uncertainty.py#L12-L35",
+          "version": "repo-lines-v1:sha256:0c62a5e5f83d743c817157af78b2ad81267c0a14c0401cc7a2585348a8947939:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM3MzRmNDk3YTYwMTI4ZGExZjFiOGNiNmFmZjQ3OTFiMTZhMDg1YWVjMjM3NTc2MWZjYzRiN2VmMDllZDU2ZmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUxZTU1M2FkZGMzY2Y0ZDYzYjIyZDU2MWE5YTE0NzkxNDJjYTllNTMzMWMyNTQ0NWI4Yzg0ZGI3NTE3NDNlNGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRhMzlhMzBlNjlhYmYzZGMyYmU0NTVhZjAzNWMwODkxY2M0NjY5NzhjZGE5Y2I3NDVkZmNhMDE5NzY0ODBjZGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFhYWY3NjM3Y2I2ZTdlNWRiODVkNjM0Mjc0NjAxNGRmMDQxY2NkNTU4YTkyMGIyOWViNmFjNzE5ZDdiYWY1YzIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_442daee6e3a54550ad417aae6286f2ad",
+      "statement": "The engine sampler writes empty structured documents without a design. For configured designs its available marginal input is a stored annual inverse bound to the statistic's own key; joint and companion routes also need unavailable per-event margins and fitted copulas, and timing lacks a lag-quantile producer.",
+      "evidence": [
+        {
+          "resource": "repo://docs/usage.md#L161-L167",
+          "version": "repo-lines-v1:sha256:b6cf285b2990b06706f5514215fbc01f986b8a7caf873223d937d7d658312824:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzZiN2Y0YjllOGQxMDg4OGI3Mzg3MGY0NjI0Zjg2OTg4NzZhYzVlNzk5YjM4MWY4M2RkMzZhYmQ1YzcxMmI0YSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjczMDZkZDc1YWEzMTJhYzEyMGY4N2MyNTMzY2IzMDY0YjU0N2UwMGI5NzcwZjk3MjNhOWQzYjlkNmViYmNkNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYWEzMGViNmMyMGIxZjhkYTc0MzNhODIwODY1ZDMxZGZlYjgyNjA1YzZmY2Y1YzhkY2M1OGY4MzFmNjZlMGRiOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWIwZjM1YzY1OGUwNTg5NjdlZGYzMzMxNmFhYTVmMzAxZjNkNzliMTYwOGFmMmQ4ZTFhYTJkZDdhYjhkM2IwOCJ9"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/monte_carlo_design_storms/row.py#L227-L242",
+          "version": "repo-lines-v1:sha256:bf0e73304624d9751e3a7525a61da0ed4e3a1ffae2b920e7ff7db5281f78a0d5:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgwZTllNTkyZjg0NzFhYTYwNzExMTYwNGMzMWQ3NGQ4NWFiODViNmZkZjVmN2NkYTRiYjFmZTM3MzE5MTkyYzAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMwZDQyNmQ3YTMzN2E4NDg3ZDcwNzc3MmM1MGEyMjYxOTdmOWNhYzllNWZhMzJkMzE0OTNiODJjODY2MzQwYzQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ0ZDViZjNjZDE0MDExYjNiNWM1OTNkZTA2M2M1YTY3YmU1OGM0OWExYmYwMDFiN2EwMzc0MmQ2MzM4YTYyMjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZlYjA4ZWIzYjJiYTIwZTE3MDUwYmRkNTA4MDM0NDEzNjRkOTYyMDMxYmI0OTMxM2RiNzJhMGQxZDE3NDgxNGIifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/monte_carlo_design_storms/row.py#L269-L310",
+          "version": "repo-lines-v1:sha256:cfeeb63b57c97c7c50a2b203da6106f41b632912f5d33761128aa21730272dd1:eyJzZWxlY3RlZExpbmVDb3VudCI6NDIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE0Yjg4YTBmZmRlMjc5MWFlZDI3OWQwM2E3Mjc4M2FiZDQ1ODE1OTM2M2I0YzQwN2QzODIzNmMxODFjYTNlYzAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkyMTg3MmY1NTZjZjE2YTUxZGQ2ODM3OTVkZDdjZjE3OTlkNDFhM2Y4NDNhNmQ4OTg1ZGRmMzY3NmQ2MTAwZWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJjY2YxOWVkYjQzNTU3NzBkMjI3ZWFmZDIwYjZkYmY3NGM2NjYwNmRhZTMzNjhiY2NiNjA4ZWRhYjNhYjAzNDUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImIwYjE2NThmZWIwYjNiZWM1MTY4MjA1NjQwYWUwN2UyNzIwNWQwMDc3OTc1YTY4ODU0ZDYxZGExNDkyNmFkZDYifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/monte_carlo_design_storms/row.py#L313-L339",
+          "version": "repo-lines-v1:sha256:f112ef385bcebce0d266f4369feb962989468ae3652984459bd3532872c2f25b:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE0ZDhiN2QxOGQ3ZTM2YzlmMTA1MDg4NDUwMDVmODBmZWM2NzRhMzMyMjQ0ZWQzMmUyYjliZjE1YzE2Y2Q0YjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY2NTMxMWY4M2NlOTBiMGYzZTQ1NGM0MDAxZTVkY2M5NDQxN2RkZjg4MGI0MGRhNTM1NWFiZGJiOWFiZTVmNDUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ0YzQ4NzNiMjE3MGQzZjE4N2QzMTUxYTFmNmYzNDljNTQ5MDdmZDdmNDRmNDkxM2NiNjhmYmQyNGJjMDNlYmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNiMjM2N2JkMGRmMGE2MmRmYzNkMTIxOTkxYjI5OGZlNGU5YzNkMzI2NzUyZTY5ODU1OTQzYjZjZjRiMjQ4M2QifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_9e0e428cf70b427d82c3874fa18b1b63",
+      "statement": "The sampler and publisher fingerprints carry resolved targets and configured coordinates, but only the sampler has a registered body: its execution does not compute uncertainty intervals or produce a synthesized or published catalog.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/monte_carlo_design_storms/row.py#L186-L213",
+          "version": "repo-lines-v1:sha256:abbeaa886779b904f76bf2c83da78032fcab697396288d0a67683c9cd5ec7d04:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2MDQwOWM3NjI0ZjgxNGM0ZGM1MTkyNWU3ZTU3ZWY1MmMyMGUxZTZiZjU1MTFiNDc5MmUwNDNjYmYyYWVkOTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY0NTljZTcwZDVmNDM0ODg3Yjk1ZGIxMDEwZTBkZWExYjRhNTQxMGUzNDM5OWI2YWE4NDYzOWU4YjEzYWUwMzEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY5NTgzZTdkOGM1ZjMxZmRkNjk5ZjU2M2I0NTI0OTJlMjA4Y2NmYWZkYWMyMGRkZDk4MGZjOTI4NTQ3NjJiM2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFlNzBkNWNmODgwOTczYzI2ZWQ4MDA1MDkwYmE2NjZiM2VkZjkyYWYyOGI3MjFiZWI3ZDI5MWJiNGRmZTc4OWYifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/workflow/fingerprint.py#L107-L123",
+          "version": "repo-lines-v1:sha256:53ac4ca8eb59adb629fa85e6bfdee0b35cc5c2076bfc378a6b5874f8c74ec985:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU1YjAwMTY0NWE0Nzg4MWIzYmI2NmNjZjU3MmQzZWMzMDEzODE0NzMxN2NiOTNmZmNmYmY0MjAwZmQ0MmM3ZGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk5NTkzMmI4YTU2NDkzNzI1Yjc0YzU0YzE4NzI1ZmViNmZiNzc0NzQyMjgwMzRhZWRjMGE0ODI2YjNhZGQwNDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUwNjViYTk4MGYzNzg0NGU2M2E5YzNkYjhiNjg2Yjg3ZjU4ZDc4MWZlM2E5MDdhNmQ4YTZmOWNiNjk2NGU5YWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBlM2RkNTZmMTBjMjNiM2U5MmJmN2MyY2Q2YTkwMjBkOGQwODY4NzJmYzQ0YzFiOWNmZmUwYTM1N2RjZTM2YmEifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L1434-L1473",
+          "version": "repo-lines-v1:sha256:2b19a4b210fd5cfd8c3a4f4ba8560e72a53236d9bc91f7baca37314823ab02ef:eyJzZWxlY3RlZExpbmVDb3VudCI6NDAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY4NDIxOThiMjI0MmEzZmMyYTM1YTQ5ZDFlY2Y5ZGI4MDNkN2I0OGU3ZTMwNmFhNTcxZjNkZjU0OThkM2NjYWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZiMGI0NTM5MzNhNmNlM2NkZDEwODAxMDlmODczMThjZWU2YjYwMTM4MWQ0Zjg5MzAyNGJhNmEzMWY5NjYzZGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU4ZjA0ZTkyOWY0ZmNiMjUzOTkzZTMxOTMwYWRlZmQ5MDk5YWNlMWEwZWIwNDI5MDFlYmNjYjNlMWM3YzY5YTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/workflow/run_graph.py#L27-L44",
+          "version": "repo-lines-v1:sha256:42a252d7937263d002ed4b5ee6680d0d80ec782ae04b10809960f64e7b15bb65:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNiMzA5ZDY2NmUxYjYxYTIzNWIxYWMyZTJjZGNmYjIxMzljNjU5ZGU0MzIyZmQ2MWNjNzZmYzZiMmRmMTY4YTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk2NWY5OTQ2NTQ3YTQyZTY1ZGQyYjFmODZlYjBiMzQ4MmJiZWZkYzE0ZjViODVjZTI1YzIzM2U4NzAzMDUyMTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI3MTdlNmU2NjEzMGJiZmQ2OWU3ZDI4NTQ2M2VjZTVmODNjODU3NWVkYjc3NDRiYmFlNjE0NmMyOWZjOGUwZTMifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-26T05:53:26.385Z"
+  }
+}

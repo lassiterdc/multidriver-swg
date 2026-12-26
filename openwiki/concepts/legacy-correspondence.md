@@ -5,7 +5,7 @@ description: How frozen stormy source relates to import-time implementation pair
 tags: [legacy, correspondence, provenance, divergence]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-22T05:37:45.681Z
+    at: 2026-12-26T05:53:26.385Z
 sources:
   - id: openwiki-source-3bd4cb6c4bcb18e7402fe74b
     resource: repo://_old_code_to_refactor/LICENSE
@@ -45,7 +45,7 @@ sources:
     resource: repo://src/multidriver_swg/side_record.py
   - id: openwiki-source-0a1a55ae1a1203be303d69b5
     resource: repo://src/multidriver_swg/workflow/end_of_run.py
-generated: { by: "omp", at: "2026-12-22T05:37:45.681Z" }
+generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
 ---
 
 # Legacy corpus, paired implementations, and deliberate divergence
@@ -59,6 +59,8 @@ A second corpus section pins `_old_code_to_refactor_flood_frequency/` to `lassit
 The test-tree correspondence ledger scopes legacy units; that scope is distinct from the installed divergence ledger below. A stored extract or `refactor_reminder` is not a passing comparison, a registered replacement callable, or evidence that an original script runs. The installed multivariate frequency pairs now identify specific replacements for parts of the late flood-frequency corpus.
 
 The State check workflow excludes both `refactor_reminder` and `equivalence` tests. A green State check does not establish agreement with the frozen corpus.
+
+Check availability separately from scope. Pytest collects from `tests/`; a checkout without the correspondence tests cannot run them merely because it still has the corpus manifest and the installed divergence ledger. Stored source extracts and reference values are comparison inputs, not test results.
 
 The corpus is not a claim that all scripts execute. The record marks the water-level acquisition, NCEI, and abandoned water-level-generator scripts `DOES-NOT-RUN`, while other files are generally `UNESTABLISHED`, not certified runnable. Stop-site entries distinguish unconditional exits from exits inside functions or loops that require those paths to execute. The README assigns acquisition and preprocessing work to `hydro-fetch` rather than this toolkit.
 

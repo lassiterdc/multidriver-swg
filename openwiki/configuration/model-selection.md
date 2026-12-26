@@ -5,7 +5,7 @@ description: The versioned modelling-choice TOML contract, from marginal and joi
 tags: [configuration, selection, marginals, dependence, provenance]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-22T05:37:45.681Z
+    at: 2026-12-26T05:53:26.385Z
 sources:
   - id: openwiki-source-311eb5e8577b5019287e5d89
     resource: repo://src/multidriver_swg/dependence_modelling/selection_procedure.py
@@ -17,12 +17,16 @@ sources:
     resource: repo://src/multidriver_swg/marginal_distribution_fitting/acceptance.py
   - id: openwiki-source-62154a2ba3ebe2a0e0084cb7
     resource: repo://src/multidriver_swg/marginal_distribution_fitting/chain_maps.py
+  - id: openwiki-source-daf4751ab732654a5a7adc3d
+    resource: repo://src/multidriver_swg/monte_carlo_design_storms/row.py
   - id: openwiki-source-fc6372b3c2905a5d03013e30
     resource: repo://src/multidriver_swg/observed_record_assembly/pooling_licence.py
   - id: openwiki-source-9fe9d3061e612c252889a866
     resource: repo://src/multidriver_swg/run_configuration/seed_propagation.py
   - id: openwiki-source-643c9664231d31231875d321
     resource: repo://src/multidriver_swg/run_configuration/selection_artifact.py
+  - id: openwiki-source-c7dd7424a5e091be0ce95938
+    resource: repo://src/multidriver_swg/workflow/design_graph.py
   - id: openwiki-source-b27a2f93c215033e37aa355a
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-f0ef694cda92c207cdb31d2a
@@ -39,7 +43,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/Snakefile
   - id: openwiki-source-de9274ba9e42deec3d3631b9
     resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-22T05:37:45.681Z" }
+generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
 ---
 
 # Model selection, frequency choices, and pooling rulings
@@ -121,7 +125,9 @@ Before `capture()`, nested TOML input tables and arrays become read-only proxies
 | Marginal selection without joint fit setting | Absolute path | `marginals-selected` |
 | Complete selection | Absolute path | `present` |
 
-Marginal readiness allows marginal acceptance and dependence diagnostics once their input producers are admitted. Occurrence counts need no marginal choice of their own; they can run once the observed record and event set are admitted. Occurrence candidate supply needs the joint model and complete selection or successful delegation. Complete readiness targets the full graph. Attribution and the final record remain in all initial lists. Checkpoints may cut the list further.
+Marginal readiness allows marginal acceptance and dependence diagnostics once their input producers are admitted. Occurrence counts need no marginal choice of their own; they can run once the observed record and event set are admitted. Occurrence candidate supply needs the joint model and complete selection or successful delegation. Complete readiness targets the full graph for that run. Attribution and the final record remain in all initial lists. Checkpoints may cut the list further.
+
+The run's graph also depends on the configured design. A design with no table uses the design-less graph, where the sampler has no inputs. With a configured design, the sampler reads the union of artifacts required by its targets. This can make the sampler ineligible even though it has no selection stage of its own: an occurrence record needs the occurrence-count producer, and a copula file needs the complete-stage dependence-modelling producer. The synthesis row waits for the sampler's ledgers; the publisher waits for the design outputs and the read union. If a target reads the observed donor index, the design synthesis row also reads that index and the observed record. These dependencies enforce readiness separately from the checkpoints.
 
 Readiness schedules the rule; it does not accept any fit. The registered `marginal_acceptance` body reads the recorded selection, candidate fit record, and event set. For each class named by the selection it requires exactly one passing fit per modelled statistic, matching class and statistic components rather than substrings. A passing fit needs a calibrated p-value at or above the candidate record's lower threshold and `m_out` within the selection's bound. Coverage, fit, and lag-support refusals are collected before writing `accepted_marginals.json`, `copula_input.json`, or `lag_supports.json`. The rule does not refit or substitute candidates.
 

@@ -5,7 +5,7 @@ description: Install the current source, prepare external estate inputs, and fin
 tags: [quickstart, installation, workflow, navigation]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-22T05:37:45.681Z
+    at: 2026-12-26T05:53:26.385Z
 sources:
   - id: openwiki-source-133836d39d09110782d86224
     resource: repo://docs/estate-bindings.md
@@ -33,6 +33,8 @@ sources:
     resource: repo://src/multidriver_swg/generator_validation/rule.py
   - id: openwiki-source-cbe72cc984be72be9238163e
     resource: repo://src/multidriver_swg/interactive_decision_support/views.py
+  - id: openwiki-source-daf4751ab732654a5a7adc3d
+    resource: repo://src/multidriver_swg/monte_carlo_design_storms/row.py
   - id: openwiki-source-fc6372b3c2905a5d03013e30
     resource: repo://src/multidriver_swg/observed_record_assembly/pooling_licence.py
   - id: openwiki-source-7030645839129425893ea6ad
@@ -47,6 +49,8 @@ sources:
     resource: repo://src/multidriver_swg/timeseries_synthesis/attempt.py
   - id: openwiki-source-4848d71ba0714fc9991173c8
     resource: repo://src/multidriver_swg/workflow/cli.py
+  - id: openwiki-source-c7dd7424a5e091be0ce95938
+    resource: repo://src/multidriver_swg/workflow/design_graph.py
   - id: openwiki-source-b27a2f93c215033e37aa355a
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-f0ef694cda92c207cdb31d2a
@@ -55,20 +59,24 @@ sources:
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
   - id: openwiki-source-4502e3299f4e21e60492892a
     resource: repo://src/multidriver_swg/workflow/rule_runner.py
+  - id: openwiki-source-bf0baac1e6499a4b9ba451d5
+    resource: repo://src/multidriver_swg/workflow/run_graph.py
   - id: openwiki-source-de9274ba9e42deec3d3631b9
     resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-22T05:37:45.681Z" }
+generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
 ---
 
 # Quickstart and task routing
 
 ## Start with the implementation boundary
 
-**The current workflow does not generate weather or publish flood forcing end to end.** The synthesis and publication rows still dispatch to stubs. Ordinary stubs write empty artifacts; the runner records `implementation = "stub"` and the executing revision. A successful workflow exit is not evidence of generated forcing. See [system boundaries](architecture/system-boundaries.md).
+**The current workflow can sample configured design levels, but does not generate or publish flood forcing end to end.** The conventional synthesis and publication rows still dispatch to stubs. Ordinary stubs write empty artifacts; the runner records `implementation = "stub"` and the executing revision. A successful workflow exit is not evidence of generated forcing. See [system boundaries](architecture/system-boundaries.md).
 
 Observed-record assembly now runs in the workflow. Pre-selection reads the products whose paths and digests preparation recorded and writes `pre_selection.json` for per-source event selection. The pooling licence checkpoint stops the run if a rejected statistic lacks a `pool` ruling; after release, the merge writes `observed_record.json` and `assembly_manifest.json`. The `event_frequency_fit` checkpoint fits configured assessment members using event definitions and the assembled candidates and covered days. The assembled event rule reads the merged fields and fits bound to that same record. Candidate marginal fitting and acceptance consume the resulting event set; acceptance uses the recorded marginal choices and writes accepted marginals, copula input, and lag supports. See [observed-record assembly](concepts/observed-record.md), [combined event selection](concepts/event-selection.md), and [marginal distribution fitting](concepts/marginal-distribution-fitting.md).
 
-Catalog design-storm composition is available from the editable source as a Python library workflow. Read a catalog with `timeseries_synthesis.read_design_storm_catalog`, bind the selected inputs, and call `timeseries_synthesis.attempt.attempt` for one entry. For admission, synthesis and replay from recorded outcomes, see [compose and replay a catalog design storm](workflows/design-storm-composition.md). The `monte_carlo_design_storms` graph row does not call the composer.
+To sample fitted return levels, configure `[monte_carlo_design_storms]` with an inline or file-backed design. The configured graph wires the sampler's reads from the targets. A companion-free univariate target can use a matching stored annual fit in `exceedance_fits.json`. Joint and companion targets need per-event margins that those fits do not supply; timing also needs a lag quantile function the workflow does not produce. The sampler writes target, attempt and modal-vector files. The design synthesis and catalog publisher rows still write placeholders, not forcing or a usable catalog. Without a design table, the graph retains the branch, but its sampler writes empty structured results when reached. See [Monte Carlo design-storm sampling](concepts/design-storm-sampling.md).
+
+For an existing catalog, use the separate Python composition path: read it with `timeseries_synthesis.read_design_storm_catalog`, bind the inputs, and call `timeseries_synthesis.attempt.attempt` for one entry. See [compose and replay a catalog design storm](workflows/design-storm-composition.md).
 
 For already assembled boundary-condition data, the Python library can publish grouped netCDF-4 or a Zarr store. Use `gate.publish` for a complete payload; use the Zarr region protocol when separate workers fill the store before final checks and commit. The CLI's `boundary_condition_output` row still writes a `boundary_conditions.json` stub; it does not call that library.
 
@@ -112,7 +120,7 @@ The toolkit does not supply machine-specific paths or create a default run confi
 
 For a layered estate, pass a `run-entry:1` file in the project's `machines/` directory instead. Its relative `estate`, `machine`, and `run` pointers locate the estate root, a `machine:1` file with bindings and launch resources, and a `run-definition:1` file with the project's scientific settings. The loader checks that both the definition's project key and the machine binding's project directory agree with the entry's location before revision validation. See [estate and revision](configuration/estate-and-revision.md) for both forms.
 
-`[timeseries_synthesis]` is optional in the main configuration, unlike the two required compute tables. If supplied, it also requires `[reconciliation]`. The [synthesis API](concepts/timeseries-synthesis.md) has its own preflight, which requires explicit route choices when exercising synthesis; the CLI does not run that preflight or generate forcing.
+`[timeseries_synthesis]` is optional in the main configuration, unlike the two required compute tables. If supplied, it also requires `[reconciliation]`. The [synthesis API](concepts/timeseries-synthesis.md) has its own preflight, which requires explicit route choices when exercising synthesis; the CLI does not run that preflight or synthesize forcing.
 
 The selection **binding** is required even when the file is absent. Preparation validates any existing document: rulings or frequency choices alone keep the shorter graph, marginal choices extend it through dependence diagnostics, and complete or successfully delegated selection enables full targets. A registered automatic-selection route can complete the joint choice from existing diagnostics after marginal choices have been supplied. With marginal choices but no diagnostic file, preparation keeps the marginal target set; an empty or unreadable diagnostic record cannot be used for delegation. The diagnostics row is still a stub, so do not assume an initial run produces usable diagnostics. See [model selection](configuration/model-selection.md) and [run lifecycle](workflows/run-lifecycle.md).
 
@@ -147,6 +155,7 @@ Use [run lifecycle](workflows/run-lifecycle.md) for the handoff from preparation
 | Compare candidate settings, interpret calibration, or select a joint model | [Dependence diagnostics and generator validation](concepts/dependence-diagnostics.md) |
 | Map a judgement to its evidence or render an offline decision view | [Decision evidence and offline report views](workflows/decision-views.md) |
 | Build annual occurrence records, simulate counts, assign slots, or supply candidates | [Event occurrence, slots, and candidate supply](concepts/event-occurrence.md) |
+| Configure Monte Carlo return-level targets, interpret attempt ledgers, or check the installed sampler's limits | [Monte Carlo design-storm sampling](concepts/design-storm-sampling.md) |
 | Check synthesis inputs, choose donor and lag routes, or compose storm tide | [Time-series synthesis, donor routes, and composition](concepts/timeseries-synthesis.md) |
 | Read a design-storm catalog, compose rainfall and coastal forcing, or replay an entry without new draws | [Compose and replay a catalog design storm](workflows/design-storm-composition.md) |
 | Publish prepared forcing as grouped netCDF-4 or Zarr, or check compatibility with hhemt | [Boundary-condition publication](workflows/boundary-condition-publication.md) |

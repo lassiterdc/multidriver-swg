@@ -2,6 +2,7 @@
 
 - [Dependence diagnostics and generator validation](dependence-diagnostics.md) - Candidate-grid diagnostics, bootstrap calibration, model selection, legacy comparison and shared validation tests.
 - [Joint dependence modelling](dependence-modelling.md) - Complete-event copula input, per-class vine fitting and persistence, sampling, marginal maps and joint exceedance estimates.
+- [Monte Carlo design-storm sampling](design-storm-sampling.md) - How configured return periods become attempt vectors or modal products, what the level intervals mean, and which artifacts the workflow can supply.
 - [Univariate event-frequency assessment](event-frequency-assessment.md) - Record-year exposure, annual maxima and threshold exceedances, persisted fits, return levels, and the event-selection checkpoint.
 - [Event occurrence, slots, and candidate supply](event-occurrence.md) - How calendar coverage and classified events become annual counts, simulated event slots, and type-specific candidate pools for synthesis.
 - [Combined event selection, pairing, and typing](event-selection.md) - How independent rain and surge candidates become paired, measured and typed events, and how commensurability is checked.

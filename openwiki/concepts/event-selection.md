@@ -5,7 +5,7 @@ description: How independent rain and surge candidates become paired, measured a
 tags: [event-selection, rainfall, storm-surge, statistics]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-22T05:37:45.681Z
+    at: 2026-12-26T05:53:26.385Z
 sources:
   - id: openwiki-source-e353ba71172ed7296a6cec0f
     resource: repo://src/multidriver_swg/combined_event_identification/commensurability.py
@@ -41,11 +41,13 @@ sources:
     resource: repo://src/multidriver_swg/event_occurrence_modelling/observed_occurrence.py
   - id: openwiki-source-4592172af6525e062d715f14
     resource: repo://src/multidriver_swg/timeseries_synthesis/event_buffer.py
+  - id: openwiki-source-c7dd7424a5e091be0ce95938
+    resource: repo://src/multidriver_swg/workflow/design_graph.py
   - id: openwiki-source-b27a2f93c215033e37aa355a
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
-generated: { by: "omp", at: "2026-12-22T05:37:45.681Z" }
+generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
 ---
 
 # Combined event selection, pairing, and typing
@@ -78,6 +80,8 @@ For the multi-duration route the floor is event depth in millimetres for rain an
 `combined_event_identification` reads the merged `observed_record.json`, `exceedance_fits.json`, and `per_source_event_sets.json`. It rejects fits whose recorded identity differs from the observed record's identity before any selection or level lookup. For a candidate-phase variable it resolves levels from the fits and the run's frequency-method selection, then runs final selection on the assembled series. For a variable without a candidate phase it reuses the merged `selected_events` and their criterion without re-selecting, and reads that variable's missingness measures from the per-source document. When both sides were selected per source, it takes the already paired and typed `merged_events`; otherwise it pairs and types the two results here.
 
 The written `event_set.json` carries event identifiers, spans, classes, measured statistics, record and fit references, criteria and diagnostic sections for missingness, omitted rain depth, rates, predicates, and commensurability. Its reader rejects duplicate event identifiers. The graph passes the event set to marginal fitting and acceptance, dependence fitting, and both occurrence rows. Both event-selection rules, the frequency-fit checkpoint, the two marginal rows, and the upstream pre-selection, licence and assembly rows run registered compute bodies. Dependence fitting and both occurrence rows still use stubs.
+
+The same workflow row writes `observed_donor_index.json` beside the event set. The index binds donor event IDs to the observed dataset identity and the digest of the event-set file. An event classified as rain or surge supplies that role; a combined event supplies the roles indicated by its statistic-name prefixes. This index is a design-storm dependency for `observed_event_rescaling`, not a replacement for the event set or a store of donor traces.
 
 `ids_statistic_evidence` ranks and correlates the event set's statistics under the registered conventions without drawing random numbers. The [statistics decision view](../workflows/decision-views.md) reads both that evidence and the event set, using the latter for the measured values plotted alongside the positions.
 

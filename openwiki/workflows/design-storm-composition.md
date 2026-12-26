@@ -5,7 +5,7 @@ description: Read and admit a design-storm catalog, bind rainfall and coastal in
 tags: [design-storms, rainfall, storm-tide, preflight, replay]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-22T05:37:45.681Z
+    at: 2026-12-26T05:53:26.385Z
 sources:
   - id: openwiki-source-a8cb4e7d8305f878b0a1a8f4
     resource: repo://src/multidriver_swg/boundary_condition_output/artifact_table.toml
@@ -13,10 +13,14 @@ sources:
     resource: repo://src/multidriver_swg/boundary_condition_output/catalog.py
   - id: openwiki-source-6360d56876b4b5e5230474e3
     resource: repo://src/multidriver_swg/boundary_condition_output/checks.toml
+  - id: openwiki-source-daf4751ab732654a5a7adc3d
+    resource: repo://src/multidriver_swg/monte_carlo_design_storms/row.py
   - id: openwiki-source-57635c94b7662644faa5b8e2
     resource: repo://src/multidriver_swg/timeseries_synthesis/admission.py
   - id: openwiki-source-4dc20ed7a6f2a2905d3d3aad
     resource: repo://src/multidriver_swg/timeseries_synthesis/attempt.py
+  - id: openwiki-source-f4b87324661f668631334718
+    resource: repo://src/multidriver_swg/timeseries_synthesis/design_inputs.py
   - id: openwiki-source-6aa56301a05baa87e38a7e49
     resource: repo://src/multidriver_swg/timeseries_synthesis/design_storms.py
   - id: openwiki-source-62fcd54400593fae524757b0
@@ -27,20 +31,22 @@ sources:
     resource: repo://src/multidriver_swg/timeseries_synthesis/replay_driver.py
   - id: openwiki-source-55aaf3a62e93b2869707d9b5
     resource: repo://src/multidriver_swg/timeseries_synthesis/replay.py
+  - id: openwiki-source-c7dd7424a5e091be0ce95938
+    resource: repo://src/multidriver_swg/workflow/design_graph.py
   - id: openwiki-source-b27a2f93c215033e37aa355a
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
   - id: openwiki-source-de9274ba9e42deec3d3631b9
     resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-22T05:37:45.681Z" }
+generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
 ---
 
 # Compose and replay a catalog design storm
 
 `read_design_storm_catalog` in `timeseries_synthesis.design_storms` and `attempt` in `timeseries_synthesis.attempt` are Python library entrypoints. The caller supplies the catalog, selects an entry, and binds the run's inputs; there is no executable design-storm CLI here. The workflow graph declares a three-row design branch: `monte_carlo_design_storms` (the sampler), `timeseries_synthesis_design` and `boundary_condition_output_design`. None of them runs the catalog composer or reads the catalog.
 
-The sampler row writes `design_storm_targets.json`, `design_storm_attempts.json` and `design_storm_modal_vectors.json`. Its edges are the union of the configured targets' resolved read sets: `exceedance_fits.json`, `observed_occurrence.json`, one `{identifier}.json` file per copula that `dependence_modelling` publishes, and `observed_donor_index.json` under `observed_event_rescaling`. It reads no generator product, and its body (`monte_carlo_design_storms.row`) refuses to run when its serialized read set differs from the graph's. The run's graph is built from the design its `[monte_carlo_design_storms]` table selects through the design-source registry (`inline` and `file` ship; a further source registers in one call), so a configured run's sampler row reads the union of its targets' reads and runs `run_row` over the fits, copulas and occurrence record the engine hands it and the configured `coordinates`. A configuration without the table builds the design-less graph, whose sampler row reads nothing and writes the three files empty. Of the configured targets, a univariate one with no companions is sampled today; a joint target or one with companions is refused because the stored fits carry no per-event margin (and `dependence_modelling` publishes no copula yet), and a target that reads a timing copula is refused because no row produces the lag margin. The synthesis and publisher rows are stubs.
+The registered sampler writes `design_storm_targets.json`, `design_storm_attempts.json` and `design_storm_modal_vectors.json`. Its graph inputs are the union of the resolved target reads, not generator outputs; the body refuses a mismatch between that union and the engine inputs. Without a design table it writes structured files with no target or ledger rows. The downstream synthesis and publisher rows are still stubs: their declared outputs are not composed forcing, replayable outcomes, or a published catalog. See [Monte Carlo design-storm sampling](../concepts/design-storm-sampling.md#installed-workflow-boundary) for the configured reads and current producer limits.
 
 ## Declare the catalog
 
@@ -82,9 +88,15 @@ The attempt checks output columns against the form and arm, applies the window r
 
 Use `design_storm_candidate` to wrap a catalog entry as a one-unit return-level candidate with its provenance binding. `synthesize` runs preflight before evaluation and requires a preflight input for each candidate's form and arm. It evaluates return-level candidates by design-event ID, emits forcing only for admissible entries, and records a rejected candidate row otherwise. This candidate and statistics handling is separate from the direct attempt.
 
+## Adapt a return-level vector in Python
+
+`read_design_vectors` reads the sampler's attempts and optional modal file. It yields vectors only for rows handed on, retains refusals separately, and rejects duplicate design-event IDs across the files. Unlike a conventional catalog entry, the vector carries fitted coordinate targets. The caller can bind one to a catalog template with `vector_candidate`; putting a single-coordinate target in the combined family requires recorded consent for that target and coordinate.
+
+`pattern_draw` replaces the template's placements with one catalog pattern at weight one and offset zero; passing the recorded pattern replays it without drawing. `observed_event_rescaling` instead takes units from the observed donor index and uses a caller-bound composition function, recording index identity and digest. A vector's carried delay can supply the lag directly; the catalog attempt can also apply the recorded carried lag on replay without drawing. Admission refuses return-level NTR targets that would take the `apply_unscaled` waiver.
+
 ## Hand off to publication
 
-Neither a direct attempt nor synthesis commits a boundary-condition store. The boundary-condition artifact table assigns design-storm catalogs the series contract. Build the producer-owned dataset and tables from successful results, wrap them with `catalog_publication` and the run's gate inputs, and call `gate.publish` separately. That artifact kind checks year count, identity and attributes before committing.
+Neither a direct attempt nor synthesis commits a boundary-condition store. For a plain catalog, wrap the producer-owned dataset and tables with `catalog_publication` and pass it to `gate.publish`; the catalog uses the series contract, including year count, identity and attributes. The separate Monte Carlo publisher helper, `publish_design_storm_catalog`, builds the keyed tables from the ledger and synthesis outcomes and passes them through that gate with the source set for reconciliation. The design-specific checks pass through plain catalogs without design tables; design tables without that source set are refused.
 
 ## Rebuild from outcomes
 

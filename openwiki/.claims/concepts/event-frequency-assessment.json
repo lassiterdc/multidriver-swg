@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:dd792dca62e70ca25b83f6beb6bf79041e1bca1df862399488920ab5fef56801",
+  "pageVersion": "sha256:89d21fdd99bf7e8c2b671d3a9a04a5b80e612224e41b9f4aebb494351144bb14",
   "claims": [
     {
       "id": "claim_4bb238e1aa7044c6bf5a30257b85bf34",
       "statement": "The configured fit row reads captured run-start tables and the assembled record; it fits enabled rainfall or surge trailing means and rejects the two variables sharing a fit duration because the artifact key omits variable.",
       "evidence": [
         {
-          "resource": "repo://src/multidriver_swg/run_configuration/main_configuration.py#L1087-L1118",
+          "resource": "repo://src/multidriver_swg/run_configuration/main_configuration.py#L1089-L1120",
           "version": "repo-lines-v1:sha256:57537867daf7d5b75e4f0fe704e4bb9157a496fe610c9e0a38c8f298e9e298fd:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2OWExMzk3NWMyNTZlYzgzMjBlMjAxNjA4M2M5NmRmNjM3Y2EzZDM1YmViZGUyMzE0YmVlM2E0NzExYjU2Y2EiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlhYjYzZWFjOGM5YzM0ZDJjMDQ2OGM3NzlkODM5YzE2M2VkN2IzYTdhNjkyMWM1NGQ0MGE0MjM0OGY5NjAyNGMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRjMTIwMjM5MGU0Y2FlNmM2YmNmOTc1ZTU1YmY4ZDJmMjFkZGMxNmNjNGFjNTg1MjFkOTk1ZWE2MGRiMWYwNjIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA5Mjk3YTc1ZGRkZWU2YjFiNWVmMzY1ODZiNjFjN2RiMThmN2FiYmVlMzI0M2ZiNTAyMTMxOWJlOGQxOTM5MWEifQ"
         },
         {
-          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L214-L307",
+          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L217-L310",
           "version": "repo-lines-v1:sha256:af3064cf96d2191a804c5f348ccc60b936112c69146b8b323f929796791d08c3:eyJzZWxlY3RlZExpbmVDb3VudCI6OTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYwMTI4ZWZiNzZmOWE2MjRjM2ZiM2E2M2I0YTBhMmE1ZWQ5NDM4OGJmMGVhMmMxMTFmMGE2MTBmNzc3ODVkMmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQyNWY2ZDY4MjdlMzYyNDg0OTg2YjcxMzBmYmZlMmM5NzlhYWVjYTBmYzYyODEzNDY0NDYyOGViNTllMjAzNGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM5MWNjZGE5ZGU2MDRkY2E3YmU1YzA5NzZhZGQwNTg2ZDQxMzQwZGNmYjZlYzFlOTUxNzFhMzViYTVlYWY5ZmQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM2MGUyNzFiZTkxMmZkZGJjOTI1MTgxNmFlM2Q0NTcyMWY0MDhmYzYwN2MxOTZhNTZhZTkyNjFhMmVkNTM1Y2UifQ"
         }
       ]
@@ -29,7 +29,7 @@
           "version": "repo-lines-v1:sha256:c38c0503e526d6f2cb9342145bead487c596f3a04bcf2a50847302cb9e0a046b:eyJzZWxlY3RlZExpbmVDb3VudCI6MzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFiODY2NWZmMmNjYzYzZjUwZTA5MzlmYjU0MDkxYjEzY2I0YmE1MDMxNTViZjg5ODYxODFjM2JkNDgxNjA3ZWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUzNzJlNjcwZTQxMDgwYzZjMThhM2UxZDY2OWUxMTZkNWZjYWQyYWViOWQ1ZjVkNGQ4MTQxZjBkOWU4MGJlN2MiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNjNmZiN2FlOTA2ZDI3MjBiZGM1NTBjN2RiYzFmY2RlNzI3ZDA1YWI5ZDVmZDRmODhkMzkzZmJjNjJlZjk4MzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         },
         {
-          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L267-L330",
+          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L270-L333",
           "version": "repo-lines-v1:sha256:20a176b96ed4ed63b15a936c25a11649617dae7d9ba669378482742b9ec8359c:eyJzZWxlY3RlZExpbmVDb3VudCI6NjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZiMmNhNDU5NTUyMjkyOGQ5YjVjZTVhMzgyYmUyYTM4NTAzZjRjZTBhYzcyZDliMDZiMzEzMDU2MWEwNWRjNDQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUzOTRkMzkzY2ExYThmZjk1NWM2ODhiMDYxMzM4OGRmOGJlODBjMmQ1NWQ4MzkyZWM0MjlkMThlM2M5MjUwYTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjMxYzBkZGM0OGViYTkzMDRlMDIyNDk4YWE5MGM1ODIzNzQyOTA5NGFiMWE0MTRjYWE5MDkyNDRhNTEzNjVlNmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ2MmZkMDExNzExMzkwYjQ0ZTFkNWU2ZTY2ZGZlZWY5YmNkMmM5MDBkMTBmMDVkZTRhNDZhYzc2NmY4ZWM1NzUifQ"
         }
       ]
@@ -79,11 +79,11 @@
           "version": "repo-lines-v1:sha256:7a54574a1ee9e5784a48986b0d2ead57e9cec6146cdff3815b9a3536172255ec:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ3MzgyZjRiY2FkYzI5NjcxZWIwYTU4NzEzZTA1ZDdjZTY4ZWY4ZWRkZDAyYjBmODdkMmI2ZGFlNjUyYjExOGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA1MTZiMDU2NzQwNGIzNmM5MGI3ZDA2ZDhhMjI0MzIwNDUwMjQ4YjhhMjUwZTg0YmQ1YjI4N2Q1MmNhYTcwMmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjljNzZkZDhmNWVhZjcwYTkyYTE3MzI2NTliYmI4OThjZGJlNTc0ZjdiYjIzZWQ0Yjk3ZDc3ZjE1N2QxNGY3MDYifQ"
         },
         {
-          "resource": "repo://src/multidriver_swg/run_configuration/main_configuration.py#L353-L357",
+          "resource": "repo://src/multidriver_swg/run_configuration/main_configuration.py#L354-L358",
           "version": "repo-lines-v1:sha256:48bc6c1efd2c865b1e1bceefd3dde7886fac8fd21962924dff9c245260024b28:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjJjNDFiYWMxNGQzMmJjMDc3MzE5ZmEzYTNmYmU4NjM0NmU3N2RlNzk5ZmU2NTA4Mjk0MTFhZTQyYTUwNWVmZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjJmMmM1ZWNjOWYwZWZjZDk0MmNiMjNjMzE5NjNhMDVmNDYxNTgyOTJiNmYxODcwYzMwYjgwN2ZkYzIwOWRhMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDUwZTA2MDRmZjZjZTUzZWIwNDVhMjNkZDljNDZkNDA2OWU0NDFiMTAxZGUyNmM4ZmJmMjZiZjUzNGMwYmM3ZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMmIyMTUwNzdiNzVkOTNlZWU4YThlMzI5MGI5MzAyMzlkNTg5ZGVjNDgxZWYxODg4ZjE1OTFlZWQ4ODdkNmYyMyJ9"
         },
         {
-          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L357-L398",
+          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L360-L401",
           "version": "repo-lines-v1:sha256:786e8c09421043a197a1e7a625c78023919d96c14f44af6ccb81509f2fdbf1ab:eyJzZWxlY3RlZExpbmVDb3VudCI6NDIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI1MDkyNjYwY2Y3MTFkY2ZkY2Q0NzExZGNkOTI0NDJmNGY1ODcyOTlmY2YwYzhmMjY2YjkwYTJkNTE0YzQxZjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhjYzRhN2QxY2M3OTZhYmEzZTQ2NzIzMzI3ZjUxN2U5ZjgxMTk4MmQyNTBmMDcwMjk4NmU0YjU3NjRhZDk1ODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJlZWJjYzI5OWQ2Nzk5NDFjMWQwYzRmMTM0YjE1MTg3YmNiNTk5OGFjYjMyNDFiYmRjYzdkMmZmNzkwMThiOGEifQ"
         }
       ]
@@ -125,11 +125,11 @@
           "version": "repo-lines-v1:sha256:220727c9cf64d5919b8bb2e980472792693b36795377f3519091cee653df2da7:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjczNTJkNWRhOTFiNWUxOGEyNDNkNDQ4YzAxY2I1MGE0NzZjMTNhY2I4NzlhZDdiNDIxMDhkYzcwMmJlYmJmMzkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNlZWNkNzE0ZTI3ZmU3ZTRjNGY3YjMzODFiNDcxYTUwNTE0NGRjM2NlYjQ3N2U5NzcyYWU2ZTEwZTMwZWQ4MjAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFlZWQ3ODIxYWY2YWMwNjM3MzVlNDdkYzg3Y2Y4MWFkNWQzMjVjMGJlN2Q1ODUyMDAxMDgzYzhjMGU1MzBjZWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAxOGE5ZWY5YzNhMDY3NmE4ZTBiMjU3MWVmOTQ1YWYwNjc1YzNjNDU2MjdkYzY1NDczN2ZlNWM3ODdkYmZkOWQifQ"
         },
         {
-          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L232-L243",
+          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L235-L246",
           "version": "repo-lines-v1:sha256:71506b4cde9278e19a9a62d414b6f2dc46cb25d24b1fa413c086f94e32d79a68:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhNjNiMGZiMzZjNmQ4ZDU3MGNkOTNmY2ZjZjA4Yzc0Mzg0YTExZjc4ODJkY2MyZDkwZjI0ZWQ2NzdkNzM3Y2IiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE3MmIyMDlmNzlhNGYzNzAwNzg1ZDg0NGZmYjdmMzJhY2JlMDQwYWJiMzJiMGVlZThhZTg5NDM0NjY1ZjY1NWUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRjNTg2MTFkYTA5YjgwODFhNWFhYTAwYTg3NjFjNmU2NDQyMDZjMDQ2NGVkNGJmNWU5MGNmZTk2MDE5ZTlkYjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU1ZjA5NTYwOTI3MzQ0YWJhNmU4NzU5NmI0OTZhMTJiNWU5YmU1ZTJkOTkyMWYwNDI3MDlkZTJiMDAwZjI5YmQifQ"
         },
         {
-          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L357-L398",
+          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L360-L401",
           "version": "repo-lines-v1:sha256:786e8c09421043a197a1e7a625c78023919d96c14f44af6ccb81509f2fdbf1ab:eyJzZWxlY3RlZExpbmVDb3VudCI6NDIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI1MDkyNjYwY2Y3MTFkY2ZkY2Q0NzExZGNkOTI0NDJmNGY1ODcyOTlmY2YwYzhmMjY2YjkwYTJkNTE0YzQxZjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhjYzRhN2QxY2M3OTZhYmEzZTQ2NzIzMzI3ZjUxN2U5ZjgxMTk4MmQyNTBmMDcwMjk4NmU0YjU3NjRhZDk1ODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJlZWJjYzI5OWQ2Nzk5NDFjMWQwYzRmMTM0YjE1MTg3YmNiNTk5OGFjYjMyNDFiYmRjYzdkMmZmNzkwMThiOGEifQ"
         }
       ]
@@ -143,7 +143,7 @@
           "version": "repo-lines-v1:sha256:d075c1843313c8450c05dcde616ecff2e0fe75f318608bcfe63b9fab7c90552a:eyJzZWxlY3RlZExpbmVDb3VudCI6NjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYxMGVlYTU5Y2RkZWE2YWY2MzA2ODI5OGYwYmVmY2NlZDQ4MTllYmFiNmNjNDk5MDBmMzBlNmNkZGMxMjk1YzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE2ZDQ5YTNiNmI5NmViNDZlODc1OTI2MGUyYjhiNjA0YjI3MzU2MTA4YjM5NDhkMDJhMjAzNGU1YjdjYzIxMTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI2ZWI1ODI2NjM3Njk3ZTI2ZTUyNDdiZDFhNDViMjNkM2E2MDgxZjRiOGVhZGQ2YzRlYjkyZDEyNjMyMzUwMTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         },
         {
-          "resource": "repo://src/multidriver_swg/workflow/Snakefile#L70-L85",
+          "resource": "repo://src/multidriver_swg/workflow/Snakefile#L74-L89",
           "version": "repo-lines-v1:sha256:e63d80fc7726accd5b332ce38cdfdfe285b0f9b3bc9245f68391b56001530ee7:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZkOTE2NzBlOTUzYjdiNDE5YmY3MjRlYjEwMzgyY2FlMmQzMDE2OTMyZGE4NGRjMTg2MmVjMWEwODMyMWJkNmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBkYjRlMGNhZDZlYTUzNWVhMWNlZjA3ZmI1MGFmYjRkNjk3MWE3NDY0YmRmMzg0ODEwMGQ3YjAxMzYyODk0OWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNkNjkwNGEzMmI3ZmMwY2M2ZGE1ZDdiMzY1NjBjZDAyYzcyZDMyYmFlZWFlYjEwNzMwNWU2ZDczZTA1OTZlYmQifQ"
         },
         {
@@ -157,19 +157,19 @@
       "statement": "Without the assessment table the registered fit body writes an empty but input-identified artifact. For configured members it reads the covered-day calendar, per-variable candidates and floors from the registered priority-merge row's observed record and uses run-start event definitions for thinning and censoring.",
       "evidence": [
         {
-          "resource": "repo://src/multidriver_swg/workflow/graph.py#L502-L536",
+          "resource": "repo://src/multidriver_swg/workflow/graph.py#L508-L542",
           "version": "repo-lines-v1:sha256:8509340bfe5e91768a86007ff3925c595f23a65f7b9443ff4af546cadff786fc:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhMjgyOGM5ODc5NjcyMTg0NGRhODllNzhjODk0NjAxYWM2NzkyYzcyYmFjYWUzZDQ0NzYwM2UzNDIxNjVlMzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwMmM0MTRiNTRjZjg2ZGZiNGY5MGRmZTdkN2JkYmZhNjY2YjdkZGRkMzJmMTI4NmYyMzBhNWI1MzI0MTgxOGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc1MGIwYjA0N2UzOWVkNzViNjUyMDA3Y2Q5MTNiMDFmZDA1OWUyODIzYzZlZjMzYzI0NmEyNTVjY2FmNjJiODMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZmNGJiZmUyNGRjMTdhZTRmZmQ5MmFjNjQ3YjczMDlhMzA0YjExNGRmMTMzNWE0MmY3MGFjNmQ2MDU3NTc2YWIifQ"
         },
         {
-          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L1416-L1426",
+          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L1434-L1444",
           "version": "repo-lines-v1:sha256:2d466712a5cfcedd53218e72d96fed7a9d86c82b9c272862f083873fb2c3e493:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY4NDIxOThiMjI0MmEzZmMyYTM1YTQ5ZDFlY2Y5ZGI4MDNkN2I0OGU3ZTMwNmFhNTcxZjNkZjU0OThkM2NjYWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM1NmIzMTEyY2NiYjhmY2I3Nzc4OWU2OTJhZjk2MzY1M2ViZmIyNTljZmIyMDJjOTg4NDllZTk3YTgxOTQ1NWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU4ZjA0ZTkyOWY0ZmNiMjUzOTkzZTMxOTMwYWRlZmQ5MDk5YWNlMWEwZWIwNDI5MDFlYmNjYjNlMWM3YzY5YTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFjOWU0MTEwYmIyYTM5MThmOGUyNDViNjc2OTg1ZTY1OGU5ZDE5OGUwZGZlYzMzYTI0NDVjN2YzM2QzNDNiMWMifQ"
         },
         {
-          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L214-L307",
+          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L217-L310",
           "version": "repo-lines-v1:sha256:af3064cf96d2191a804c5f348ccc60b936112c69146b8b323f929796791d08c3:eyJzZWxlY3RlZExpbmVDb3VudCI6OTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYwMTI4ZWZiNzZmOWE2MjRjM2ZiM2E2M2I0YTBhMmE1ZWQ5NDM4OGJmMGVhMmMxMTFmMGE2MTBmNzc3ODVkMmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQyNWY2ZDY4MjdlMzYyNDg0OTg2YjcxMzBmYmZlMmM5NzlhYWVjYTBmYzYyODEzNDY0NDYyOGViNTllMjAzNGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM5MWNjZGE5ZGU2MDRkY2E3YmU1YzA5NzZhZGQwNTg2ZDQxMzQwZGNmYjZlYzFlOTUxNzFhMzViYTVlYWY5ZmQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM2MGUyNzFiZTkxMmZkZGJjOTI1MTgxNmFlM2Q0NTcyMWY0MDhmYzYwN2MxOTZhNTZhZTkyNjFhMmVkNTM1Y2UifQ"
         },
         {
-          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L505-L543",
+          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L508-L546",
           "version": "repo-lines-v1:sha256:5f47f4692a5f9a4d78c63de51672c812520d1ed3dad7dc9e7b9d2ff1a7c9dabd:eyJzZWxlY3RlZExpbmVDb3VudCI6MzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ3Njk1OWRkYTkzZTIwZTExNTJiYjJmZTk2MmJjY2Q2NzhkYzZiNTJiYTE2OTU5OGNjNzEyYmEzZmVjMTA5OTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU0OWQ1ZjQ3OGFhYTM2OTNmOWZiMDZkOTczZjJiZjMwZGVkZDEwZGIwNWQwMjlmOWQxNzE3MDJkYjZmNzY5OWQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM1YzhiNGM5YWQ1NGY5NjIxZjMwNDlmMDBhYzcwZDU4MDg4OTE3NjhkNmFmNGFhMDYwNzRmMDRjNjYzOTIxNTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdiMTU1YjM5ZDQ1OGU5MGIzNjllYWNmODEyMmQwNjNhNjcxYWNjZGI3YzQxOWY3NGEwMjFlNzQyYmU3Y2U1NzkifQ"
         }
       ]
@@ -183,11 +183,11 @@
           "version": "repo-lines-v1:sha256:a988152e39b46b22d4569543c085eeeede3c700073bf9c30bbb2bd1dad36c55a:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUyMDJlNTU1OTZiNThkYTE4YTZhZDE4MDY1YTgxY2RiZjlkNDQ0MWZmYTJiNGYyMjJjMzBhZmQxOTQzZmZhZTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgwMjFmNGQyOTkwYWY1MWEwODRjYmFiYjgwZDk2NTBkMTYwOWVmMzgyY2I0YWE2NDU4NTJiODRiNDM5MWYzNjEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI2ZWI1ODI2NjM3Njk3ZTI2ZTUyNDdiZDFhNDViMjNkM2E2MDgxZjRiOGVhZGQ2YzRlYjkyZDEyNjMyMzUwMTUifQ"
         },
         {
-          "resource": "repo://src/multidriver_swg/workflow/graph.py#L524-L550",
-          "version": "repo-lines-v1:sha256:19edbb3b66c920549c8289ec2bfd42ee4c01b7d237292aadeeb618589c892599:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhMjgyOGM5ODc5NjcyMTg0NGRhODllNzhjODk0NjAxYWM2NzkyYzcyYmFjYWUzZDQ0NzYwM2UzNDIxNjVlMzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwMmM0MTRiNTRjZjg2ZGZiNGY5MGRmZTdkN2JkYmZhNjY2YjdkZGRkMzJmMTI4NmYyMzBhNWI1MzI0MTgxOGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNiYzI2ZTRjNzg1OGZmZGQ4ODFhY2ZiNTM5ZDhlZDIyZGY4NDUwYjc3NjBjNWEwN2JiNmNlY2ZiMjQzMjcxOTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRjZWRhMjIyZmUyNThhNjA4ODBhMGIyMGYxNmRmZTZmZTM1NWI4MWZkZDIxMzJiNTQ3M2U2NDBiNDc0OTE4ZTUifQ"
+          "resource": "repo://src/multidriver_swg/workflow/graph.py#L530-L556",
+          "version": "repo-lines-v1:sha256:dc20f40c287421e11e37571725beddfbb4bfe8c499f8f31c1f9f6df1d9c8fed4:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhMjgyOGM5ODc5NjcyMTg0NGRhODllNzhjODk0NjAxYWM2NzkyYzcyYmFjYWUzZDQ0NzYwM2UzNDIxNjVlMzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwMmM0MTRiNTRjZjg2ZGZiNGY5MGRmZTdkN2JkYmZhNjY2YjdkZGRkMzJmMTI4NmYyMzBhNWI1MzI0MTgxOGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNiYzI2ZTRjNzg1OGZmZGQ4ODFhY2ZiNTM5ZDhlZDIyZGY4NDUwYjc3NjBjNWEwN2JiNmNlY2ZiMjQzMjcxOTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRjZWRhMjIyZmUyNThhNjA4ODBhMGIyMGYxNmRmZTZmZTM1NWI4MWZkZDIxMzJiNTQ3M2U2NDBiNDc0OTE4ZTUifQ"
         },
         {
-          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L400-L431",
+          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L403-L434",
           "version": "repo-lines-v1:sha256:a9ebd958c317e4bfefd4f7cc49b480be27e93888e6cf97fe7cd6a13c1fd1efd0:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY0ZTEyZWQwZTQzNGNhZjI2M2Y1NDg4MmYzMmQyODAwNmEzZjU0MGY3YTY4M2FjYjc5YjNhOWM0Y2U1ZGNiNTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFlOWIyM2YxNTQyM2NmYmI1ZTFjNzY5N2I0MWIzYTA4OTZjODhkMDRiNzZhZjg2NjMxMDc2MmVkZTRiM2RkNGYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhjYzRhN2QxY2M3OTZhYmEzZTQ2NzIzMzI3ZjUxN2U5ZjgxMTk4MmQyNTBmMDcwMjk4NmU0YjU3NjRhZDk1ODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZiZTBkMzAzM2VmYjg5ZmE0MDMwNjUzMDk5NmYyNThjZDA4YTk4ZDk5ODgwZWU1MjU3MDgxNDFjY2UyY2MwYzgifQ"
         }
       ]
@@ -197,26 +197,94 @@
       "statement": "The registered frequency-labelling row consumes, rather than refits, the exceedance laws alongside event-set and synthesis inputs. It writes two NetCDF label tables and a target-interval JSON document; with no assessment table or no fits the tables are empty and the interval document is inactive.",
       "evidence": [
         {
-          "resource": "repo://src/multidriver_swg/workflow/graph.py#L683-L698",
+          "resource": "repo://src/multidriver_swg/workflow/graph.py#L689-L704",
           "version": "repo-lines-v1:sha256:82e2c47ba2fc2e8751079ff212f2a117ba52104440e57d0db892a373f360a7c9:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhMjgyOGM5ODc5NjcyMTg0NGRhODllNzhjODk0NjAxYWM2NzkyYzcyYmFjYWUzZDQ0NzYwM2UzNDIxNjVlMzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwMmM0MTRiNTRjZjg2ZGZiNGY5MGRmZTdkN2JkYmZhNjY2YjdkZGRkMzJmMTI4NmYyMzBhNWI1MzI0MTgxOGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE4NjVhZDM3NDUzODc5ZTczNmMwNDNkMDhkODQ4NjQ2ZGRlYTRiMWE2ZTRlZmRmYjNkMmQyNDVjODAyOTBlYTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFhNzA5MzMzMDljNzA5YjUzMzc2MTNiOWUzMWZiMmNiMDgxNDQzOWY0ZjUzMTlkYTc3NzllZTdhYmE0OTRlZTQifQ"
         },
         {
-          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L1093-L1145",
+          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L1111-L1163",
           "version": "repo-lines-v1:sha256:5bb330e3c929cb787a8c3fce1f292ec568354798385480b737798f8e029a9cdc:eyJzZWxlY3RlZExpbmVDb3VudCI6NTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFjNDE3YzE1ZjlhNzA2MTljZTU2ZGY0NDg0OWI0NWE4NGU0MDY2YTYwMGExOTRmYjUzN2JmMmQ4ZDM3NWVhYWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJlMjUwNDk4NjVhZGJjNTE3NDBiZTE0MjRlMmM2YTgwYmNkZDc2MWI3NGVlZTU5ZTAxOWRjNGVkMzEzYmJlMTUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgyN2JlNzY3ZTlmMzdiOTU3ZjEzMjYxNGMxODRmY2Q5OTBiY2ZmYWQzZTljNTM3YTI2MTVmMjY5ZWYxNDA2ODAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI5ODE0YTVhMWY1ZTI5ZmYxMzZjNzE1M2ZhMzlmYzVhMjkxZjRjZjQxMzY5OTdlNjQyNDA4NWE2NGIzNTMzYTIifQ"
         },
         {
-          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L1359-L1377",
+          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L1377-L1395",
           "version": "repo-lines-v1:sha256:22031068553b88833a7b4d1d248f472ed7a5aea230c6b18da6b63370a35b602b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhiMzIyYmNlMzZiMjhkMzQzOGYyNWQ1OWRmZmUxYzU1MmY4YTVjMzYyMTA0NmE3ZDgzMjNjMjZjODFmNDljMjgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkwMTU4MTZiY2FiYmU2MTA4MDg4ODY3MTJhNThlNmIxY2Y3YmNlM2FiNjFhMjRkMWRmZTI1ODQ1M2E1ODUzMzIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE5NTE4MWZlNDhkODgxNzg5OTc2ZTY5MWIzZGIxMWYwZDlkOTQ4NGI4YjJhZGYwOGMyNWRiYTBmNTA1MzExZGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY3MmMwMGViNzUxNjgyNzRlNGRlNzg0YjczZjQ0MzA2ZTExNzgzZDE3ZDBhYzg4NGIyZjM2ODA2ZTI4Yzg5OTEifQ"
         },
         {
-          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L1424-L1432",
+          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L1442-L1450",
           "version": "repo-lines-v1:sha256:0cc268266b6c31d8f6b0e38c95cec397a5f36e2e3a16365e157a6b68bdbb3e43:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTlmNmUyMWJmNzRkYzAxNjUxYTdhNWViYWM3NGY0MTU3NzRhMTVmZDgzMWE4ZGUyZjFkNjA0OGFiYmJiZDM5MiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiN2ZiMWQxZWZiMjQ5NGFkN2EzOGU3NDdjOTFhNzRkYTQyM2ViOTMxZGZjMjlmZGYzMWNlYjYwZjBiYzJmNjZlMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzhjY2EwYzI2YmVkMDNlNGNmY2U0YzNkNDQwZWM2NzhjMmRiYzliN2VjMmYxMWI0ODU5Y2M3ZGM5MjJkNGRkMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDlmOTMwODNjMTk3MTIxYjk4MjcwMGJhOGFmYWJkMTcyMmNmMWQzZTc0MDQ1MDllODBlZmEyNzI0N2Y2MmYwNyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_992ba403c790465e9dc1634a38c7796a",
+      "statement": "The design sampler binds a stored frequency fit by both identifier and statistic key and exposes it as an annual inverse only, unlike event-selection level maps which read peaks-over-threshold fits on the average-recurrence scale. The stored fit does not supply the per-event margin for joint placement or companion draws.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/event_frequency_assessment/levels.py#L1-L16",
+          "version": "repo-lines-v1:sha256:9f831c9c32fb5721f85b83b151ecdae40aab558ecf3146b99f68d604929f58a8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM4M2I0NTlhNmIwNTU5MGQwNDdhZWNlNzIwNzYwZTIzMDkzMWE0YzI5NWU0OGQxZTcxMGNkMDgyZjk3OWQxNWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRjYmNjYjY2NWFlY2ZkNThhMGU1NTFhMTUzODBiODg5YzEwZDA4NzIxN2JjNDU4OWY3NzkwY2Q1YzI3N2NmODIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFhYWY3NjM3Y2I2ZTdlNWRiODVkNjM0Mjc0NjAxNGRmMDQxY2NkNTU4YTkyMGIyOWViNmFjNzE5ZDdiYWY1YzIifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/monte_carlo_design_storms/design_inputs.py#L114-L123",
+          "version": "repo-lines-v1:sha256:136d86d3c1d43fb2153d121cb931f8b14555bbea59d6e1fb98cf85ced2e45a49:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhZDAwOWM5NjcyZTA2ODliMzY5NTRiYjViYzEyMjIzYmNkNThlNTJkZjJiOWJkNzA3ZjYxMDZhYmZmZjAwMDkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU2ZGZiZjQ1M2Y3ZjFiZWJhYjcyODM2MWIwZjM5M2VlYjRjMWZiNjY4ZjllYTIyYjkxNmRhY2Y1ZGZmODFkODMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjcwY2UzZjI0YWI0N2MyZjVhOWQzMzdmMzc3ZWQ4NTczZmE1NjU4NDA3NjQwMmYxYWYwNTRhM2RlZDYxOTQ2MmYifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/monte_carlo_design_storms/design_inputs.py#L280-L299",
+          "version": "repo-lines-v1:sha256:a71dd9e86b2c05080051ec726c65d9cd87fef579d154054b19b8d15c8d693948:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJiYmYzZmJmNjYyNDdkNWM2NzUxZmU3NzRlZTZlZWM0M2E2NTBmNDU4ZTE0YzkyN2UyNTBmMGYwMmQ2ZDlhNmMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJmMGU4MTU3YTlmMjIyNDkzMTJmY2UzZTM1NDVmMmRiMTBlM2E0OTU0YzQ0MDRkOTVhZTYzMDU0MDEyOTdlYTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU3OTFhMzM3NTc1YjFlZWZiZGU1NzJlNmI1YTczYzNlNGY5ZDY0NDBiYWVkODNjNmJjNmQ3ZGQ2ZTY4OWNkOTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzN2IyNDgyNjA0MzdjYzBiMDE0NGVlNmM2ZTRmMDI1M2Q0OGQxMDViZmU0Y2Q1YmViYjQwZTg3OTA4YzRkMDEifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/monte_carlo_design_storms/row.py#L227-L242",
+          "version": "repo-lines-v1:sha256:bf0e73304624d9751e3a7525a61da0ed4e3a1ffae2b920e7ff7db5281f78a0d5:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgwZTllNTkyZjg0NzFhYTYwNzExMTYwNGMzMWQ3NGQ4NWFiODViNmZkZjVmN2NkYTRiYjFmZTM3MzE5MTkyYzAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMwZDQyNmQ3YTMzN2E4NDg3ZDcwNzc3MmM1MGEyMjYxOTdmOWNhYzllNWZhMzJkMzE0OTNiODJjODY2MzQwYzQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ0ZDViZjNjZDE0MDExYjNiNWM1OTNkZTA2M2M1YTY3YmU1OGM0OWExYmYwMDFiN2EwMzc0MmQ2MzM4YTYyMjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZlYjA4ZWIzYjJiYTIwZTE3MDUwYmRkNTA4MDM0NDEzNjRkOTYyMDMxYmI0OTMxM2RiNzJhMGQxZDE3NDgxNGIifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/monte_carlo_design_storms/row.py#L269-L285",
+          "version": "repo-lines-v1:sha256:a732810305a04d8ca39a9fd506a843462f47fd13d149c63cee2865dae45f90a1:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE0Yjg4YTBmZmRlMjc5MWFlZDI3OWQwM2E3Mjc4M2FiZDQ1ODE1OTM2M2I0YzQwN2QzODIzNmMxODFjYTNlYzAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdiMmIzNTNkM2Q4Nzg3NjJiNThkZmE5NDRhNDRhN2JmNDYwZGQxN2YxOTlkMjYzNTU1MDdlM2FlNzhiMWIzYzciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJjY2YxOWVkYjQzNTU3NzBkMjI3ZWFmZDIwYjZkYmY3NGM2NjYwNmRhZTMzNjhiY2NiNjA4ZWRhYjNhYjAzNDUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUyMDI3ZjE1YThhOGRiYTU4NGI0MTRlYWM2ZTk3ZDBiMjUzMDZlYjAxODhjMTQ1NjZhOGE0YmNlNTk5YjEyYmIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_96158663874e4f49b0403c8415624e5a",
+      "statement": "Joint forward evaluation obtains per-event probability and gradient from the regular dependence evaluator and adds an annual period only with a conversion and scale; an incompatible target and conversion are refused before dependence evaluation.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/event_frequency_assessment/multivariate.py#L304-L375",
+          "version": "repo-lines-v1:sha256:349057e7afc9f2fec1a7c13828a809beba13799e352e0ce654b948aa60a1cbc4:eyJzZWxlY3RlZExpbmVDb3VudCI6NzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVmYmFhOTU1YWVhOTdjNWZkNmQyOGVhNDUyNTQ4M2U4OTU1ZDMyYjE0ZWU1ZmYzNjM0ODQ2MTY4ZDM0YjI1N2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZjNWM5OTU3MDczMTc3NzQ0MDJiNTM0MTQ1NWQxMzRhMWRkNjFhOTYwOGUwMjg3OWRmYWQ5MWIxYmQ1Y2U5YzIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjllYjEyNTkwZjg1OTFlMTVkY2MxMGQxNTQ4OTg3ZmEwODcyNzQwMGY0NjM3MDY0N2YxZDkyNjg2NTk5YzJiN2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImIyMWFjY2Q1OTQ3NGIyM2Q1YmJjMDliMGIwNzRlMjNlM2Q3NjM4NmVkODExODIyZTA5Yjg4ZTFlNDQwNTMxNzYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_34e56676d26a4566b546278fb0ca0972",
+      "statement": "The Poisson-rate and fixed-count conversions express annual return periods as the reciprocal of the chance of at least one exceedance in a year. Poisson annualisation refuses average recurrence, and a zero rate gives an infinite forward period but cannot be inverted.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/event_frequency_assessment/conversions.py#L113-L163",
+          "version": "repo-lines-v1:sha256:74885e3d53946574dea3265fbdb7ca324ac5e29965da9700102b6e5b2aefef75:eyJzZWxlY3RlZExpbmVDb3VudCI6NTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg4ZjdhZDRiMWE0OTBhODQ4YTg0NWEzZjZmNGI3MGI0ZThhYmUyZDI4YWY3MmIyZTAxZTA1OTYwM2MyZWExZGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhZmJhMDUyN2MzOTUzYzRiNmUwZTViNTczOWJhODM2MTJmODA1M2JjZGM5NDY2NzMwMTkzY2QxZDU5MGI0MDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI5ZWUxOTMyODRlODJmYjc2YWY0ZjRmNTgzZTQzZjA1MDdiNWYxMzJiMTY0ZTZkMzUyM2JhZmI5NGMwYzdiMWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE1MzljMDkxM2JmNTM5YTU1MTEyNzFkMmFkYmI5NDkzMjA5NDU1NDYyM2FmNjA2MzczYWUwZTA3ZDE5Nzk1M2QifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/event_frequency_assessment/conversions.py#L16-L24",
+          "version": "repo-lines-v1:sha256:072b70e385ceae246ce81731742ec5c9b5ecbbc856fb4b929ea67097ae3a44bc:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTcwMDQwYWE5NDYyY2M4MGM2NGRkMjhmODE0Zjc4M2U0MjI3NTJiZTUxNGZiYmJlMTliMDcyMGQzOTBjZjQwYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTRlNWRkNzViYmFjMTgzNTBlNmY2MDQ4YjBkNzg3MzM2ZDkyZDE1N2E3MWE1Mzc2NTVmMDMwOWE2OGIxZmYwMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNWYzZTY3OGZlODljMzQ2NTNiY2RmYzUxYjcyYjFhN2EwNmU5YmRhZTcwYjA2YWMwODc1MmU0NDI1NGY3ODA0ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTkxMDY5MmMwMWU4MzJkMWQxNDdhODhmMTJkZjZkMzQ3NmI4MzMxMTExZmNmYTIxOTA0NTZkYzg1NTRlNzhiMCJ9"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/event_frequency_assessment/conversions.py#L214-L231",
+          "version": "repo-lines-v1:sha256:167ed48c64cf425161978a6108dfdca2061f8f83ebb4d037f0d16a638ebbd362:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk0ZTM0NzY1ZTJhZjFmNTljMDM4YmQ0MTBkMTFiMWUxODNhOTQ3ZjM3NDA0NWE5ZWNjMmU2NzQ5N2MwODU5NDkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIxN2M1Y2FkOGRiNDgxMzU3YzIyZDkyMzE1OGQ0N2ExYjBkYWNhNjNjMDNjYjYxYTg4ZDE4YWFmZTcyZTVkMmQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJiMjlhZjg1ODQ3Y2JmZWY1NTVmYjVmZTRjNjBhZWFkOGU0ODY1YTIxYzZmOWJmZDYwYzI1NzZmZTQxNDE1ZWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVmN2I4Yzk5MGE0MzNjYTBjYTZmY2RkNGY5MGQwMWFhMzEyYTA1YTJjYThmMDExOTExNjJiNDgzNWQ5ZjkxOTAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_32981da8381641bc882a5e6b9b440002",
+      "statement": "The shipped conversion inverses require a finite period above one and a per-event probability strictly inside the unit interval, without endpoint substitution. Non-finite or unrepresentable rate and count inputs are named in conversion errors; a fixed count must be positive and whole.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/event_frequency_assessment/conversions.py#L122-L144",
+          "version": "repo-lines-v1:sha256:8d4470a0ce79e55705b1d7bd7ff095756a2dff2a55df0bcb21f7bcde3d887414:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY4ZDZjOGVjZjk5MjI4YmM2NWNlZDg1ZWUwOTkzN2E4YzEwYWFkY2NiMGU1MTdmM2MzMzBiNzVkZDE3NDY2YjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIzNjdhNjNjOGRiNjA4Y2I5NjExZTViYTZlZmEyMGY0MzA2MmE0ZjE0YWM0ODE3MWE3N2FjYzRhZjYxN2UzODQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE5ODQ5MWYyNWU1M2U1NWZhOWMyYmEwODcyMmMzMDNkZTFiYTZiZTM4OGVhOTEwMmExZjQ5ODlkNmY0MTcxMDkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFmMGNkNDAwMTE3YjQzNjE4M2NjODg1MTVmMDZmNDM1MGQyMTkzYzM0N2RhMGQ4ZGVkMzQ1MDJiNjJjZTRkMGEifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/event_frequency_assessment/conversions.py#L58-L110",
+          "version": "repo-lines-v1:sha256:5f192fbb22ef5015d80ed905a0427dd7b5931eba75f20850027cb8d36152f80c:eyJzZWxlY3RlZExpbmVDb3VudCI6NTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAzMTM5MWRjYTU5ZGYxOWViOTRhMTA1MTZjOWEyYzk3MmFmYjQ2N2M1ODE1ZDNhMTc1NjMyOTA5MzU3NTlmNTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk5M2ExMzA2MmYxMGVlNGYxMjE4ZDkzZTM3YTZmODFkMzQ2ZmYxMWVjN2U1NWRkNTQyZTJkMmQyZWYwNzExZjEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM2ZWRkNzNjOWMzNmM1MTkzOGU1OTJjM2FiMzVhZWQ4MjRiYWIxOTJiZTBiZDc0ZmNiNjQ5MDRkNzlhMWVmNjQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ2MWQyMThmOGNjNzAyNDhjMTkzZTZjZDBhZDI2N2I5NzY1ZjdkZTY4ZjU2YTY5NGU2MzU1YThjNmU5MTQwNWEifQ"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-22T05:37:45.681Z"
+    "at": "2026-12-26T05:53:26.385Z"
   }
 }

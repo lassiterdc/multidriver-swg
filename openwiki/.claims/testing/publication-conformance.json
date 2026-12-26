@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:11f99f519d3159079bd5598d4b7e15f0958226ab05de124254c25da919780baa",
+  "pageVersion": "sha256:cb0f8063451ff59055e2ddc70bf45c9d66c732295d738b70f1abfc9855a4b6c6",
   "claims": [
     {
       "id": "claim_6dbe67f7ce6a43a6b889651c6617e97d",
@@ -163,8 +163,8 @@
       "statement": "The boundary-condition gate runs ordered checks selected by artifact kind before staging and committing the artifact. The checks enforce artifact contracts, not manuscript equation coverage or citation eligibility.",
       "evidence": [
         {
-          "resource": "repo://src/multidriver_swg/boundary_condition_output/checks.toml#L10-L35",
-          "version": "repo-lines-v1:sha256:b15cb4a327a3caf574e697602b992650261b1fb448c3425d0ec743e38d76e86e:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU0YzJhN2EzY2M2NmQ4ZjliNTM5MWJjY2ZhNDI1OWM3YzA2MTA5Y2VjNGViNWQ4ZDVlZWFmMjc4MWE4MTY5MTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBjNjUzM2VjZTRiNTRmNDYyMzAwMjBlMWVkNmM1OGYwYWU4YmUyYzFhYmRjMzgwYmIxNzY4YTcxNjBhYWE0MGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjViYzZmMDI3MzZiNjA1MWIxODI1YWJmMWZlYzU2ZmYzYjBmMzdiZDk0YWZjYmNkMjgyMzI0NDg3ZDNlODYxM2MiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+          "resource": "repo://src/multidriver_swg/boundary_condition_output/checks.toml#L10-L50",
+          "version": "repo-lines-v1:sha256:2446ffe1c61af40a58015607c58b8b5a1bb41b1d2f614ffd92aa018bc1d215a4:eyJzZWxlY3RlZExpbmVDb3VudCI6NDEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU0YzJhN2EzY2M2NmQ4ZjliNTM5MWJjY2ZhNDI1OWM3YzA2MTA5Y2VjNGViNWQ4ZDVlZWFmMjc4MWE4MTY5MTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY0NTg4M2I2OTgyYTlmYTFhZmJlZGI2ZTExOTllNjUyNmJmYmVlOGI4MmQwYjNhY2M1NGU4NTY1Mjg0NzI1MGIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjViYzZmMDI3MzZiNjA1MWIxODI1YWJmMWZlYzU2ZmYzYjBmMzdiZDk0YWZjYmNkMjgyMzI0NDg3ZDNlODYxM2MiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         },
         {
           "resource": "repo://src/multidriver_swg/boundary_condition_output/gate.py#L141-L150",
@@ -186,7 +186,7 @@
       "evidence": [
         {
           "resource": "repo://src/multidriver_swg/boundary_condition_output/checks.toml",
-          "version": "repo-file-v1:sha256:f78beb3badde34ccb1f27039f30561389934a4cefe1a310c7a8f02c7169d2934"
+          "version": "repo-file-v1:sha256:1e15222a8b7f0a0134f9b85c9fc9e58a19ab3293cc14af2edf67cca8fc000961"
         },
         {
           "resource": "repo://src/multidriver_swg/generator_validation/record.py#L1-L19",
@@ -197,14 +197,28 @@
           "version": "repo-lines-v1:sha256:12d48bd39c717491cf3a5d14f46f90fc3f415f553676eb1d25f2a5eb6a34e70d:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlmYzYzOWQwNDQ2N2RmMmRlM2U0NDFjYTg5MGNkYzM1ZGMzYjllYjg4MmM1NjFlYjNjNzFhZjQ4YmRkNjQxYWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgyNWNlOTE1MDRlNTUzN2U5ZTczMzUzMjQ4MDhjOTk0ZmYyODNlZmNlYmQ3ZTBjNzM4OGYzNjI1NDY5ZjA1YmEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFjZGFlYTgxNmE2ODMwNWRiMmNkYmJkMjYyZTViMmI1MmU1NzE2OWJkZDE2YWMzMTNmZjY0YmRlMTE5YTU1ZGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk4ODIwYzM1ZTYxMjZkMmY4NzM1MGNhYmI2YThjZTgzNDgzY2EzMjc0NjEzZTY1MWZjZDQzMGFiZGZmOGQ3YzAifQ"
         },
         {
-          "resource": "repo://src/multidriver_swg/workflow/Snakefile#L89-L105",
+          "resource": "repo://src/multidriver_swg/workflow/Snakefile#L93-L109",
           "version": "repo-lines-v1:sha256:79958cb15463e2dfec1e95c40e612755ced21be37abfd292f5ec916e8efe9e72:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYxM2E4YjI4ZjZjZDU1MjQxODAxMzMwYmU4YzRmOWNhYmE2MTUxZjNmNTRmYzc4NjJhYjVkYTg4ZWVkZWYzYmMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM3NWIyNWJhNjBlMTY0YWRlYmQ1MWZjNTk5OWNmMjczM2M0MDZhZmM3ZjI1NjZmMGE5ZWIwZTcxNjk1N2JiOGIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNkNjkwNGEzMmI3ZmMwY2M2ZGE1ZDdiMzY1NjBjZDAyYzcyZDMyYmFlZWFlYjEwNzMwNWU2ZDczZTA1OTZlYmQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFlZTcxNGZjYzA5NGI1YTM0YTU0NmQ1OGJhNTAwZTBjNTVlOWFlZjBkMWIyODY1MWQ1MjNiYThmOWJkNWNlMmEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_33ce8a55393645de9099b115d6e36ca0",
+      "statement": "The design-storm catalog gate checks keys, counts and completeness, parentage, donor provenance and policy against design and synthesis evidence before the year-count, identity and attribute checks; it does not evaluate manuscript equations or consult attribution status.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/boundary_condition_output/catalog.py#L157-L240",
+          "version": "repo-lines-v1:sha256:1be6009bd8a5a703627b138f387959511ee587fffa6c05ba1c6a58153325208b:eyJzZWxlY3RlZExpbmVDb3VudCI6ODQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY4YThkZmI3NjRhNzBmMGJjZWFjZjcyYjUxNGEwNTQ1Y2M5MGY2ZTM5NTAxN2YwNGVjMjAwMzg2YjRlMzFkZTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA2YzYzZWQ4MWRjZDVmZjdhZmViMDJjZTkwYmYzNzBiZWI1NzhiNzc1ODQ5MzgxZTA1MTZlMjNmNzRhNmZlODIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ3MGVkZjYzMTJmMGNjYjBkMDEzYTU0MzYyNTBjOTU3M2ViMjk2ZjczNGFmOTZjYzI0ODExZjc2ODkyZmU3MjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNiMjM2N2JkMGRmMGE2MmRmYzNkMTIxOTkxYjI5OGZlNGU5YzNkMzI2NzUyZTY5ODU1OTQzYjZjZjRiMjQ4M2QifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/boundary_condition_output/checks.toml#L34-L50",
+          "version": "repo-lines-v1:sha256:de8991e85b85f25f3529accee3e767723b367c5c5f62a4e70cf0a22a8ea5a41d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhNzFjYjY3MmJmYWFmOWYwYjViMDg4NTY1NTljMjEyZTI4MWIxNzJlYTBjZGIwMGRmZjZlYTI5MmZkZmQ0NjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY0NTg4M2I2OTgyYTlmYTFhZmJlZGI2ZTExOTllNjUyNmJmYmVlOGI4MmQwYjNhY2M1NGU4NTY1Mjg0NzI1MGIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdkNTE1MGMzYjM0YzdjNWYwNzA1ZTZiYjllNGVlOTZhNGNmNTg2NWFkZTRkYTZhMzhiZmUyYzM2MDdkMDZiZjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-22T05:37:45.681Z"
+    "at": "2026-12-26T05:53:26.385Z"
   }
 }

@@ -5,7 +5,7 @@ description: How the labelling rule assigns univariate and joint return periods 
 tags: [event-frequency, labelling, return-period, netcdf, correspondence]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-22T05:37:45.681Z
+    at: 2026-12-26T05:53:26.385Z
 sources:
   - id: openwiki-source-0ef749bd915931c053482f60
     resource: repo://src/multidriver_swg/boundary_condition_output/label_tables.toml
@@ -21,11 +21,15 @@ sources:
     resource: repo://src/multidriver_swg/event_frequency_assessment/pre_refactor_multivariate.py
   - id: openwiki-source-833513205ca6ee57d95ef779
     resource: repo://src/multidriver_swg/event_frequency_assessment/pre_refactor.py
+  - id: openwiki-source-32de9fd94d381bb9c1c2ddea
+    resource: repo://src/multidriver_swg/monte_carlo_design_storms/catalog_contract.py
+  - id: openwiki-source-b27a2f93c215033e37aa355a
+    resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
   - id: openwiki-source-4502e3299f4e21e60492892a
     resource: repo://src/multidriver_swg/workflow/rule_runner.py
-generated: { by: "omp", at: "2026-12-22T05:37:45.681Z" }
+generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
 ---
 
 # Event-frequency labels and target intervals
@@ -52,7 +56,7 @@ The `accepted-marginal` route reads marginal transformations and out-of-domain m
 
 Before drawing, the rule checks a class-local budget: sum events × subsets × query work over classes. With `K = joint_query_replicates`, current assignment contributes `K × joint_query_points` per event/subset; the current interval side adds `K × multivariate_bootstrap_replicates × joint_query_replicate_points`. A legacy side adds no joint vectors to the plan. Exceeding `multivariate_draw_budget` refuses the run before any draw.
 
-The joint query estimates AND and OR exceedance together on a stream keyed by class, subset, and event. A joint probability `p` becomes an annual return period `1 / (1 − exp(−rate × p))`. Missing statistics leave the subset unlabelled. Under the `report` policy, unresolved all-zero counts produce an `unlabelled` entry without a row; unresolved all-hit counts keep the point row and add an `unresolved` entry.
+The joint query estimates AND and OR exceedance together on a stream keyed by class, subset, and event. It uses the `poisson_annual` conversion: a per-event probability `p` and the observed class rate give an annual return period `1 / (1 − exp(−rate × p))`. Missing statistics leave the subset unlabelled. Under the `report` policy, unresolved all-zero counts produce an `unlabelled` entry without a row; unresolved all-hit counts keep the point row and add an `unresolved` entry.
 
 With the current interval side and observed fit events that can be placed in record years plus an available class fit setting, `record_year_bootstrap` resamples observed years with replacement. Each class replicate refits its marginals and vine and re-estimates its rate. The rule re-queries each label under the refits; the bounds are absent when the supported share of all drawn replicates is below `min_valid_replicate_share`.
 
@@ -67,3 +71,7 @@ For each selected fit and configured target, the current `target_return_level` f
 Univariate assignment, univariate target intervals, multivariate assignment, and multivariate target intervals resolve [current or pre-refactor implementations](../concepts/legacy-correspondence.md) independently. An active run selecting any legacy side must supply the plotting convention and the legacy duplicate-value, interval-alpha and bootstrap-sample settings. In `univariate_target_intervals.json`, `forms` still come from the selected fits; the separate `pair` entry is present even for level-only publication. On the legacy univariate interval side it holds the empirical result and a current period-form comparison.
 
 The univariate empirical interval bootstrap keys each replicate by the pair ID and replicate index. The labelling rule returns a seed origin only when it used keyed extensions; the runner records that origin in the rule's implementation identity.
+
+## Design-storm labels are a separate projection
+
+The labelling rule does not consume the Monte Carlo design ledger. The [design-storm catalog](design-storm-composition.md#hand-off-to-publication) projects labels by joining delivered attempts to complete targets: it copies the configured return period, scale and formulation from the target. An incomplete target contributes no projected labels, even if some attempts were delivered. This is not a frequency estimate from realized forcing and does not write either of the labelling rule's NetCDF files.

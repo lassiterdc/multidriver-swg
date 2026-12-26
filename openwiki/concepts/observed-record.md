@@ -5,10 +5,12 @@ description: How delivered rainfall and water-level records are verified, normal
 tags: [observed-record, rainfall, water-level, time-series]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-22T05:37:45.681Z
+    at: 2026-12-26T05:53:26.385Z
 sources:
   - id: openwiki-source-58d270f56db6b6279ab1d325
     resource: repo://_old_code_to_refactor/README.md
+  - id: openwiki-source-1df0e69fba6ae1edbac5cb55
+    resource: repo://src/multidriver_swg/combined_event_identification/event_set.py
   - id: openwiki-source-ba103bf904a0e603a637b642
     resource: repo://src/multidriver_swg/combined_event_identification/rules.py
   - id: openwiki-source-4e0ad7a0e05bd81040e6de15
@@ -45,7 +47,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
-generated: { by: "omp", at: "2026-12-22T05:37:45.681Z" }
+generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
 ---
 
 # Observed record assembly and pooling
@@ -83,6 +85,8 @@ Observed-record assembly defines whether a day has readings; it does not decide 
 
 `observed_record` combines those eligible years with the classified event set. It counts an event by `event_start` only when that day is jointly covered and belongs to an eligible year. Eligible years remain in the record even when they have no events. See [Event occurrence](event-occurrence.md) for how those counts are used.
 
+The occurrence record names the event population (default `all_events`) and the registered annual conversion model (default `poisson_annual`). An unregistered model is refused before counting. These declarations travel with the exposure and counts, rather than being inferred from them.
+
 ## Align normalized values explicitly
 
 `alignment.OPERATIONS` describes the source and target steps and the ordered transforms. `alignment.apply` takes a normalized series or frame and returns aligned values, not a new product identity or a merged record.
@@ -119,5 +123,7 @@ An invocation without the frequency-assessment table writes a no-fit artifact by
 ### Combined-event reader
 
 Combined event identification reads a different projection of the same `observed_record.json`: the schema name and version, merged `rain_series` and `surge_series`, and `selected_events` mapping variables to `{criterion, events}`. When both variables were selected per source, `merged_events` is required and its entries carry their source product. This reader does not consume the fit reader's coverage and candidate fields. The assembled event rule checks that the fits name the identity of this record before it uses the merged payload for selection. See [Event selection](event-selection.md) for the reuse and pairing branches.
+
+After writing `event_set.json`, the same rule publishes `observed_donor_index.json`. The index uses the event set's `record` as its observed dataset identifier and hashes the event-set file bytes. Each row names an event and its trace roles: the class for rain-only or surge-only events, and the rain/surge statistic prefixes for combined events.
 
 See [Legacy correspondence](legacy-correspondence.md), [System boundaries](../architecture/system-boundaries.md), and the [Worked example](../workflows/worked-example.md).

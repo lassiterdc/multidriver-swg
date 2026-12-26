@@ -5,20 +5,28 @@ description: Record-year exposure, annual maxima and threshold exceedances, pers
 tags: [frequency-analysis, return-levels, bootstrap, workflow]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-22T05:37:45.681Z
+    at: 2026-12-26T05:53:26.385Z
 sources:
   - id: openwiki-source-fe24b01cf79121f927abed14
     resource: repo://src/multidriver_swg/event_frequency_assessment/artifact.py
   - id: openwiki-source-537855d51c8182373b454e4d
     resource: repo://src/multidriver_swg/event_frequency_assessment/checkpoint.py
+  - id: openwiki-source-57dcd60d8228c6aad811189b
+    resource: repo://src/multidriver_swg/event_frequency_assessment/conversions.py
   - id: openwiki-source-1d1a67c887dbbd4b9eb92913
     resource: repo://src/multidriver_swg/event_frequency_assessment/fit.py
   - id: openwiki-source-7310326b0c21779ecd3dc869
     resource: repo://src/multidriver_swg/event_frequency_assessment/levels.py
+  - id: openwiki-source-ccbcb97d64bb5caa2f97deff
+    resource: repo://src/multidriver_swg/event_frequency_assessment/multivariate.py
   - id: openwiki-source-3ad775d3759cea5be782942b
     resource: repo://src/multidriver_swg/event_frequency_assessment/sample.py
   - id: openwiki-source-499e980284684fb25ff57c00
     resource: repo://src/multidriver_swg/event_occurrence_modelling/record_years.py
+  - id: openwiki-source-95a66f4e0ec9912a98cc899b
+    resource: repo://src/multidriver_swg/monte_carlo_design_storms/design_inputs.py
+  - id: openwiki-source-daf4751ab732654a5a7adc3d
+    resource: repo://src/multidriver_swg/monte_carlo_design_storms/row.py
   - id: openwiki-source-7030645839129425893ea6ad
     resource: repo://src/multidriver_swg/run_configuration/main_configuration.py
   - id: openwiki-source-b27a2f93c215033e37aa355a
@@ -29,7 +37,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/ruling_stop.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
-generated: { by: "omp", at: "2026-12-22T05:37:45.681Z" }
+generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
 ---
 
 # Univariate event-frequency assessment
@@ -65,9 +73,25 @@ The later [event-frequency labelling workflow](../workflows/event-frequency-labe
 
 The later `marginal_distribution_fitting` rule fits candidate distributions to modelled statistics in `event_set.json`, not the assembled record's duration-specific exceedance candidates. `marginal_acceptance` then applies the recorded marginal choices and publishes accepted fits, copula input and lag supports. A usable frequency choice can clear the earlier checkpoint but does not choose or accept a marginal fit.
 
+## Design-storm handoff and annual conversion
+
+The [design-storm sampler](design-storm-sampling.md) looks up an `exceedance_fits.json` record by fit identifier and requires the configured coordinate to match the record's statistic key. It exposes that fit to the sampler only as an **annual inverse**, including for peaks over threshold. In contrast, event-selection `level_maps` uses the **average-recurrence** inverse for peaks over threshold. The stored law is not a per-event CDF or quantile for joint level-set placement or companion draws.
+
+For a joint design with appropriate per-event inputs, `joint_exceedance_probability()` evaluates a vector of marginal non-exceedance probabilities using the regular dependence evaluator. It returns the per-event probability and gradient, and also an annual period if given both a conversion and its scale. The evaluator is separate from annualisation; a conversion barred for the target is refused before the copula is evaluated.
+
+An annual period is the reciprocal of the probability of **at least one** exceedance in a year, not the mean time between exceedances. The shipped conversions for per-event exceedance probability $p$ are:
+
+| Conversion | Scale | Annual period |
+| --- | --- | --- |
+| `poisson_annual` | Poisson event rate $\lambda$ per year | $1/(1-\exp(-\lambda p))$ |
+| `fixed_annual_count` | Fixed whole count $n>0$ per year | $1/(1-(1-p)^n)$ |
+
+`poisson_annual` refuses an `average_recurrence` target. A zero Poisson rate gives an infinite forward period and cannot be inverted. Both inverses require a finite period greater than one year and a resulting probability strictly inside $(0,1)$; neither snaps an unsupported target to an endpoint. Rates and counts must be finite and representable, and a fixed count must be a positive integer. Conversion errors name the offending input, including non-finite scales or integers too large to convert to a float.
+
 ## Related pages
 
 - [Event selection](event-selection.md)
+- [Monte Carlo design-storm sampling](design-storm-sampling.md)
 - [Marginal distribution fitting](marginal-distribution-fitting.md)
 - [Observed record](observed-record.md)
 - [Event occurrence](event-occurrence.md)

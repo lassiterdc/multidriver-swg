@@ -5,7 +5,7 @@ description: Configured CI checks, pinned test environments, generated documenta
 tags: [testing, ci, environments, evidence]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-22T05:37:45.681Z
+    at: 2026-12-26T05:53:26.385Z
 sources:
   - id: openwiki-source-4cd1f7cdaad0608a7dcfb6b8
     resource: repo://.github/workflows/anonymization-guard.yml
@@ -37,14 +37,20 @@ sources:
     resource: repo://pyproject.toml
   - id: openwiki-source-7e5fb20040f8993f9cc07e0c
     resource: repo://scripts/check_release_tag.py
+  - id: openwiki-source-6c4154aa2df032b30d5f9a2f
+    resource: repo://src/multidriver_swg/boundary_condition_output/catalog.py
   - id: openwiki-source-24b0845566d5fdd0475e171a
     resource: repo://src/multidriver_swg/boundary_condition_output/zarr_store.py
   - id: openwiki-source-5f121377ec661c6274c447dd
     resource: repo://src/multidriver_swg/generator_validation/record.py
   - id: openwiki-source-900b7bcace9a83f152c4a8db
     resource: repo://src/multidriver_swg/generator_validation/rule.py
+  - id: openwiki-source-daf4751ab732654a5a7adc3d
+    resource: repo://src/multidriver_swg/monte_carlo_design_storms/row.py
   - id: openwiki-source-4dc20ed7a6f2a2905d3d3aad
     resource: repo://src/multidriver_swg/timeseries_synthesis/attempt.py
+  - id: openwiki-source-f4b87324661f668631334718
+    resource: repo://src/multidriver_swg/timeseries_synthesis/design_inputs.py
   - id: openwiki-source-6aa56301a05baa87e38a7e49
     resource: repo://src/multidriver_swg/timeseries_synthesis/design_storms.py
   - id: openwiki-source-62fcd54400593fae524757b0
@@ -53,13 +59,19 @@ sources:
     resource: repo://src/multidriver_swg/timeseries_synthesis/patterns.py
   - id: openwiki-source-55aaf3a62e93b2869707d9b5
     resource: repo://src/multidriver_swg/timeseries_synthesis/replay.py
+  - id: openwiki-source-c7dd7424a5e091be0ce95938
+    resource: repo://src/multidriver_swg/workflow/design_graph.py
+  - id: openwiki-source-5e9410740dc9e2cc20ec239e
+    resource: repo://src/multidriver_swg/workflow/fingerprint.py
   - id: openwiki-source-b27a2f93c215033e37aa355a
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-f0ef694cda92c207cdb31d2a
     resource: repo://src/multidriver_swg/workflow/pre_run.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
-generated: { by: "omp", at: "2026-12-22T05:37:45.681Z" }
+  - id: openwiki-source-bf0baac1e6499a4b9ba451d5
+    resource: repo://src/multidriver_swg/workflow/run_graph.py
+generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
 ---
 
 # Verification environments and available evidence
@@ -82,6 +94,19 @@ The following files under `tests/timeseries_synthesis/` are readable from `HEAD`
 | Replay | `test_design_storm_composition.py` checks rebuilds against recorded outcomes, including missing outcomes, a changed surge shape, and a recorded tide failure. `test_replay.py` checks that duplicate registrations and unregistered lookups are refused. |
 
 Current source provides independent evidence for these boundaries: the catalog contribution accumulates route and entry refusals before composition; the installed NRCS loader verifies file bytes against the packaged manifest; and the design-storm rebuild in `attempt.py` rejects missing required outcomes rather than replacing them with new draws. The replay table maps `(form, arm)` pairs to handlers, so a conventional and a stochastic unit may share a form without sharing a handler. Whole-token parsing and dispatch live outside that table.
+
+### Configured Monte Carlo branch
+
+These paths are evidence of test intent in Git history, not runnable files in this working tree. The library checks and the graph checks answer different questions:
+
+| Concern | Test path in Git | What to verify |
+|---|---|---|
+| Configured sampler | `tests/run_configuration/test_monte_carlo_design_storms_table.py`, `tests/monte_carlo_design_storms/test_row.py` | The named fit belongs to the requested statistic; a graph/read-set mismatch refuses before writing; no design writes empty target and ledger documents. |
+| Workflow dependencies and invalidation | `tests/workflow/test_graph.py`, `tests/run_configuration/test_monte_carlo_design_storms_table.py` | The sampler and publisher consume the resolved union; observed rescaling also wires the donor index into synthesis. Changing the selected file's resolved design changes the sampler and publisher fingerprints even when the table is unchanged. |
+| Return-level synthesis | `tests/timeseries_synthesis/test_design_inputs.py`, `tests/timeseries_synthesis/test_return_level_routes.py` | Exercise vector admission and route behavior directly. Check carried delay and reuse of a recorded pattern rather than inferring synthesis correctness from completion of the sampler row. |
+| Catalog reconciliation and publication | `tests/monte_carlo_design_storms/test_catalog_contract.py`, `tests/boundary_condition_output/test_design_storm_catalog.py` | Check ledger counts and completeness, modal forcing links, bad parentage, donor provenance and policy through the contract and publication gate. A gate check does not show that the Snakefile publisher ran. |
+
+For the upstream handoff see [Monte Carlo design-storm sampling](../concepts/design-storm-sampling.md); for the staged distribution and release evidence see [release verification](../operations/release-verification.md).
 
 The whole-suite workflow names `tests/correspondence/record.py` as the recorder for `--result-record`. Both that recorder and the committed `tests/conftest.py` that calls its option registration are absent here. The top-level `conftest.py` only bootstraps imports; it does not register the option. The pre-commit divergence hook likewise names a test-tree module (`tests.correspondence.divergence`) absent from this checkout.
 

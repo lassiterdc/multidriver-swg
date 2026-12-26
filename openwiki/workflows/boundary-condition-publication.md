@@ -5,7 +5,7 @@ description: Assemble and publish checked netCDF-4 or Zarr artifacts, compute st
 tags: [boundary-conditions, netcdf, identity, hhemt]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-22T05:37:45.681Z
+    at: 2026-12-26T05:53:26.385Z
 sources:
   - id: openwiki-source-a8cb4e7d8305f878b0a1a8f4
     resource: repo://src/multidriver_swg/boundary_condition_output/artifact_table.toml
@@ -53,13 +53,15 @@ sources:
     resource: repo://src/multidriver_swg/boundary_condition_output/year_count.py
   - id: openwiki-source-24b0845566d5fdd0475e171a
     resource: repo://src/multidriver_swg/boundary_condition_output/zarr_store.py
+  - id: openwiki-source-32de9fd94d381bb9c1c2ddea
+    resource: repo://src/multidriver_swg/monte_carlo_design_storms/catalog_contract.py
   - id: openwiki-source-b27a2f93c215033e37aa355a
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
   - id: openwiki-source-de9274ba9e42deec3d3631b9
     resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-22T05:37:45.681Z" }
+generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
 ---
 
 # Publish and inspect boundary-condition artifacts
@@ -67,6 +69,8 @@ generated: { by: "omp", at: "2026-12-22T05:37:45.681Z" }
 ## Workflow integration and library boundary
 
 `boundary_condition_output` is a library for callers with an assembled xarray dataset and optional tabular data. In the Snakemake graph, the row of the same name still consumes `synthetic_forcing.json` and writes a `boundary_conditions.json` stub. It does not call `write_file` or produce a netCDF publication.
+
+The design branch is separate. Its real `monte_carlo_design_storms` sampler writes targets, attempt ledgers and modal vectors, but `timeseries_synthesis_design` and `boundary_condition_output_design` still use stub bodies. `design_storm_catalog.json` in run output is not a catalog produced by `publish_design_storm_catalog`.
 
 The separate `event_frequency_labelling` row writes netCDF-4: `univariate_labels.nc` contains `tables/labels_univariate`, and `multivariate_labels.nc` contains `tables/labels_multivariate`. An inactive run writes two empty tables; an active run writes the multivariate rows returned by its selected assignment route and carries unlabelled and unresolved entries in root attributes. The shared contract keys the tables by `(event, statistic, duration)` and `(event, statistic_subset, kind)` respectively. The row builds one `label_tables` publication per file, takes nullable columns from the contract, and calls `write_file` with `NetCDF4Container` directly. This is workflow interchange, not a call to `gate.publish`; it does not get the gate's ordered checks or no-clobber commit. The labelling row checks its own coverage before writing active current-side univariate labels.
 
@@ -89,11 +93,25 @@ Use `gate.publish(publication, destination, container)`, not the unchecked `writ
 |---|---|
 | `generated_series` | Count, year count, reconciliation, identity, attributes |
 | `label_tables` | Label keys, identity, attributes |
-| `design_storm_catalog` | Year count, identity, attributes |
+| `design_storm_catalog` | Design keys, counts and completeness, parentage, donor provenance, policy; then year count, identity, attributes |
 
 Count checks that the series event keys and statistics rows each fill exactly the carried `tables/slots`. Reconciliation joins by event key and compares registered statistics recomputed from the series with the table values after the selected unit conversion. The run must supply a relative and absolute tolerance for each registered pair. The identity check requires a carried `id` that equals the computed identifier. Label checks require at least one declared label table and reject missing columns, null key values and repeated keys; `read_label_table` returns declared key columns first but does not rerun uniqueness checks.
 
 The gate writes to a private sibling, then takes an exclusive `<destination>.lock`, checks again that the destination is absent and renames the staging path. It never replaces an existing destination; an existing lock also refuses, including one left by a crashed publisher. A failed write or commit removes staging and releases only the lock this call acquired.
+
+## Reconcile and publish a design-storm catalog
+
+Library callers pass a `DesignStormSet`, configuration, occurrence record, and scenario ID to `publish_design_storm_catalog`, along with the destination and container. `design_storm_publication` builds the tables, attaches a content identifier, and carries the design as nonstored gate input. Unlike a generated-series publication, the catalog has no root `n_synthetic_years`; target rows carry the text `not applicable` in `synthetic_years`, never zero or a count. The shared year-count check still reads the occurrence record without adding the count to the stored catalog.
+
+| Table | Key | Reconciliation |
+|---|---|---|
+| `design_storm_targets` | `target_id` | One row per configured target, carrying its resolved model references, observed parent and product choices. |
+| `design_storm_attempts` | `design_event_id`; `target_id` refers to the target table | One row per sampler attempt, joined to its synthesis outcome. A sampler refusal has no synthesis outcome; a handed-on attempt must be rejected or delivered. Only delivered rows carry forcing references. |
+| `modal_products` | `target_id`, also a foreign key to the target table | Separate optional table for the most-likely product, reconciled against its modal hand-off and any synthesis outcome; it is not a Monte Carlo attempt. |
+
+For sampled targets the ledger length must equal the requested realizations. The gate rebuilds attempted, refused, rejected and delivered counts; a target is complete only if at least one attempt exists and all were delivered. The return-period-labelled projection contains only delivered attempts of complete targets. An unsampled target has no attempt rows, null requested/attempt counts, and completeness `not_applicable`.
+
+Parentage checks require a re-read record for every resolved input of each target, with all such records naming the target row’s observed dataset. Reference columns must name the records actually read, or be null for unused record kinds. For delivered attempts using `observed_event_rescaling`, the gate reads the donor index again and checks the recorded index identifier and digest, each donor event’s membership and trace role (including surge for NTR), and each trace’s observed-dataset binding. Policy also refuses emitted events that took `apply_unscaled` and intervals without the required scope.
 
 ## Read a single netCDF-4 file
 
@@ -136,3 +154,4 @@ The report distinguishes `conforms`, `departs`, and `declared-not-read`; it does
 - [Design-storm composition](design-storm-composition.md)
 - [Event-frequency labelling](event-frequency-labelling.md)
 - [Publication conformance](../testing/publication-conformance.md)
+- [Monte Carlo design-storm sampling](../concepts/design-storm-sampling.md)

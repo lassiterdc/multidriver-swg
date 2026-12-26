@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:3652e9f1a66011e8b657fda5007c2bb6d225f9b8c8fb578007468817181fd0a3",
+  "pageVersion": "sha256:2cd3b514b1945bdcda818fe2c562ef9827962682089d758e0d2faaf4a24f7af7",
   "claims": [
     {
       "id": "claim_30ba7f5bb042492c86ae49c5ca2bd100",
@@ -191,7 +191,7 @@
       "statement": "The shipped NRCS pattern loader reads the manifest and selected CSV as package resources, refusing an unlisted pattern or a CSV whose SHA-256 differs from the manifest before parsing it.",
       "evidence": [
         {
-          "resource": "repo://src/multidriver_swg/timeseries_synthesis/patterns.py#L546-L581",
+          "resource": "repo://src/multidriver_swg/timeseries_synthesis/patterns.py#L547-L582",
           "version": "repo-lines-v1:sha256:82333ceacea9e57bd2241c469c4c73bfdad2e3943e9ee6d9e333ef5eae9c9340:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM3YjMyMGI1NzcxZTNkYmM1MWIzM2Y3NDNiMWY2ZjJhNGNjMjA3MmJjNzI0Y2FkMGY5NzdkZmFlODc4N2JmNDUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhjYzRhN2QxY2M3OTZhYmEzZTQ2NzIzMzI3ZjUxN2U5ZjgxMTk4MmQyNTBmMDcwMjk4NmU0YjU3NjRhZDk1ODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjljMTliOTU5Y2JmZGY1YzcyMjgyODQwODYwMTU3NTY1MmNiYWEzNGY3MTljY2Y1OTgwOGU4ZDk0MWUzMTgxZTgifQ"
         }
       ]
@@ -242,7 +242,7 @@
         },
         {
           "resource": "repo://src/multidriver_swg/boundary_condition_output/checks.toml",
-          "version": "repo-file-v1:sha256:f78beb3badde34ccb1f27039f30561389934a4cefe1a310c7a8f02c7169d2934"
+          "version": "repo-file-v1:sha256:1e15222a8b7f0a0134f9b85c9fc9e58a19ab3293cc14af2edf67cca8fc000961"
         },
         {
           "resource": "repo://src/multidriver_swg/boundary_condition_output/label_tables.toml",
@@ -355,10 +355,32 @@
           "version": "repo-lines-v1:sha256:803c2be85116ad056219eab006cb567b07279be27682e28eb5a01e535172f6ab:eyJzZWxlY3RlZExpbmVDb3VudCI6NDcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBjMjIyNzA0YWVlYzdmNWMxYTNiNWNiMmIwY2Q1NjlmNjAyYTcxYTNlOWUyNTlkMmRkODNlYzBmZWNmMjE1MGUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc5Nzg4ODYyYTMwZDZjMzM1ZTcyY2QwNTQyY2YyNmYzZjA2MzQzMGQwYTFkNzRkMmY0NTFiNTE4NWI3ZmE0Y2IiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjUzOTA5ODRhZThlNzZjN2UxOTQ0NDJkNzNmZWM0N2NhMzhiZGQyNjEwMGYzYTQyMjAyY2VjNDY2Yjc5NDYyYjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         }
       ]
+    },
+    {
+      "id": "claim_f3c11619d29c4274a3978daaea12ba26",
+      "statement": "The wheel package-data declaration covers the design-storm catalog check table, but shipping that declaration does not exercise the design publisher, whose workflow row still uses the fallback body.",
+      "evidence": [
+        {
+          "resource": "repo://pyproject.toml#L101-L111",
+          "version": "repo-lines-v1:sha256:d6ee6d450ee949b07db2b83e35da664d0e3e3d2abda163f931edef097ab51051:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU1MWZiNDc3ZTcxZTFkYTZlMmVjZDVlYTJhN2RhMDBjYjJlNGUxZTM2MjZhYmMwODgyNWExNmRmMWVkYTBmMzgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY5NDE2ZTA5Zjc4YmEzMTZjMDMyNTY4MjEzYjg1NWVlNzU2ZTQxNTY1ZDkxOGYwOTUxOWM4MWZkNjIwZjQwNjAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE1Yzk4NjJiNzFhOGViYzA4ZDBjNGViYThkYzAxYzdiNmQ3NjUxY2JmZDU2YmNkM2RmNjc1ZWMzMzlkMThmM2IiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjczOTg2NWZjZDI3ZTQyZDgyNzRkMzYzZDE2NGJjNjc3ZDBlODg1ZmRhODQxYTRjNWQ0NWUzM2UzMmYwNzQ1OWIifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/boundary_condition_output/checks.toml#L34-L50",
+          "version": "repo-lines-v1:sha256:de8991e85b85f25f3529accee3e767723b367c5c5f62a4e70cf0a22a8ea5a41d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhNzFjYjY3MmJmYWFmOWYwYjViMDg4NTY1NTljMjEyZTI4MWIxNzJlYTBjZGIwMGRmZjZlYTI5MmZkZmQ0NjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY0NTg4M2I2OTgyYTlmYTFhZmJlZGI2ZTExOTllNjUyNmJmYmVlOGI4MmQwYjNhY2M1NGU4NTY1Mjg0NzI1MGIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdkNTE1MGMzYjM0YzdjNWYwNzA1ZTZiYjllNGVlOTZhNGNmNTg2NWFkZTRkYTZhMzhiZmUyYzM2MDdkMDZiZjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/workflow/graph.py#L733-L744",
+          "version": "repo-lines-v1:sha256:b7e71916d974bef88d86d31ada9eb772496e4671a2e0a75584f4243722bd4868:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhMjgyOGM5ODc5NjcyMTg0NGRhODllNzhjODk0NjAxYWM2NzkyYzcyYmFjYWUzZDQ0NzYwM2UzNDIxNjVlMzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwMmM0MTRiNTRjZjg2ZGZiNGY5MGRmZTdkN2JkYmZhNjY2YjdkZGRkMzJmMTI4NmYyMzBhNWI1MzI0MTgxOGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdmZDc3OTFkYzI0M2JhMWNlMjkyNGM5YmY2ZGZkNDFjNTA3Y2ViMDExYmNlYzU1YmYwYTYxNTVhM2JlOGZjOTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEwNDI0ZGMyZTliNzA1M2MxZDc2N2I1ZTZmYmUyMmRhNzY4ZTZiNTVjOWExOWU3MDE4MWNlMjFmZDBhOGUzMzEifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L1434-L1473",
+          "version": "repo-lines-v1:sha256:2b19a4b210fd5cfd8c3a4f4ba8560e72a53236d9bc91f7baca37314823ab02ef:eyJzZWxlY3RlZExpbmVDb3VudCI6NDAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY4NDIxOThiMjI0MmEzZmMyYTM1YTQ5ZDFlY2Y5ZGI4MDNkN2I0OGU3ZTMwNmFhNTcxZjNkZjU0OThkM2NjYWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZiMGI0NTM5MzNhNmNlM2NkZDEwODAxMDlmODczMThjZWU2YjYwMTM4MWQ0Zjg5MzAyNGJhNmEzMWY5NjYzZGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU4ZjA0ZTkyOWY0ZmNiMjUzOTkzZTMxOTMwYWRlZmQ5MDk5YWNlMWEwZWIwNDI5MDFlYmNjYjNlMWM3YzY5YTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-22T05:37:45.681Z"
+    "at": "2026-12-26T05:53:26.385Z"
   }
 }

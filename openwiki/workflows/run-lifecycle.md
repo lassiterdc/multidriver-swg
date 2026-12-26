@@ -5,7 +5,7 @@ description: From command admission and the run-start snapshot through Snakemake
 tags: [workflow, lifecycle, snakemake, provenance]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-22T05:37:45.681Z
+    at: 2026-12-26T05:53:26.385Z
 sources:
   - id: openwiki-source-642add6b4a8bd8436dd0bc71
     resource: repo://docs/usage.md
@@ -13,6 +13,10 @@ sources:
     resource: repo://src/multidriver_swg/combined_event_identification/rules.py
   - id: openwiki-source-537855d51c8182373b454e4d
     resource: repo://src/multidriver_swg/event_frequency_assessment/checkpoint.py
+  - id: openwiki-source-cbcf88ccd16d13117580636e
+    resource: repo://src/multidriver_swg/monte_carlo_design_storms/design_source.py
+  - id: openwiki-source-daf4751ab732654a5a7adc3d
+    resource: repo://src/multidriver_swg/monte_carlo_design_storms/row.py
   - id: openwiki-source-fc6372b3c2905a5d03013e30
     resource: repo://src/multidriver_swg/observed_record_assembly/pooling_licence.py
   - id: openwiki-source-ea5a4dfd97624b9d4aee409b
@@ -23,6 +27,8 @@ sources:
     resource: repo://src/multidriver_swg/timeseries_synthesis/timing.py
   - id: openwiki-source-4848d71ba0714fc9991173c8
     resource: repo://src/multidriver_swg/workflow/cli.py
+  - id: openwiki-source-c7dd7424a5e091be0ce95938
+    resource: repo://src/multidriver_swg/workflow/design_graph.py
   - id: openwiki-source-0a1a55ae1a1203be303d69b5
     resource: repo://src/multidriver_swg/workflow/end_of_run.py
   - id: openwiki-source-9239874f5ebb25aa0025708c
@@ -41,6 +47,8 @@ sources:
     resource: repo://src/multidriver_swg/workflow/rule_runner.py
   - id: openwiki-source-685829dfcc70e72379d29f44
     resource: repo://src/multidriver_swg/workflow/ruling_stop.py
+  - id: openwiki-source-bf0baac1e6499a4b9ba451d5
+    resource: repo://src/multidriver_swg/workflow/run_graph.py
   - id: openwiki-source-e6732b5e2c894519d2f82693
     resource: repo://src/multidriver_swg/workflow/run_start.py
   - id: openwiki-source-0456890892b7dbb86ee83807
@@ -49,14 +57,14 @@ sources:
     resource: repo://src/multidriver_swg/workflow/Snakefile
   - id: openwiki-source-de9274ba9e42deec3d3631b9
     resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-22T05:37:45.681Z" }
+generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
 ---
 
 # Run lifecycle and artifact handoffs
 
 ## Run success is not weather-generation capability
 
-The body registry runs observed-record pre-selection, pooling licence and merge; both event-selection rules; frequency fitting and labelling; candidate marginal fitting and acceptance; statistics evidence and view; selection summary; and attribution. Ordinary unregistered rows still write empty artifacts, including an empty entry page for an unimplemented decision view. Time-series synthesis, boundary-condition output, generator validation, and Monte Carlo design storms do not call their scientific libraries from the graph. The shared runner writes method entries and the implementation identity with any returned seed origin after the body returns. Engine success does not establish that rainfall, surge or tide were generated.
+The body registry runs observed-record pre-selection, pooling licence and merge; both event-selection rules; frequency fitting and labelling; candidate marginal fitting and acceptance; statistics evidence and view; selection summary; attribution; and the Monte Carlo design sampler. Ordinary unregistered rows still write empty artifacts, including an empty entry page for an unimplemented decision view. Generator synthesis, boundary-condition output and validation, and the design branch's downstream synthesis and publisher rows remain stubs. The shared runner writes method entries and the implementation identity with any returned seed origin after the body returns. Engine success does not establish that rainfall, surge or tide were generated.
 
 ## 1. Command admission and preparation
 
@@ -64,7 +72,7 @@ The CLI checks Snakemake availability, loads the main configuration, resolves ru
 
 1. Resolves estate bindings for run output, project directory, and selection.
 2. Checks whether the selection document exists, resolves the automatic-selection and occurrence count routes, validates configured multivariate route names, and validates any supplied combined-event-identification table with that system's reader.
-3. Validates configured rerun names and pair overrides, then requires the revision gate against the project's `toolkit_revision.toml`.
+3. Resolves the design graph from `[monte_carlo_design_storms]` if present, refusing source, design or graph errors. Validates configured rerun names and pair overrides, then requires the revision gate against the project's `toolkit_revision.toml`.
 4. Validates the selection document if present, invokes any applicable automatic procedure, then refuses rank copula input on the pre-refactor side before computing targets from the resulting readiness. If the targets include either `per_source_event_sets.json` or `event_set.json`, preparation refuses a missing `[combined_event_identification]` table. The default short graph already includes the per-source row.
 5. Refuses a rerun list that would leave targeted downstream artifacts stale across checkpoint replanning.
 6. Builds the selected count route's known-issue report and writes `run_start.json` into the existing run-output directory.
@@ -73,11 +81,13 @@ Binding, revision, selection, or write failures become pre-run refusals. Prepara
 
 ## 2. Full versus shortened targets
 
-The graph declares ordered selection stages `none`, `marginals`, and `complete`. A row is included only when its stage is at or below readiness and its producers have been included. Method attribution is retained and `end_of_run/record` is appended last.
+The graph declares ordered selection stages `none`, `marginals`, and `complete`. Unless the choice was delegated, a row is included only when its stage is at or below readiness and its fixed producers in the resolved graph have been included. Method attribution is retained and `end_of_run/record` is appended last.
 
 - `none`: absent, rulings-only or frequency-only selection. The prepared graph targets `observed_record_pre_selection`, `per_source_event_selection`, `observed_record_licence`, `observed_record_assembly`, and `event_frequency_fit`, plus the threshold, pooling, exclusion and frequency view stubs and the selection summary. An existing selection document remains named by path. The stage gate excludes `combined_event_identification`; producer closure also excludes the statistics evidence and view.
 - `marginals`: accepted marginal choices without a joint setting. Adds combined event identification, candidate marginal fitting, occurrence counts and slots, marginal acceptance (`accepted_marginals.json`, `copula_input.json`, `lag_supports.json`), dependence diagnostics (`dependence_diagnostics.json`), the statistics evidence and view, and the marginal, lag-support and dependence view stubs. Neither joint modelling nor occurrence candidate pools are targeted.
-- `complete`: adds joint modelling, occurrence candidates, time-series synthesis, frequency labelling, boundary-condition output, generator validation, and Monte Carlo design storms. Boundary-condition output and design storms require complete readiness through their producers even though neither row declares that stage itself.
+- `complete`: adds joint modelling, occurrence candidates, generator time-series synthesis, frequency labelling, generator boundary-condition output, and validation.
+
+The three [design branch](../concepts/design-storm-sampling.md) rows have no stage gate of their own. Without a design table they are targeted even at `none`; the sampler has no inputs and writes structured files with no targets or ledger rows. With a design, their inclusion follows the actual fitted-input closure: for example, a target needing the observed occurrence record waits on combined events, and a copula read waits on dependence modelling. None of their edges requires the generator's synthetic-event products.
 
 Automatic selection chooses only the joint fit setting. It refuses readiness `none`, leaves a complete document unchanged, and leaves a marginal-only document unchanged if diagnostics have not yet been produced. If the diagnostic file exists but is empty or invalid, preparation refuses. Otherwise it passes the diagnostics and their path and digest, the accepted marginal and copula input paths, and the run seed to the registered procedure, writes the completed selection, reloads it, and targets the full graph as delegated. The diagnostics row still has no scientific body.
 
@@ -97,7 +107,7 @@ The reader rejects missing required or unknown fields, wrong format, malformed J
 
 ## 4. Every engine parse gates again
 
-The Snakefile moves its own source root to the front of `sys.path` before importing workflow code. It then calls `require_graph_start()` before defining rules. This reads the run-start record, reloads its configuration, resolves the project revision declaration through estate bindings, and checks the executing package's checkout, declared commit, and cleanliness through the revision gate.
+The Snakefile moves its own source root to the front of `sys.path` before importing workflow code. It then calls `require_graph_start()` before defining rules. This reads the run-start record, reloads its configuration, resolves the project revision declaration through estate bindings, and checks the executing package's checkout, declared commit, and cleanliness through the revision gate. After the gate it constructs the producer map and checkpoint traversal from `run_graph(RUN_START)`, which resolves the design from the prepared table and seed relative to the configuration directory. A file-backed design is read during resolution; its contents are not embedded in `run_start.json`.
 
 This backstop also applies to a direct Snakemake invocation; no environment switch disables it. It does not repeat all CLI/pre-run checks, such as selection-form validation or mode binding. Graph refusal occurs after the CLI has launched an engine and therefore belongs to execution failure, unlike pre-run refusal. See [execution and recovery](../operations/execution-and-recovery.md) for bands and interruption behavior.
 
@@ -119,11 +129,11 @@ To continue after a runtime stop, supply the missing pooling rulings or frequenc
 
 Normal row inputs are resolved through a producer map from artifact name to `<rule>/<output>`. Method attribution consumes the same post-checkpoint targets, excluding its own outputs and the final record to avoid cycles. It therefore survives either cut without waiting for artifacts the run no longer targets.
 
-Candidate marginal fitting consumes `event_set.json` and writes `candidate_marginals.json` without reading the selection. Its calibration streams are keyed by fit identifier. Marginal acceptance consumes both files and uses the recorded selection and pair sides to publish the three acceptance artifacts without drawing random numbers. The event-set producer reads the merged observed fields and the per-source measures and refuses fits bound to a different observed record.
+Candidate marginal fitting consumes `event_set.json` and writes `candidate_marginals.json` without reading the selection. Its calibration streams are keyed by fit identifier. Marginal acceptance consumes both files and uses the recorded selection and pair sides to publish the three acceptance artifacts without drawing random numbers. The event-set producer reads the merged observed fields and the per-source measures, refuses fits bound to a different observed record, and publishes the donor index beside `event_set.json`.
 
 Synthesis has fixed inputs from joint modelling, occurrence slots and candidate pools, and observed record assembly. Its `lag_supports.json` input from marginal acceptance is a *reached read*: the renderer adds the producer path only when the saved synthesis configuration requests an empirical or fitted lag draw, not for configured lags alone or an absent method list. That conditional edge orders file production; it does not register a synthesis body.
 
-File inputs are distinct from config-driven rerun triggers. Both rendering branches bind `row_fingerprint` into Snakemake `params`; it hashes the rule name, prepared seed, own table, declared foreign fields, optional foreign tables and any declared display outcomes. For the fit row this covers the assessment table, the occurrence year start and missing-day limit, and the optional combined-event-identification table in full. Candidate floors instead travel in the assembled record file, so they are tracked as a file input, not a config key.
+File inputs are distinct from config-driven rerun triggers. Both rendering branches bind `row_fingerprint` into Snakemake `params`; it hashes the rule name, prepared seed, own table, declared foreign fields, optional foreign tables, declared display outcomes and attached resolved settings. For the fit row this covers the assessment table, the occurrence year start and missing-day limit, and the optional combined-event-identification table in full. Candidate floors instead travel in the assembled record file, so they are tracked as a file input, not a config key. For the configured design sampler and publisher, resolved settings include the design and coordinates, including changes to a design file that do not change graph edges.
 
 Rows bind system and rule name into `params` before execution; delayed rule bodies do not accidentally read the final loop iteration. Report items are flags on declared outputs selected by row metadata, not a separate inventory in the Snakefile.
 

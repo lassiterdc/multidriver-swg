@@ -5,12 +5,14 @@ description: How event statistics become candidate fits, explicitly accepted mar
 tags: [marginals, model-selection, copula, bootstrap, lag-support]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-22T05:37:45.681Z
+    at: 2026-12-26T05:53:26.385Z
 sources:
   - id: openwiki-source-1df0e69fba6ae1edbac5cb55
     resource: repo://src/multidriver_swg/combined_event_identification/event_set.py
   - id: openwiki-source-ea9543ad3f08971dd655a07b
     resource: repo://src/multidriver_swg/divergence_ledger.toml
+  - id: openwiki-source-7683214778233e593b6aa362
+    resource: repo://src/multidriver_swg/event_occurrence_modelling/observed_occurrence.py
   - id: openwiki-source-a88c847960ca511076de24d3
     resource: repo://src/multidriver_swg/marginal_distribution_fitting/acceptance.py
   - id: openwiki-source-1d3f9918f6fcdf5f3f6e47a8
@@ -27,7 +29,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
-generated: { by: "omp", at: "2026-12-22T05:37:45.681Z" }
+generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
 ---
 
 # Marginal fitting, acceptance, and copula inputs
@@ -47,6 +49,10 @@ Current fit metrics use real-space log-likelihood with the chain's log-Jacobian 
 For `parametric-bootstrap`, each calibrated fit gets its own stream keyed by its fit identifier under the run and rule seed. The Cramér–von Mises bootstrap samples the truncated fit, applies the declared measurement quantizer if one exists, and refits the entire chain and family for each replicate. A failed refit counts as an exceedance; the p-value is `(1 + exceedances) / (B + 1)`. The record carries the seed, replicate and failure counts, Monte Carlo standard error, and measurement resolution information. `legacy-screen` records the old screen p-values separately; it does not provide the calibrated `p_value` acceptance requires.
 
 The candidate rule returns a seed origin only when calibration instantiated a random stream. An empty event set or a legacy-screen-only run records no seed origin for this row; acceptance draws no random numbers.
+
+### Refit an observed-year replicate
+
+The same deterministic `refit_function(family, chain)` can refit an observed sample using `years` and `event_years` together. `EventYears` maps each input value to a retained year and lists all retained years, even those with no values. The refit concatenates each listed year's values in draw order, including repeated years; a year with no values contributes none. It refits the family and chain on that concatenated sample. Invalid year metadata raises `ResamplingError`; a valid sample that cannot be fitted returns `None`. This is distinct from the candidate calibration above, which draws values from the fitted law rather than resampling the observed record by year.
 
 ## Accept the recorded choice
 

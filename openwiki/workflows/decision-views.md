@@ -5,7 +5,7 @@ description: Follow statistics evidence from the event set to offline comparison
 tags: [decision-support, evidence, reporting, selection]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-22T05:37:45.681Z
+    at: 2026-12-26T05:53:26.385Z
 sources:
   - id: openwiki-source-771d8899838a4b811bf33c63
     resource: repo://src/multidriver_swg/interactive_decision_support/adapters/statistics.py
@@ -33,7 +33,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/Snakefile
   - id: openwiki-source-de9274ba9e42deec3d3631b9
     resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-22T05:37:45.681Z" }
+generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
 ---
 
 # Decision evidence, offline views, and applying selections
@@ -75,7 +75,7 @@ The dependence row alone declares a display input. Preparation records the outco
 
 The controller generates copyable TOML for a selected choice, not an applied decision. Its header names the judgement, the interactive writer and the evidence path/digest pairs. Its body carries the entry type, selected identifiers, the choice-key fields and optional justification. It neither edits the prepared selection nor updates the main configuration; those remain the responsibility of the designated writer and loader.
 
-The workflow declares eight `ids_*` view directories with `index.html`, but only `ids_statistics` has a registered rendering body. The other seven write empty indexes with stub identity when reached. For example, pooling's graph row currently reads only `licence.json` although its judgement names both licence records, and thresholds and exclusion have no graph evidence reads. A report attachment alone does not establish that a view rendered.
+The workflow declares eight `ids_*` view directories, each with `index.html` as its report entrypoint. Only `ids_statistics` has a registered rendering body. The other seven fall through to the stub: when a row runs, it writes an empty index and records `stub` as its implementation. For example, pooling's graph row currently reads only `licence.json` although its judgement names both licence records, and thresholds and exclusion have no graph evidence reads. A report attachment alone does not establish that a view rendered.
 
 ## Apply a fragment
 

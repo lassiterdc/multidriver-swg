@@ -5,7 +5,7 @@ description: How local and SLURM launches bind resources, classify completion, r
 tags: [execution, slurm, recovery]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-22T05:37:45.681Z
+    at: 2026-12-26T05:53:26.385Z
 sources:
   - id: openwiki-source-642add6b4a8bd8436dd0bc71
     resource: repo://docs/usage.md
@@ -51,11 +51,13 @@ sources:
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
   - id: openwiki-source-685829dfcc70e72379d29f44
     resource: repo://src/multidriver_swg/workflow/ruling_stop.py
+  - id: openwiki-source-bf0baac1e6499a4b9ba451d5
+    resource: repo://src/multidriver_swg/workflow/run_graph.py
   - id: openwiki-source-0456890892b7dbb86ee83807
     resource: repo://src/multidriver_swg/workflow/selection_summary.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
-generated: { by: "omp", at: "2026-12-22T05:37:45.681Z" }
+generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
 ---
 
 # Local and SLURM execution, exits, and recovery
@@ -106,7 +108,7 @@ An unregistered `[event_occurrence_modelling].count_route` is a preparation refu
 
 ### Synthesis library failures
 
-The CLI calls workflow preparation, not the time-series synthesis preflight. A successful launch or exit `0` does not certify synthesis inputs or forcing: the synthesis and Monte Carlo design-storm rules still run stubs.
+The CLI calls workflow preparation, not the time-series synthesis preflight. A successful exit does not certify forcing: the design sampler has a registered body, but generated synthesis, design synthesis, and design catalog publication still use stub bodies.
 
 Direct library callers handle `PreflightError` before any draw. A catalog attempt may raise a composition error, return a failed composition (for example, no complete tide window), or return a rejection from the final-series gate. The run orchestrator raises `SynthesisRunFailure` on a candidate shortfall or a reached legacy snapshot guard, with a failure record and no returned publication. Diagnose the named candidate outcomes or guard rather than invoking Snakemake unlock. See [Time-series synthesis](../concepts/timeseries-synthesis.md) and [Design-storm composition](../workflows/design-storm-composition.md).
 
@@ -147,11 +149,15 @@ Changed settings can trigger reruns without `--forcerun`. Every rendered row exp
 
 Declared display outcomes are non-file inputs too. For `ids_dependence`, the procedure outcome participates in `params`; the prepared selection is an additional file input only on the `called` route. Editing a complete interactive selection does not make it a procedure result.
 
+For a configured design, preparation and the Snakefile resolve the run graph from `[monte_carlo_design_storms]`. The sampler and publisher fingerprints include the resolved targets and configured coordinates, so edits to the selected design file can invalidate those rows even when the configuration still names the same file.
+
 The `selection_summary` report row is different: it tracks the file whenever run-start names a selection document. A note-only edit can therefore rerun the summary without switching the dependence display route.
 
 Preparation refuses unknown names and checks rebuild reach over the **initial target set**. Snakemake replans after rebuilt checkpoints, so a producer rebuilt above a checkpoint may not trigger a targeted consumer below it. Preparation computes the stranded rows, including attribution when affected, and reports the exact additions in graph order. Add those names and reissue the command; the preflight does not add them silently or require rebuilding rows outside the target set.
 
 Reused outputs keep their producer identities. Completion refuses mixed versions by default, including package-only differences between real producers of one system. When comparing a stub alongside a real body, the comparison uses the real body's implementation and packages but preserves the stub's code version; a same-version stub alone is not a mix. Rebuild the affected rules at one version, or explicitly set `allow_mixed_versions = true` to retain per-rule evidence and name the mixed systems. This switch does not expand the rebuild or waive checkpoint preflight.
+
+The design sampler, design synthesis, and design publisher have one producer system, `monte-carlo-design-storms`. The sampler’s outputs feed synthesis and publication; all three contribute to the same system’s version check when reached.
 
 ## Related pages
 

@@ -5,10 +5,12 @@ description: The independent conformance vocabulary, authored nine-class diagnos
 tags: [conformance, mathematics, diagnosis, testing]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-22T05:37:45.681Z
+    at: 2026-12-26T05:53:26.385Z
 sources:
   - id: openwiki-source-05ccef8d4cf1698187f20464
     resource: repo://pyproject.toml
+  - id: openwiki-source-6c4154aa2df032b30d5f9a2f
+    resource: repo://src/multidriver_swg/boundary_condition_output/catalog.py
   - id: openwiki-source-6360d56876b4b5e5230474e3
     resource: repo://src/multidriver_swg/boundary_condition_output/checks.toml
   - id: openwiki-source-17ab622b7c689af5a5c73d28
@@ -33,7 +35,7 @@ sources:
     resource: repo://src/multidriver_swg/method_attribution/status_table.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
-generated: { by: "omp", at: "2026-12-22T05:37:45.681Z" }
+generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
 ---
 
 # Publication-math status and divergence diagnosis
@@ -92,7 +94,9 @@ The project registers a `conformance(unit, system, part)` pytest marker. The mar
 
 The checkout contains the conformance vocabulary but no equation-check modules or register files under `tests/conformance/`. Do not infer a populated equation register or a successful publication-math suite from the marker alone.
 
-The boundary-condition publication gate checks artifact contracts, not manuscript equations. Its ordered checks depend on artifact kind: generated series check counts, year count, reconciliation, identity and attributes; label tables check keys, identity and attributes; design-storm catalogs check year count, identity and attributes. The gate runs these checks before writing to a private path and committing the result. The writer itself projects and stores the root dataset and grouped tables through the selected container without deriving equation status. Passing the artifact gate is not evidence of numerical equation coverage or of a nonblocking citation disposition.
+The boundary-condition publication gate checks artifact contracts, not manuscript equations. Generated series check counts, year count, reconciliation, identity and attributes; label tables check keys, identity and attributes. Design-storm catalogs check keys, counts and completeness, parentage, donor provenance and policy before year count, identity and attributes. Those design checks reconcile catalog rows against the carried design and synthesis evidence, not against a manuscript equation or the attribution status table.
+
+The gate runs the checks before writing to a private path and committing the result. The writer itself projects and stores the root dataset and grouped tables through the selected container without deriving equation status. Passing the artifact gate is not evidence of numerical equation coverage or of a nonblocking citation disposition.
 
 Generator validation answers a separate question: its contributors publish comparison evidence as test and statistic rows in `validation_results.json`. The writer validates the record against the shipped JSON Schema before writing it. The record has no run-level pass/fail verdict and does not determine publication-math status, citation blocking, or whether a boundary-condition artifact meets its storage contract.
 

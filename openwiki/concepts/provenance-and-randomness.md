@@ -5,7 +5,7 @@ description: How per-rule identity and seed origins become cumulative run proven
 tags: [provenance, randomness, workflow, reporting]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-22T05:37:45.681Z
+    at: 2026-12-26T05:53:26.385Z
 sources:
   - id: openwiki-source-032771d5644a544086219fbf
     resource: repo://src/multidriver_swg/boundary_condition_output/identity.py
@@ -33,6 +33,8 @@ sources:
     resource: repo://src/multidriver_swg/event_frequency_assessment/pre_refactor.py
   - id: openwiki-source-3c408f5f548517cb55b2580a
     resource: repo://src/multidriver_swg/event_occurrence_modelling/candidate_supply.py
+  - id: openwiki-source-8eb88a2e101c6c34d3796fc6
+    resource: repo://src/multidriver_swg/monte_carlo_design_storms/sampling_config.py
   - id: openwiki-source-f790ff775c8d4ccbf13b5c9a
     resource: repo://src/multidriver_swg/run_configuration/provenance.py
   - id: openwiki-source-60c33f0ac03652c4787f3080
@@ -59,9 +61,11 @@ sources:
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
   - id: openwiki-source-4502e3299f4e21e60492892a
     resource: repo://src/multidriver_swg/workflow/rule_runner.py
+  - id: openwiki-source-bf0baac1e6499a4b9ba451d5
+    resource: repo://src/multidriver_swg/workflow/run_graph.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
-generated: { by: "omp", at: "2026-12-22T05:37:45.681Z" }
+generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
 ---
 
 # Producer identity, run provenance, reports, and seed contracts
@@ -97,6 +101,8 @@ Version stacking compares producer identities within each system, including pack
 An implementation identity describes a producer, not its data. For frequency assessment the record ID hashes the assembled record bytes, and a fit ID hashes that record ID plus the statistic and method settings, not measured scores. Boundary-condition `identify()` instead hashes the stored-value projection and binds it to a parent ID if present, rather than hashing the file bytes.
 
 `row_fingerprint()` is a separate `row-fingerprint:1` hash of non-file inputs: row name, the run-start seed, the row's own table, declared foreign fields, and any declared optional foreign tables (including their absence). The Snakefile binds it into `params` for both checkpoint and ordinary rows so the engine can rerun when those settings change. Candidate floors reach the fit through `observed_record.json`, a tracked file input, not through a duplicate fingerprint field.
+
+For a configured design, the run graph attaches the resolved target document and configured coordinates to the sampler and publisher rows. Their fingerprints include those resolved settings, so a change to the targets inside a design file can trigger a rebuild even when the configured file path is unchanged.
 
 Rows with display inputs also fingerprint their declared decisions' procedure outcomes; a missing outcome means `interactive`. For example, `ids_dependence` declares the `dependence` outcome. The Snakefile passes that outcome to the runner and appends the prepared selection as a display input only when the procedure was `called`. Separately, `selection_summary` declares a selection-document input whenever run-start names a document, so even a note-only rewrite can rerun that row.
 
@@ -135,6 +141,10 @@ The automatic `lowest-bic-calibrated` selection procedure uses a separate genera
 ## Occurrence candidate streams
 
 `supply_candidates()` takes a caller-owned `SeedKeyring` and requests one object stream per model type, named `candidates:{type}`. Changing one type's reserve does not advance another type's stream. The library returns pools, not a persisted seed origin. A workflow body that uses these streams must return the keyring's origin after constructing them for the runner to record it; the shipped candidate row has no such body.
+
+## Design-target streams
+
+The design sampler keys placement and companion streams by `magnitude_key`, and timing by `target_id`. All three also include the run seed, the stream name, and the attempt index. Reordering targets, consuming another stream, or refusing an earlier attempt does not advance a later attempt's stream. These are reproducible stream keys, not saved generator state. The registered sampler body returns `None`, so it contributes no rule-level seed origin to cumulative provenance.
 
 ## Replay is not seed restoration
 

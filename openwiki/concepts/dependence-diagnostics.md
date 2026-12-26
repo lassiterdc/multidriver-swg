@@ -5,7 +5,7 @@ description: Candidate-grid diagnostics, bootstrap calibration, model selection,
 tags: [dependence, diagnostics, validation, statistics]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-22T05:37:45.681Z
+    at: 2026-12-26T05:53:26.385Z
 sources:
   - id: openwiki-source-d3d1000fc9a1ee02f232a7ee
     resource: repo://src/multidriver_swg/dependence_modelling/cvm.py
@@ -33,7 +33,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/Snakefile
   - id: openwiki-source-de9274ba9e42deec3d3631b9
     resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-22T05:37:45.681Z" }
+generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
 ---
 
 # Dependence diagnostics and generator validation
@@ -44,7 +44,7 @@ generated: { by: "omp", at: "2026-12-22T05:37:45.681Z" }
 
 Each candidate records log likelihood, AIC, BIC, CvM calibration, marginal screen, pairwise tau results and the other settings producing identical model text. The CvM record includes the generator's seed sequence and state at the start of the test; prior candidates consume the same class stream. Shared tests take resolved validation routes, and a randomized two-sample battery needs a separate test generator. The graph declares a pre-selection diagnostics row, but its workflow body remains a stub.
 
-The registered `marginal_acceptance` body is the graph producer of both diagnostics inputs. The diagnostics row has no selection stage of its own: the target planner can reach it with a marginal selection, because its producer needs `marginals`; without that selection the fixed dependency keeps it out of the target list. That does not make the row a calculator: use the callable `pre_selection` to build a diagnostic record rather than treating the stub's output as candidate evidence.
+The registered `marginal_acceptance` body produces both diagnostics inputs. For a run not completed by delegation, preparation walks the configured graph in producer order: the diagnostics row has no selection stage of its own, but it enters the target list only once its producer's `marginals` stage is met. Scheduling does not make the row a calculator: use callable `pre_selection` to build the diagnostic record rather than treating the stub's output as candidate evidence.
 
 ## Joint goodness of fit
 

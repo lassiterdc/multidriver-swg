@@ -5,7 +5,7 @@ description: How the synthesis library admits candidates, composes and gates for
 tags: [time-series, synthesis, rainfall, water-level]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-22T05:37:45.681Z
+    at: 2026-12-26T05:53:26.385Z
 sources:
   - id: openwiki-source-39ccdd774090cab494a239ef
     resource: repo://src/multidriver_swg/combined_event_identification/pairing.py
@@ -17,8 +17,8 @@ sources:
     resource: repo://src/multidriver_swg/timeseries_synthesis/admission.py
   - id: openwiki-source-4dc20ed7a6f2a2905d3d3aad
     resource: repo://src/multidriver_swg/timeseries_synthesis/attempt.py
-  - id: openwiki-source-b12ff028fa21a97b8064128d
-    resource: repo://src/multidriver_swg/timeseries_synthesis/decisions.py
+  - id: openwiki-source-f4b87324661f668631334718
+    resource: repo://src/multidriver_swg/timeseries_synthesis/design_inputs.py
   - id: openwiki-source-7d9750255daf6297dc6ddd89
     resource: repo://src/multidriver_swg/timeseries_synthesis/donors.py
   - id: openwiki-source-4592172af6525e062d715f14
@@ -45,18 +45,22 @@ sources:
     resource: repo://src/multidriver_swg/timeseries_synthesis/timing.py
   - id: openwiki-source-34ac2fd9c1cf72934381bf96
     resource: repo://src/multidriver_swg/timeseries_synthesis/window.py
+  - id: openwiki-source-c7dd7424a5e091be0ce95938
+    resource: repo://src/multidriver_swg/workflow/design_graph.py
   - id: openwiki-source-b27a2f93c215033e37aa355a
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
-generated: { by: "omp", at: "2026-12-22T05:37:45.681Z" }
+generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
 ---
 
 # Time-series synthesis, acceptance, and outputs
 
 The library transforms event statistics and observed donor series into forcing components. [Event occurrence](event-occurrence.md) supplies slots and candidate vectors. The `timeseries_synthesis` graph row reads the joint model, slots, candidate pools and observed record. It adds `lag_supports.json` only when the configured lag methods and truncation route reach a support entry; a `configured_lag`-only run does not need the file. The row declares `synthetic_forcing.json` and `synthesis_statistics.json`; frequency labelling and [boundary-condition publication](../workflows/boundary-condition-publication.md) read the forcing path. The row still runs a stub, not the synthesis library.
+
+The configured return-level design branch is separate: `timeseries_synthesis_design` reads the sampler's attempt and modal-vector artifacts and declares `design_storm_forcing.json` and `design_storm_outcomes.json`. It also still runs a stub. The vector and composition APIs below describe library behavior, not forcing produced by the installed graph.
 
 ## Choose the form and admit inputs before drawing
 
@@ -74,6 +78,16 @@ The stochastic arm reaches modelled statistics and observed residuals for donor-
 A route is selected explicitly for each reached decision; lookup checks its registered name and the presence and types of all declared parameters, without running it. A caller registers rainfall routes using the role names from the modelled-statistic artifact. Synthesis `preflight` aggregates refusals from registered checks before computation or drawing. Checks cover the form and arm, route selection, reached NTR artifact basis and compatibility of tide and sea-level scenario selections. The legacy tide route cannot be combined with a scenario.
 
 `admit` is the same per-vector check used in preflight and available before an individual attempt. For applicable forms, it refuses rain roles the selected route cannot realize and nonpositive NTR targets under `peak_ratio` with `nonpositive_target_handling = "refuse"`. Admission concerns the input and route, not whether a particular donor can be rescaled or a candidate will pass the final acceptance checks.
+
+## Adapt sampler vectors for return-level synthesis
+
+`read_design_vectors()` reads attempts and, optionally, modal vectors. Only `handed_on` rows become vectors; refused rows retain their identifiers and reasons, and a repeated design-event identifier across the inputs is an error.
+
+`vector_candidate()` gives the catalog entry the vector's design-event identity and uses the vector's selected rain-role value and carried delay. Rain-only, NTR-only and joint targets naturally select rainfall, coastal and combined families respectively. Promoting a single-coordinate target to the combined family requires recorded consent matching its target and coordinate; other family mismatches are refused. The return-level candidate records the temporal structure and any applicable consent.
+
+The orchestrator marks design candidates as return-level before admission. A nonpositive `peak_ratio` target that would take `apply_unscaled` is refused for these candidates, rather than emitting an unscaled residual as a return-level match.
+
+For `pattern_draw`, a selected catalog pattern replaces the template placements with a single pattern at weight one and offset zero. Replay uses the recorded pattern name without drawing. A conventional combined entry likewise reapplies a recorded carried delay without drawing a lag.
 
 ## Select and transform donors
 

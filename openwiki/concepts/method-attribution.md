@@ -5,7 +5,7 @@ description: How runtime method tags, producer records, and equation status dete
 tags: [method-attribution, citations, conformance, workflow]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-22T05:37:45.681Z
+    at: 2026-12-26T05:53:26.385Z
 sources:
   - id: openwiki-source-858f8095aec9f647d9896eb7
     resource: repo://docs/method-register.md
@@ -29,6 +29,12 @@ sources:
     resource: repo://src/multidriver_swg/method_attribution/status_table.py
   - id: openwiki-source-e238ed551355000b144f57ca
     resource: repo://src/multidriver_swg/method_attribution/tag.py
+  - id: openwiki-source-c7dd7424a5e091be0ce95938
+    resource: repo://src/multidriver_swg/workflow/design_graph.py
+  - id: openwiki-source-0a1a55ae1a1203be303d69b5
+    resource: repo://src/multidriver_swg/workflow/end_of_run.py
+  - id: openwiki-source-9239874f5ebb25aa0025708c
+    resource: repo://src/multidriver_swg/workflow/exercised_set.py
   - id: openwiki-source-b27a2f93c215033e37aa355a
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-bf6c4c7df02271a2625e7715
@@ -39,7 +45,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/rule_runner.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
-generated: { by: "omp", at: "2026-12-22T05:37:45.681Z" }
+generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
 ---
 
 # Method attribution and citation artifacts
@@ -61,6 +67,10 @@ The AST scanner counts source tags and parsed modules without importing the scan
 3. Bound equations are checked against `conformance/equation_status.json`. An absent table or missing equation gives the ground `status not readable` for that equation. A blocking status gives its equation, verdict, and binding as a ground. Malformed table content raises an error rather than acting like an absent table.
 4. Entries with any ground are `EXERCISED-BUT-BLOCKED`; entries without grounds are `CITED`, including entries with no bound equations. The label alone is not proof of runtime exercise: check the policy and producer list.
 
+The target list comes from the graph resolved for the run's design configuration. A design-storm row contributes a producer directory when one of its outputs survives the checkpoints, just like any other row. Attribution groups by producer directory, not by compute system: the sampler, design synthesis, and design publisher all belong to `monte-carlo-design-storms`, but each producer has its own entry file.
+
+This citation disposition is distinct from the exercised-system set in the closing provenance record. Closing reads the engine's persisted producer metadata for its own surviving inputs and maps those producers to their owning systems. A system can appear in provenance even when its producer entries contain no citation tags.
+
 ## Reading the published artifacts
 
 `method_attribution/method_citations.json` carries the register schema and content revision, toolkit and code versions, scan counts, status-table availability, and the resolved entries with producer and equation evidence. `method_attribution/citation_section.html` renders that same record under the report's **Citation** heading. Sorted data and the absence of timestamps, hosts and job names make both artifacts deterministic for the same code and inputs. The MkDocs method-register page instead renders the shipped register (or an empty-state message); it has no run producer or equation-disposition data.
@@ -73,6 +83,6 @@ Report flags affect presentation, not which surviving targets attribution reads.
 
 The publication library's `embed_citations` takes the citation record by value. It stores compact, key-sorted JSON as the root `method_citation_record` attribute and derives `references` by joining entry IDs in record order, rather than reading another citation list or reparsing the report HTML. It refuses an unserializable record or malformed entry identifiers. Neither attribute enters the dataset binding identifier, so a citation-only correction does not change that identifier.
 
-This is a [publication library](../workflows/boundary-condition-publication.md) operation, not a dependency of the installed boundary-output row. That row declares `synthetic_forcing.json` as its input; `method_attribution` is scheduled from the surviving targets, not as an upstream citation input to the row.
+This is a [publication library](../workflows/boundary-condition-publication.md) operation, not a dependency of either installed boundary-output row. The generator row declares `synthetic_forcing.json`; the design publisher declares the sampler and design synthesis outputs plus the resolved design reads. Neither takes the attribution artifacts as inputs.
 
 See [Run lifecycle](../workflows/run-lifecycle.md) for target cuts and closing, [Provenance and randomness](provenance-and-randomness.md) for producer identity, and [Publication conformance](../testing/publication-conformance.md) for the equation status vocabulary.

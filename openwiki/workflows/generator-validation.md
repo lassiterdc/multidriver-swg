@@ -5,8 +5,10 @@ description: Run standalone generator validation over published artifacts, inter
 tags: [generator-validation, diagnostics, observed-record, synthetic-forcing]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-22T05:37:45.681Z
+    at: 2026-12-26T05:53:26.385Z
 sources:
+  - id: openwiki-source-d3d1000fc9a1ee02f232a7ee
+    resource: repo://src/multidriver_swg/dependence_modelling/cvm.py
   - id: openwiki-source-549dc7d982de89500d60a2f7
     resource: repo://src/multidriver_swg/generator_validation/cells.py
   - id: openwiki-source-610a14e4e1f44c5e57959f11
@@ -25,18 +27,22 @@ sources:
     resource: repo://src/multidriver_swg/generator_validation/series_figures.py
   - id: openwiki-source-6d2d472a9b8b98ea13bedbcd
     resource: repo://src/multidriver_swg/generator_validation/series.py
+  - id: openwiki-source-38f344696798e1bcc39198d5
+    resource: repo://src/multidriver_swg/generator_validation/shared_tests.py
   - id: openwiki-source-3b4da204e66d735e318b1529
     resource: repo://src/multidriver_swg/generator_validation/validation_results.schema.json
   - id: openwiki-source-b27a2f93c215033e37aa355a
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
-generated: { by: "omp", at: "2026-12-22T05:37:45.681Z" }
+  - id: openwiki-source-de9274ba9e42deec3d3631b9
+    resource: repo://src/multidriver_swg/workflow/stubs.py
+generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
 ---
 
 # Validate generated forcing against the observed record
 
-Call `generator_validation.rule.run_validation(inputs, outputs, routes, keyring, save=...)` directly. The Snakemake row named `generator_validation` is not wired to this function. It declares `observed_record.json`, `event_set.json`, and `boundary_conditions.json` as inputs and falls back to a stub for `validation_results.json`; that smaller input list is not the library contract.
+Call `generator_validation.rule.run_validation(inputs, outputs, routes, keyring, save=...)` directly. Snakemake declares a `generator_validation` row that reads `observed_record.json`, `event_set.json`, and `boundary_conditions.json`, but dispatches it to the stub. Its `validation_results.json` is an empty placeholder, not a validation record; the library call requires the artifacts below.
 
 ## Bind the published inputs
 
@@ -54,6 +60,8 @@ Despite the filenames, the statistics input is a grouped NetCDF-4 `tables/statis
 ## Read the cell evidence
 
 For each class in `modelled_statistics.json`, the rule builds one comparison cell per modelled statistic, per unordered statistic pair, and for yearly counts. Each cell receives two separately keyed streams, `cell:{id}:inputs` and `cell:{id}:test`, so resampling and battery-test randomness have separate identities. The battery compares individual statistic distributions and yearly counts; the rank comparison uses paired rows. The cell runs two pooled-simulation resamples at the observed sample length for its replication summary. See [dependence diagnostics](../concepts/dependence-diagnostics.md) for the shared tests.
+
+The shared pairwise rank test sizes its reference tables to the observed pair's complete rows. A short reference is `not tested`; a size match alone is not enough for a calibrated decision. The observed pair must have no missing rows and the reference must declare both an observation contract and exchangeability. The ordered two-sample battery is also shared with dependence modelling and reports not-tested rows for empty samples or undefined statistics.
 
 Eligibility statements distinguish reuse through model fitting, resampled occurrence years, and historical donors. The registered `descriptive` reuse route supplies no matched null, so a tested result is descriptive evidence, not a calibrated decision. A `not tested` row gives a reason instead. `attempted` counts all replicate outcomes, `tested` counts those the test could evaluate, and `eligible` counts tested replicates with a decision under the reuse qualification. With no eligible replicates the summary gives a reason, not a rejection count or rate. When eligible replicates exist, the rate uses that denominator and a Wilson interval is added only if the replicate design states conditional independence and a common rejection probability. The shipped cell designs claim neither.
 

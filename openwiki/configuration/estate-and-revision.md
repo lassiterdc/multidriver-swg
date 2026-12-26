@@ -5,7 +5,7 @@ description: Flat and layered TOML, pointer bases, machine and project ownership
 tags: [configuration, estate, paths, reproducibility]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-22T05:37:45.681Z
+    at: 2026-12-26T05:53:26.385Z
 sources:
   - id: openwiki-source-b98a31da6c93ba1cdb628ccb
     resource: repo://docs/main-configuration.md
@@ -15,6 +15,8 @@ sources:
     resource: repo://src/multidriver_swg/event_frequency_assessment/checkpoint.py
   - id: openwiki-source-5ecb7f1965f3f4ae30c4ac49
     resource: repo://src/multidriver_swg/event_occurrence_modelling/count_routes.py
+  - id: openwiki-source-cbcf88ccd16d13117580636e
+    resource: repo://src/multidriver_swg/monte_carlo_design_storms/design_source.py
   - id: openwiki-source-ea5a4dfd97624b9d4aee409b
     resource: repo://src/multidriver_swg/observed_record_assembly/rules.py
   - id: openwiki-source-7030645839129425893ea6ad
@@ -39,11 +41,13 @@ sources:
     resource: repo://src/multidriver_swg/workflow/pre_run.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
+  - id: openwiki-source-bf0baac1e6499a4b9ba451d5
+    resource: repo://src/multidriver_swg/workflow/run_graph.py
   - id: openwiki-source-e6732b5e2c894519d2f82693
     resource: repo://src/multidriver_swg/workflow/run_start.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
-generated: { by: "omp", at: "2026-12-22T05:37:45.681Z" }
+generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
 ---
 
 # Estate forms, project binding, and revision admission
@@ -77,7 +81,7 @@ Before revision lookup, the loader checks that the entry's project directory lie
 
 ## Flat main configuration and shared validation
 
-The flat file's exact version literal is `main-configuration:1`. Its closed top-level keys are `rule`, `estate_root`, `bindings`, `project`, `mode`, `seed`, `marginal_distribution_fitting`, `event_occurrence_modelling`, `pre_refactor_method`, `pre_refactor_pairs`, `judgement`, `local`, `slurm`, `version_stacking`, `dependence_modelling`, `timeseries_synthesis`, `event_frequency_assessment`, `combined_event_identification`, `generator_validation`, `reconciliation`, and `observed_record_assembly`. The loader refuses unknown keys rather than ignoring them.
+The flat file's exact version literal is `main-configuration:1`. Its closed top-level keys are `rule`, `estate_root`, `bindings`, `project`, `mode`, `seed`, `marginal_distribution_fitting`, `event_occurrence_modelling`, `pre_refactor_method`, `pre_refactor_pairs`, `judgement`, `local`, `slurm`, `version_stacking`, `dependence_modelling`, `timeseries_synthesis`, `event_frequency_assessment`, `combined_event_identification`, `generator_validation`, `reconciliation`, `observed_record_assembly`, and `monte_carlo_design_storms`. The loader refuses unknown keys rather than ignoring them.
 
 Required scalars include the rule, an absolute estate root, a non-empty relative bindings path, a two-segment project, a mode, and an explicit non-negative integer `seed` (zero allowed; no default or booleans). Project segments use the logical-key grammar; `shared` is forbidden as the project segment. These checks establish syntax, not that the estate or project exists. Checking that `bindings` is relative does not establish canonical containment under the estate root.
 
@@ -112,6 +116,12 @@ When the frequency table is present, preparation also checks its multivariate ro
 The synthesis library's preflight requires `[timeseries_synthesis]` when called, resolves selections for the reached form and arm against the decision registry, and checks decisions explicitly named even if the arm does not reach them. A rainfall-pattern input reaches `pattern_resampling`; an NTR-pattern input reaches `surge_source`; a catalog declaring a `huff_derived` pattern reaches `huff_derivation`; and the `derived_ntr_pattern` source reaches `surge_shape_derivation`. For a reached NTR pattern, preflight checks the basis declared by the selected catalog source (`surge_event_set` or `supplied_ntr_shape`) against the form's required basis. A missing or mismatched declaration is refused, not converted.
 
 The catalog reader separately validates the JSON catalog, including its pattern declarations and unique event IDs. Workflow run preparation does not invoke synthesis preflight. See [Time-series synthesis](../concepts/timeseries-synthesis.md) and [Design-storm composition](../workflows/design-storm-composition.md).
+
+### Design source and coordinates
+
+The optional `[monte_carlo_design_storms]` table belongs to the run configuration, not machine bindings. `source = "inline"` (the default) reads the table's own `targets` and optional `selections`. `source = "file"` reads those design fields from the JSON or TOML file named by `path`. A relative `path` resolves from the directory of the configuration passed to run preparation (the run entry for a layered configuration), not the estate root or an output directory.
+
+The loader rejects unregistered sources and keys the selected source does not read. Both sources accept `coordinates` in the run table: each entry identifies a statistic, unit, synthesis role and driver, optionally with duration and quantity. Duplicate statistics are refused. Preparation loads and parses the resolved design to build the run graph; an unreadable design file or invalid design is a pre-run refusal. Without the table, the run uses the design-less graph.
 
 `pre_refactor_method = true` selects the legacy side by default; otherwise the default is `current`. `[pre_refactor_pairs]` overrides named pairs. Preparation checks the keys against the populated registry. Fitting routes and configured synthesis decisions with a legacy pair derive the side for their registered pairs. The loader refuses a separate per-pair override when a route already decides that pair.
 

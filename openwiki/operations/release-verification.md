@@ -5,7 +5,7 @@ description: Ordered tag and artifact gates, reproducible lock checks, release-s
 tags: [release, packaging, licensing, provenance]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-22T05:37:45.681Z
+    at: 2026-12-26T05:53:26.385Z
 sources:
   - id: openwiki-source-3c099d9af7cba6b30d6eaf07
     resource: repo://.gitattributes
@@ -71,7 +71,11 @@ sources:
     resource: repo://src/multidriver_swg/timeseries_synthesis/patterns.py
   - id: openwiki-source-791e0e46b9654521e0ed0c20
     resource: repo://src/multidriver_swg/timeseries_synthesis/patterns/manifest.json
-generated: { by: "omp", at: "2026-12-22T05:37:45.681Z" }
+  - id: openwiki-source-b27a2f93c215033e37aa355a
+    resource: repo://src/multidriver_swg/workflow/graph.py
+  - id: openwiki-source-7e6fcbe79be386d124a4a73d
+    resource: repo://src/multidriver_swg/workflow/rule_bodies.py
+generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
 ---
 
 # Release gates, distribution bytes, licensing, and identifiers
@@ -116,7 +120,7 @@ The `documentation-and-examples` system declares `examples/**` released under `A
 | sdist | Built from a checkout; `.gitattributes` does not govern it. `MANIFEST.in` includes `pylock.toml` and `requirements.txt` and prunes `tests/`. Check enumeration for actual contents, rather than assuming every source-archive exclusion applies. |
 | Wheel | `pyproject.toml` declares the divergence ledger, method register, Snakefile, generator-validation results schema, `timeseries_synthesis/patterns/*`, `boundary_condition_output/*.toml`, the decision-view controller JavaScript and `interactive_decision_support/vendor/tabulator/*` as runtime package data. The worked-example installation instructions use a checkout, not the installed wheel. |
 
-The pattern glob covers the four NRCS 24-hour CSVs (Types I, IA, II, and III) and their `manifest.json`. At runtime the pattern loader reads these as package resources and checks a selected CSV's SHA-256 against the manifest before parsing it. The boundary-condition glob covers the attribute registry, artifact table, drift register and drift pin, plus the publication checks, reconciliation and label-table declarations. These declarations describe intended inclusion; consult the post-build release enumeration for what a particular wheel actually contains.
+The pattern glob covers the four NRCS 24-hour CSVs (Types I, IA, II, and III) and their `manifest.json`. At runtime the pattern loader reads these as package resources and checks a selected CSV's SHA-256 against the manifest before parsing it. The boundary-condition glob covers the attribute registry, artifact table, drift register and drift pin, plus the publication checks, reconciliation and label-table declarations. The packaged check table now also declares the `design_storm_catalog` gate; including that table is not evidence that the workflow's design publisher ran. These declarations describe intended inclusion; consult the post-build release enumeration for what a particular wheel actually contains.
 
 ## Documentation and worked-example checks
 
