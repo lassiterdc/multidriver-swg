@@ -30,6 +30,13 @@ from multidriver_swg.generator_validation.rule import ValidationJob, run_validat
 from multidriver_swg.run_configuration.seed_propagation import seed_keyring
 from tests.generator_validation.fixtures import write_complete_run
 
+RULINGS = {
+    "_utils.py:421-434": {431: "LICENSED"},
+    "_utils.py:597-604": {598: "OBLIGED"},
+    "_utils.py:718-746": {723: "OBLIGED", 733: "LICENSED"},
+    "_utils.py:857-921": {902: "OBLIGED"},
+}
+
 
 @pytest.fixture
 def fast_run(monkeypatch: pytest.MonkeyPatch) -> None:

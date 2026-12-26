@@ -82,6 +82,7 @@ def names_of(items: tuple[ReportFigure, ...]) -> list[str]:
 # ---- the quantile band values (`_b7.1:354-454`) ----
 
 
+@pytest.mark.equivalence(unit="_b7.1_qaqc_simulated_events.py:354-454", system="generator-validation")
 def test_quantile_bands_sort_each_step_across_events_and_zero_fill_a_missing_step() -> None:
     """Each elapsed step is sorted across events with a missing value counted as zero, ranks spanning 0 to 1.
 
@@ -118,6 +119,7 @@ def test_quantile_bands_refuse_a_table_that_is_not_indexed_by_elapsed_time() -> 
 # ---- the rescaling envelope panels (`_b7.1:461-587`) ----
 
 
+@pytest.mark.equivalence(unit="_b7.1_qaqc_simulated_events.py:461-587", system="generator-validation")
 def test_rescaling_envelopes_hold_one_panel_per_published_series_in_legacy_order(mixed: ValidationInputs) -> None:
     """The surge class publishes a surge and a water-level panel, the colour bar belongs to the surge panel only.
 
@@ -161,6 +163,7 @@ def test_a_donor_restricts_the_rescaling_envelope_to_the_events_that_name_it(kno
 # ---- the rainfall chart's longest and most-intense curves (`_b7.1:588-635`) ----
 
 
+@pytest.mark.equivalence(unit="_b7.1_qaqc_simulated_events.py:588-635", system="generator-validation")
 def test_the_longest_and_most_intense_rain_curves_are_the_events_with_most_steps_and_highest_value(
     known: ValidationInputs,
 ) -> None:
@@ -183,6 +186,7 @@ def test_a_rain_donor_without_a_published_series_has_a_band_but_no_curves(known:
     assert rain_rescaling_chart(known, "rain", "Z").bands == QuantileBands((), (), (), 0)
 
 
+@pytest.mark.equivalence(unit="_b7.1_qaqc_simulated_events.py:636-691", system="generator-validation")
 def test_the_surge_rescaling_band_is_built_from_the_surge_series_alone(mixed: ValidationInputs) -> None:
     chart = surge_rescaling_chart(mixed, "surge")
     assert chart.bands.event_count == 2
@@ -193,6 +197,7 @@ def test_the_surge_rescaling_band_is_built_from_the_surge_series_alone(mixed: Va
 # ---- the donor-reuse counts (`_b7.1:692-702`) ----
 
 
+@pytest.mark.equivalence(unit="_b7.1_qaqc_simulated_events.py:692-702", system="generator-validation")
 def test_donor_reuse_counts_each_donor_once_per_event_and_orders_by_count_then_name(known: ValidationInputs) -> None:
     """Donor A is named by three events (rain_0_1 names it under both drivers and counts once), C by two, B by one.
 
@@ -213,6 +218,7 @@ def test_equal_donor_counts_are_ordered_by_donor_text(base: ValidationInputs) ->
 # ---- the most-rescaled event (`_b7.1:703-720`, `721-749`) ----
 
 
+@pytest.mark.equivalence(unit="_b7.1_qaqc_simulated_events.py:703-720", system="generator-validation")
 def test_the_most_rescaled_series_is_the_first_event_of_the_most_used_donor(known: ValidationInputs) -> None:
     chart = most_rescaled_series(known, "rain", "rainfall")
     assert chart is not None
@@ -251,6 +257,35 @@ def test_no_most_rescaled_series_when_no_candidate_publishes_the_series(
     assert surge.event_key == "surge_0_1"
     assert surge.step_hours == (-2.0, -1.0, 0.0, 1.0, 2.0)
     assert surge.values == pytest.approx((0.1, 0.5, 0.9, 0.4, 0.2))
+
+
+@pytest.mark.equivalence(unit="_b7.1_qaqc_simulated_events.py:721-749", system="generator-validation")
+def test_surge_donor_counts_and_the_most_rescaled_surge_event_are_charted(base: ValidationInputs) -> None:
+    """Donor A is named by three surge events and B by two; the first donor-A event with surge is charted.
+
+    surge_0_1 names B, surge_1_1 and surge_2_1 name A, surge_3_1 names A and B and counts once for each, and
+    surge_3_2 names none. A leads with three events, so the first donor-A event in table order that publishes a
+    surge series is surge_1_1, whose two-step series peaks at its second step with peak surge 0.73 m.
+    """
+    tokens = {
+        "surge_0_1": token(unit={"rain": "B", "ntr": "B"}),
+        "surge_1_1": token(unit={"rain": "A", "ntr": "A"}),
+        "surge_2_1": token(unit={"rain": "A", "ntr": "A"}),
+        "surge_3_1": token(unit={"rain": "A", "ntr": "B"}),
+    }
+    inputs = with_synthesis(base, tokens, SURGE_SERIES)
+    chart = donor_reuse_chart(inputs, "surge")
+    assert chart.donor_counts == (("A", 3), ("B", 2))
+    assert chart.assigned_events == 5
+    assert chart.observed_events == 6
+    event = most_rescaled_series(inputs, "surge", "surge")
+    assert event is not None
+    assert (event.donor, event.donor_events, event.event_key) == ("A", 3, "surge_1_1")
+    assert event.step_hours == (-1.0, 0.0, 1.0)
+    assert event.values == pytest.approx((0.2, 0.8, 0.3))
+    realized = dict(event.realized)
+    assert realized["surge_peak"] == 0.73
+    assert realized["surge_volume"] == 4.4
 
 
 # ---- the drawn figures carry the charted values ----
