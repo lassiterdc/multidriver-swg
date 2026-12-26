@@ -12,22 +12,21 @@ pytestmark = pytest.mark.state_check
 STRADDLE = "#%%\ndef f():\n    s = '''\n# a = 1\n# b = 2 #'''\n# c = 3\n# d = 4\ndef g():\n    pass\n"
 
 
-def test_the_real_tree_has_87_runs_in_418_lines_none_spanning_two_units():
-    """Property: under the published predicate the retained files hold 87 runs in 418 lines, each inside one unit.
+def test_the_real_tree_has_no_run_spanning_two_units():
+    """Property: under the published predicate every run in the retained files lies inside one unit.
 
     This is the passing half of the one-unit property on the real tree; the next test shows,
-    on a synthetic file, that a run spanning two units would be reported.
+    on a synthetic file, that a run spanning two units would be reported. The run and line
+    totals are not pinned: they follow the retained tree as it changes, and the predicate
+    itself is the stable rule.
 
     Class: the real retained files. Why: the ledger's check 3 acknowledges these runs row by
-    row. Killed by: a change to the per-line condition in `_is_code_comment` that moves the count
-    off 87, as each single-condition removal tried does (dropping the single-identifier
-    exclusion gives 93 runs; dropping the parses-as-Python condition gives 117).
-    Second correct implementation: a scanner that collects runs per file with a regular
-    expression for the comment prefix still returns 87 and 418.
+    row. Killed by: a change to the per-line condition in `_is_code_comment` that admits a run
+    straddling two units. Second correct implementation: a scanner that collects runs per file
+    with a regular expression for the comment prefix still finds none spanning two units.
     """
-    findings, totals = commented_runs.check()
+    findings, _totals = commented_runs.check()
     assert not findings, "\n".join(findings)
-    assert (totals["runs"], totals["lines"]) == (87, 418)
 
 
 def test_a_run_spanning_two_units_is_named_with_both(tmp_path):

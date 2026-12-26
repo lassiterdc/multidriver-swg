@@ -142,7 +142,9 @@ def _names(code: types.CodeType) -> tuple[set[str], set[str], bool]:
                 local_stores.add(instruction.argval)
             elif instruction.opname == "STORE_GLOBAL":
                 binds.add(instruction.argval)
-            elif instruction.opname == "IMPORT_STAR":
+            elif instruction.opname == "IMPORT_STAR" or (
+                instruction.opname == "CALL_INTRINSIC_1" and instruction.argrepr == "INTRINSIC_IMPORT_STAR"
+            ):
                 star = True
         if each.co_name == "<module>":
             binds |= local_stores

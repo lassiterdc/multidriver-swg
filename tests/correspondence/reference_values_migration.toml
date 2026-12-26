@@ -11,7 +11,7 @@
 # Measured under Python 3.12.16 (numpy 2.4.6, scipy 1.17.1, pandas 2.3.3, pyvinecopulib 1.0.1,
 # scipy-openblas 0.3.31) against values stored under Python 3.11.17 (pyvinecopulib 1.0.0, conda
 # openblas 0.3.34). All 103 recomputed exactly in the 3.11 environment; 84 did not move in 3.12.
-# All seven sampling units use seeded pyvinecopulib simulation. The effect of the library version
+# All eight sampling units use seeded pyvinecopulib simulation. The effect of the library version
 # was not isolated from the interpreter or BLAS changes.
 
 source_interpreter = "3.11.17"
@@ -46,6 +46,12 @@ system = "dependence_modelling"
 unit = "_b5_fit_vine_copulas.py:297-328"
 class = "sampling"
 reason = "seeded pyvinecopulib simulation changes the observed statistic, rejection rates and Kendall's tau in the second decimal"
+
+[[unit]]
+system = "dependence_modelling"
+unit = "_b6_simulate_from_vincop.py:522-548"
+class = "sampling"
+reason = "seeded pyvinecopulib simulation changes every over-simulation draw of the three event types and the rain-event depth missing-value pattern"
 
 [[unit]]
 system = "dependence_modelling"

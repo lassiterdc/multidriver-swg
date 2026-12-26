@@ -570,8 +570,8 @@ def test_an_exemption_excuses_only_the_call_in_its_shape_and_is_reported_used() 
     Class: a keyword-forwarding adapter, and the same method after it stops forwarding. Why: a row must not outlive its reason.
     Kills: matching an exemption by owner alone. Second implementation: the row matched by line, which this census avoids because lines move.
     """
-    source = "class A:\n    def cdf(self, u, **kwargs):\n        return self.fitted.cdf(u, **kwargs)\n"
-    row = Exemption("snippet.py", "A.cdf", "cdf", (SEED_CLAUSE, THREAD_CLAUSE), "forwards", "forwards-keywords")
+    source = "class Adapter:\n    def cdf(self, u, **kwargs):\n        return self.fitted.cdf(u, **kwargs)\n"
+    row = Exemption("snippet.py", "Adapter.cdf", "cdf", (SEED_CLAUSE, THREAD_CLAUSE), "forwards", "forwards-keywords")
     findings, _, used = _run(source, (row,))
     assert findings == [] and used == {row}
     changed = source.replace("(u, **kwargs)", "(u)")
