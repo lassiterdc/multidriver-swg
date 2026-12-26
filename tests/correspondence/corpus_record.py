@@ -1,16 +1,17 @@
-"""Check that the corpus record still describes the legacy files git tracks.
+"""Check that the corpus record still describes the legacy files git tracks or its preserved commit.
 
 The disposition ledger and the tests in this package cite line ranges of the legacy code in
-`_old_code_to_refactor/`.
+`_old_code_to_refactor/` and `_old_code_to_refactor_flood_frequency/`.
 Those citations mean something only while the cited files are exactly the files the
 record `legacy_corpus_record.toml` describes, so this module recomputes every derived
-field of that record from the tracked files and reports each disagreement by file and
-field. It is the head of the check chain: a check that reads the corpus can call
-`require_record()` first, and then reports that it did not measure, rather than failing,
-when the record itself is wrong — one broken record then shows as one failure with
-one cause instead of hundreds. Today the extent check calls it, from `extent.require_extent`,
-and the known-defect register's test reaches it through that call; `extraction_check.require_extractions`
-calls it, through `extraction_check.require_chain`, before it compares any stored text, while
+field of that record from `section_files` — the tracked working-tree files, or the commit the
+record's `preserved_commit` names — and reports each disagreement by file and field. It is the
+head of the check chain: a check that reads the corpus can call `require_record()` first, and
+then reports that it did not measure, rather than failing, when the record itself is wrong —
+one broken record then shows as one failure with one cause instead of hundreds. Today the
+extent check calls it, from `extent.require_extent`, and the known-defect register's test
+reaches it through that call; `extraction_check.require_extractions` calls it, through
+`extraction_check.require_chain`, before it compares any stored text, while
 `extraction_findings` calls no record gate; the lift runner calls no record gate either, but it
 reads this record file through `extent.sections` to find the sections, so a record file that
 cannot be read stops it; the ledger's checks read the
@@ -23,12 +24,16 @@ line and exits 0 when the record matches, 1 when it does not.
 from __future__ import annotations
 
 import ast
+import functools
 import hashlib
+import os
 import re
 import subprocess
 import sys
 import tomllib
+from collections.abc import Mapping
 from pathlib import Path
+from types import MappingProxyType
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 RECORD_NAME = "legacy_corpus_record.toml"
@@ -53,6 +58,20 @@ SECTION_FIELDS = (
 GROUPS = ("retained", "ceded")
 RUNS = ("UNESTABLISHED", "DOES-NOT-RUN")
 SITE_RUNS = "DOES-NOT-RUN-PAST"
+PRESERVED_COMMIT_FIELD = "preserved_commit"
+_PRESERVED_FIELD_RE = re.compile(r"^preserved_[A-Za-z0-9_]*\s*=")
+
+
+class PreservedCommitAbsentError(LookupError):
+    """Raised when the record names a preserved commit this clone's git object store does not hold."""
+
+
+class CorpusReadError(OSError):
+    """Raised when a tracked corpus file cannot be read from the working tree."""
+
+    def __init__(self, rel: str, cause: OSError):
+        super().__init__(f"{rel}: tracked and not readable from the working tree ({type(cause).__name__})")
+        self.rel = rel
 
 
 def tracked_files(root: Path) -> list[str]:
@@ -64,6 +83,266 @@ def tracked_files(root: Path) -> list[str]:
     """
     out = subprocess.run(["git", "ls-files", "-z"], cwd=root, capture_output=True, check=True)
     return [p for p in out.stdout.decode("utf-8").split("\0") if p]
+
+
+_RECORD_CACHE: dict[Path, tuple[tuple[int, int, int], dict]] = {}
+_TRACKED_CACHE: dict[Path, tuple[tuple[int, int, int] | None, list[str]]] = {}
+_SECTION_CACHE: dict[tuple[Path, str], tuple[tuple, Mapping[str, bytes]]] = {}
+
+
+def _record(root: Path) -> dict:
+    """Parse and cache the corpus record, refreshing when its stat changes."""
+    path = root / RECORD_NAME
+    stat = path.stat()
+    key = (stat.st_mtime_ns, stat.st_size, stat.st_ctime_ns)
+    cached = _RECORD_CACHE.get(root)
+    if cached is not None and cached[0] == key:
+        return cached[1]
+    record = tomllib.loads(path.read_text(encoding="utf-8"))
+    _RECORD_CACHE[root] = (key, record)
+    return record
+
+
+def _git_index_path(root: Path) -> Path | None:
+    """Return the index file path for `root`'s git checkout, or None when it has no `.git` entry."""
+    override = os.environ.get("GIT_INDEX_FILE")
+    if override:
+        path = Path(override)
+        return path if path.is_absolute() else root / path
+    dot = root / ".git"
+    if dot.is_dir():
+        return dot / "index"
+    if dot.is_file():
+        try:
+            line = next(line for line in dot.read_text(encoding="utf-8").splitlines() if line.startswith("gitdir:"))
+        except (OSError, StopIteration):
+            return None
+        gitdir = Path(line.split("gitdir:", 1)[1].strip())
+        if not gitdir.is_absolute():
+            gitdir = root / gitdir
+        return gitdir / "index"
+    return None
+
+
+def _tracked_names(root: Path) -> list[str]:
+    """Return `tracked_files(root)`, cached until the git index's stat changes."""
+    index = _git_index_path(root)
+    state: tuple[int, int, int] | None = None
+    if index is not None:
+        try:
+            stat = index.stat()
+        except OSError:
+            state = None
+        else:
+            state = (stat.st_mtime_ns, stat.st_size, stat.st_ctime_ns)
+    cached = _TRACKED_CACHE.get(root)
+    if index is not None and cached is not None and cached[0] == state:
+        return cached[1]
+    names = tracked_files(root)
+    if index is not None:
+        _TRACKED_CACHE[root] = (state, names)
+    return names
+
+
+def _resolve_section(root: Path, record: dict, section: str | Mapping[str, object]) -> dict:
+    """Return the section table named by `section`, or `section` itself when already a table."""
+    if not isinstance(section, str):
+        return dict(section)
+    for entry in record.get("section", []):
+        if entry.get("name") == section:
+            return entry
+    raise KeyError(f"{section!r}: not a section of {RECORD_NAME}")
+
+
+def _working_tree_section(root: Path, directory: str) -> Mapping[str, bytes]:
+    """Return the tracked files under `directory`, keyed by section-relative path, cached by file stats."""
+    directory = directory.rstrip("/")
+    base = root / directory
+    prefix = directory + "/"
+    names = sorted(path[len(prefix) :] for path in _tracked_names(root) if path.startswith(prefix))
+    fingerprint = []
+    for rel in names:
+        try:
+            stat = (base / rel).stat()
+        except OSError:
+            fingerprint.append((rel, None))
+        else:
+            fingerprint.append((rel, stat.st_mtime_ns, stat.st_size, stat.st_ctime_ns))
+    key = (root, directory)
+    cached = _SECTION_CACHE.get(key)
+    if cached is not None and cached[0] == tuple(fingerprint):
+        return cached[1]
+    files = _WorkingTreeFiles(base, names)
+    _SECTION_CACHE[key] = (tuple(fingerprint), files)
+    return files
+
+
+class _WorkingTreeFiles(Mapping[str, bytes]):
+    """Mapping of a section's tracked working-tree files, reading each file once per stat-verified snapshot."""
+
+    def __init__(self, base: Path, names: list[str]):
+        self._base = base
+        self._names = names
+        self._present = frozenset(names)
+        self._bytes: dict[str, bytes] = {}
+        self._errors: dict[str, OSError] = {}
+
+    def __iter__(self):
+        return iter(self._names)
+
+    def __len__(self) -> int:
+        return len(self._names)
+
+    def __contains__(self, rel: object) -> bool:
+        return rel in self._present
+
+    def __getitem__(self, rel: str) -> bytes:
+        if rel not in self._present:
+            raise KeyError(rel)
+        if rel in self._bytes:
+            return self._bytes[rel]
+        if rel in self._errors:
+            cause = self._errors[rel]
+            raise CorpusReadError(rel, cause) from cause
+        try:
+            data = (self._base / rel).read_bytes()
+        except OSError as exc:
+            self._errors[rel] = exc
+            raise CorpusReadError(rel, exc) from exc
+        self._bytes[rel] = data
+        return data
+
+
+def _commit_oid(root: Path, commit: object) -> str:
+    """Resolve `commit` to a commit id in `root`, refusing a missing or malformed name."""
+    if not isinstance(commit, str) or not commit.strip():
+        raise PreservedCommitAbsentError(f"{RECORD_NAME}: {PRESERVED_COMMIT_FIELD} {commit!r} is not a commit id")
+    out = subprocess.run(
+        ["git", "rev-parse", "--verify", "--quiet", f"{commit}^{{commit}}"],
+        cwd=root,
+        capture_output=True,
+    )
+    if out.returncode != 0:
+        raise PreservedCommitAbsentError(
+            f"{RECORD_NAME}: {PRESERVED_COMMIT_FIELD} {commit!r} is not present in this clone"
+        )
+    return out.stdout.decode("utf-8").strip()
+
+
+@functools.cache
+def _commit_section_files(root: Path, commit: str, directory: str) -> Mapping[str, bytes]:
+    """Read every blob under `directory` in `commit` through `git ls-tree` and `git cat-file --batch`.
+
+    The result is cached per process because a commit's tree and blobs are immutable; the working
+    tree is not cached because tests edit it in place.
+    """
+    oid = _commit_oid(root, commit)
+    listed = subprocess.run(
+        ["git", "ls-tree", "-r", "-z", "--full-tree", oid, "--", directory],
+        cwd=root,
+        capture_output=True,
+    )
+    if listed.returncode != 0:
+        detail = listed.stderr.decode("utf-8", "replace").strip()
+        raise PreservedCommitAbsentError(
+            f"{RECORD_NAME}: {PRESERVED_COMMIT_FIELD} {commit!r} cannot be listed ({detail})"
+        )
+    prefix = directory.rstrip("/") + "/"
+    entries: list[tuple[str, str]] = []
+    for chunk in listed.stdout.split(b"\0"):
+        if not chunk:
+            continue
+        meta, separator, path_bytes = chunk.partition(b"\t")
+        if not separator:
+            continue
+        _mode, kind, blob = meta.decode("ascii").split()
+        path = path_bytes.decode("utf-8")
+        if kind == "blob" and path.startswith(prefix):
+            entries.append((path[len(prefix) :], blob))
+    if not entries:
+        return MappingProxyType({})
+    batch = subprocess.run(
+        ["git", "cat-file", "--batch"],
+        cwd=root,
+        input="".join(f"{blob}\n" for _, blob in entries).encode("ascii"),
+        capture_output=True,
+    )
+    if batch.returncode != 0:
+        detail = batch.stderr.decode("utf-8", "replace").strip()
+        raise PreservedCommitAbsentError(
+            f"{RECORD_NAME}: {PRESERVED_COMMIT_FIELD} {commit!r} blobs cannot be read ({detail})"
+        )
+    output, position, found = batch.stdout, 0, {}
+    for rel, blob in entries:
+        newline = output.index(b"\n", position)
+        header = output[position:newline].decode("ascii").split()
+        position = newline + 1
+        if len(header) < 3 or header[0] != blob or header[1] != "blob":
+            raise PreservedCommitAbsentError(
+                f"{RECORD_NAME}: {PRESERVED_COMMIT_FIELD} {commit!r} blob {blob} is not readable"
+            )
+        size = int(header[2])
+        found[rel] = output[position : position + size]
+        position += size
+        if output[position : position + 1] == b"\n":
+            position += 1
+    return MappingProxyType(found)
+
+
+def section_files(root: Path, section: str | Mapping[str, object]) -> Mapping[str, bytes]:
+    """Return the bytes of every tracked file of one corpus section, keyed by section-relative path.
+
+    Without a top-level `preserved_commit` in the record, the files are the working-tree bytes of
+    git's tracked paths under the section's directory, read lazily on key access. With one, every
+    blob under that directory in the named commit is read through `git ls-tree` and
+    `git cat-file --batch`, and the immutable result is cached per process. A commit this clone does
+    not hold raises `PreservedCommitAbsentError`; a tracked file missing from the working tree raises
+    `CorpusReadError` when its bytes are requested.
+    """
+    record = _record(root)
+    entry = _resolve_section(root, record, section)
+    directory = entry.get("directory")
+    if not isinstance(directory, str) or not directory:
+        raise ValueError(f"section {entry.get('name', '?')}: no directory in {RECORD_NAME}")
+    preserved = record.get(PRESERVED_COMMIT_FIELD)
+    if preserved is not None:
+        return _commit_section_files(root, preserved, directory)
+    return _working_tree_section(root, directory)
+
+
+def _without_preserved_fields(text: str) -> str:
+    """Return the record text with every top-level `preserved_*` field line removed."""
+    kept = []
+    top_level = True
+    for line in text.splitlines(keepends=True):
+        if line.lstrip().startswith("["):
+            top_level = False
+        if top_level and _PRESERVED_FIELD_RE.match(line):
+            continue
+        kept.append(line)
+    return "".join(kept)
+
+
+def materialise(root: Path, destination: Path) -> None:
+    """Write the corpus and a record without its `preserved_*` fields under `destination`.
+
+    Each section's files come from `section_files(root, section)`, so a record that names a
+    preserved commit materialises the committed bytes rather than the working tree's.
+    """
+    record_text = (root / RECORD_NAME).read_text(encoding="utf-8")
+    record = tomllib.loads(record_text)
+    for section in record.get("section", []):
+        directory = section.get("directory")
+        if not isinstance(directory, str) or not directory:
+            continue
+        files = section_files(root, section)
+        base = destination / directory.rstrip("/")
+        for rel, data in files.items():
+            target = base / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+    destination.mkdir(parents=True, exist_ok=True)
+    (destination / RECORD_NAME).write_text(_without_preserved_fields(record_text), encoding="utf-8")
 
 
 def _is_candidate(rel: str) -> bool:
@@ -125,7 +404,7 @@ def _presence_findings(section: dict) -> list[str]:
     return findings
 
 
-def _section_findings(root: Path, section: dict, tracked: list[str]) -> tuple[list[str], dict]:
+def _section_findings(root: Path, section: dict) -> tuple[list[str], dict]:
     """Recompute one section's derived fields and compare them with the record.
 
     Returns the findings and the recomputed figures the summary line reports.
@@ -134,8 +413,8 @@ def _section_findings(root: Path, section: dict, tracked: list[str]) -> tuple[li
     directory = section.get("directory")
     if not isinstance(directory, str) or not directory:
         return findings, {"files": 0, "unparseable": 0, "sites": 0}
-    prefix = directory.rstrip("/") + "/"
-    rels = sorted(p[len(prefix) :] for p in tracked if p.startswith(prefix))
+    files = section_files(root, section)
+    rels = sorted(files)
     entries = {e.get("path"): e for e in section.get("file", [])}
     for missing in sorted(set(rels) - set(entries)):
         findings.append(f"{missing}: tracked in {directory} and absent from the record")
@@ -147,11 +426,11 @@ def _section_findings(root: Path, section: dict, tracked: list[str]) -> tuple[li
     sites: set[tuple[str, int]] = set()
     for rel in rels:
         try:
-            data = (root / prefix / rel).read_bytes()
-        except OSError as exc:
+            data = files[rel]
+        except CorpusReadError as exc:
             # Reported, never raised: the record is the chain head, and an exception here
             # would make every dependent check error instead of skipping as not measured.
-            findings.append(f"{rel}: tracked and not readable from the working tree ({type(exc).__name__})")
+            findings.append(str(exc))
             continue
         digest = hashlib.sha256(data).hexdigest()
         manifest.append(f"{digest}  {rel}\n")
@@ -247,12 +526,15 @@ def _check(root: Path) -> tuple[list[str], list[dict]]:
     sections = record.get("section", [])
     if not sections:
         findings.append(f"{RECORD_NAME}: no [[section]]")
-    tracked = tracked_files(root)
     figures = []
-    for section in sections:
-        section_findings, section_figures = _section_findings(root, section, tracked)
-        findings.extend(section_findings)
-        figures.append(section_figures)
+    try:
+        for section in sections:
+            section_findings, section_figures = _section_findings(root, section)
+            findings.extend(section_findings)
+            figures.append(section_figures)
+    except PreservedCommitAbsentError as exc:
+        findings.append(str(exc))
+        return findings, figures
     findings.extend(_duplicate_candidate_findings(sections))
     return findings, figures
 

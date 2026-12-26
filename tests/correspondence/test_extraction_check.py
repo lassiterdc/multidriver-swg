@@ -24,17 +24,17 @@ pytestmark = pytest.mark.state_check
 
 GIT_LOCATION_VARS = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_PREFIX")
 REAL = extraction_check.REPO_ROOT
-LEGACY_DIRS = tuple(section["directory"] for section in extent.sections(REAL))
-COPIED = (*LEGACY_DIRS, "tests/correspondence/ledger", extraction.STORED_DIR)
+COPIED = ("tests/correspondence/ledger", extraction.STORED_DIR)
 
 
 def _copy(tmp_path: Path, monkeypatch) -> Path:
     """Copy the corpus, its record, the ledger, the stored texts and the extraction record into a staged repository."""
     for var in GIT_LOCATION_VARS:
         monkeypatch.delenv(var, raising=False)
+    corpus_record.materialise(REAL, tmp_path)
     for rel in COPIED:
         shutil.copytree(REAL / rel, tmp_path / rel)
-    for rel in (corpus_record.RECORD_NAME, generate_extractions.RECORD_PATH, str(extent.SPLITS_PATH)):
+    for rel in (generate_extractions.RECORD_PATH, str(extent.SPLITS_PATH)):
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(REAL / rel, tmp_path / rel)
     subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)

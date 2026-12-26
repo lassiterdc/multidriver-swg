@@ -25,6 +25,7 @@ is an integer, and an entry that lies in no unit is never required of any test.
 """
 
 import ast
+import subprocess
 import tomllib
 from pathlib import Path
 
@@ -122,11 +123,11 @@ def _legacy_tree(root: Path, name: str) -> ast.Module | None:
     """The syntax tree of a legacy file under `root`, or None when the corpus record or the file is not there."""
     try:
         for section in extent.sections(root):
-            path = root / section["directory"] / name
-            if path.is_file():
-                return ast.parse(path.read_text(encoding="utf-8"))
+            files = corpus_record.section_files(root, section)
+            if name in files:
+                return ast.parse(files[name].decode("utf-8"))
         return None
-    except (OSError, KeyError, SyntaxError, UnicodeDecodeError):
+    except (OSError, KeyError, SyntaxError, UnicodeDecodeError, corpus_record.PreservedCommitAbsentError):
         return None
 
 
@@ -475,6 +476,8 @@ def _legacy(root: Path, **files: str) -> Path:
     )
     for name, text in files.items():
         (root / "legacy" / (name.removesuffix("_py") + ".py")).write_text(text, encoding="utf-8")
+    subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+    subprocess.run(["git", "add", "-A"], cwd=root, check=True)
     return root
 
 
