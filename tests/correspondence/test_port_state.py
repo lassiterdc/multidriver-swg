@@ -42,12 +42,8 @@ def _tree(tmp_path: Path, parts: list[str], proof_parts: list[str] = ()) -> tupl
     `proof_parts` names, in order, the part of each proof row to write; a part may repeat.
     """
     root = corpus_record.REPO_ROOT
-    legacy_dirs = [section["directory"] for section in extent.sections(root)]
-    listed = subprocess.run(
-        ["git", "ls-files", "-z", "--", *legacy_dirs], cwd=root, capture_output=True, check=True
-    ).stdout.decode("utf-8")
-    paths = [p for p in listed.split("\0") if p] + [corpus_record.RECORD_NAME]
-    paths += [str(p.relative_to(root)) for p in (root / ledger.LEDGER_DIR).glob("*.toml")]
+    corpus_record.materialise(root, tmp_path)
+    paths = [str(p.relative_to(root)) for p in (root / ledger.LEDGER_DIR).glob("*.toml")]
     # The ledger's check reads a scope-in row's scope from this file, so a copied ledger holding such a
     # row raises FileNotFoundError without it.
     paths.append(str(system_scope.SCOPE_PATH))

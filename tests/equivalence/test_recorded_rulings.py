@@ -127,7 +127,9 @@ def _legacy_tree(root: Path, name: str) -> ast.Module | None:
             if name in files:
                 return ast.parse(files[name].decode("utf-8"))
         return None
-    except (OSError, KeyError, SyntaxError, UnicodeDecodeError, corpus_record.PreservedCommitAbsentError):
+    except corpus_record.PreservedCommitAbsentError as exc:
+        pytest.skip(f"{corpus_record.NOT_MEASURED} ({exc})")
+    except (OSError, KeyError, SyntaxError, UnicodeDecodeError):
         return None
 
 
