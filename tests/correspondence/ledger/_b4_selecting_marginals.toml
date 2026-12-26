@@ -53,12 +53,11 @@ scope = "interactive-decision-support/65c9484d"
 
 [[row]]
 key = "_b4_selecting_marginals.py:250-267"
-disposition = "scope-in"
-reason = "Short-lists and re-draws candidate marginal fits for all events taken together, restored from commented-out code written for an older version of the plotting. Its legacy code never ran in this form, so its reminder is replaced by a test of the short-list on known fits rather than by a recomputed legacy value."
+disposition = "discard"
+reason = "Short-lists and re-draws candidate marginal fits for all events taken together, restored from commented-out code written for an older version of the plotting. The all-events-together steps are dropped by ruling Q2, so the unit is discarded rather than ported."
 commented_out_runs = [
-  { lines = "254-262", treatment = "ported with the unit" },
+  { lines = "254-262", treatment = "discarded with the unit" },
 ]
-scope = "interactive-decision-support/65c9484d"
 
 [[row]]
 key = "_b4_selecting_marginals.py:268-316"

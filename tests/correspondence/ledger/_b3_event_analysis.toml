@@ -123,21 +123,20 @@ scope = "interactive-decision-support/65c9484d"
 
 [[row]]
 key = "_b3_event_analysis.py:544-621"
-disposition = "scope-in"
-reason = "Chooses copula statistics for all events taken together from their quantile correlations, restored from commented-out code. Its legacy code never ran, so its reminder is replaced by a test of the selection on a known correlation table rather than by a recomputed legacy value."
+disposition = "discard"
+reason = "Chooses copula statistics for all events taken together from their quantile correlations, restored from commented-out code. The all-events-together steps are dropped by ruling Q2, so the unit is discarded rather than ported."
 commented_out_runs = [
-  { lines = "545-547", treatment = "ported with the unit" },
-  { lines = "549-557", treatment = "ported with the unit" },
-  { lines = "559-561", treatment = "not ported" },
-  { lines = "563-571", treatment = "not ported" },
-  { lines = "573-583", treatment = "ported with the unit" },
-  { lines = "585-593", treatment = "ported with the unit" },
-  { lines = "595-602", treatment = "not ported" },
-  { lines = "604-612", treatment = "ported with the unit" },
-  { lines = "614-616", treatment = "ported with the unit" },
-  { lines = "618-620", treatment = "ported with the unit" },
+  { lines = "545-547", treatment = "discarded with the unit" },
+  { lines = "549-557", treatment = "discarded with the unit" },
+  { lines = "559-561", treatment = "discarded with the unit" },
+  { lines = "563-571", treatment = "discarded with the unit" },
+  { lines = "573-583", treatment = "discarded with the unit" },
+  { lines = "585-593", treatment = "discarded with the unit" },
+  { lines = "595-602", treatment = "discarded with the unit" },
+  { lines = "604-612", treatment = "discarded with the unit" },
+  { lines = "614-616", treatment = "discarded with the unit" },
+  { lines = "618-620", treatment = "discarded with the unit" },
 ]
-scope = "interactive-decision-support/65c9484d"
 
 [[row]]
 key = "_b3_event_analysis.py:622-657"
@@ -148,9 +147,8 @@ scope = "interactive-decision-support/65c9484d"
 
 [[row]]
 key = "_b3_event_analysis.py:658-668"
-disposition = "scope-in"
-reason = "Plots and saves the choice of statistics for all events taken together, restored from commented-out code. Its legacy code never ran, so its reminder is replaced by a test of the saved table on a known selection rather than by a recomputed legacy value."
+disposition = "discard"
+reason = "Plots and saves the choice of statistics for all events taken together, restored from commented-out code. The all-events-together steps are dropped by ruling Q2, so the unit is discarded rather than ported."
 commented_out_runs = [
-  { lines = "659-662", treatment = "ported with the unit" },
+  { lines = "659-662", treatment = "discarded with the unit" },
 ]
-scope = "interactive-decision-support/65c9484d"

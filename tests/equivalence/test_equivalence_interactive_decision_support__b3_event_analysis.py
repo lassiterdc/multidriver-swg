@@ -6,8 +6,8 @@ each test fails at its comparison against a placeholder lying outside its licenc
 test: floating-point data compares at a relative tolerance of one part in a billion, with everything else (labels,
 texts, counts) exact.
 
-Five units ran, so five tests; the unit of lines 544-621 and the unit of lines 658-668 never ran and keep their
-reminders. None draws at random and no register stop marker lies in the texts they run.
+Five units ran, so five tests; the all-events-together cells of lines 544-621 and 658-668 are discarded by ruling Q2
+and have no test. None draws at random and no register stop marker lies in the texts they run.
 
 - lines 297-331 split the combined event summaries by type and list each type's quantile correlations: the test
   compares the three subsets, the three correlation tables and the rain statistic the later cells analyse. The
