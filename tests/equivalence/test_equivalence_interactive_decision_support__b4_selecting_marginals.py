@@ -6,12 +6,13 @@ each test fails at its comparison against a placeholder lying outside its licenc
 test: floating-point data compares at a relative tolerance of one part in a billion, with everything else (labels,
 texts, counts) exact.
 
-Four units ran, so four tests; the unit of lines 250-267 never ran and keeps its reminder. The units are the plotting
-cells of the legacy marginal selection: the first refits and draws every candidate fit the performance table admits, for
-each event type (23 figures); the other three redraw the hand-picked fits of the surge-only (9 figures), rain-only (4)
-and compound (10) events by the file names the fits generate, and check that every statistic is covered. Each reaches
-the fitting function `fit_dist` through the functions it calls, with no fixed location asked of a gamma or lognormal
-fit (the installed scipy refuses it; the fixtures avoid it), draws nothing at random and holds no stop marker.
+Four units ran, so four tests; the all-events-together cell of lines 250-267 is discarded by ruling Q2 and has no test.
+The units are the plotting cells of the legacy marginal selection: the first refits and draws every candidate fit the
+performance table admits, for each event type (23 figures); the other three redraw the hand-picked fits of the
+surge-only (9 figures), rain-only (4) and compound (10) events by the file names the fits generate, and check that
+every statistic is covered. Each reaches the fitting function `fit_dist` through the functions it calls, with no fixed
+location asked of a gamma or lognormal fit (the installed scipy refuses it; the fixtures avoid it), draws nothing at
+random and holds no stop marker.
 
 The title of each figure opens with the fit's AIC and test p-values. The legacy AIC (lines 158 and 164 of
 `__ref_ams_functions.py`) is made infinite by underflow where the new code sums log-densities, and the legacy

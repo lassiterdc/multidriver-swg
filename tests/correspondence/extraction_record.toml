@@ -503,29 +503,11 @@ stored = "stored-text:1:0ef90791a6e633db53ac46c6d761943faaa351e3759734225338e966
 [[extraction]]
 section = "stormy"
 file = "_b3_event_analysis.py"
-first = 544
-last = 621
-path = "tests/correspondence/extractions/stormy/_b3_event_analysis/544-621.txt"
-cut = "cut-lines:1:849d6697f0c64ca47ccf2704c985f545a5265dfc149fd8a22c4ea0551bbc47cf"
-stored = "stored-text:1:849d6697f0c64ca47ccf2704c985f545a5265dfc149fd8a22c4ea0551bbc47cf"
-
-[[extraction]]
-section = "stormy"
-file = "_b3_event_analysis.py"
 first = 622
 last = 657
 path = "tests/correspondence/extractions/stormy/_b3_event_analysis/622-657.txt"
 cut = "cut-lines:1:c0fecd1b3d5800fa87fe1e340c7b318b05cbf81ce73b43087d8aa5fbe8a5dbbe"
 stored = "stored-text:1:c0fecd1b3d5800fa87fe1e340c7b318b05cbf81ce73b43087d8aa5fbe8a5dbbe"
-
-[[extraction]]
-section = "stormy"
-file = "_b3_event_analysis.py"
-first = 658
-last = 668
-path = "tests/correspondence/extractions/stormy/_b3_event_analysis/658-668.txt"
-cut = "cut-lines:1:a3705e9fc3993209a5a8138a289164c01a813be1c4c75daf98c15a32a0b6a24a"
-stored = "stored-text:1:a3705e9fc3993209a5a8138a289164c01a813be1c4c75daf98c15a32a0b6a24a"
 
 [[extraction]]
 section = "stormy"
@@ -580,15 +562,6 @@ last = 249
 path = "tests/correspondence/extractions/stormy/_b4_selecting_marginals/222-249.txt"
 cut = "cut-lines:1:4abed18876fb879bf87b516b54bd1449f577d2b78469f10b90ada10697a9a859"
 stored = "stored-text:1:4abed18876fb879bf87b516b54bd1449f577d2b78469f10b90ada10697a9a859"
-
-[[extraction]]
-section = "stormy"
-file = "_b4_selecting_marginals.py"
-first = 250
-last = 267
-path = "tests/correspondence/extractions/stormy/_b4_selecting_marginals/250-267.txt"
-cut = "cut-lines:1:11b628ca7b40e9c157d8aaa34b1d9e31b06cc0e1fc5ae162850da8c23b404e3f"
-stored = "stored-text:1:11b628ca7b40e9c157d8aaa34b1d9e31b06cc0e1fc5ae162850da8c23b404e3f"
 
 [[extraction]]
 section = "stormy"

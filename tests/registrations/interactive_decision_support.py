@@ -5,7 +5,8 @@ the unit's lift reads and the value returned is the one the lift's reduction ret
 `_utils.py:2154-2328` (plotting positions, the quantile correlation listing, the relationship plots, the correlation
 selection and the chosen-pair row) and five cells of `_b3_event_analysis.py:297-657` (the correlations of each event
 type, the relationships selected for the surge-only, rain-only and compound events, and the plots and tables written).
-The two cells of that file that never ran (lines 544-621 and 658-668) keep their reminders and register nothing.
+The two all-events-together cells of that file (lines 544-621 and 658-668) are discarded by ruling Q2, so they register
+nothing.
 
 Every number is the statistic evidence's. A table of events becomes an event set (one event class, every column a
 statistic), `multidriver_swg.interactive_decision_support.statistic_evidence.build_statistic_evidence` builds the
