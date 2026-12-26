@@ -48,6 +48,7 @@ LEGACY_RANGES = (
 )
 PAIR_ASSIGNMENT = "event-frequency-assessment.univariate-assignment"
 PAIR_TARGET = "event-frequency-assessment.univariate-target-interval"
+RULINGS = {"__utils.py:2023-2126": {2034: "LICENSED"}}
 
 
 class _DesignYears:
@@ -184,6 +185,7 @@ def test_the_registry_holds_both_pairs_and_both_sides_share_one_signature() -> N
     )
 
 
+@pytest.mark.equivalence(unit="__utils.py:1412-1512", system="event-frequency-assessment")
 def test_vendored_calculate_positions_equals_the_extracted_unit() -> None:
     """__utils.py:1412-1512: the vendored plotting positions equal the extracted legacy function exactly."""
     namespace = legacy_namespace()
@@ -200,6 +202,7 @@ def test_vendored_calculate_positions_equals_the_extracted_unit() -> None:
     )
 
 
+@pytest.mark.equivalence(unit="__utils.py:1513-1525", system="event-frequency-assessment")
 def test_return_period_conversion_equals_the_extracted_unit() -> None:
     """__utils.py:1513-1525: the exceedance conversion equals the extracted legacy function exactly."""
     namespace = legacy_namespace()
@@ -209,6 +212,7 @@ def test_return_period_conversion_equals_the_extracted_unit() -> None:
     assert np.array_equal(ours, expected)
 
 
+@pytest.mark.equivalence(unit="__utils.py:2574-2592", system="event-frequency-assessment")
 def test_compute_return_periods_equals_the_extracted_unit_with_ties_and_original_index() -> None:
     """__utils.py:2574-2592: assignment equals the extracted unit, preserving the original index through sorting."""
     namespace = legacy_namespace()
@@ -218,26 +222,28 @@ def test_compute_return_periods_equals_the_extracted_unit_with_ties_and_original
     pd.testing.assert_frame_equal(ours, expected)
 
 
-@pytest.mark.parametrize("assign_dup", [False, True])
-def test_series_wrapper_equals_the_extracted_unit_for_both_tie_switches(assign_dup: bool) -> None:
+@pytest.mark.equivalence(unit="__utils.py:1916-1939", system="event-frequency-assessment")
+def test_series_wrapper_equals_the_extracted_unit_for_both_tie_switches() -> None:
     """__utils.py:1916-1939: the series wrapper equals the extracted unit on ties under both duplicate switches."""
-    namespace = legacy_namespace(assign_dup_vals_max_return=assign_dup)
     index = pd.MultiIndex.from_tuples(
         [("rain", 0, 0), ("rain", 0, 1), ("rain", 1, 0), ("rain", 1, 1)],
         names=["event_type", "year", "event_id"],
     )
     series = pd.Series([4.0, 2.0, 4.0, 7.0], index=index, name="max_1hr_0min_mm")
-    ours = pre_refactor.compute_return_periods_for_series(
-        series.copy(),
-        N_YEARS,
-        alpha=ALPHA,
-        beta=BETA,
-        assign_dup_vals_max_return=assign_dup,
-    )
-    expected = namespace["compute_return_periods_for_series"](series.copy(), N_YEARS)
-    pd.testing.assert_frame_equal(ours, expected)
+    for assign_dup in (False, True):
+        namespace = legacy_namespace(assign_dup_vals_max_return=assign_dup)
+        ours = pre_refactor.compute_return_periods_for_series(
+            series.copy(),
+            N_YEARS,
+            alpha=ALPHA,
+            beta=BETA,
+            assign_dup_vals_max_return=assign_dup,
+        )
+        expected = namespace["compute_return_periods_for_series"](series.copy(), N_YEARS)
+        pd.testing.assert_frame_equal(ours, expected)
 
 
+@pytest.mark.equivalence(unit="__utils.py:1940-1998", system="event-frequency-assessment")
 def test_univariate_assignment_equals_the_extracted_unit() -> None:
     """__utils.py:1940-1998: the univariate assignment equals the extracted unit on the legacy event grid."""
     namespace = legacy_namespace()
@@ -290,6 +296,7 @@ def test_the_assignment_pair_labels_equal_the_extracted_legacy_assignment() -> N
         assert surge["method"] == "empirical" and surge["n_synthetic_years"] == N_YEARS
 
 
+@pytest.mark.equivalence(unit="__utils.py:2340-2387", system="event-frequency-assessment")
 def test_return_vars_associated_with_event_stat_equals_the_extracted_unit() -> None:
     """__utils.py:2340-2387: the associated-value lookup equals the extracted unit for rain and water level."""
     namespace = legacy_namespace()
@@ -357,6 +364,7 @@ def _legacy_bootstrap(
     return namespace, df_wlevel_og, df_rain_og, frames, cis, unique
 
 
+@pytest.mark.equivalence(unit="__utils.py:2432-2496", system="event-frequency-assessment")
 def test_analyze_bootstrapped_samples_equals_the_extracted_unit(tmp_path: Path) -> None:
     """__utils.py:2432-2496: interval aggregation and picked-event table equal the extracted unit on fixed samples."""
     events = events_fixture()
@@ -425,6 +433,7 @@ def _expected_from_legacy(
     return quantiles, picked
 
 
+@pytest.mark.equivalence(unit="__utils.py:2023-2126", system="event-frequency-assessment")
 def test_bootstrap_matches_extracted_legacy_text_under_seeded_global_state(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
