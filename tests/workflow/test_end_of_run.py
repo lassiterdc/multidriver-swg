@@ -19,6 +19,7 @@ import json
 import re
 from dataclasses import dataclass
 from pathlib import Path
+from zipfile import ZipFile
 
 import pytest
 
@@ -170,8 +171,12 @@ def _pre_text(document: str) -> str:
 
 
 def _report_categories(report: Path) -> dict[str, dict[str, list[str]]]:
-    """Return the category table the report page carries, read from the page's own data."""
-    text = report.read_text(encoding="utf-8")
+    """Return the category table the zip report's page carries, read from the page's own data.
+
+    The decision views are directories holding their own scripts, which only the zip form of the report stores.
+    """
+    with ZipFile(report) as archive:
+        text = archive.read(f"{report.stem}/report.html").decode("utf-8")
     prefix = "var categories = "
     line = next(candidate for candidate in text.splitlines() if candidate.strip().startswith(prefix))
     return json.loads(line.strip().removeprefix(prefix).removesuffix(";"))
@@ -342,7 +347,7 @@ def test_the_report_shows_the_divergence_only_after_the_record_holds_one(
     Why it is required: the record directory is what the report flags, and the file inside it appears only
     when a run selected a pre-refactor side — which no configuration can do yet — so this is the only way to
     show that the page presents the divergence under its own category rather than as a download or not at
-    all. It is also what shows the directory flag works with the single-file report.
+    all. It is also what shows the directory flag works with the zip report.
     What kills it: flagging the record without the patterns form (the file is then unregistered, or the
     report build refuses the directory), flagging it under the citation heading, or omitting the flag.
     Second correct implementation: the htmlindex form of the same flag over a directory holding an
@@ -350,7 +355,7 @@ def test_the_report_shows_the_divergence_only_after_the_record_holds_one(
     """
     estate = _estate(tmp_path, toolkit_copy)
     _prepare(monkeypatch, toolkit_copy, estate)
-    report = estate.run_output / "report.html"
+    report = estate.run_output / "report.zip"
 
     completed = engine(
         toolkit_copy,
@@ -363,8 +368,8 @@ def test_the_report_shows_the_divergence_only_after_the_record_holds_one(
     assert record_directory.is_dir()
     before = _report_categories(report)
     assert set(before) == {CITATION, DECISION_VIEWS, SELECTIONS}
-    # The statistics view reads the event set, which the shortened list does not build, so it is not reported here.
-    kept_views = ("ids_thresholds", "ids_pooling", "ids_exclusion", "ids_frequency")
+    # The statistics and exclusion views read the event set, which the shortened list does not build, so they are not reported here.
+    kept_views = ("ids_thresholds", "ids_pooling", "ids_frequency")
     assert sorted(path for paths in before[DECISION_VIEWS].values() for path in paths) == sorted(
         f"{row}/{row}_view/index.html" for row in kept_views
     )

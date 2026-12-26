@@ -501,6 +501,15 @@ GRAPH: tuple[RuleSpec, ...] = (
         outputs=("per_source_event_sets.json",),
         configuration_table="combined_event_identification",
     ),
+    # The threshold sweep, the record the thresholds view is decided on. It reads only the pre-selection document, so it
+    # is upstream of the licence and a run that stops there has built it.
+    RuleSpec(
+        name="threshold_sweep",
+        system="combined-event-identification",
+        reads=("pre_selection.json",),
+        outputs=("threshold_sweep.json",),
+        configuration_table="combined_event_identification",
+    ),
     # The run's first checkpoint: the engine evaluates the rows after it only once this row has run, and the
     # workflow file's target function asks this row's reader whether the run stops here. The reader is the
     # licence's own, which stops the run on every statistic the licence rejects and the selection does not
@@ -553,6 +562,7 @@ GRAPH: tuple[RuleSpec, ...] = (
         system="marginal-distribution-fitting",
         reads=("event_set.json",),
         outputs=("candidate_marginals.json",),
+        configuration_table="marginal_distribution_fitting",
     ),
     # The two placeholder rows of the event-occurrence-modelling system: declared so the graph names the
     # artifacts the system publishes, with no rule body registered for either.
@@ -582,6 +592,8 @@ GRAPH: tuple[RuleSpec, ...] = (
         system="dependence-modelling",
         reads=("accepted_marginals.json", "copula_input.json"),
         outputs=("dependence_diagnostics.json",),
+        configuration_table="dependence_modelling",
+        optional_configuration_tables=("generator_validation",),
     ),
     # One stub view directory per § 8 judgement row (DR-9): each row reads only the evidence records its
     # producer already writes and carries one directory report item with index.html. Only the dependence row
@@ -589,19 +601,21 @@ GRAPH: tuple[RuleSpec, ...] = (
     RuleSpec(
         name="ids_thresholds",
         system="interactive-decision-support",
+        reads=("threshold_sweep.json",),
         outputs=("ids_thresholds_view",),
         report_items=(ReportItem("ids_thresholds_view", DECISION_VIEWS, htmlindex="index.html"),),
     ),
     RuleSpec(
         name="ids_pooling",
         system="interactive-decision-support",
-        reads=("licence.json",),
+        reads=("licence.json", "licence_pairs.json"),
         outputs=("ids_pooling_view",),
         report_items=(ReportItem("ids_pooling_view", DECISION_VIEWS, htmlindex="index.html"),),
     ),
     RuleSpec(
         name="ids_exclusion",
         system="interactive-decision-support",
+        reads=("event_set.json",),
         outputs=("ids_exclusion_view",),
         report_items=(ReportItem("ids_exclusion_view", DECISION_VIEWS, htmlindex="index.html"),),
     ),

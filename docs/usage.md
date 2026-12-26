@@ -121,10 +121,13 @@ The run-start record names the state as its judgement: `kept-absent` at readines
 Frequency choices are independent of marginal selection, keyed by statistic and duration:
 
 ```toml
-[frequency.rainfall_depth.24h]
+[frequency.trailing_mean.24h]
 family = "genextreme"
 method = "annual-maxima"  # optional; alternatively "peaks-over-threshold"
 ```
+
+The variable (`rain` or `surge`) is not part of the name: the run's `[event_frequency_assessment]` table states which
+variable is fitted at each duration. A run that labels events needs a choice for every fitted statistic.
 
 Each statistic, duration and family is one segment of letters, digits, `_` or `-`, not a quoted
 flat dotted key. `frequency_selection(statistic, duration)` returns a frozen choice or `None`;

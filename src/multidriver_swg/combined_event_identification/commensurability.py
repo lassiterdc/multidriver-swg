@@ -36,11 +36,6 @@ confidence level and `read_configuration` refuses a configuration that names non
 under that method name. `re_resolve` and `any_unmodelled` ship as unmodelled-duration routes: the first counts an event the
 criterion resolved over every duration of interest selects and the modelled criterion does not, and the second counts an event
 an `any_of` over the unmodelled-duration pairs reaches and the modelled criterion does not.
-
-`modelled_statistics` reads the per-variable modelled statistics `read_configuration` takes from the `frequency` table of a
-modelled-selection document. The table's statistic segment states the variable and the statistic name, `rain_trailing_mean` or
-`surge_peak`, and its duration segment states the duration, as in `24h`; the one statistic with no duration, `peak`, states
-the duration segment `step`.
 """
 
 from __future__ import annotations
@@ -55,7 +50,6 @@ from scipy import stats
 from multidriver_swg.combined_event_identification.configuration import (
     RAIN,
     SURGE,
-    ConfigurationError,
     EventDefinitionConfiguration,
 )
 from multidriver_swg.combined_event_identification.criterion import (
@@ -67,7 +61,7 @@ from multidriver_swg.combined_event_identification.criterion import (
 )
 from multidriver_swg.combined_event_identification.pairing import EventType
 from multidriver_swg.combined_event_identification.predicates import Criterion, simulated_typing
-from multidriver_swg.combined_event_identification.statistics import NAMES, PEAK, StatisticKey
+from multidriver_swg.combined_event_identification.statistics import StatisticKey
 
 __all__ = [
     "ANY_UNMODELLED",
@@ -87,7 +81,6 @@ __all__ = [
     "ObservedEvent",
     "RouteParameters",
     "commensurability_test",
-    "modelled_statistics",
 ]
 
 EXACT = "exact"
@@ -100,9 +93,6 @@ ANY_UNMODELLED = "any_unmodelled"
 OBSERVED_CLASSES = (EventType.RAIN, EventType.SURGE, EventType.COMBINED)
 NONE_COLUMN = "none"
 SIMULATED_COLUMNS = (*(member.value for member in OBSERVED_CLASSES), NONE_COLUMN)
-
-# The duration segment a modelled-selection document states for the one statistic with no duration.
-PEAK_DURATION_SEGMENT = "step"
 
 Vector = Mapping[StatisticKey, float | None]
 
@@ -360,36 +350,3 @@ def _duration_criteria(unmodelled: object) -> Mapping[str, DurationCriteria]:
             f"unmodelled {unmodelled!r} is not a mapping of exactly {RAIN!r} and {SURGE!r} to a DurationCriteria each"
         )
     return unmodelled
-
-
-def modelled_statistics(frequency: Mapping[tuple[str, str], object]) -> dict[str, frozenset[StatisticKey]]:
-    """The statistics each variable's fit models, read from the `frequency` table of a modelled-selection document.
-
-    `frequency` is the `frequency` mapping of a loaded `SelectionArtifact`, keyed by the statistic segment and the duration
-    segment of a table entry. An entry whose statistic segment begins `rain_` or `surge_` states a statistic of that
-    variable: the rest of the segment is a statistic name and the duration segment is its duration, `step` for `peak`.
-    An entry of another statistic belongs to another system's selection and is not read. The result holds both variables,
-    an empty set for a variable the table states no statistic of, and is the `modelled` argument of `read_configuration`.
-    """
-    modelled: dict[str, set[StatisticKey]] = {RAIN: set(), SURGE: set()}
-    for statistic, duration in frequency:
-        for variable, keys in modelled.items():
-            prefix = f"{variable}_"
-            if not statistic.startswith(prefix):
-                continue
-            name = statistic[len(prefix) :]
-            if name not in NAMES:
-                raise ConfigurationError(
-                    f"frequency statistic {statistic!r} names {name!r} for the {variable} fit: a statistic is one of "
-                    f"{', '.join(repr(candidate) for candidate in NAMES)}"
-                )
-            if name == PEAK:
-                if duration != PEAK_DURATION_SEGMENT:
-                    raise ConfigurationError(
-                        f"frequency entry {statistic}.{duration} states a duration for {PEAK!r}: it is measured over one "
-                        f"step, so its duration segment is {PEAK_DURATION_SEGMENT!r}"
-                    )
-                keys.add(StatisticKey(PEAK))
-            else:
-                keys.add(StatisticKey(name, duration))
-    return {variable: frozenset(keys) for variable, keys in modelled.items()}

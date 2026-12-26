@@ -1,4 +1,5 @@
-"""Check the multivariate return-period keys of the `[event_frequency_assessment]` table.
+"""Check the multivariate return-period keys of the `[event_frequency_assessment]` table and the run-start
+record's `[dependence_modelling]` table and the fingerprints of the rows that read a settings table.
 
 The keys are the joint query's draw counts, its subset size, the bootstrap and the budget, plus five registry
 selectors. The loader writes each default into the value so the run-start record carries the choice the run
@@ -8,12 +9,23 @@ because `run_configuration` imports no compute system.
 
 from __future__ import annotations
 
+import json
+from types import SimpleNamespace
+
 import pytest
 
 from multidriver_swg.run_configuration.main_configuration import (
+    ComputeSystemTables,
+    DependenceModellingConfiguration,
+    EventOccurrenceModellingConfiguration,
     MainConfigurationError,
+    MarginalDistributionFittingConfiguration,
     _event_frequency_assessment_value,
+    _generator_validation_value,
 )
+from multidriver_swg.run_configuration.selection_artifact import FitSetting
+from multidriver_swg.workflow.fingerprint import row_fingerprint
+from multidriver_swg.workflow.graph import rule_named
 
 _TABLE: dict[str, object] = {
     "members": {"rain": True},
@@ -159,3 +171,77 @@ def test_an_unregistered_registry_value_is_accepted_by_the_loader() -> None:
     table = _event_frequency_assessment_value({**_TABLE, "multivariate_subset_rule": "not-registered"})
 
     assert table.multivariate_subset_rule == "not-registered"
+
+
+def test_the_run_start_document_carries_the_candidate_grid_and_reads_it_back() -> None:
+    """Property: the grid the run was prepared with, its order and conditioning set, survives the record.
+
+    Class: a two-setting grid that is not the legacy default.
+    Why it is required: the diagnostics rule reads the grid from the run-start record and nothing else, so a grid
+    lost or reordered on the way diagnoses settings nobody chose.
+    What kills it: a table missing from `to_document` or `from_document`, or a conditioning set read as absent.
+    """
+    grid = (FitSetting("bic", "itau", "rho", False, ("b",)), FitSetting("aic", "mle", "tau", True))
+    tables = ComputeSystemTables(
+        marginal_distribution_fitting=MarginalDistributionFittingConfiguration(
+            fit_metric_set="real-space-likelihood",
+            gof_pvalue_calibration="parametric-bootstrap",
+            pvalue_thresholds=(0.05, 0.1),
+        ),
+        event_occurrence_modelling=EventOccurrenceModellingConfiguration(
+            year_start="01-01", missing_day_limit=10, synthetic_years=100, reserve=0.1, draw_limit=100
+        ),
+        dependence_modelling=DependenceModellingConfiguration(candidate_grid=grid),
+    )
+
+    read = ComputeSystemTables.from_document(json.loads(json.dumps(tables.to_document())), "record")
+
+    assert read.dependence_modelling.candidate_grid == grid
+
+
+def _run_settings(
+    *, bootstrap_replicates: int = 99, grid: tuple[FitSetting, ...] | None = None, tau: str | None = None
+):
+    """A run's seed and tables; the legacy grid and no `[generator_validation]` table unless stated."""
+    optional: dict[str, object] = {}
+    if grid is not None:
+        optional["dependence_modelling"] = DependenceModellingConfiguration(candidate_grid=grid)
+    if tau is not None:
+        optional["generator_validation"] = _generator_validation_value({"tau_statistic": tau})
+    tables = ComputeSystemTables(
+        marginal_distribution_fitting=MarginalDistributionFittingConfiguration(
+            fit_metric_set="real-space-likelihood",
+            gof_pvalue_calibration="parametric-bootstrap",
+            pvalue_thresholds=(0.05, 0.1),
+            bootstrap_replicates=bootstrap_replicates,
+        ),
+        event_occurrence_modelling=EventOccurrenceModellingConfiguration(
+            year_start="01-01", missing_day_limit=10, synthetic_years=100, reserve=0.1, draw_limit=100
+        ),
+        **optional,
+    )
+    return SimpleNamespace(seed=1, compute_system_tables=tables)
+
+
+@pytest.mark.parametrize(
+    ("row", "before", "after"),
+    [
+        ("marginal_distribution_fitting", {}, {"bootstrap_replicates": 199}),
+        ("dependence_diagnostics", {}, {"grid": (FitSetting("aic", "mle", "tau", True),)}),
+        ("dependence_diagnostics", {}, {"tau": "kendall_tau_b"}),
+        ("dependence_diagnostics", {"tau": "kendall_tau_b"}, {"tau": "kendall_tau_a_manuscript"}),
+    ],
+)
+def test_a_changed_setting_moves_the_fingerprint_of_the_row_that_reads_its_table(
+    row: str, before: dict[str, object], after: dict[str, object]
+) -> None:
+    """Property: the row's fingerprint follows each settings table its body reads, with the optional ones absent or not.
+
+    Class: each of the three tables, and `[generator_validation]` both appearing and changing route.
+    Why it is required: the engine reruns a row on its fingerprint, so a table the row does not declare leaves the
+    old output standing after the setting changed.
+    What kills it: a row that declares no table, or an absent optional table that is refused rather than digested.
+    """
+    spec = rule_named(row)
+
+    assert row_fingerprint(spec, _run_settings(**before)) != row_fingerprint(spec, _run_settings(**after))

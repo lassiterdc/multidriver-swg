@@ -23,6 +23,7 @@ from multidriver_swg.combined_event_identification.statistics import StatisticKe
 from multidriver_swg.event_frequency_assessment.artifact import (
     ASSEMBLED_CANDIDATES,
     COVERED_DAY_CALENDAR,
+    RETURN_PERIODS,
     ArtifactError,
     AssembledCandidates,
     assembled_candidates,
@@ -225,6 +226,12 @@ def test_the_artifact_round_trips_every_law_its_counts_and_its_identifiers(tmp_p
                 assert restored.level(10.0) == original.level(10.0)
             if fitted.method == "peaks_over_threshold":
                 assert restored.exceedances == original.count
+        assert stored.fitted_sample == fitted.observations
+        assert dict(stored.measures) == dict(fitted.measures)
+        assert dict(stored.return_levels) == {
+            period: fitted.fit.annual_level(period) for period in RETURN_PERIODS if period in stored.return_levels
+        }
+        assert stored.return_levels
 
 
 def test_the_artifact_is_the_same_bytes_whatever_order_the_fits_arrive_in(tmp_path: Path) -> None:
@@ -254,6 +261,48 @@ def test_an_entry_whose_identifier_its_settings_do_not_reproduce_is_refused(tmp_
     document["fits"][0]["identifier"] = "0" * 64
     path.write_text(json.dumps(document, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     with pytest.raises(ArtifactError, match="identifier"):
+        read(path)
+
+
+def test_a_period_the_law_refuses_is_absent_and_an_infinite_measure_reads_as_none(tmp_path: Path) -> None:
+    """A rate of 0.25 a year reaches no two-year level, and a measure that is not finite stays readable."""
+    point = PeaksOverThresholdFit(family="genpareto", parameters=(0.1, 0.0, 2.0), threshold=5.0, years=4, exceedances=1)
+    fitted = FittedStatistic(
+        key=WINDOW,
+        method="peaks_over_threshold",
+        fit=point,
+        replicates=(),
+        observations=(1.5,),
+        measures={"aic": float("inf"), "quantile_rmse": 0.5},
+        identifier=fit_identifier(
+            record_id=RECORD,
+            key=WINDOW,
+            method="peaks_over_threshold",
+            family="genpareto",
+            year_rule=None,
+            estimator="mle",
+            interval_method=INTERVAL,
+        ),
+        estimator="mle",
+        family="genpareto",
+        min_valid_share=0.5,
+    )
+    path = tmp_path / "exceedance_fits.json"
+    write(path, record=RECORD, interval_method=INTERVAL, fits=(fitted,))
+    stored = read(path).fits[WINDOW]["peaks_over_threshold"]
+    assert tuple(stored.return_levels) == (5, 10, 25, 50, 100, 200, 500)
+    assert stored.return_levels[5] == point.annual_level(5)
+    assert dict(stored.measures) == {"aic": None, "quantile_rmse": 0.5}
+
+
+def test_a_version_one_file_is_refused_naming_its_version(tmp_path: Path) -> None:
+    """A file of the earlier schema states no sample, measure or level, and is refused rather than read without them."""
+    path = tmp_path / "exceedance_fits.json"
+    write(path, record=RECORD, interval_method=INTERVAL, fits=())
+    document = json.loads(path.read_text(encoding="utf-8"))
+    document["schema"]["version"] = 1
+    path.write_text(json.dumps(document), encoding="utf-8")
+    with pytest.raises(ArtifactError, match="schema version 1"):
         read(path)
 
 

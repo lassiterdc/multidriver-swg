@@ -12,10 +12,14 @@ import numpy as np
 import pytest
 
 from multidriver_swg.event_frequency_assessment.artifact import read, write
-from multidriver_swg.event_frequency_assessment.checkpoint import lacking_selections
+from multidriver_swg.event_frequency_assessment.checkpoint import fit_checkpoint_reader, lacking_selections
 from multidriver_swg.event_frequency_assessment.fit import FittedStatistic, fit_statistic
 from multidriver_swg.event_frequency_assessment.sample import peaks_over_threshold_sample
+from multidriver_swg.run_configuration.main_configuration import ComputeSystemTables
 from multidriver_swg.run_configuration.selection_artifact import SelectionArtifact
+from multidriver_swg.workflow.pre_run import compute_targets
+from multidriver_swg.workflow.ruling_stop import stop_targets
+from multidriver_swg.workflow.run_start import RUN_START_FILE, RunStart
 from tests.event_frequency_assessment.test_artifact import (
     CONVENTION,
     INTERVAL,
@@ -27,6 +31,7 @@ from tests.event_frequency_assessment.test_artifact import (
     _rain,
 )
 from tests.test_selection_artifact import _rulings_only_document, _stamp
+from tests.workflow.conftest import baseline_compute_system_tables
 
 ANNUAL, WINDOW_PEAKS = _fitted()
 """The fixture's two fits: trailing_mean@24h by annual maxima, and window_mean@24h by peaks over threshold."""
@@ -141,3 +146,41 @@ def test_a_fitted_statistic_no_configured_method_reads_is_never_lacking(tmp_path
     assert lacking_selections(path, None, {keys[0]}) == (TRAILING_ENTRY,)
     assert lacking_selections(path, None, {keys[1]}) == (WINDOW_ENTRY,)
     assert lacking_selections(path, None, set()) == ()
+
+
+def _prepare(run_directory: Path, readiness: str) -> tuple[str, ...]:
+    """Write the run-start record a preparation at `readiness` writes over the baseline tables; return its targets."""
+    targets = compute_targets(readiness, False)
+    RunStart(
+        main_configuration=str(run_directory / "run.toml"),
+        targets=targets,
+        selection=None,
+        judgement="present",
+        compute_system_tables=ComputeSystemTables.from_document(baseline_compute_system_tables(), "test"),
+    ).write(run_directory / RUN_START_FILE)
+    return targets
+
+
+def test_a_run_that_will_label_events_is_asked_for_every_fitted_statistic(tmp_path: Path) -> None:
+    """A second preparation that adds labelling asks, over the same fit file, for the statistic no method reads."""
+    fits = tmp_path / "event_frequency_fit" / "exceedance_fits.json"
+    fits.parent.mkdir()
+    write(fits, record=RECORD, interval_method=INTERVAL, fits=(ANNUAL, WINDOW_PEAKS))
+    read_only = _selection(trailing_mean={"24h": {"family": "genextreme"}})
+
+    _prepare(tmp_path, "marginals")
+    assert fit_checkpoint_reader(fits, read_only) == ()
+
+    targets = _prepare(tmp_path, "complete")
+    assert fit_checkpoint_reader(fits, read_only) == (WINDOW_ENTRY,)
+    kept = stop_targets(
+        targets,
+        lambda rule: fit_checkpoint_reader(fits, read_only) if rule.name == "event_frequency_fit" else (),
+    )
+    built = {target.split("/", 1)[0] for target in kept}
+    assert not built & {"timeseries_synthesis", "event_frequency_labelling"}
+
+    wrong = _selection(trailing_mean={"24h": {"family": "genextreme"}}, window_mean={"24h": {"family": "genextreme"}})
+    assert fit_checkpoint_reader(fits, wrong) == (WINDOW_ENTRY,)
+    right = _selection(trailing_mean={"24h": {"family": "genextreme"}}, window_mean={"24h": {"family": "genpareto"}})
+    assert fit_checkpoint_reader(fits, right) == ()

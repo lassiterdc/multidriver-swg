@@ -14,6 +14,7 @@ from multidriver_swg.combined_event_identification.statistics import StatisticKe
 from multidriver_swg.event_frequency_assessment.artifact import assembled_candidates
 from multidriver_swg.observed_record_assembly.pooling_licence import pooling_key, read_licence
 from multidriver_swg.run_configuration.main_configuration import MainConfiguration
+from multidriver_swg.workflow.graph import GRAPH
 from multidriver_swg.workflow.run_start import RUN_START_FILE
 from tests.workflow.conftest import Estate, ToolkitCopy, bind_three_keys, run_engine
 
@@ -71,14 +72,22 @@ def _bind_products(estate: Estate, *, second: bool) -> Path:
     return selection
 
 
-def _run_assembly(estate: Estate, toolkit: ToolkitCopy, monkeypatch: pytest.MonkeyPatch, cache_root: Path) -> None:
+def _run_assembly(
+    estate: Estate,
+    toolkit: ToolkitCopy,
+    monkeypatch: pytest.MonkeyPatch,
+    cache_root: Path,
+    targets: tuple[str, ...] | None = (_LICENCE, _RECORD, _MANIFEST),
+) -> None:
+    """Run the engine to `targets`; `None` keeps the run's own default target."""
     monkeypatch.setattr(pre_run, "running_package_directory", lambda: toolkit.package)
     pre_run.prepare_run(MainConfiguration.load(estate.configuration), estate.configuration)
-    run_start = estate.run_output / RUN_START_FILE
-    document = json.loads(run_start.read_text(encoding="utf-8"))
-    # Keep the engine's dynamic default target but stop the test before unrelated fitting and modelling.
-    document["targets"] = [_LICENCE, _RECORD, _MANIFEST]
-    run_start.write_text(json.dumps(document), encoding="utf-8")
+    if targets is not None:
+        run_start = estate.run_output / RUN_START_FILE
+        document = json.loads(run_start.read_text(encoding="utf-8"))
+        # Keep the engine's dynamic default target but stop the test before unrelated fitting and modelling.
+        document["targets"] = list(targets)
+        run_start.write_text(json.dumps(document), encoding="utf-8")
     result = run_engine(toolkit, estate, cache_root=cache_root)
     assert result.returncode == 0, result.stdout + result.stderr
 
@@ -126,6 +135,24 @@ def test_rejected_rain_stops_until_the_same_run_has_an_affirmative_ruling(
     assert document["rulings"] == {
         _POOLING_KEY: {"decision": "pool", "writer": "reviewer", "justification": "Retain both product histories."}
     }
+
+
+def test_a_run_stopped_at_the_licence_builds_the_pooling_page_and_runs_no_rule_that_reads_the_fits(
+    tmp_path: Path, estate: Estate, toolkit_copy: ToolkitCopy, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    selection = _bind_products(estate, second=True)
+    selection.write_text(_SELECTION, encoding="utf-8")
+
+    _run_assembly(estate, toolkit_copy, monkeypatch, tmp_path / "cache", targets=None)
+
+    page = (estate.run_output / "ids_pooling" / "ids_pooling_view" / "index.html").read_text(encoding="utf-8")
+    island = page.split('<script type="application/json" id="ids-data">')[1].split("</script>")[0]
+    offered = {(*candidate["key"], candidate["identifier"]) for candidate in json.loads(island)["candidates"]}
+    assert offered == {(_POOLING_KEY, "pool"), (_POOLING_KEY, "do-not-pool")}
+    assert not (estate.run_output / _RECORD).exists()
+    readers = [rule.name for rule in GRAPH if "candidate_marginals.json" in rule.reads]
+    assert readers
+    assert not [name for name in readers if (estate.run_output / name).exists()]
 
 
 def test_one_rain_product_clears_the_checkpoint_without_a_pooling_ruling(

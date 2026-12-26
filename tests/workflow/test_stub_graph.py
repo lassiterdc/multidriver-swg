@@ -19,6 +19,7 @@ from pathlib import Path
 
 import pytest
 
+from multidriver_swg.interactive_decision_support.judgements import JUDGEMENTS
 from multidriver_swg.run_configuration.provenance import read_identity
 from multidriver_swg.workflow.graph import GRAPH, IDENTITY_FILE
 from multidriver_swg.workflow.run_start import RUN_START_FILE
@@ -57,6 +58,8 @@ GENERATOR_VALIDATION_ANCESTORS = {
 
 # The rows whose body is not the stub, stated here as the expected names rather than read from the table: a
 # test that asked the table what the table holds would agree with a missing or misnamed entry.
+JUDGEMENT_RULES = frozenset(row.rule for row in JUDGEMENTS)
+
 # The pre-selection and licence rows keep their registered `assembly-rules` bodies in this module's copy; only the
 # merge row is stubbed (see the `toolkit_copy` override), so it is the one assembly row that answers `stub`.
 EXPECTED_IMPLEMENTATIONS = {
@@ -65,11 +68,16 @@ EXPECTED_IMPLEMENTATIONS = {
     "observed_record_licence": "assembly-rules",
     "event_frequency_fit": "exceedance-fit",
     "per_source_event_selection": "event-rules",
+    "threshold_sweep": "event-rules",
     "combined_event_identification": "event-rules",
     "marginal_distribution_fitting": "marginal-fitting",
     "marginal_acceptance": "marginal-fitting",
     "event_frequency_labelling": "labelling",
     "monte_carlo_design_storms": "monte-carlo-design-storms",
+    "dependence_diagnostics": "dependence-diagnostics",
+    "ids_statistic_evidence": "statistic-evidence",
+    "selection_summary": "selection-summary",
+    **dict.fromkeys(JUDGEMENT_RULES, "view"),
 }
 
 UNBUILT_BY_THAT_RUN = {
@@ -77,6 +85,7 @@ UNBUILT_BY_THAT_RUN = {
     "dependence_diagnostics",
     "monte_carlo_design_storms",
     "method_attribution",
+    "threshold_sweep",
     "ids_thresholds",
     "ids_pooling",
     "ids_exclusion",
@@ -87,6 +96,14 @@ UNBUILT_BY_THAT_RUN = {
     "ids_frequency",
     "selection_summary",
 }
+
+
+def _write_record_with_target_periods(estate: Estate) -> None:
+    """Write the full-graph record, adding the return periods the labelling row's target intervals are stated at."""
+    path = write_record(estate, ALL_TARGETS)
+    record = json.loads(path.read_text(encoding="utf-8"))
+    record["compute_system_tables"]["event_frequency_assessment"]["target_return_periods"] = [2.0, 10.0]
+    path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
 
 
 def _artifact_directories(estate: Estate) -> set[str]:
@@ -113,7 +130,7 @@ def test_the_full_graph_runs_and_every_identity_names_its_own_system(
     Second correct implementation: a body that reads the row from a rendered table keyed by rule name;
     the same identities and directory items are written.
     """
-    write_record(estate, ALL_TARGETS)
+    _write_record_with_target_periods(estate)
 
     completed = engine(toolkit_copy, estate)
 
@@ -126,7 +143,9 @@ def test_the_full_graph_runs_and_every_identity_names_its_own_system(
             assert output.is_file(), rule.name
         else:
             assert output.is_dir(), rule.name
-            assert (output / directory.htmlindex).read_bytes() == b"", rule.name
+            page = (output / directory.htmlindex).read_bytes()
+            # A judgement row runs the decision-view body and writes its page; every other directory item is the stub's empty page.
+            assert (page != b"") == (rule.name in JUDGEMENT_RULES), rule.name
         persisted = read_identity(estate.run_output / rule.name / IDENTITY_FILE)
         assert persisted.identity.system == rule.system, rule.name
         assert persisted.identity.implementation == EXPECTED_IMPLEMENTATIONS.get(rule.name, "stub"), rule.name
@@ -354,7 +373,7 @@ def test_two_runs_write_the_same_citation_record_and_section_bytes(
     stood. What kills it: stamping a time or a job id into either file. Second correct implementation: comparing
     the two files' digests rather than their bytes.
     """
-    write_record(estate, ALL_TARGETS)
+    _write_record_with_target_periods(estate)
     first = engine(toolkit_copy, estate)
     assert first.returncode == 0, first.stderr
     record = estate.run_output / "method_attribution" / "method_citations.json"

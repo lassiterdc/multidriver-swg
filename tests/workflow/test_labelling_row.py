@@ -25,7 +25,13 @@ from multidriver_swg.dependence_modelling.query import (
 )
 from multidriver_swg.event_frequency_assessment import artifact as artifact_model
 from multidriver_swg.event_frequency_assessment import intervals, labelling, multivariate
-from multidriver_swg.event_frequency_assessment.fit import FitError, fit_identifier
+from multidriver_swg.event_frequency_assessment.diagnostics.measures import measures_for
+from multidriver_swg.event_frequency_assessment.fit import (
+    AnnualMaximaFit,
+    FitError,
+    PeaksOverThresholdFit,
+    fit_identifier,
+)
 from multidriver_swg.event_frequency_assessment.generated import assigned_events
 from multidriver_swg.event_occurrence_modelling.occurrence_record import OccurrenceRecord, write_occurrence_record
 from multidriver_swg.run_configuration.main_configuration import (
@@ -114,6 +120,43 @@ def _pot_law(
     }
 
 
+def _published_members(family: str, law: dict[str, object]) -> dict[str, object]:
+    """The sample, measures and return levels a fit of `law` publishes, the sample being the law's own quantiles."""
+    parameters = tuple(law["parameters"])
+    if "threshold" in law:
+        fit = PeaksOverThresholdFit(
+            family=family,
+            parameters=parameters,
+            threshold=law["threshold"],
+            years=law["record_years"],
+            exceedances=law["exceedances"],
+        )
+        size = fit.exceedances
+    else:
+        fit = AnnualMaximaFit(
+            family=family,
+            parameters=parameters,
+            c0=law["censoring_level"],
+            p0=law["no_value_share"],
+            year_rule=law["year_rule"],
+            years=law["record_years"],
+        )
+        size = fit.years
+    sample = fit.distribution.ppf((np.arange(size) + 0.5) / size, *parameters).tolist()
+    levels = []
+    for period in artifact_model.RETURN_PERIODS:
+        try:
+            levels.append({"period": period, "level": float(fit.annual_level(period))})
+        except FitError:
+            continue
+    measures = measures_for(fit, sample, alpha=0.44, beta=0.44)
+    return {
+        "fitted_sample": sample,
+        "measures": {name: float(value) if np.isfinite(value) else None for name, value in measures.items()},
+        "return_levels": levels,
+    }
+
+
 def _fit_entry(
     key: StatisticKey,
     method: str,
@@ -141,6 +184,7 @@ def _fit_entry(
         "min_valid_replicate_share": 0.5,
         "fit": law,
         "replicates": [law, law, law],
+        **_published_members(family, law),
     }
 
 
@@ -158,7 +202,7 @@ def _write_selection(path: Path, *, method: str | None = "annual-maxima", family
     method_field = f', method = "{method}"' if method is not None else ""
     path.write_text(
         'rule = "modelled-selection:4"\n\n'
-        "[frequency.rain_trailing_mean]\n"
+        "[frequency.trailing_mean]\n"
         f'"1h" = {{ family = "{family}"{method_field} }}\n\n'
         "[stamp.inputs]\n"
         'source = "test"\n\n'

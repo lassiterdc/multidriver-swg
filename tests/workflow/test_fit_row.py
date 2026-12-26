@@ -19,21 +19,28 @@ configuration writer, one record stand-in, and one prepared estate serve both fi
 
 from __future__ import annotations
 
+import json
+import os
 import re
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
 
-from multidriver_swg.event_frequency_assessment.artifact import assembled_candidates
+from multidriver_swg.event_frequency_assessment.artifact import assembled_candidates, record_id
+from multidriver_swg.event_frequency_assessment.artifact import read as read_artifact
+from multidriver_swg.event_frequency_assessment.fit import fit_identifier
 from multidriver_swg.run_configuration.main_configuration import MainConfiguration
-from multidriver_swg.workflow import pre_run
+from multidriver_swg.workflow import pre_run, rule_bodies
 from multidriver_swg.workflow.fingerprint import row_fingerprint
 from multidriver_swg.workflow.graph import rule_named
 from multidriver_swg.workflow.pre_run import PreRunError, prepare_run
-from tests.workflow.conftest import ToolkitCopy, committed_copy, run_engine
+from multidriver_swg.workflow.rule_bodies import RuleContext, event_frequency_fit_body
+from tests.workflow.conftest import ToolkitCopy, commit_stub_documents, committed_copy, run_engine
 from tests.workflow.test_pre_run import _Estate, _estate
 from tests.workflow.test_row_fingerprint import _configuration, _Record, _Tables
+from tests.workflow.test_ruling_stop import stubbed_merge_row
 
 FIT_ROW = "event_frequency_fit"
 
@@ -53,6 +60,9 @@ RECORD_FIXTURE = (
 
 #: The output the rerun cases plan for, so the run is the fit row and its ancestors and not the whole graph.
 TARGET = "event_frequency_fit/exceedance_fits.json"
+
+#: The fit row's input, whose target builds the rows above the fit and not the fit itself.
+RECORD_TARGET = "observed_record_assembly/observed_record.json"
 
 #: A run's own seed and year start, as the prepared estate states them and as every rerun case starts from.
 SEED = 12345
@@ -98,8 +108,10 @@ def _jobs(logged: str) -> dict[str, str]:
     return reported
 
 
-def _engine_jobs(toolkit: ToolkitCopy, estate: _Estate, cache_root: Path, *, dry_run: bool = False) -> dict[str, str]:
-    """Run the engine at the fit row's output — planning only when `dry_run` — and return the jobs it reported.
+def _engine_jobs(
+    toolkit: ToolkitCopy, estate: _Estate, cache_root: Path, *, dry_run: bool = False, target: str = TARGET
+) -> dict[str, str]:
+    """Run the engine at `target`, the fit row's output unless named — planning only when `dry_run` — and return the jobs.
 
     A run that executes jobs writes their blocks, with the reason the engine gives for each, to the run's own
     log file and leaves the console with the pointer to it; a run that only plans reports the blocks on the
@@ -107,7 +119,7 @@ def _engine_jobs(toolkit: ToolkitCopy, estate: _Estate, cache_root: Path, *, dry
     """
     logs = estate.run_output / ".snakemake" / "log"
     written = {log.name for log in logs.glob("*.log")} if logs.is_dir() else set()
-    arguments = ("--dry-run", TARGET) if dry_run else (TARGET,)
+    arguments = ("--dry-run", target) if dry_run else (target,)
     result = run_engine(toolkit, estate, cache_root=cache_root, extra_arguments=arguments)
     assert result.returncode == 0, result.stderr[-3000:]
 
@@ -123,8 +135,11 @@ def built_run(tmp_path: Path) -> tuple[ToolkitCopy, _Estate, Path]:
     A case gets its own built run because each one re-prepares the record and the metadata the next case
     compares against would then be that case's, not the build's; the build is the fit row and its ancestors,
     not the graph.
+
+    The merge row runs the stub, so the fit samples the shared record's eight years of candidates: the five days of
+    product series the estate holds merge to no candidate in a kept record year.
     """
-    toolkit = committed_copy(tmp_path / "toolkit")
+    toolkit = commit_stub_documents(stubbed_merge_row(committed_copy(tmp_path / "toolkit")))
     estate = _estate(tmp_path, toolkit)
     _record(toolkit, estate)
     cache_root = tmp_path / "cache"
@@ -294,16 +309,16 @@ def test_changing_only_the_year_start_runs_the_fit_row_and_the_engine_names_its_
 
 EVENT_DEFINITIONS = """
 [combined_event_identification.rain]
-separation = "{separation}"
-inactive_level = {inactive_level}
+separation = "12h"
+inactive_level = 0.0
 missing_step = "inactive"
-long_event = {{ treatment = "none" }}
+long_event = { treatment = "none" }
 
 [combined_event_identification.surge]
 separation = "12h"
 inactive_level = 0.0
 missing_step = "inactive"
-long_event = {{ treatment = "none" }}
+long_event = { treatment = "none" }
 
 [combined_event_identification.combination]
 rule = "time_step_overlap"
@@ -315,26 +330,30 @@ unmodelled_count = "re_resolve"
 """
 
 
-def _definitions(estate: _Estate, base: str, *, separation: str = "12h", inactive_level: float = 0.0) -> None:
-    """Rewrite the estate's configuration as `base` followed by the event definitions the fit thins and censors under."""
-    block = EVENT_DEFINITIONS.format(separation=separation, inactive_level=inactive_level)
-    estate.configuration.write_text(base + block, encoding="utf-8")
+def _rain_definition(estate: _Estate, base: str, key: str, line: str) -> None:
+    """Rewrite the estate's configuration as `base` with the rain definition's `key` line replaced by `line`."""
+    text, replaced = re.subn(
+        rf"(\[combined_event_identification\.rain\]\n(?:(?!\[).*\n)*?){key} = .*\n", rf"\g<1>{line}", base
+    )
+    assert replaced == 1, key
+    estate.configuration.write_text(text, encoding="utf-8")
 
 
 @pytest.mark.parametrize(
     ("changed", "value"),
     [
-        pytest.param("separation", "6h", id="separation"),
-        pytest.param("inactive_level", 0.5, id="inactive-level"),
+        pytest.param("separation", '"6h"', id="separation"),
+        pytest.param("inactive_level", "0.5", id="inactive-level"),
     ],
 )
 def test_changing_an_event_definition_the_fit_reads_runs_the_fit_row_and_an_unchanged_one_does_not(
-    built_run: tuple[ToolkitCopy, _Estate, Path], changed: str, value: object
+    built_run: tuple[ToolkitCopy, _Estate, Path], changed: str, value: str
 ) -> None:
     """Property: the fit row reruns when the combined-event-identification table it reads moves, and not when it is restated unchanged.
 
-    Class: a built run whose configuration then gains the table, restates it unchanged, and changes one of its two
-    settings the fit body reads, each run through the engine.
+    Class: a built run whose configuration restates the table unchanged and then changes one of its two settings the
+    fit body reads, each run through the engine; and the row's digest of a record with and without the table, which
+    no prepared run can lack.
     Why it is required: the body thins a sample at a variable's separation and censors it at its inactive level,
     neither of which is in any file the row declares, so without a declared read `exceedance_fits.json` would stay
     as built from the old definitions; and a digest that moved on a restatement would rebuild every run.
@@ -344,20 +363,78 @@ def test_changing_an_event_definition_the_fit_reads_runs_the_fit_row_and_an_unch
     """
     toolkit, estate, cache_root = built_run
     base = estate.configuration.read_text(encoding="utf-8")
-    _definitions(estate, base)
-    _record(toolkit, estate)
-    added = _engine_jobs(toolkit, estate, cache_root)
-    assert "Params have changed since last execution" in added[FIT_ROW]
+    row = rule_named(FIT_ROW)
+    stated = _document(MainConfiguration.load(estate.configuration))
+    unstated = {name: table for name, table in stated.items() if name != "combined_event_identification"}
+    assert row_fingerprint(row, _Record(seed=SEED, compute_system_tables=_Tables(unstated))) != row_fingerprint(
+        row, _Record(seed=SEED, compute_system_tables=_Tables(stated))
+    )
 
-    _definitions(estate, base)
+    estate.configuration.write_text(base, encoding="utf-8")
     _record(toolkit, estate)
     assert _engine_jobs(toolkit, estate, cache_root, dry_run=True) == {}
 
-    _definitions(estate, base, **{changed: value})
+    _rain_definition(estate, base, changed, f"{changed} = {value}\n")
     _record(toolkit, estate)
+    # The rows above the fit read the definitions too, and the engine names a rebuilt input ahead of the fit row's own
+    # params. So they are built first and the fit's output is stamped newer than its input, which leaves its params.
+    assert FIT_ROW not in _engine_jobs(toolkit, estate, cache_root, target=RECORD_TARGET)
+    os.utime(estate.run_output / TARGET)
     jobs = _engine_jobs(toolkit, estate, cache_root)
-    assert FIT_ROW in jobs
+    assert set(jobs) == {FIT_ROW}
     assert "Params have changed since last execution" in jobs[FIT_ROW]
+
+
+FIT_TABLE = """
+[event_frequency_assessment]
+members = { rain = true }
+methods = { rain = { "24h" = ["annual_maxima"] } }
+plotting_convention = [0.44, 0.44]
+min_valid_replicate_share = 0.5
+bootstrap_replicates = 2
+"""
+
+
+def test_the_fit_rows_body_writes_the_sample_measures_and_levels_under_the_identifier_its_settings_name(
+    tmp_path: Path,
+) -> None:
+    """Property: the row's artifact states each fit's sample, measures and return levels, under an unchanged identifier.
+
+    Class: the real body run over the fixture record with one annual-maxima member.
+    Why it is required: the frequency view draws and compares from these members alone, and a selection names a fit
+    by its identifier, which no setting changed by publishing them.
+    Killed by: a writer that drops a member, or a member entering the identifier digest.
+    """
+    configuration = _configuration(tmp_path)
+    path = tmp_path / "run.toml"
+    path.write_text(path.read_text(encoding="utf-8") + EVENT_DEFINITIONS + FIT_TABLE, encoding="utf-8")
+    configuration = MainConfiguration.load(path)
+    run = SimpleNamespace(seed=configuration.seed, compute_system_tables=configuration.compute_system_tables())
+    output = tmp_path / FIT_ROW / "exceedance_fits.json"
+    output.parent.mkdir()
+    context = RuleContext(
+        rule_name=FIT_ROW,
+        system="event-frequency-assessment",
+        inputs=(RECORD_FIXTURE,),
+        outputs=(output,),
+        identity=None,
+    )
+    with patch.object(rule_bodies, "read_run_start", lambda _: run):
+        event_frequency_fit_body(context)
+
+    (entry,) = json.loads(output.read_text(encoding="utf-8"))["fits"]
+    ((key, by_method),) = read_artifact(output).fits.items()
+    stored = by_method["annual_maxima"]
+    assert entry["fitted_sample"] and entry["measures"] and entry["return_levels"]
+    assert stored.identifier == fit_identifier(
+        record_id=record_id(RECORD_FIXTURE),
+        key=key,
+        method="annual_maxima",
+        family="genextreme",
+        year_rule=stored.year_rule,
+        estimator="mle",
+        interval_method="record_year_bootstrap",
+    )
 
 
 def test_a_malformed_event_definition_table_is_refused_when_the_run_is_prepared(
@@ -373,9 +450,7 @@ def test_a_malformed_event_definition_table_is_refused_when_the_run_is_prepared(
     """
     toolkit, estate, _ = built_run
     base = estate.configuration.read_text(encoding="utf-8")
-    estate.configuration.write_text(
-        base + "\n[combined_event_identification.rain]\ninactive_level = 0.0\n", encoding="utf-8"
-    )
+    _rain_definition(estate, base, "separation", "")
     with (
         patch.object(pre_run, "running_package_directory", lambda: toolkit.package),
         pytest.raises(PreRunError, match="combined_event_identification"),

@@ -5,10 +5,11 @@ the project-owned `controller.js`, and the locally vendored Tabulator JavaScript
 Every reference in the page is relative and resolves inside the directory, so the page works from an extracted
 stock Snakemake ZIP report with no server and no network.
 
-`run_view` is the one generic rule body every view plan registers for its rows. It looks its `Judgement` up by
-the context's rule name, resolves the row's adapter only when the body runs, reads and hashes the evidence files
-the engine passed as inputs, asks the adapter for choice candidates and comparison units, and calls `write_view`.
-The statistics row's body in `rule_bodies` calls `run_view`; every other `ids_` row runs the stub until its view plan registers it.
+`run_view` is the one generic rule body every judgement row's rule runs. It looks its `Judgement` up by
+the context's rule name, resolves the row's adapter and renderer only when the body runs, reads and hashes the evidence
+files the engine passed as inputs, asks the adapter for choice candidates and comparison units, asks the renderer for
+the figure files, and calls `write_view`. `rule_bodies` registers it for all eight `ids_` judgement rules; a row whose
+adapter is not built yet shows `no candidate`.
 
 The display state carries the automatic procedure's outcome. When a run's preparation called an automatic procedure and
 the prepared selection document is among the row's inputs, `run_view` reads the chosen setting per event class
@@ -33,6 +34,7 @@ from multidriver_swg.interactive_decision_support.judgements import (
     ComparisonUnit,
     Judgement,
     resolve_adapter,
+    resolve_renderer,
 )
 from multidriver_swg.workflow.rule_bodies import RuleBody
 
@@ -52,6 +54,26 @@ OUTCOMES = ("interactive", "elected-not-called", "called")
 # units are candidate pairs rather than individual candidates (§ 8 view-recipe table).
 COMPOSITE_ROWS = frozenset({"exclusion", "statistics"})
 PAIR_ROWS = frozenset({"statistics"})
+# The exclusion row's controls: a typed percent, the preview of the table the fragment writes, and the choice's figure.
+_EXCLUSION_SECTION = """\
+    <section aria-labelledby="ids-exclusion-heading">
+      <h2 id="ids-exclusion-heading">Exclusions</h2>
+      <style>
+        #ids-exclusion-figure img, #ids-exclusion-figure svg { max-width: 100%; height: auto; }
+        #ids-exclusion-list [data-chosen="true"] use { fill: #d00000 !important; stroke: #000000 !important;
+          stroke-width: 2px !important; }
+      </style>
+      <label for="ids-percent">Percent missing</label>
+      <input id="ids-percent" type="number" min="0" max="100" step="any">
+      <pre id="ids-exclusion-preview" aria-live="polite"></pre>
+      <p id="ids-exclusion-text" aria-live="polite"></p>
+      <div id="ids-exclusion-figure">
+        <img id="ids-exclusion-percent" alt="Missing fraction of every event with the chosen threshold" hidden>
+        <div id="ids-exclusion-list" hidden></div>
+      </div>
+    </section>
+"""
+
 
 _INDEX_TEMPLATE = """\
 <!doctype html>
@@ -92,6 +114,7 @@ _INDEX_TEMPLATE = """\
       <div id="ids-panel"></div>
       <p id="ids-panel-text"></p>
     </section>
+{exclusion_section}\
     <section aria-labelledby="ids-fragment-heading">
       <h2 id="ids-fragment-heading">Fragment</h2>
       <label for="ids-justification">Justification</label>
@@ -586,7 +609,8 @@ def _split_inputs(judgement: Judgement, inputs: Sequence[Path]) -> tuple[list[Pa
 
 def _index_html(data_json: str, row_key: str) -> str:
     """The page skeleton carrying the JSON island, the vendored table and the classic deferred controller."""
-    return _INDEX_TEMPLATE.format(row_key=row_key, data_json=data_json)
+    exclusion_section = _EXCLUSION_SECTION if row_key == "exclusion" else ""
+    return _INDEX_TEMPLATE.format(row_key=row_key, data_json=data_json, exclusion_section=exclusion_section)
 
 
 def write_view(
@@ -597,6 +621,7 @@ def write_view(
     evidence: object,
     display: object,
     figures: Mapping[str, str | bytes] | None = None,
+    inline_figure: str | None = None,
 ) -> Path:
     """Write one decision view directory and return its `index.html` path.
 
@@ -605,8 +630,9 @@ def write_view(
     id="ids-data">` island holding the row key, the choice-key fields, the entry type, the candidates, the
     comparison units, the evidence records as `{path, sha256}`, and the display state, and loads `controller.js`
     as a classic deferred script. `figures` maps a file name to its content, written under `figures/` of the directory; a
-    comparison unit's figure inputs name them by their relative path `figures/{name}`. No absolute path, URL scheme or
-    network reference appears in the page.
+    comparison unit's figure inputs name them by their relative path `figures/{name}`. `inline_figure` is SVG text the
+    island holds as `inline_figure`, for a figure the page changes and so cannot show as an image file. The page names
+    no absolute path and fetches nothing from a network; an inline SVG carries its namespace URIs, which nothing fetches.
     """
     target = Path(directory)
     target.mkdir(parents=True, exist_ok=True)
@@ -626,6 +652,8 @@ def write_view(
         "evidence": normalized_evidence,
         "display": normalize_display_state(judgement, display, normalized_evidence),
     }
+    if inline_figure is not None:
+        payload["inline_figure"] = inline_figure
     data_json = (
         json.dumps(payload, ensure_ascii=False, sort_keys=True)
         .replace("<", "\\u003c")
@@ -733,12 +761,13 @@ def _auxiliary_inputs(adapter: object | None, inputs: Sequence[Path]) -> tuple[l
 def run_view(context: RuleContext) -> None:
     """Run the one generic view body: look the row up by rule name, read its evidence, and write its page.
 
-    The judgement is resolved by `context.rule_name`; the adapter is resolved only here, on call, and a row with
-    no adapter yet yields no candidates and no comparison units. Each evidence input is read once, hashed from
-    those bytes, and parsed for the adapter; its run-relative path and digest are recorded on the page. The
-    display state comes from `context.display` and, when it says `called`, from the prepared selection document
-    the engine passed as the row's display-only input. An adapter that has a `figures(records)` method has the files
-    it returns written under the view's `figures/` directory.
+    The judgement is resolved by `context.rule_name`; the adapter and the renderer are resolved only here, on call. A
+    row with no adapter yields no candidates and no comparison units, and a row with no renderer writes no figure. Each
+    evidence input is read once, hashed from those bytes, and parsed for the adapter; its run-relative path and digest
+    are recorded on the page. The display state comes from `context.display` and, when it says `called`, from the
+    prepared selection document the engine passed as the row's display-only input. The files the row's renderer returns
+    for the parsed records, adapter auxiliary records included, are written under the view's `figures/` directory, except
+    the one an adapter names in `inline_figure`, which the page holds inline.
     """
     judgement = next((row for row in JUDGEMENTS if row.rule == context.rule_name), None)
     if judgement is None:
@@ -760,10 +789,15 @@ def run_view(context: RuleContext) -> None:
         records[path.name] = _read_document(path.read_bytes(), path.suffix)
     candidates: Sequence[Candidate] = adapter.candidates(records) if adapter is not None else ()  # type: ignore[union-attr]
     units: Sequence[ComparisonUnit] = adapter.comparison_units(records) if adapter is not None else ()  # type: ignore[union-attr]
-    draw = getattr(adapter, "figures", None)
-    figures = draw(records) if draw is not None else None
+    renderer = resolve_renderer(judgement)
+    figures = renderer(records) if renderer is not None else None
+    inline_name = getattr(adapter, "inline_figure", None)
+    inline_figure = None
+    if figures is not None and inline_name in figures:
+        figures = dict(figures)
+        inline_figure = figures.pop(inline_name)
     display = _display_from_context(context, judgement, evidence, display_inputs)
-    write_view(output, judgement, candidates, units, evidence, display, figures)
+    write_view(output, judgement, candidates, units, evidence, display, figures, inline_figure)
 
 
 VIEW_BODY = RuleBody("view", run_view)

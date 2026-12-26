@@ -37,6 +37,7 @@ from multidriver_swg.dependence_modelling.diagnostics import (
 )
 from multidriver_swg.dependence_modelling.fit import FitError, refit
 from multidriver_swg.dependence_modelling.fit_input import read_fit_input
+from multidriver_swg.dependence_modelling.sampling import sample
 from multidriver_swg.generator_validation import shared_tests
 from multidriver_swg.generator_validation.routes import resolve_routes
 from multidriver_swg.run_configuration import DependenceSelection, FitIdentifier, FitSetting, seeded_generator
@@ -332,3 +333,30 @@ def test_a_missing_statistic_in_the_input_is_refused_before_any_candidate_is_fit
             routes=ROUTES,
         )
     assert calls == []
+
+
+def test_each_record_publishes_the_simulated_sample_of_its_model_and_the_observed_rows(records):
+    for name, entries in records.items():
+        for entry, setting in zip(entries, GRID, strict=True):
+            assert entry["observed_pseudo_observations"] == {
+                "statistics": VOCABULARY[name],
+                "rows": _table(name).tolist(),
+            }
+            published = entry["simulated_sample"]
+            assert published["statistics"] == VOCABULARY[name] and published["n"] == 1000
+            replay = np.random.default_rng(0)
+            replay.bit_generator.state = published["generator_seed"]["state"]
+            fitted = refit(name, VOCABULARY[name], _table(name), setting, np.random.default_rng(0))
+            assert published["rows"] == sample(fitted, 1000, replay).tolist()
+
+
+def test_the_sampling_pass_moves_no_field_that_existed_before_it(records, monkeypatch):
+    monkeypatch.setattr(diagnostics, "_publish_samples", lambda *arguments: None)
+    without = pre_selection(
+        ACCEPTED, COPULA, GRID, _generator_for(), vocabulary=VOCABULARY, replicates=B, routes=ROUTES
+    )
+    added = {"simulated_sample", "observed_pseudo_observations"}
+    assert without == {
+        name: [{field: value for field, value in entry.items() if field not in added} for entry in entries]
+        for name, entries in records.items()
+    }

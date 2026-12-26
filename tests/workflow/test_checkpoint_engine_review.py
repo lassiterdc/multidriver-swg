@@ -48,17 +48,20 @@ def toolkit_copy(toolkit_copy: ToolkitCopy, request: pytest.FixtureRequest) -> T
 
 REQUIREMENTS = {"observed_record_licence": ("compound.rainfall_depth",)}
 # The statistics view reads the statistic evidence, which reads the event set, so it is built only once the combined
-# events are identified, after the fit's stopping point, and is not in either stopping set.
+# events are identified, after the fit's stopping point, and is not in either stopping set; nor is the exclusion view,
+# which reads the event set. The pooling view reads the licence's own evidence and the frequency view the fit's, so each
+# is built at the stop it decides.
 UP_TO_LICENCE = (
     "observed_record_pre_selection",
     "per_source_event_selection",
+    "threshold_sweep",
     "observed_record_licence",
     "ids_thresholds",
-    "ids_exclusion",
+    "ids_pooling",
     # The design-less graph's design branch reads nothing a checkpoint writes, so it is built before the first stop.
     *DESIGN_ROWS,
 )
-UP_TO_FIT = (*UP_TO_LICENCE, "observed_record_assembly", "event_frequency_fit", "ids_pooling")
+UP_TO_FIT = (*UP_TO_LICENCE, "observed_record_assembly", "event_frequency_fit", "ids_frequency")
 
 
 def _mtimes(estate: Estate, rows: tuple[str, ...]) -> dict[Path, int]:
@@ -103,7 +106,7 @@ def test_both_stopping_points_lacking_a_ruling_stop_at_the_licence_then_the_fit_
     invoked = read_provenance(estate.run_output / END_OF_RUN_RECORD / PROVENANCE_FILE)["invocation_rules"]
     assert isinstance(invoked, list)
     assert set(UP_TO_LICENCE).isdisjoint(invoked)
-    assert {"observed_record_assembly", "event_frequency_fit", "ids_pooling"} <= set(invoked)
+    assert {"observed_record_assembly", "event_frequency_fit", "ids_frequency"} <= set(invoked)
     assert _mtimes(estate, UP_TO_LICENCE) == after_first
     after_second = _mtimes(estate, UP_TO_FIT)
 

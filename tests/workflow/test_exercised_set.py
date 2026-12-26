@@ -76,19 +76,20 @@ def toolkit_copy(toolkit_copy: ToolkitCopy, request: pytest.FixtureRequest) -> T
 ALL_TARGETS = tuple(f"{rule.name}/{output}" for rule in GRAPH for output in rule.outputs)
 
 # The rules a run with no selection builds: the four rows that neither read the selection nor sit below a
-# reader, the fit the run judges before the event set exists, the four view rows whose reads or absence of
-# reads keep them in the shortened list, and the attribution row. The statistics view is not among them: it reads
-# the statistic evidence, which reads the event set, so it sits below the identification row. Written out by hand
+# reader, the fit the run judges before the event set exists, the three view rows whose reads or absence of
+# reads keep them in the shortened list (the exclusion view reads the event set, so it is not among them), and the
+# attribution row. The statistics view is not among them either: it reads the statistic evidence, which reads the event
+# set, so it sits below the identification row. Written out by hand
 # from the table's `selection_stage` fields and the producers each row's reads name.
 KEPT_RULES = (
     "observed_record_pre_selection",
     "per_source_event_selection",
+    "threshold_sweep",
     "observed_record_licence",
     "observed_record_assembly",
     "event_frequency_fit",
     "ids_thresholds",
     "ids_pooling",
-    "ids_exclusion",
     "ids_frequency",
     "selection_summary",
     "method_attribution",
@@ -754,7 +755,7 @@ def test_a_partial_set_of_provenance_arguments_is_refused(tmp_path: Path) -> Non
 def test_a_full_run_names_the_twelve_systems_with_the_copys_commit(
     toolkit_copy: ToolkitCopy, estate: Estate, engine, real_route: None
 ) -> None:
-    """Property: an engine run over the full target list over the production route writes a provenance file naming twelve systems at the copy's commit, each implementation `stub` except the attribution, fit, per-source, combined-event, pre-selection, licence and merge rows, which have real bodies; the genuine merge supplies the fit's candidates.
+    """Property: an engine run over the full target list over the production route writes a provenance file naming twelve systems at the copy's commit, each implementation `stub` except the attribution, fit, per-source, combined-event, pre-selection, licence, merge and dependence-diagnostics rows, which have real bodies; the genuine merge supplies the fit's candidates.
 
     Class: the full list, ending with the end-of-run record, over a clean committed copy.
     Why it is required: the final rule reads the store while the engine is still running; this shows the
@@ -780,6 +781,7 @@ def test_a_full_run_names_the_twelve_systems_with_the_copys_commit(
         "event-rules",
         "selection-summary",
         "monte-carlo-design-storms",
+        "dependence-diagnostics",
     }
     assert {entry["code_version"] for entry in identities.values()} == {toolkit_copy.commit}
     assert set(document["side_record"].values()) <= {"current"}  # type: ignore[attr-defined]
@@ -995,10 +997,10 @@ def test_an_admitted_rerun_list_rebuilds_every_row_below_it(
         rebuilt = {rule.name for rule in GRAPH} - {
             "observed_record_pre_selection",
             "per_source_event_selection",
+            "threshold_sweep",
             "observed_record_licence",
             "ids_thresholds",
             "ids_pooling",
-            "ids_exclusion",
             "selection_summary",
             *DESIGN_ROWS,
         }
@@ -1122,13 +1124,25 @@ def test_rerunning_the_merge_row_is_refused_by_default_recorded_under_the_overri
     rule_identity_document = document["rule_identities"]
     assert isinstance(rule_identity_document, dict)
     versions_by_rule = {rule: entry["code_version"] for rule, entry in rule_identity_document.items()}
-    for rule in ("observed_record_pre_selection", "per_source_event_selection", "observed_record_licence"):
+    for rule in (
+        "observed_record_pre_selection",
+        "per_source_event_selection",
+        "threshold_sweep",
+        "observed_record_licence",
+    ):
         assert versions_by_rule[rule] == first_commit
     assert versions_by_rule["observed_record_assembly"] == toolkit.commit
     assert versions_by_rule["combined_event_identification"] == toolkit.commit
-    for rule in ("ids_thresholds", "ids_pooling", "ids_exclusion", "selection_summary"):
+    for rule in ("ids_thresholds", "ids_pooling", "selection_summary"):
         assert versions_by_rule[rule] == first_commit
-    for rule in ("ids_statistics", "ids_marginals", "ids_lag_supports", "ids_dependence", "ids_frequency"):
+    for rule in (
+        "ids_statistics",
+        "ids_exclusion",
+        "ids_marginals",
+        "ids_lag_supports",
+        "ids_dependence",
+        "ids_frequency",
+    ):
         assert versions_by_rule[rule] == toolkit.commit
     versions = _versions_by_system(document)
     assert versions["observed-record-assembly"] == toolkit.commit

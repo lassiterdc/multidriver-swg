@@ -1,63 +1,38 @@
-"""The decision views' figures, drawn as SVG text so a view directory holds them as plain files.
+"""The statistics row's figure: one pair's positions scatter beside its values scatter, and the renderer of every pair.
 
 `statistic_pair` draws one pair of statistics of an event class under one plotting-positions convention: the positions
 of the pair's events as a scatter, and beside it the same events' values as a scatter, captioned with every
-correlation coefficient of the pair. `figure_name` is the one file name a figure of a pair and convention is written
-under, so the adapter that names a figure and the row body that writes it cannot disagree.
+correlation coefficient of the pair. `render_statistics` is the statistics row's renderer: it draws every pair of the
+evidence under every convention and returns the files by name, the names `figure_names.figure_name` gives them.
 
-Nothing here reads a record or draws a random number: a figure is a function of what it is handed.
+Nothing here reads a file or draws a random number: a figure is a function of what it is handed.
 """
 
 from __future__ import annotations
 
-import hashlib
-import io
-import re
 from collections.abc import Mapping
 
-import numpy as np
-from matplotlib import rc_context
-from matplotlib.colors import to_hex
 from matplotlib.figure import Figure
 
-FIGURE_SUFFIX = ".svg"
+from multidriver_swg.interactive_decision_support.adapters.statistics import (
+    as_mapping,
+    event_values,
+    evidence_classes,
+    evidence_conventions,
+    evidence_pairs,
+    evidence_tie_rule,
+    is_stub_record,
+    pair_members,
+)
+from multidriver_swg.interactive_decision_support.figure_names import figure_name
+from multidriver_swg.interactive_decision_support.figures._svg import _drawn, svg_text
 
-_UNSAFE = re.compile(r"[^A-Za-z0-9._-]+")
-
-
-def figure_name(event_class: str, first: str, second: str, convention: str) -> str:
-    """The file name of the figure of the pair `first`, `second` of `event_class` under `convention`.
-
-    The readable part is the identifiers with every character outside letters, digits, dot, underscore and hyphen
-    replaced; the digest of the exact identifiers follows it, so two identifiers that read alike never share a file.
-    """
-    digest = hashlib.sha256("\x00".join((event_class, first, second, convention)).encode("utf-8")).hexdigest()[:10]
-    readable = _UNSAFE.sub("_", f"{event_class}-{first}-{second}-{convention}")
-    return f"{readable}-{digest}{FIGURE_SUFFIX}"
+EVIDENCE_RECORD = "statistic_evidence.json"
+SALT = "ids-statistic-pair"
 
 
 def _coefficient_text(name: str, value: float | None) -> str:
     return f"{name} undefined" if value is None else f"{name} {value:.3f}"
-
-
-def _drawn(figure: Figure, panels: tuple) -> dict:
-    return {
-        "suptitle": figure.get_suptitle(),
-        "caption": figure.get_supxlabel(),
-        "size": [float(item) for item in figure.get_size_inches()] + [float(figure.get_dpi())],
-        "panels": [
-            {
-                "title": axes.get_title(),
-                "xlabel": axes.get_xlabel(),
-                "ylabel": axes.get_ylabel(),
-                "scatter": [float(item) for item in np.asarray(axes.collections[0].get_offsets(), dtype=float).ravel()],
-                "scatter_colour": to_hex(axes.collections[0].get_facecolor()[0], keep_alpha=True),
-                "xlim": [float(item) for item in axes.get_xlim()],
-                "ylim": [float(item) for item in axes.get_ylim()],
-            }
-            for axes in panels
-        ],
-    }
 
 
 def statistic_pair(
@@ -98,11 +73,35 @@ def statistic_pair(
     figure.supxlabel("; ".join(_coefficient_text(name, value) for name, value in coefficients.items()), fontsize=9)
     if record is not None:
         record.update(_drawn(figure, (left, right)))
-    buffer = io.StringIO()
-    # Fixed salt and no date metadata: the same inputs give the same bytes, so a rerun does not change the report.
-    with rc_context({"svg.hashsalt": "ids-statistic-pair", "svg.fonttype": "none"}):
-        figure.savefig(buffer, format="svg", metadata={"Date": None})
-    return buffer.getvalue()
+    return svg_text(figure, SALT)
 
 
-__all__ = ["FIGURE_SUFFIX", "figure_name", "statistic_pair"]
+def render_statistics(records: Mapping[str, object]) -> Mapping[str, str]:
+    """The SVG of every pair under every convention, by file name, drawn from the evidence and the event set's values."""
+    if is_stub_record(records):
+        return {}
+    conventions = evidence_conventions(records)
+    ties = evidence_tie_rule(records)
+    values = event_values(records)
+    drawn: dict[str, str] = {}
+    for event_class, body in evidence_classes(records).items():
+        positions = as_mapping(body.get("positions"), f"{EVIDENCE_RECORD} classes.{event_class}.positions")
+        for pair in evidence_pairs(body, event_class):
+            first, second = pair_members(pair, event_class)
+            coefficients = as_mapping(pair.get("coefficients"), "pair coefficients")
+            column = values.get(event_class, {})
+            for convention in conventions:
+                table = as_mapping(
+                    as_mapping(positions.get(convention), f"positions.{convention}").get(ties),
+                    f"positions.{convention}.{ties}",
+                )
+                drawn[figure_name(event_class, first, second, convention)] = statistic_pair(
+                    first,
+                    second,
+                    convention=convention,
+                    ties=ties,
+                    positions=(table.get(first, {}), table.get(second, {})),
+                    values=(column.get(first, {}), column.get(second, {})),
+                    coefficients=coefficients,
+                )
+    return drawn

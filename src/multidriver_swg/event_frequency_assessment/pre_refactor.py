@@ -26,12 +26,14 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping, Sequence
+from types import MappingProxyType
 from typing import Any
 
 import numpy as np
 import pandas as pd
 import xarray as xr
 
+from multidriver_swg.combined_event_identification.statistics import StatisticKey
 from multidriver_swg.event_frequency_assessment import intervals, labelling
 from multidriver_swg.event_frequency_assessment.empirical import calculate_positions
 from multidriver_swg.event_frequency_assessment.generated import ORIGIN, GeneratedEvent
@@ -560,15 +562,16 @@ def empirical_univariate_labels(
     alpha: float | None = None,
     beta: float | None = None,
     assign_dup_vals_max_return: bool | None = None,
+    variables: Mapping[StatisticKey, str] = MappingProxyType({}),
 ) -> labelling.LabelTable:
     """The pre-refactor univariate assignment: one empirical return-period row per event and legacy statistic.
 
-    Current-side arguments (`fits`, `selection`, `selection_id`, `observed`) are accepted so both sides of the pair
-    share one signature and are not read here. Each generated event gets `rain_depth` at every configured rain
+    Current-side arguments (`fits`, `selection`, `selection_id`, `observed`, `variables`) are accepted so both sides of
+    the pair share one signature and are not read here. Each generated event gets `rain_depth` at every configured rain
     duration and `surge_peak` at duration `step`, with method `empirical`, the synthetic-year count, and no fit,
     selection, record-year count, exceedance rate or interval.
     """
-    del fits, selection, selection_id, observed
+    del fits, selection, selection_id, observed, variables
     events = tuple(generated)
     if not events:
         return labelling.LabelTable(rows=labelling.build_label_frame(()), unlabelled=())

@@ -143,7 +143,9 @@ def _labels(tmp_path: Path, duration: str, events: list[PublishedEvent], rows: l
     record = make_record(key, am_fit(), (am_fit(), am_fit((0.1, 12.0, 2.0))))
     fits = {key: {"annual_maxima": record}}
     chosen = selection(**{f"surge.trailing_mean.{duration}": "annual-maxima"})
-    return univariate_labels(fits, chosen, SELECTION_ID, generated=generated, n_synthetic_years=1000)
+    return univariate_labels(
+        fits, chosen, SELECTION_ID, generated=generated, n_synthetic_years=1000, variables=chosen.variables
+    )
 
 
 def test_a_producer_event_is_labelled_and_a_single_sample_and_an_over_long_window_are_listed(tmp_path: Path) -> None:

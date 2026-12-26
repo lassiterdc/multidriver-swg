@@ -494,7 +494,7 @@ def _selection_entry(plan: _Plan) -> tuple[tuple[str, ...], object]:
     if row == "frequency":
         method, joined, family = selected[0].partition(FREQUENCY_JOIN)
         if joined:
-            return ("frequency", key[0], key[1]), {"family": family, "method": method}
+            return ("frequency", key[0], key[1]), {"family": family, "method": method.replace("_", "-")}
         return ("frequency", key[0], key[1]), {"family": selected[0]}
     raise _RefusalError(f"the judgement {row!r} has no apply rule")  # pragma: no cover - every row is handled above
 

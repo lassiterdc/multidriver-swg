@@ -92,16 +92,18 @@ def make_record(
 
 
 def selection(**entries: str | None) -> SimpleNamespace:
-    """A selection whose keys are `statistic.duration` and values are method spellings or None.
+    """A selection whose keys are `variable.statistic.duration` and values are method spellings or None.
 
-    An entry key such as `rain.trailing_mean.24h` is read as the statistic segment `rain_trailing_mean` and duration
-    segment `24h`, so a test writes the segments it means without a tuple-keyed dict.
+    An entry key such as `rain.trailing_mean.24h` states the frequency choice at `trailing_mean`, `24h`, and records in
+    `variables` that the statistic measures rain, the mapping the run's assessment table gives labelling.
     """
     frequency: dict[tuple[str, str], SimpleNamespace] = {}
+    variables: dict[StatisticKey, str] = {}
     for label, method in entries.items():
         variable, name, duration = label.split(".", 2)
-        frequency[(f"{variable}_{name}", duration)] = SimpleNamespace(family="genextreme", method=method)
-    return SimpleNamespace(frequency=frequency)
+        frequency[(name, duration)] = SimpleNamespace(family="genextreme", method=method)
+        variables[StatisticKey(name, duration)] = variable
+    return SimpleNamespace(frequency=frequency, variables=variables)
 
 
 def generated_event(

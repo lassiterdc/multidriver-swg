@@ -308,7 +308,7 @@ def test_a_pre_refactor_method_run_writes_empirical_rows_empirical_interval_and_
     assert pair_entry["result"]["quantiles"] == expected_quantiles
     assert pair_entry["result"]["picked_events"] == expected_picked
     fits = artifact.read(inputs["exceedance_fits.json"])
-    selected = labelling.selected_fits(fits, load_selection(tmp_path / "selection.toml"))
+    selected = labelling.selected_fits(fits, load_selection(tmp_path / "selection.toml"), {KEY: "rain"})
     comparison = intervals.form_entries(selected, ("target_return_period",), TARGETS)
     assert pair_entry["comparison"] == list(comparison)
 

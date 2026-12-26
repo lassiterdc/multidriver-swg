@@ -72,6 +72,7 @@ __all__ = [
     "UnofferedAggregationError",
     "annual_events_figure",
     "event_statistics",
+    "frequency_address",
     "legacy_event_statistics",
     "require_whole_steps",
 ]
@@ -264,6 +265,17 @@ class StatisticKey:
     def __hash__(self) -> int:
         """The hash of the name and the duration, since a key is read as a mapping's key."""
         return hash((self._name, self._duration))
+
+
+def frequency_address(key: StatisticKey) -> tuple[str, str]:
+    """The two segments that name `key` in a selection's `frequency` table: the statistic and the duration.
+
+    The duration is the key's canonical text, and `step` for `peak`, so `trailing_mean@24h` is chosen at
+    `frequency.trailing_mean.24h` and `peak` at `frequency.peak.step`. The variable is no part of the name: a fit is
+    keyed by its statistic alone, and the run's `[event_frequency_assessment]` table states which series each measures.
+    """
+    name, _, duration = str(key).partition("@")
+    return name, duration or "step"
 
 
 @dataclass(frozen=True)

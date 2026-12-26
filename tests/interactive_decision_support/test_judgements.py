@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import ast
 import dataclasses
+import pkgutil
 import re
 import sys
 import types
@@ -24,6 +25,7 @@ from multidriver_swg.interactive_decision_support.judgements import (
     ComparisonUnit,
     Judgement,
     resolve_adapter,
+    resolve_renderer,
 )
 
 ROW_KEYS = (
@@ -159,9 +161,10 @@ def test_the_hyphenated_key_is_kept_and_its_rule_is_not() -> None:
     assert "-" in row.key
 
 
-def test_every_adapter_is_none_or_a_module_object_path() -> None:
+def test_every_adapter_and_renderer_is_none_or_a_module_object_path() -> None:
     for row in JUDGEMENTS:
-        assert row.adapter is None or re.fullmatch(r"[\w.]+:[\w.]+", row.adapter), row.key
+        for path in (row.adapter, row.renderer):
+            assert path is None or re.fullmatch(r"[\w.]+:[\w.]+", path), row.key
 
 
 def test_the_table_rows_are_frozen() -> None:
@@ -214,11 +217,10 @@ def test_a_comparison_unit_accepts_one_or_two_members(members: tuple[str, ...]) 
     assert ComparisonUnit(members=members, figure_inputs={}).members == members
 
 
-def test_only_the_statistics_row_has_an_adapter_and_every_other_row_resolves_to_none() -> None:
-    from multidriver_swg.interactive_decision_support.adapters.statistics import ADAPTER
-
+def test_each_row_resolves_to_the_adapter_it_names_and_to_none_when_it_names_none() -> None:
     for row in JUDGEMENTS:
-        assert resolve_adapter(row) is (ADAPTER if row.key == "statistics" else None), row.key
+        expected = None if row.adapter is None else pkgutil.resolve_name(row.adapter)
+        assert resolve_adapter(row) is expected, row.key
 
 
 def test_resolve_adapter_imports_the_named_object_on_call(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -241,6 +243,36 @@ def test_resolve_adapter_does_not_import_until_called() -> None:
     assert "fake_ids_never_imported_module" not in sys.modules
     with pytest.raises(ModuleNotFoundError):
         resolve_adapter(row)
+
+
+def test_each_row_resolves_to_the_renderer_it_names_and_to_none_when_it_names_none() -> None:
+    for row in JUDGEMENTS:
+        expected = None if row.renderer is None else pkgutil.resolve_name(row.renderer)
+        assert resolve_renderer(row) is expected, row.key
+
+
+def test_resolve_renderer_imports_the_named_object_on_call(monkeypatch: pytest.MonkeyPatch) -> None:
+    module = types.ModuleType("fake_ids_renderer_module")
+    module.draw = lambda records: {"one.svg": "<svg/>"}  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "fake_ids_renderer_module", module)
+    row = dataclasses.replace(JUDGEMENTS[0], renderer="fake_ids_renderer_module:draw")
+    renderer = resolve_renderer(row)
+    assert renderer is not None
+    assert renderer({}) == {"one.svg": "<svg/>"}
+
+
+@pytest.mark.parametrize("path", ["no_colon", ":obj", "module:"])
+def test_resolve_renderer_refuses_a_path_not_in_module_object_form_and_names_the_field(path: str) -> None:
+    row = dataclasses.replace(JUDGEMENTS[0], renderer=path)
+    with pytest.raises(ValueError, match=r"names renderer .*module:object"):
+        resolve_renderer(row)
+
+
+def test_a_row_resolves_its_renderer_only_when_asked() -> None:
+    row = dataclasses.replace(JUDGEMENTS[0], renderer="fake_ids_never_imported_renderer:draw")
+    assert "fake_ids_never_imported_renderer" not in sys.modules
+    with pytest.raises(ModuleNotFoundError):
+        resolve_renderer(row)
 
 
 def test_the_adapter_protocol_separates_candidates_from_comparison_units() -> None:

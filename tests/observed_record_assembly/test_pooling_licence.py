@@ -7,7 +7,6 @@ import numpy as np
 import pytest
 from scipy import stats
 
-from multidriver_swg.combined_event_identification.commensurability import modelled_statistics
 from multidriver_swg.combined_event_identification.statistics import StatisticKey
 from multidriver_swg.observed_record_assembly.pooling_licence import (
     StatisticComparison,
@@ -89,7 +88,7 @@ def test_only_affirmative_pooling_rulings_release_required_statistics(tmp_path: 
     selection_path = tmp_path / "selection.toml"
     selection_path.write_text(
         'rule = "modelled-selection:4"\n\n'
-        "[frequency.rain_trailing_mean]\n"
+        "[frequency.trailing_mean]\n"
         '"24h" = { family = "genextreme", method = "annual-maxima" }\n\n'
         "[pooling.rain_trailing_mean_12h]\n"
         'decision = "do-not-pool"\nwriter = "test"\n\n'
@@ -104,6 +103,5 @@ def test_only_affirmative_pooling_rulings_release_required_statistics(tmp_path: 
     )
     selection = load_selection(selection_path)
 
-    assert modelled_statistics(selection.frequency)["rain"] == {StatisticKey("trailing_mean", "24h")}
     assert licence_checkpoint_reader(licence, None) == (absent, denied, approved)
     assert licence_checkpoint_reader(licence, selection) == (absent, denied)

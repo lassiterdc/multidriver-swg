@@ -47,6 +47,7 @@ from tests.monte_carlo_design_storms import DESIGN_COPULA, DONOR_INDEX, NTR, PAI
 EXPECTED_SYSTEMS = (
     "observed-record-assembly",
     "combined-event-identification",
+    "combined-event-identification",
     "observed-record-assembly",
     "observed-record-assembly",
     "event-frequency-assessment",
@@ -94,6 +95,13 @@ EXPECTED_ROWS = (
         ("pre_selection.json",),
         "none",
         ("per_source_event_sets.json",),
+    ),
+    (
+        "threshold_sweep",
+        "combined-event-identification",
+        ("pre_selection.json",),
+        "none",
+        ("threshold_sweep.json",),
     ),
     (
         "observed_record_licence",
@@ -159,21 +167,21 @@ EXPECTED_ROWS = (
     (
         "ids_thresholds",
         "interactive-decision-support",
-        (),
+        ("threshold_sweep.json",),
         "none",
         ("ids_thresholds_view",),
     ),
     (
         "ids_pooling",
         "interactive-decision-support",
-        ("licence.json",),
+        ("licence.json", "licence_pairs.json"),
         "none",
         ("ids_pooling_view",),
     ),
     (
         "ids_exclusion",
         "interactive-decision-support",
-        (),
+        ("event_set.json",),
         "none",
         ("ids_exclusion_view",),
     ),
@@ -324,6 +332,7 @@ EXPECTED_DOWNSTREAM = {
         "event_occurrence_counts",
         "marginal_acceptance",
         "dependence_diagnostics",
+        "ids_exclusion",
         "ids_statistic_evidence",
         "ids_statistics",
         "ids_marginals",
@@ -400,9 +409,9 @@ def test_the_stub_view_rows_replace_the_retired_decision_support_row() -> None:
     assertions hold.
     """
     expected_reads = {
-        "ids_thresholds": (),
-        "ids_pooling": ("licence.json",),
-        "ids_exclusion": (),
+        "ids_thresholds": ("threshold_sweep.json",),
+        "ids_pooling": ("licence.json", "licence_pairs.json"),
+        "ids_exclusion": ("event_set.json",),
         "ids_statistic_evidence": ("event_set.json",),
         "ids_statistics": ("statistic_evidence.json", "event_set.json"),
         "ids_marginals": ("event_set.json", "candidate_marginals.json"),

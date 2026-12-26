@@ -29,14 +29,21 @@ IDENTIFICATION = "combined_event_identification"
 # user to add. Every row absent from a mapping is admitted, either because it lies below the last checkpoint or
 # because the kept-absent run does not build it.
 HELD_REFUSED = {
-    "observed_record_pre_selection": (MERGE, IDENTIFICATION, "ids_pooling", "ids_frequency"),
+    "observed_record_pre_selection": (
+        "threshold_sweep",
+        MERGE,
+        IDENTIFICATION,
+        "ids_thresholds",
+        "ids_pooling",
+        "ids_frequency",
+    ),
     "per_source_event_selection": (MERGE, IDENTIFICATION, "ids_pooling", "ids_frequency"),
     "observed_record_licence": (MERGE, IDENTIFICATION, "ids_pooling", "ids_frequency"),
     MERGE: (IDENTIFICATION, "ids_frequency"),
     "event_frequency_fit": (IDENTIFICATION, "ids_frequency"),
 }
 KEPT_REFUSED = {
-    "observed_record_pre_selection": (MERGE, "ids_pooling", "ids_frequency"),
+    "observed_record_pre_selection": ("threshold_sweep", MERGE, "ids_thresholds", "ids_pooling", "ids_frequency"),
     "per_source_event_selection": (MERGE, "ids_pooling", "ids_frequency"),
     "observed_record_licence": (MERGE, "ids_pooling", "ids_frequency"),
     MERGE: ("ids_frequency",),

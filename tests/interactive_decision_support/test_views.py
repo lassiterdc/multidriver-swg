@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import json
+import os
 import re
+import subprocess
+import sys
 from html.parser import HTMLParser
 from pathlib import Path
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
 from urllib.parse import urlparse
 
 import pytest
@@ -150,11 +154,64 @@ def test_an_unknown_outcome_is_refused(tmp_path: Path) -> None:
         _display(tmp_path, "sometimes")
 
 
-def test_view_body_names_the_view_implementation_and_only_the_statistics_rows_register_bodies() -> None:
+def test_every_judgement_rule_runs_the_view_body_that_writes_the_engines_page(tmp_path: Path) -> None:
+    """A rule left on the stub writes an empty page, so a row's adapter set in the judgement table would never run."""
     assert VIEW_BODY.implementation == "view"
     assert VIEW_BODY.run is run_view
-    assert {name for name in RULE_BODIES if name.startswith("ids_")} == {"ids_statistic_evidence", "ids_statistics"}
-    assert RULE_BODIES["ids_statistics"].implementation == "view"
+    rules = {row.rule for row in JUDGEMENTS}
+    assert {name for name in RULE_BODIES if name.startswith("ids_")} == rules | {"ids_statistic_evidence"}
+    for row in JUDGEMENTS:
+        assert RULE_BODIES[row.rule].implementation == "view", row.rule
+        if row.adapter is not None or row.renderer is not None:
+            continue
+        records = [tmp_path / name for name in row.evidence_records]
+        for record in records:
+            record.write_bytes(b"")  # what an upstream stub rule leaves
+        RULE_BODIES[row.rule].run(_context(tmp_path, row.rule, records))
+        directory = tmp_path / f"{row.rule}_view"
+        data = _island(directory / "index.html")
+        assert (data["row_key"], data["candidates"], data["comparison_units"]) == (row.key, [], []), row.rule
+        assert not (directory / "figures").exists(), row.rule
+
+
+def test_loading_the_table_the_engine_and_the_rule_bodies_imports_no_adapter_and_no_figure_module() -> None:
+    """A fresh interpreter, because this process already holds every module the other tests imported."""
+    package = "multidriver_swg.interactive_decision_support"
+    script = (
+        "import sys\n"
+        f"import {package}.judgements, {package}.views, multidriver_swg.workflow.rule_bodies\n"
+        f"print([m for m in sys.modules if m.startswith(('{package}.adapters', '{package}.figures.'))])"
+    )
+    environment = {**os.environ, "PYTHONPATH": str(Path(views.__file__).parents[2])}
+    completed = subprocess.run(
+        [sys.executable, "-c", script], env=environment, capture_output=True, text=True, check=True
+    )
+    assert completed.stdout.strip() == "[]"
+
+
+def test_run_view_writes_the_renderers_files_under_figures(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    received: list[dict[str, object]] = []
+
+    def draw(records: dict[str, object]) -> dict[str, str | bytes]:
+        received.append(dict(records))
+        return {"text.svg": "<svg/>", "bytes.png": b"\x89PNG"}
+
+    module = ModuleType("fake_ids_view_renderer")
+    module.draw = draw  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, module.__name__, module)
+    row = dataclasses.replace(DEPENDENCE, adapter=None, renderer=f"{module.__name__}:draw")
+    monkeypatch.setattr(views, "JUDGEMENTS", (row,))
+    record = tmp_path / "dependence_diagnostics.json"
+    record.write_bytes(b'{"event_classes": []}')
+
+    run_view(_context(tmp_path, row.rule, [record]))
+
+    figures = tmp_path / f"{row.rule}_view" / "figures"
+    assert received == [{"dependence_diagnostics.json": {"event_classes": []}}]
+    assert {path.name: path.read_bytes() for path in figures.iterdir()} == {
+        "text.svg": b"<svg/>",
+        "bytes.png": b"\x89PNG",
+    }
 
 
 def _context(tmp_path: Path, rule: str, inputs: list[Path], display: object = None) -> SimpleNamespace:

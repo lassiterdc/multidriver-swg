@@ -6,8 +6,10 @@ import json
 from collections.abc import Mapping
 from pathlib import Path
 
+import numpy as np
 import pytest
 
+from multidriver_swg.combined_event_identification.statistics import StatisticKey
 from multidriver_swg.interactive_decision_support.candidates import (
     CANDIDATE_READERS,
     CandidateError,
@@ -16,6 +18,11 @@ from multidriver_swg.interactive_decision_support.candidates import (
     read_candidates,
 )
 from multidriver_swg.interactive_decision_support.judgements import JUDGEMENTS
+from multidriver_swg.observed_record_assembly.pooling_licence import (
+    StatisticComparison,
+    compare_two_samples,
+    compose_licence,
+)
 
 RAIN_1 = "rain:radar:2020-01-01T00:00:00"
 BAD = "rain:radar:x:2020-01-01T00:00:00"
@@ -24,6 +31,27 @@ MEASURE = {"missing_steps": 0, "span_steps": 24, "fraction": 0.0}
 
 def _row(key: str):
     return next(row for row in JUDGEMENTS if row.key == key)
+
+
+def written_licence(*statistics: tuple[str, str]) -> dict[str, object]:
+    """The licence `compose_licence` writes when two products disagree on each `(variable, statistic text)`."""
+    compared = [
+        StatisticComparison(
+            variable,
+            StatisticKey.parse(text),
+            ("first", "second"),
+            compare_two_samples(
+                np.arange(20.0),
+                np.arange(20.0) + 50.0,
+                n_bootstrap=2,
+                n_per_sample=10,
+                alpha=0.05,
+                rng=np.random.default_rng(0),
+            ),
+        )
+        for variable, text in statistics
+    ]
+    return compose_licence(compared, [])
 
 
 def _records(tmp_path: Path, **documents: object) -> Mapping[str, Path]:
@@ -120,19 +148,49 @@ def test_pooling_offers_both_decisions_for_each_statistic_the_licence_requires(t
     assert domains[("surge_height",)].members == {"pool", "do-not-pool"}
 
 
+def test_pooling_reads_the_licence_the_licence_rule_writes(tmp_path: Path) -> None:
+    licence = written_licence(("rain", "trailing_mean@24h"), ("surge", "peak"))
+
+    domains = read_candidates(_row("pooling"), _records(tmp_path, licence=licence, licence_pairs={}))
+
+    assert set(domains) == {("rain_trailing_mean_24h",), ("surge_peak",)}
+    assert domains[("surge_peak",)].members == {"pool", "do-not-pool"}
+
+
 def test_a_licence_its_reader_refuses_is_refused_naming_the_record(tmp_path: Path) -> None:
     with pytest.raises(CandidateError, match=r"licence\.json"):
         read_candidates(_row("pooling"), _records(tmp_path, licence={"other": []}, licence_pairs={}))
 
 
-def test_marginals_and_lag_supports_offer_the_fit_identifiers_of_their_class_and_statistic(tmp_path: Path) -> None:
-    fit = "rain.depth.gamma.identity"
-    marginals = {"classes": {"rain": {"statistics": {"depth": {"candidates": [{"fit_identifier": fit}]}}}}}
+def test_marginals_offer_every_statistics_fits_and_lag_supports_only_the_declared_lag_statistics(
+    tmp_path: Path,
+) -> None:
+    def fits(identifier: str) -> dict:
+        return {"candidates": [{"fit_identifier": identifier}]}
+
+    depth, lag = "rain.depth.gamma.identity", "rain.lag.norm.identity"
+    marginals = {
+        "classes": {
+            "rain": {"statistics": {"depth": fits(depth), "lag": fits(lag)}},
+            "surge": {"statistics": {"lag": fits("surge.lag.norm.identity")}},
+        }
+    }
+    event_set = {"events": [], "lag_declarations": {"rain": {"lag": {"units": "h"}}}}
+    records = _records(tmp_path, candidate_marginals=marginals, event_set=event_set)
+
+    every = read_candidates(_row("marginals"), records)
+    assert set(every) == {("rain", "depth"), ("rain", "lag"), ("surge", "lag")}
+    assert every[("rain", "depth")].members == {depth}
+    lags = read_candidates(_row("lag-supports"), records)
+    assert set(lags) == {("rain", "lag")}
+    assert lags[("rain", "lag")].members == {lag}
+
+
+def test_an_event_set_with_no_lag_declaration_offers_no_lag_support(tmp_path: Path) -> None:
+    marginals = {"classes": {"rain": {"statistics": {"lag": {"candidates": [{"fit_identifier": "x"}]}}}}}
     records = _records(tmp_path, candidate_marginals=marginals, event_set={"events": []})
 
-    for key in ("marginals", "lag-supports"):
-        domains = read_candidates(_row(key), records)
-        assert domains[("rain", "depth")].members == {fit}
+    assert read_candidates(_row("lag-supports"), records) == {}
 
 
 def test_dependence_offers_the_setting_keys_of_the_classs_diagnostic_records(tmp_path: Path) -> None:

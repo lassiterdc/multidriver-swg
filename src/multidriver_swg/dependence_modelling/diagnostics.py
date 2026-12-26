@@ -18,7 +18,13 @@ THE RECORD OF ONE SETTING holds, in the order the grid gives the settings and ne
 - the pairwise tau results, imported from the generator-validation implementation and defined nowhere here;
 - the other settings of the grid whose fitted model is the same, by equal model text, because the map from a setting to a
   model is many to one and two records that look like two candidates may be one;
-- a fixed sentence that the test has low power in the joint upper tail.
+- a fixed sentence that the test has low power in the joint upper tail;
+- the figure data: `simulated_sample`, FIGURE_SAMPLES vectors drawn from the setting's fitted model, with the seed of that
+  draw, and `observed_pseudo_observations`, the rows of the table the setting was fitted to.
+
+THE SIMULATED SAMPLES ARE DRAWN IN A SECOND PASS, after every candidate of the class has its diagnostics, from the same
+class generator in grid order. A draw inside the candidate loop would move the stream and change every later candidate's
+CVM, margin and tau results.
 
 THE GENERATOR SEED IS STATED BESIDE EVERY CVM RESULT. A class draws every candidate's bootstrap from the one generator the
 caller gives for it, the candidates one after another in grid order, so the stream a candidate's test starts from depends on
@@ -58,6 +64,9 @@ from multidriver_swg.dependence_modelling.sampling import sample
 from multidriver_swg.generator_validation.routes import ValidationRoutes, resolve_routes
 from multidriver_swg.generator_validation.shared_tests import TauTestResult, pairwise_tau_test
 from multidriver_swg.run_configuration import DependenceSelection, FitIdentifier, FitSetting
+
+# The vectors of each candidate's published simulated sample, the size of the legacy density plot.
+FIGURE_SAMPLES = 1000
 
 # The level the CVM verdict, the margin screen and the tau test are read at.
 ALPHA = 0.05
@@ -190,8 +199,8 @@ def _candidate(
     generator: np.random.Generator,
     routes: ValidationRoutes,
     test_generator: np.random.Generator | None,
-) -> tuple[dict[str, Any], str]:
-    """The record of one setting, without its list of same-model settings, and the text of its fitted model."""
+) -> tuple[dict[str, Any], JointModelArtifact]:
+    """The record of one setting, without its same-model settings and figure data, and its fitted model."""
     table = np.asarray(fit_input.table, dtype=float)
     fitted = refit(fit_input.event_class, fit_input.statistics, table, setting, generator)
     vine = fitted.vinecop()
@@ -226,8 +235,30 @@ def _candidate(
             "pairwise_tau": _tau_record(tau),
             "low_power": LOW_POWER_STATEMENT,
         },
-        _model_text(fitted),
+        fitted,
     )
+
+
+def _publish_samples(
+    class_records: Sequence[dict[str, Any]],
+    fitted_models: Sequence[JointModelArtifact],
+    fit_input: ClassFitInput,
+    generator: np.random.Generator,
+) -> None:
+    """Add each record's figure data: a sample of its fitted model, and the observed rows the models were fitted to."""
+    observed = {
+        "statistics": list(fit_input.statistics),
+        "rows": np.asarray(fit_input.table, dtype=float).tolist(),
+    }
+    for record, fitted in zip(class_records, fitted_models, strict=True):
+        seed = _generator_seed(generator)
+        record["simulated_sample"] = {
+            "statistics": list(fitted.statistics),
+            "rows": sample(fitted, FIGURE_SAMPLES, generator).tolist(),
+            "n": FIGURE_SAMPLES,
+            "generator_seed": seed,
+        }
+        record["observed_pseudo_observations"] = observed
 
 
 # The setting each placeholder dependence entry carries. It is never fitted: every candidate is fitted under its own grid
@@ -312,14 +343,17 @@ def pre_selection(
         candidates = [
             _candidate(fit_input, setting, replicates, generator, routes, test_generator) for setting in settings
         ]
+        fitted_models = [fitted for _, fitted in candidates]
+        models = [_model_text(fitted) for fitted in fitted_models]
         class_records = []
-        for position, (record, model) in enumerate(candidates):
+        for position, (record, _) in enumerate(candidates):
             record["same_model_settings"] = [
                 keys[other]
-                for other, (_, other_model) in enumerate(candidates)
-                if other != position and other_model == model
+                for other, other_model in enumerate(models)
+                if other != position and other_model == models[position]
             ]
             class_records.append(record)
+        _publish_samples(class_records, fitted_models, fit_input, generator)
         records[name] = class_records
     if output is not None:
         write_diagnostics(output, records)
@@ -330,6 +364,7 @@ __all__ = [
     "ALPHA",
     "CALIBRATION_LABEL",
     "EMPIRICAL_DENOMINATOR",
+    "FIGURE_SAMPLES",
     "LOW_POWER_STATEMENT",
     "MARGIN_NULL",
     "MARGIN_SAMPLES",

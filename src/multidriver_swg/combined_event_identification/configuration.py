@@ -29,6 +29,11 @@ a list of event identifiers, and a list entry is refused unless it is written `<
 `missing_data` module's `event_identifier` builds; whether a listed identifier names an event of the run is a question
 only the selection can answer, so it is refused there and not here.
 
+The `threshold_sweep` table states the candidate thresholds a sweep counts each variable's events at: `rain` in
+millimetres and `surge` in feet, each a non-empty list of finite numbers without repeats. The table and both of its keys
+are optional, because a candidate decides nothing about the run's events: an absent key takes the five values of the
+legacy threshold experiment.
+
 The `commensurability` table states the three decisions of the commensurability test, none of which has a default: `interval`,
 the name of the route that computes the per-class interval of the diagonal proportion, `confidence_level`, the confidence
 level of that interval, and `unmodelled_count`, the name of the route that counts the observed events only durations outside
@@ -114,13 +119,18 @@ SURGE = "surge"
 EXCLUSIONS = "exclusions"
 COMBINATION = "combination"
 COMMENSURABILITY = "commensurability"
+THRESHOLD_SWEEP = "threshold_sweep"
+
+# The legacy threshold experiment's five values per variable, evenly spaced: millimetres for rain, feet for surge.
+_LEGACY_RAIN_THRESHOLD_SWEEP = (40.0, 45.0, 50.0, 55.0, 60.0)
+_LEGACY_SURGE_THRESHOLD_SWEEP = (3.5, 3.175, 2.85, 2.525, 2.2)
 
 # The closed key set. A module that adds a key of this configuration adds it to the tuple it belongs to in the same change,
 # so the reader refuses an unknown key rather than leaving a setting nothing reads. A variable's table is closed over the
 # keys that variable's modules read, so a variable's method keys are admitted by the change that reads them: `surge`'s two
 # arrive with the surge methods, just as `rain`'s arrived with the rain method.
 _VARIABLE_NAMES = (RAIN, SURGE)
-_CONFIGURATION_KEYS = (*_VARIABLE_NAMES, COMBINATION, COMMENSURABILITY, EXCLUSIONS)
+_CONFIGURATION_KEYS = (*_VARIABLE_NAMES, COMBINATION, COMMENSURABILITY, EXCLUSIONS, THRESHOLD_SWEEP)
 _VARIABLE_KEYS = {
     RAIN: ("inactive_level", "long_event", "method", "methods", "missing_step", "separation"),
     SURGE: ("inactive_level", "long_event", "method", "methods", "missing_step", "separation"),
@@ -276,7 +286,8 @@ class EventDefinitionConfiguration:
     is the one a table is stated for without being the method a run selects through. `exclusion_percent_missing` is the
     percent-missing threshold above which an event is excluded, absent when the run configures none, and
     `exclusion_identifiers` is the events the run names to exclude whatever their measure states, which the
-    `exclusions.events` key states.
+    `exclusions.events` key states. `rain_threshold_sweep` and `surge_threshold_sweep` are the candidate thresholds of the
+    two variables' sweeps, which `threshold_sweep.rain` and `threshold_sweep.surge` state.
 
     `interval_route` and `unmodelled_count_route` name the two routes of the commensurability test and `confidence_level` is
     the level of the interval the first computes; each is a decision the run makes, so each is required and none has a
@@ -295,6 +306,8 @@ class EventDefinitionConfiguration:
     surge_method_parameters: Mapping[str, object] = field(default_factory=dict)
     exclusion_percent_missing: float | None = None
     exclusion_identifiers: tuple[str, ...] = ()
+    rain_threshold_sweep: tuple[float, ...] = _LEGACY_RAIN_THRESHOLD_SWEEP
+    surge_threshold_sweep: tuple[float, ...] = _LEGACY_SURGE_THRESHOLD_SWEEP
 
     def __post_init__(self) -> None:
         """Refuse a variable given anything but a `VariableDefinition` naming that same variable, and a method it cannot read."""
@@ -357,6 +370,13 @@ class EventDefinitionConfiguration:
         object.__setattr__(
             self, "exclusion_identifiers", _identifiers(self.exclusion_identifiers, f"{EXCLUSIONS}.events")
         )
+        for variable in _VARIABLE_NAMES:
+            field_name = f"{variable}_threshold_sweep"
+            object.__setattr__(
+                self,
+                field_name,
+                _candidate_thresholds(getattr(self, field_name), f"{THRESHOLD_SWEEP}.{variable}"),
+            )
 
 
 def read_configuration(
@@ -395,7 +415,7 @@ def read_configuration(
     read too: whether the registry holds the name is the selection's question, and each entry point refuses a name no
     method answers to with `UnknownMethodError`, the error an absent name draws. The `exclusions` table is optional in both
     of its keys: a run that configures neither excludes nothing, the events it selects being kept by default, and a table
-    present with one key read states one exclusion.
+    present with one key read states one exclusion. The `threshold_sweep` table is optional in both of its keys too.
     """
     if not isinstance(mapping, Mapping):
         raise ConfigurationError(
@@ -428,6 +448,7 @@ def read_configuration(
         surge_method_parameters=surge_parameters,
         exclusion_percent_missing=percent_missing,
         exclusion_identifiers=identifiers,
+        **_threshold_sweep(mapping),
     )
 
 
@@ -668,6 +689,25 @@ def _exclusions(mapping: Mapping[str, object]) -> tuple[float | None, tuple[str,
     )
     identifiers = _identifiers(table["events"], f"{EXCLUSIONS}.events") if "events" in table else ()
     return percent_missing, identifiers
+
+
+def _threshold_sweep(mapping: Mapping[str, object]) -> dict[str, Any]:
+    """Read the optional `threshold_sweep` table of `mapping` into the configuration fields its keys fill."""
+    if THRESHOLD_SWEEP not in mapping:
+        return {}
+    table = _table_at(mapping, THRESHOLD_SWEEP, prefix="")
+    _refuse_keys_outside(table, _VARIABLE_NAMES, prefix=THRESHOLD_SWEEP)
+    return {f"{variable}_threshold_sweep": table[variable] for variable in _VARIABLE_NAMES if variable in table}
+
+
+def _candidate_thresholds(value: object, path: str) -> tuple[float, ...]:
+    """Return `value` as the candidate thresholds it lists: a non-empty list of finite numbers without repeats."""
+    if isinstance(value, str | bytes) or not isinstance(value, Sequence) or not value:
+        raise ConfigurationError(f"key {path!r} is {value!r}: it is a non-empty list of candidate thresholds")
+    thresholds = tuple(_number(entry, f"{path}[{index}]") for index, entry in enumerate(value))
+    if len(set(thresholds)) != len(thresholds):
+        raise ConfigurationError(f"key {path!r} is {value!r}: a candidate threshold is stated once")
+    return thresholds
 
 
 def _percent_missing(value: object, path: str) -> float | None:

@@ -27,11 +27,9 @@ from multidriver_swg.combined_event_identification import (
     StatisticKey,
     VariableDefinition,
     configuration,
-    modelled_statistics,
     read_configuration,
 )
 from multidriver_swg.combined_event_identification.pairing import COMBINATION_RULES
-from multidriver_swg.run_configuration.selection_artifact import SelectionArtifact
 
 NO_METHODS: dict[str, object] = {}
 
@@ -528,31 +526,24 @@ def test_modelled_is_required_and_holds_exactly_the_two_variables():
             _read_with_modelled(modelled)
 
 
-def test_modelled_statistics_from_a_selection_document_decide_the_refusal():
-    """The modelled mapping built from a selection document's frequency table is what `read_configuration` refuses against."""
-    document = {
-        "rule": "modelled-selection:4",
-        "frequency": {
-            "rain_peak": {"step": {"family": "gev"}},
-            "surge_trailing_mean": {"6h": {"family": "gev"}},
-            "surge_peak": {"step": {"family": "gev"}},
-        },
-        "stamp": {
-            "inputs": {"mrms": "mrms-2020"},
-            "seeds": {},
-            "identities": {
-                "swg": {
-                    "system": "swg",
-                    "implementation": "frequency",
-                    "code_version": "0.2.0.dev0",
-                    "package_versions": {"numpy": "2.4.6"},
-                }
-            },
-        },
-    }
-    modelled = modelled_statistics(SelectionArtifact(document).frequency)
+# The threshold sweep's candidates ---------------------------------------------------------------------------------------
 
-    with pytest.raises(ConfigurationError, match="trailing_mean@1h"):
-        _read_with_modelled(modelled)
-    document["frequency"]["surge_trailing_mean"]["1h"] = {"family": "gev"}
-    assert _read_with_modelled(modelled_statistics(SelectionArtifact(document).frequency)).surge_method
+
+def test_an_absent_threshold_sweep_key_takes_the_legacy_values_and_a_stated_one_is_read():
+    legacy = _read(_configuration())
+    partial = _read(_configuration(threshold_sweep={"surge": [3, 2.5]}))
+
+    assert legacy.rain_threshold_sweep == (40.0, 45.0, 50.0, 55.0, 60.0)
+    assert legacy.surge_threshold_sweep == (3.5, 3.175, 2.85, 2.525, 2.2)
+    assert partial.rain_threshold_sweep == legacy.rain_threshold_sweep
+    assert partial.surge_threshold_sweep == (3.0, 2.5)
+
+
+@pytest.mark.parametrize("variable", ["rain", "surge"])
+@pytest.mark.parametrize("values", [[], [1.0, 1], [float("nan")], [float("inf")], 40.0, ["40"]])
+def test_a_threshold_sweep_list_that_is_empty_repeats_or_holds_no_finite_number_is_refused_by_its_key(variable, values):
+    assert f"threshold_sweep.{variable}" in _refusal(_configuration(threshold_sweep={variable: values}))
+
+
+def test_a_threshold_sweep_key_outside_the_two_variables_is_refused_by_its_key_path():
+    assert "threshold_sweep.wind" in _refusal(_configuration(threshold_sweep={"wind": [1.0]}))

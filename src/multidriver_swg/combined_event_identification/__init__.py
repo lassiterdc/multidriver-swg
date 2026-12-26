@@ -27,9 +27,7 @@ smallest surge peak and the smallest rain depth, as its pre-refactor side, and t
 were selected with, read through `simulated_typing`, as its current side.
 `commensurability` tests whether the observed typing and the simulated typing agree: `commensurability_test` publishes the
 confusion matrix of observed classes against simulated-side types, an interval per class from a registered interval route,
-the criterion-failure fraction, the unmodelled-duration count from a registered count route and the undefined-entry count,
-and `modelled_statistics` reads the per-variable modelled statistics `read_configuration` refuses an unmodelled criterion
-statistic against.
+the criterion-failure fraction, the unmodelled-duration count from a registered count route and the undefined-entry count.
 `surge_selection` states which surge events a run keeps the same way: `select_surge_events` looks the run's method up in
 `SURGE_METHODS` and refuses a method whose parameters state the other method's stop rule, while the surge pair's two
 sides — `peak_kernel`, whose one pair tests each event's peak against the level the run's rule comes to a stop at, and
@@ -58,7 +56,6 @@ from multidriver_swg.combined_event_identification.commensurability import (
     EventVectors,
     ObservedEvent,
     commensurability_test,
-    modelled_statistics,
 )
 from multidriver_swg.combined_event_identification.configuration import (
     EVENT_DEFINITION_TABLE,
@@ -268,7 +265,6 @@ __all__ = [
     "legacy_simulated_type",
     "legacy_single_duration",
     "missing_measure",
-    "modelled_statistics",
     "peak_kernel",
     "read_configuration",
     "read_exclusion_identifier",

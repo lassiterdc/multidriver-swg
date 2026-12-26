@@ -50,14 +50,16 @@ PROJECT = "smoke.run"
 
 # The paths an absent selection with the judgement kept builds: the four rows before the fit (the pre-selection row
 # declares two outputs, the series document and its status document; the licence row two, the licence and its pairs;
-# the merge row two, the record and its manifest), the fit itself, the five view rows whose reads
-# the pre-selection rows already produce, the three design-branch rows (a graph built from no design reads nothing of
+# the merge row two, the record and its manifest), the fit itself, the view rows whose reads the pre-selection rows
+# already produce (the exclusion view reads the event set, which a row above selection stage `none` writes, so it is
+# left out), the three design-branch rows (a graph built from no design reads nothing of
 # the generator or the fits), the attribution rule, and the end-of-run record last, in table order.
 # Hand-computed from the table, not from the implementation.
 KEPT_TARGETS = (
     "observed_record_pre_selection/pre_selection.json",
     "observed_record_pre_selection/pre_selection_status.json",
     "per_source_event_selection/per_source_event_sets.json",
+    "threshold_sweep/threshold_sweep.json",
     "observed_record_licence/licence.json",
     "observed_record_licence/licence_pairs.json",
     "observed_record_assembly/observed_record.json",
@@ -65,7 +67,6 @@ KEPT_TARGETS = (
     "event_frequency_fit/exceedance_fits.json",
     "ids_thresholds/ids_thresholds_view",
     "ids_pooling/ids_pooling_view",
-    "ids_exclusion/ids_exclusion_view",
     "ids_frequency/ids_frequency_view",
     "selection_summary/selection_summary.html",
     "monte_carlo_design_storms/design_storm_targets.json",
@@ -372,13 +373,13 @@ select_trunc_lvl = true
 NONE_ROWS = (
     "observed_record_pre_selection",
     "per_source_event_selection",
+    "threshold_sweep",
     "observed_record_licence",
     "observed_record_assembly",
     "event_frequency_fit",
     "method_attribution",
     "ids_thresholds",
     "ids_pooling",
-    "ids_exclusion",
     "ids_frequency",
     "selection_summary",
     "monte_carlo_design_storms",
@@ -391,6 +392,7 @@ MARGINALS_ADDED = (
     "event_occurrence_counts",
     "marginal_acceptance",
     "dependence_diagnostics",
+    "ids_exclusion",
     "ids_statistic_evidence",
     "ids_statistics",
     "ids_marginals",
@@ -1180,8 +1182,10 @@ def test_the_module_docstring_states_the_three_jobs_and_names_its_entry_points()
 # identification and joint-fit rows.
 _HELD_ADDITIONS = {
     "observed_record_pre_selection": (
+        "threshold_sweep",
         "observed_record_assembly",
         "combined_event_identification",
+        "ids_thresholds",
         "ids_pooling",
         "ids_frequency",
     ),
@@ -1201,7 +1205,13 @@ _HELD_ADDITIONS = {
     "event_frequency_fit": ("combined_event_identification", "ids_frequency"),
 }
 _KEPT_ADDITIONS = {
-    "observed_record_pre_selection": ("observed_record_assembly", "ids_pooling", "ids_frequency"),
+    "observed_record_pre_selection": (
+        "threshold_sweep",
+        "observed_record_assembly",
+        "ids_thresholds",
+        "ids_pooling",
+        "ids_frequency",
+    ),
     "per_source_event_selection": ("observed_record_assembly", "ids_pooling", "ids_frequency"),
     "observed_record_licence": ("observed_record_assembly", "ids_pooling", "ids_frequency"),
     "observed_record_assembly": ("ids_frequency",),

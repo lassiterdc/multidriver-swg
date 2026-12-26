@@ -117,6 +117,27 @@ read as `1`. Text fields are refused when empty.
 required rather than defaulted: a default would let a run draw from a stream its operator never chose,
 and the record of what it computed would name a seed no file holds.
 
+## The threshold sweep table
+
+A run counts each source's events at several candidate thresholds, so the threshold in force can be judged against
+others. The optional `[combined_event_identification.threshold_sweep]` table states the candidates: `rain` in
+millimetres and `surge` in feet, each a non-empty list of finite numbers without repeats.
+
+```toml
+[combined_event_identification.threshold_sweep]
+rain = [40.0, 45.0, 50.0, 55.0, 60.0]
+surge = [3.5, 3.175, 2.85, 2.525, 2.2]
+```
+
+An absent key takes the values shown, and the configured threshold is always a candidate beside them. A variable whose
+method states no threshold, such as a count or return-period method, is left out of the sweep. On the pre-refactor side,
+a source has no count at a candidate threshold where the legacy selection cannot produce one: where the rain selection
+stops without finding a start time for an event, or the surge selection stops with an `IndexError`, as on a record that
+opens or ends above its event limit. A rain source also has no count at a threshold at or below a burst that opens the
+record with no dry stretch before it, where the legacy selection can run without finishing. It can also end before it
+picks that burst, as when it stops after cutting an event longer than its 48-hour event limit down to that limit, so
+this leaves out some thresholds it would count.
+
 ## The run's seed
 
 Every random value a run produces is fixed by one number, and `seed` states it. A rule does not read

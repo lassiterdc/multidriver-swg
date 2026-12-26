@@ -25,7 +25,6 @@ from multidriver_swg.combined_event_identification import (
     AllOf,
     AnyOf,
     CommensurabilityInvariantError,
-    ConfigurationError,
     DurationCriteria,
     EventDefinitionConfiguration,
     EventType,
@@ -35,7 +34,6 @@ from multidriver_swg.combined_event_identification import (
     StatisticKey,
     UnknownMethodError,
     commensurability_test,
-    modelled_statistics,
 )
 from multidriver_swg.combined_event_identification.criterion import MethodRegistry, register_method
 from multidriver_swg.run_configuration.selection_artifact import SelectionArtifact
@@ -378,25 +376,3 @@ def _artifact(frequency: dict[str, Any]) -> SelectionArtifact:
             },
         }
     )
-
-
-def test_modelled_statistics_reads_each_variables_statistics_from_a_selection_document():
-    """The statistic segment names the variable and the statistic, the duration segment the duration; peak states `step`."""
-    artifact = _artifact(
-        {
-            "rain_trailing_mean": {"1h": {"family": "gev"}, "24h": {"family": "gev"}},
-            "surge_peak": {"step": {"family": "gev"}},
-            "rainfall_depth": {"1h": {"family": "gamma"}},
-        }
-    )
-    modelled = modelled_statistics(artifact.frequency)
-
-    assert modelled["rain"] == {StatisticKey("trailing_mean", "1h"), StatisticKey("trailing_mean", "24h")}
-    assert modelled["surge"] == {StatisticKey("peak")}
-
-
-def test_modelled_statistics_refuses_a_statistic_name_outside_the_closed_set():
-    """A segment that spells a variable and no statistic name is refused naming the segment."""
-    artifact = _artifact({"rain_total": {"1h": {"family": "gev"}}})
-    with pytest.raises(ConfigurationError, match="rain_total"):
-        modelled_statistics(artifact.frequency)

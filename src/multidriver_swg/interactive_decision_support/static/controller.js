@@ -387,7 +387,8 @@
 
   // A comparison unit's figure inputs may carry `variants`, a mapping of variant name to the relative path of that variant's
   // figure, and `default_variant`, the variant shown first. The variant control belongs to no row: whatever row names
-  // variants gets the control, and a row that names none gets its figure inputs as text.
+  // variants gets the control. A unit with no variants and a `reason` text shows the text in place of a figure, and a
+  // row that names neither gets its figure inputs as text.
   function figureVariants(unit) {
     const inputs = (unit && unit.figure_inputs) || {};
     const variants = inputs.variants;
@@ -435,12 +436,150 @@
       return slot;
     }
     const inputs = (unit && unit.figure_inputs) || {};
+    if (typeof inputs.reason === "string") {
+      // A unit that has no figure says why in `reason`, and the panel prints that text in place of a figure.
+      const reason = doc.createElement("p");
+      reason.className = "ids-figure-reason";
+      reason.textContent = inputs.reason;
+      slot.appendChild(reason);
+      return slot;
+    }
     if (Object.keys(inputs).length > 0) {
       const detail = doc.createElement("pre");
       detail.textContent = JSON.stringify(inputs);
       slot.appendChild(detail);
     }
     return slot;
+  }
+
+  // The exclusion row. A choice is one percent or a list of event identifiers: an identifier that reads as a number is a
+  // percent, as the apply command reads it, and an event identifier holds colons and so never does.
+  const INLINE_MARKER_PREFIX = "ids-event-";
+
+  function isPercent(identifier) {
+    const text = String(identifier).trim();
+    return text !== "" && Number.isFinite(Number(text));
+  }
+
+  // The percent a typed text states, in its one spelling, or null when it states none from 0 to 100.
+  function typedPercent(text) {
+    if (!isPercent(text)) {
+      return null;
+    }
+    const value = Number(text);
+    return value >= 0 && value <= 100 ? String(value) : null;
+  }
+
+  // The chosen identifiers after `identifier` is checked or cleared: a percent replaces every other choice, and an event
+  // clears the percent.
+  function composeExclusion(chosen, identifier, checked) {
+    const wanted = String(identifier);
+    const others = chosen.filter(function (value) {
+      return value !== wanted;
+    });
+    if (!checked) {
+      return others;
+    }
+    if (isPercent(wanted)) {
+      return [wanted];
+    }
+    return others
+      .filter(function (value) {
+        return !isPercent(value);
+      })
+      .concat(wanted);
+  }
+
+  // A number's shortest decimal text as the exact fraction [numerator, denominator], as `missing_data._above` reads it.
+  function decimalFraction(value) {
+    const parts = String(value).split("e");
+    const digits = parts[0].split(".");
+    const decimals = digits[1] || "";
+    const scale = decimals.length - Number(parts[1] || 0);
+    const whole = BigInt(digits[0] + decimals);
+    return scale >= 0 ? [whole, 10n ** BigInt(scale)] : [whole * 10n ** BigInt(-scale), 1n];
+  }
+
+  function missingAbove(measure, percent) {
+    const fraction = decimalFraction(Number(percent));
+    return 100n * BigInt(measure.missing_steps) * fraction[1] > fraction[0] * BigInt(measure.span_steps);
+  }
+
+  // The `exclusions` table the chosen identifiers write and what it does to the events, or null when nothing is chosen.
+  function exclusionPreview(data, chosen) {
+    if (chosen.length === 0) {
+      return null;
+    }
+    const percent = chosen.find(isPercent);
+    const events = (data.candidates || []).filter(function (candidate) {
+      return !isPercent(candidate.identifier);
+    });
+    let kept = 0;
+    let largest = null;
+    events.forEach(function (candidate) {
+      const measure = candidate.figure_inputs;
+      const excluded =
+        percent === undefined
+          ? chosen.indexOf(String(candidate.identifier)) !== -1
+          : missingAbove(measure, percent);
+      if (!excluded) {
+        kept += 1;
+        const fraction = measure.missing_steps / measure.span_steps;
+        largest = largest === null || fraction > largest ? fraction : largest;
+      }
+    });
+    const entry =
+      percent === undefined
+        ? "events = [" + chosen.map(tomlString).join(", ") + "]"
+        : "percent_missing = " + String(Number(percent));
+    return {
+      table: "[exclusions]\n" + entry + "\n",
+      metrics: {
+        "events kept": kept,
+        "events excluded": events.length - kept,
+        "largest missing fraction kept": largest,
+      },
+    };
+  }
+
+  // The figure of the choice: the percent candidate's file, the inline figure with the chosen events marked, or the text
+  // that says a percent no candidate names has no figure.
+  function exclusionFigure(data, chosen) {
+    const percent = chosen.find(isPercent);
+    if (chosen.length === 0) {
+      return { kind: "none" };
+    }
+    if (percent === undefined) {
+      return { kind: "list", marked: chosen.slice() };
+    }
+    const unit = (data.comparison_units || []).find(function (candidate) {
+      return candidate.members.length === 1 && String(candidate.members[0]) === percent;
+    });
+    if (!unit) {
+      return { kind: "typed", text: "no figure is drawn for a typed percent" };
+    }
+    const variants = figureVariants(unit);
+    return { kind: "percent", path: String(variants.paths[variants.initial]) };
+  }
+
+  // Mark, in the inline figure under `root`, the marker of every chosen event and no other.
+  function markChosenEvents(root, chosen) {
+    const markers = root.querySelectorAll('[id^="' + INLINE_MARKER_PREFIX + '"]');
+    Array.prototype.forEach.call(markers, function (marker) {
+      const identifier = marker.getAttribute("id").slice(INLINE_MARKER_PREFIX.length);
+      marker.setAttribute("data-chosen", chosen.indexOf(identifier) !== -1 ? "true" : "false");
+    });
+  }
+
+  // Set every row's choose box from the choice. The rows are the table's and not the document's: a filtered-out row is
+  // detached, keeps its box, and is shown again as it was.
+  function syncChoiceBoxes(table, chosen) {
+    table.getRows().forEach(function (row) {
+      const input = row.getElement().querySelector("input.ids-choose");
+      if (input) {
+        input.checked = chosen.indexOf(input.dataset.identifier) !== -1;
+      }
+    });
   }
 
   const api = {
@@ -459,6 +598,14 @@
     evidenceMatches: evidenceMatches,
     procedureState: procedureState,
     candidateMarked: candidateMarked,
+    isPercent: isPercent,
+    typedPercent: typedPercent,
+    composeExclusion: composeExclusion,
+    missingAbove: missingAbove,
+    exclusionPreview: exclusionPreview,
+    exclusionFigure: exclusionFigure,
+    markChosenEvents: markChosenEvents,
+    syncChoiceBoxes: syncChoiceBoxes,
     buildFragment: buildFragment,
     figureVariants: figureVariants,
     buildFigureSlot: buildFigureSlot,
@@ -649,14 +796,80 @@
       state.table.setFilter(filters);
     }
 
+    const isExclusion = data.row_key === "exclusion";
+    const percentEl = document.getElementById("ids-percent");
+    const previewEl = document.getElementById("ids-exclusion-preview");
+    const exclusionTextEl = document.getElementById("ids-exclusion-text");
+    const percentImageEl = document.getElementById("ids-exclusion-percent");
+    const listEl = document.getElementById("ids-exclusion-list");
+    if (listEl && typeof data.inline_figure === "string") {
+      const parsed = new DOMParser().parseFromString(data.inline_figure, "image/svg+xml");
+      listEl.appendChild(document.importNode(parsed.documentElement, true));
+    }
+
+    function updateExclusion() {
+      if (!isExclusion) {
+        return;
+      }
+      if (percentEl) {
+        percentEl.disabled = controlState(currentN()).disabled;
+      }
+      const preview = exclusionPreview(data, state.chosen);
+      if (previewEl) {
+        previewEl.textContent =
+          preview === null
+            ? ""
+            : preview.table +
+              "\n" +
+              Object.keys(preview.metrics)
+                .map(function (name) {
+                  const value = preview.metrics[name];
+                  return name + ": " + (value === null ? "none" : String(value));
+                })
+                .join("\n");
+      }
+      const figure = exclusionFigure(data, state.chosen);
+      if (percentImageEl) {
+        percentImageEl.hidden = figure.kind !== "percent";
+        if (figure.kind === "percent") {
+          percentImageEl.src = figure.path;
+        }
+      }
+      if (listEl) {
+        listEl.hidden = figure.kind !== "list";
+        markChosenEvents(listEl, figure.kind === "list" ? figure.marked : []);
+      }
+      if (exclusionTextEl) {
+        const outOfRange = percentEl && percentEl.value !== "" && typedPercent(percentEl.value) === null;
+        exclusionTextEl.textContent = outOfRange
+          ? "a percent missing is a number from 0 to 100"
+          : figure.kind === "typed"
+            ? figure.text
+            : "";
+      }
+    }
+
     function renderAll() {
       updateCount();
       updatePanel();
       updateFragment();
+      updateExclusion();
+    }
+
+    // A choice can replace others, whose boxes the table's redraw leaves checked.
+    function syncChoices() {
+      if (state.table) {
+        syncChoiceBoxes(state.table, state.chosen);
+      }
     }
 
     function handleChoose(identifier, checked) {
-      if (data.composite) {
+      if (isExclusion) {
+        state.chosen = composeExclusion(state.chosen, identifier, checked);
+        if (percentEl) {
+          percentEl.value = state.chosen.find(isPercent) || "";
+        }
+      } else if (data.composite) {
         if (checked) {
           if (state.chosen.indexOf(identifier) === -1) {
             state.chosen.push(identifier);
@@ -673,6 +886,21 @@
       if (state.table) {
         state.table.redraw();
       }
+      syncChoices();
+    }
+
+    if (percentEl) {
+      percentEl.addEventListener("input", function () {
+        const percent = typedPercent(percentEl.value);
+        state.chosen =
+          percent === null
+            ? state.chosen.filter(function (value) {
+                return !isPercent(value);
+              })
+            : composeExclusion(state.chosen, percent, true);
+        renderAll();
+        syncChoices();
+      });
     }
 
     function handleCompare(identifier, checked) {
@@ -712,6 +940,9 @@
           return;
         }
         state.chosen = [];
+        if (percentEl) {
+          percentEl.value = "";
+        }
         state.search = "";
         if (filterEl) {
           filterEl.value = "";

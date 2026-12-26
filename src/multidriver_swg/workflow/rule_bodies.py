@@ -7,10 +7,13 @@ that implements it, `body_for` answers a name or the stub, and `RuleContext` is 
 
 The table holds the pre-selection row and the licence row, whose bodies write the record's series and the pooling licence with
 its rain scatter, the attribution row, the fit row, whose body fits the run's member statistics and writes
-`exceedance_fits.json`, the two event rows, whose bodies compose `per_source_event_sets.json` and `event_set.json`
+`exceedance_fits.json`, the threshold-sweep row, whose body writes `threshold_sweep.json`, the two event rows, whose
+bodies compose `per_source_event_sets.json` and `event_set.json`
 from the run's event definitions, the candidate-fitting row, whose body fits every candidate to every statistic of the event
-set and writes `candidate_marginals.json`, and the acceptance row, whose body accepts one fit per modelled statistic
-of the run's selection and writes `accepted_marginals.json`, `copula_input.json` and `lag_supports.json`. Every other row falls back to
+set and writes `candidate_marginals.json`, the acceptance row, whose body accepts one fit per modelled statistic
+of the run's selection and writes `accepted_marginals.json`, `copula_input.json` and `lag_supports.json`, and the
+dependence-diagnostics row, whose body fits every setting of the run's candidate grid to each class's accepted input
+and writes `dependence_diagnostics.json`. Every other row falls back to
 `STUB_BODY` — except a row the GRAPH marks as a checkpoint, whose body writes its stub document too, because the
 reader it names is handed the file that body leaves. That rule is derived from the row rather than listed here, so a
 second checkpoint needs no second entry. A compute system's later plan replaces a stub by adding one entry here, and
@@ -72,8 +75,14 @@ from multidriver_swg.combined_event_identification.statistics import (
     StatisticKey,
     event_statistics,
 )
+from multidriver_swg.combined_event_identification.threshold_sweep import (
+    compose_threshold_sweep,
+    write_threshold_sweep,
+)
 from multidriver_swg.dependence_modelling.artifact import ArtifactError as JointModelArtifactError
+from multidriver_swg.dependence_modelling.diagnostics import pre_selection, write_diagnostics
 from multidriver_swg.dependence_modelling.fit import read_joint_models
+from multidriver_swg.dependence_modelling.seed import class_generator
 from multidriver_swg.dispatch import function_for, side_for
 from multidriver_swg.event_frequency_assessment import (
     artifact,
@@ -97,6 +106,8 @@ from multidriver_swg.event_occurrence_modelling.occurrence_record import (
     read_occurrence_record,
 )
 from multidriver_swg.event_occurrence_modelling.record_years import CALENDAR_COLUMNS, FIRST_DAY, LAST_DAY, record_years
+from multidriver_swg.generator_validation.routes import resolve_routes
+from multidriver_swg.interactive_decision_support.judgements import JUDGEMENTS
 from multidriver_swg.interactive_decision_support.statistic_evidence import (
     build_statistic_evidence,
     write_statistic_evidence,
@@ -151,13 +162,14 @@ ASSEMBLY_RULE = "observed_record_assembly"
 ATTRIBUTION_RULE = "method_attribution"
 FIT_RULE = "event_frequency_fit"
 PER_SOURCE_RULE = "per_source_event_selection"
+THRESHOLD_SWEEP_RULE = "threshold_sweep"
 COMBINED_EVENT_RULE = "combined_event_identification"
 CANDIDATE_FITTING_RULE = "marginal_distribution_fitting"
 ACCEPTANCE_RULE = "marginal_acceptance"
 LABELLING_RULE = "event_frequency_labelling"
 SELECTION_SUMMARY_RULE = "selection_summary"
 STATISTIC_EVIDENCE_RULE = "ids_statistic_evidence"
-STATISTICS_VIEW_RULE = "ids_statistics"
+DEPENDENCE_DIAGNOSTICS_RULE = "dependence_diagnostics"
 
 
 @dataclass(frozen=True)
@@ -434,6 +446,47 @@ def marginal_acceptance_body(context: RuleContext) -> None:
     run_acceptance(candidate_record, event_set, run.selection, run.side_selection, accepted, copula_input, lag_supports)
 
 
+def dependence_diagnostics_body(context: RuleContext) -> SeedOrigin | None:
+    """Write `dependence_diagnostics.json`: one diagnostic record per candidate grid setting for each modelled class.
+
+    The body reads the accepted marginals and the copula input its two inputs are and the run-start record: the grid of
+    `[dependence_modelling]`, the routes of `[generator_validation]` and the marginal selection, whose fits state each
+    class's modelled statistics. A class with one modelled statistic has no joint model, which a selection's
+    `dependence` entry refuses, so it has no record. A run prepared without a `[generator_validation]` table, whose
+    `tau_statistic` the diagnostics cannot run without, or handed a zero-byte input (an upstream stub) writes a record
+    with no class and draws nothing.
+
+    Each class draws from `class_generator` of its own name; each record states the seed sequence and state its test
+    began at. The two-sample battery draws from a separate keyed stream, which the returned origin names beside the run
+    seed; `None` when nothing was drawn.
+    """
+    accepted, copula_input = context.inputs
+    (output,) = context.outputs
+    run = read_run_start(output.parent.parent / RUN_START_FILE)
+    tables = run.compute_system_tables
+    if tables.generator_validation is None or not accepted.stat().st_size or not copula_input.stat().st_size:
+        write_diagnostics(output, {})
+        return None
+    modelled: dict[str, list[str]] = {}
+    if run.selection is not None:
+        for fit in load_selection(run.selection).fits:
+            modelled.setdefault(fit.event_class, []).append(fit.statistic)
+    vocabulary = {name: statistics for name, statistics in modelled.items() if len(statistics) > 1}
+    keyring = seed_keyring(run.seed, context.rule_name, {})
+    test_generator = keyring.object_generator("two_sample_tests")
+    records = pre_selection(
+        accepted,
+        copula_input,
+        tables.dependence_modelling.candidate_grid,
+        lambda name: class_generator(run.seed, context.rule_name, name)[0],
+        vocabulary=vocabulary,
+        routes=resolve_routes(tables.generator_validation),
+        test_generator=test_generator,
+        output=output,
+    )
+    return keyring.origin() if records else None
+
+
 def _event_definitions(run: RunStart) -> EventDefinitionConfiguration:
     """Return the run's event definitions, refusing a run-start record that carries no event-definition table."""
     configuration = read_event_definitions(run.compute_system_tables)
@@ -558,6 +611,17 @@ def per_source_event_selection_body(context: RuleContext) -> None:
     definitions = _event_definitions(run)
     document = compose_per_source_event_sets(read_pre_selection(pre_selection_path), definitions, run.side_selection)
     write_per_source_event_sets(output, document)
+
+
+def threshold_sweep_body(context: RuleContext) -> None:
+    """Write `threshold_sweep.json` from the run's pre-selection document and event definitions."""
+    (pre_selection_path,) = context.inputs
+    (output,) = context.outputs
+    run = read_run_start(output.parent.parent / RUN_START_FILE)
+    record = compose_threshold_sweep(
+        read_pre_selection(pre_selection_path), _event_definitions(run), run.side_selection
+    )
+    write_threshold_sweep(output, record)
 
 
 def combined_event_identification_body(context: RuleContext) -> None:
@@ -1157,7 +1221,8 @@ def event_frequency_labelling_body(context: RuleContext) -> SeedOrigin | None:
             "document's frequency table"
         )
     selection = load_selection(selection_path)
-    selected = labelling.selected_fits(fits, selection)
+    variables = labelling.fitted_variables(table)
+    selected = labelling.selected_fits(fits, selection, variables)
     observed = _read_observed_events(inputs["event_set.json"])
     generated = assigned_events(inputs["synthesis_statistics.json"], inputs["synthetic_forcing.json"])
     n_synthetic_years = _synthetic_year_count(inputs["simulated_occurrence.json"])
@@ -1213,6 +1278,7 @@ def event_frequency_labelling_body(context: RuleContext) -> SeedOrigin | None:
         alpha=alpha,
         beta=beta,
         assign_dup_vals_max_return=assign_dup,
+        variables=variables,
     )
     if assignment_side == CURRENT:
         check_row_or_reason(labels, generated=generated, observed=observed, selected=selected)
@@ -1417,10 +1483,12 @@ def statistic_evidence_body(context: RuleContext) -> None:
     write_statistic_evidence(output, build_statistic_evidence(read_event_set(event_set_path)))
 
 
-def statistics_view_body(context: RuleContext) -> None:
-    """Write the statistics decision view: its page, its figure per pair and plotting-positions convention, and no mark.
+def decision_view_body(context: RuleContext) -> None:
+    """Write a judgement row's decision view: its page, the figures its renderer draws, and no mark.
 
-    The view engine imports this module for `RuleBody`, so it is imported when the body runs and not when this module loads.
+    The one body every `ids_` judgement rule runs, so a row's adapter and renderer take effect by being set in the
+    judgement table and no row registers its own body. The view engine imports this module for `RuleBody`, so it is
+    imported when the body runs and not when this module loads.
     """
     from multidriver_swg.interactive_decision_support.views import run_view
 
@@ -1444,10 +1512,12 @@ RULE_BODIES: dict[str, RuleBody] = {
     COMBINED_EVENT_RULE: RuleBody("event-rules", combined_event_identification_body),
     CANDIDATE_FITTING_RULE: RuleBody("marginal-fitting", candidate_fitting_body),
     ACCEPTANCE_RULE: RuleBody("marginal-fitting", marginal_acceptance_body),
+    DEPENDENCE_DIAGNOSTICS_RULE: RuleBody("dependence-diagnostics", dependence_diagnostics_body),
     LABELLING_RULE: RuleBody("labelling", event_frequency_labelling_body),
+    THRESHOLD_SWEEP_RULE: RuleBody("event-rules", threshold_sweep_body),
     SELECTION_SUMMARY_RULE: RuleBody("selection-summary", selection_summary_body),
     STATISTIC_EVIDENCE_RULE: RuleBody("statistic-evidence", statistic_evidence_body),
-    STATISTICS_VIEW_RULE: RuleBody("view", statistics_view_body),
+    **{row.rule: RuleBody("view", decision_view_body) for row in JUDGEMENTS},
     DESIGN_SAMPLER_ROW: RuleBody("monte-carlo-design-storms", monte_carlo_design_storms_body),
 }
 

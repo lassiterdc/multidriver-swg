@@ -44,14 +44,24 @@ from multidriver_swg.combined_event_identification.configuration import (
     EventDefinitionConfiguration,
     read_configuration,
 )
-from multidriver_swg.combined_event_identification.statistics import PEAK, TRAILING_MEAN, WINDOW_DEPTH, StatisticKey
+from multidriver_swg.combined_event_identification.statistics import (
+    PEAK,
+    TRAILING_MEAN,
+    WINDOW_DEPTH,
+    StatisticKey,
+    frequency_address,
+)
 from multidriver_swg.event_frequency_assessment import artifact
 from multidriver_swg.event_frequency_assessment.artifact import FitRecord
 from multidriver_swg.run_configuration.main_configuration import ComputeSystemTables
 from multidriver_swg.run_configuration.selection_artifact import FrequencySelection, SelectionArtifact
+from multidriver_swg.workflow.graph import rule_named
 from multidriver_swg.workflow.run_start import RUN_START_FILE, read_run_start
 
 __all__ = ["fit_checkpoint_reader", "lacking_selections", "read_event_definitions"]
+
+# The row that labels events. A run that builds it reads a choice for every fitted statistic.
+_LABELLING_RULE = "event_frequency_labelling"
 
 
 class _Modelled(Collection[StatisticKey]):
@@ -124,34 +134,39 @@ def fit_checkpoint_reader(path: Path, selection: SelectionArtifact | None) -> tu
     """Return the fitted `"{statistic}.{duration}"` entries the selection holds no usable frequency choice for.
 
     `path` is the fit row's `exceedance_fits.json` and `selection` is the run's selection, or `None` when the run has
-    none, in which case every fitted statistic the run's methods read is lacking. The entries are returned in the
-    artifact's statistic order, and an empty result is the run continuing past the checkpoint.
+    none. The run-start record two levels above `path` decides which statistics are asked for: every fitted one when
+    the run's targets label events, otherwise those the run's methods read. The entries are returned in the artifact's
+    statistic order, and an empty result is the run continuing past the checkpoint.
     """
-    return lacking_selections(path, selection, _read_statistics(Path(path).parent.parent))
+    run_start = read_run_start(Path(path).parent.parent / RUN_START_FILE)
+    labelling = rule_named(_LABELLING_RULE).name
+    if any(target.split("/", 1)[0] == labelling for target in run_start.targets):
+        return lacking_selections(path, selection)
+    return lacking_selections(path, selection, _read_statistics(run_start.compute_system_tables))
 
 
 def lacking_selections(
-    path: Path, selection: SelectionArtifact | None, read: Collection[StatisticKey]
+    path: Path, selection: SelectionArtifact | None, read: Collection[StatisticKey] | None = None
 ) -> tuple[str, ...]:
     """Return the fitted entries in `read` the selection holds no usable frequency choice for.
 
-    A fitted statistic outside `read` is never lacking: no configured method reads it as a level.
+    A fitted statistic outside `read` is never lacking. With no `read` set every fitted statistic is asked for.
     """
     fitted = artifact.read(path)
     lacking: list[str] = []
     for key in sorted(fitted.fits, key=str):
-        if key not in read:
+        if read is not None and key not in read:
             continue
-        name, _, duration = str(key).partition("@")
+        name, duration = frequency_address(key)
         choice = None if selection is None else selection.frequency_selection(name, duration)
         if choice is None or _chosen(choice, fitted.fits[key]) is None:
             lacking.append(f"{name}.{duration}")
     return tuple(lacking)
 
 
-def _read_statistics(run_directory: Path) -> frozenset[StatisticKey]:
-    """The statistics the run's configured selection methods read, from the run-start record under `run_directory`."""
-    configuration = read_event_definitions(read_run_start(run_directory / RUN_START_FILE).compute_system_tables)
+def _read_statistics(tables: ComputeSystemTables) -> frozenset[StatisticKey]:
+    """The statistics the run's configured selection methods read, from the run's compute-system tables."""
+    configuration = read_event_definitions(tables)
     if configuration is None:
         return frozenset()
     read: set[StatisticKey] = set()

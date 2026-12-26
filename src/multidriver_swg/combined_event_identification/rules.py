@@ -97,6 +97,7 @@ from multidriver_swg.combined_event_identification.statistics import (
     EventStatistics,
     StatisticKey,
     event_statistics,
+    frequency_address,
 )
 from multidriver_swg.combined_event_identification.surge_selection import (
     SURGE_METHODS,
@@ -510,8 +511,9 @@ def _assembled_variable_result(
         )
     keys = parameters.statistic_keys()
     return_periods = {key: parameters.return_period_for(key) for key in keys}
-    selected_methods = _fit_method_selection(selection, variable, keys)
-    maps = level_maps(fits.fits, selected_methods, keys, return_periods)
+    selected_methods = _fit_method_selection(selection, keys)
+    read_fits = {key: by_method for key, by_method in fits.fits.items() if key in keys or len(by_method) == 1}
+    maps = level_maps(read_fits, selected_methods, keys, return_periods)
     declared = set(registry.inputs(name))
     calendar = _calendar_from_series(series, variable) if CALENDAR in declared else None
     level_inputs = maps.maps if LEVEL_MAPS in declared else None
@@ -942,55 +944,24 @@ def _fit_identifiers(level_maps_result: LevelMaps) -> list[str]:
 
 def _fit_method_selection(
     selection: SelectionArtifact | Mapping[object, object] | None,
-    variable: str,
     keys: Sequence[StatisticKey],
 ) -> dict[StatisticKey, str] | None:
     """The fit method per statistic the run's selection names, as `level_maps` reads it, or `None` where it names none.
 
-    A selection artifact's frequency table is read for each statistic; a mapping already keyed by `StatisticKey` with
-    method text is passed through unchanged. A frequency entry with no method is omitted, leaving the level reader's
-    single-fit choice and its totality check in place.
+    A selection artifact's frequency table, or a plain mapping keyed as it is, is read for each statistic at its
+    `frequency_address`; a mapping already keyed by `StatisticKey` with method text is passed through unchanged. A
+    frequency entry with no method is omitted, leaving the level reader's single-fit choice and its totality check in
+    place.
     """
     if selection is None:
         return None
     if isinstance(selection, Mapping):
         if all(isinstance(key, StatisticKey) for key in selection):
             return {key: str(value) for key, value in selection.items() if isinstance(key, StatisticKey)}
-        direct = {key: _frequency_method(_frequency_choice_in_mapping(selection, variable, key)) for key in keys}
-        return {key: method for key, method in direct.items() if method is not None}
-    direct = {key: _frequency_method(_frequency_choice_from_artifact(selection, variable, key)) for key in keys}
+        direct = {key: _frequency_method(selection.get(frequency_address(key))) for key in keys}
+    else:
+        direct = {key: _frequency_method(selection.frequency_selection(*frequency_address(key))) for key in keys}
     return {key: method for key, method in direct.items() if method is not None}
-
-
-def _frequency_choice_from_artifact(selection: object, variable: str, key: StatisticKey) -> object | None:
-    """The selection artifact's frequency choice for `key`, looked up under the prefixed and plain statistic segments."""
-    for statistic_segment in _statistic_segments(variable, key):
-        choice = selection.frequency_selection(statistic_segment, _duration_segment(key))  # type: ignore[attr-defined]
-        if choice is not None:
-            return choice
-    return None
-
-
-def _frequency_choice_in_mapping(selection: Mapping[object, object], variable: str, key: StatisticKey) -> object | None:
-    """The frequency choice for `key` in a plain frequency mapping keyed by `(statistic, duration)`."""
-    for statistic_segment in _statistic_segments(variable, key):
-        choice = selection.get((statistic_segment, _duration_segment(key)))
-        if choice is not None:
-            return choice
-    return None
-
-
-def _statistic_segments(variable: str, key: StatisticKey) -> tuple[str, str]:
-    """The statistic segment spellings a frequency table may key `key` by: variable-prefixed and plain."""
-    return (f"{variable}_{key.name}", key.name)
-
-
-def _duration_segment(key: StatisticKey) -> str:
-    """The frequency table's duration segment for `key`: its duration text, or `step` for the one-step statistic."""
-    if key.duration is None:
-        return "step"
-    _, separator, duration = str(key).partition("@")
-    return duration if separator else _duration_text(key.duration)
 
 
 def _frequency_method(choice: object | None) -> str | None:

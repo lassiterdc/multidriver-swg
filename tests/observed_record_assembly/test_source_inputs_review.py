@@ -248,14 +248,15 @@ def test_the_radar_figure_returns_a_figure_and_registers_nothing_with_pyplot():
 def test_every_module_importing_a_plotting_library_is_a_drawing_module():
     """Every module that imports a plotting library is one of the drawing modules the design names.
 
-    The ten are the record's figure module, the combined-event package's two chart modules, the three modules of the
-    dependence-modelling package that draw (the legacy fit checks' figures, the legacy source comparison's figures and the
-    current source comparison's), the generator-validation package's three figure modules (the battery helper, the
-    pairwise comparison figures and the series figures), and the interactive decision support package's figure module
-    (the statistic and selection views), and each is named by its path under the package, which tells two
-    modules of one basename apart. A module of another name importing a plotting
-    library is refused, and the scan asserts it reached at least one drawing module so a path or parse that found
-    nothing cannot pass as agreement.
+    The seventeen are the record's figure module, the combined-event package's two chart modules, the three modules of
+    the dependence-modelling package that draw (the legacy fit checks' figures, the legacy source comparison's figures
+    and the current source comparison's), the generator-validation package's three figure modules (the battery helper,
+    the pairwise comparison figures and the series figures), and the interactive decision support package's eight
+    modules under `figures/` (the shared SVG helper and the frequency, marginal, missing-fraction, source-scatter,
+    statistic-pair, threshold-sweep and vine goodness-of-fit figures), and each is named by its path under the package,
+    which tells two modules of one basename apart. A module of another name importing a plotting library is refused,
+    and the scan asserts it reached at least one drawing module so a path or parse that found nothing cannot pass as
+    agreement.
     """
     importers = set()
     package = ROOT / "src" / "multidriver_swg"
@@ -279,7 +280,14 @@ def test_every_module_importing_a_plotting_library_is_a_drawing_module():
         "generator_validation/figures.py",
         "generator_validation/comparison_figures.py",
         "generator_validation/series_figures.py",
-        "interactive_decision_support/figures.py",
+        "interactive_decision_support/figures/_svg.py",
+        "interactive_decision_support/figures/frequency.py",
+        "interactive_decision_support/figures/marginal.py",
+        "interactive_decision_support/figures/missing_fraction.py",
+        "interactive_decision_support/figures/source_scatter.py",
+        "interactive_decision_support/figures/statistic_pair.py",
+        "interactive_decision_support/figures/threshold_sweep.py",
+        "interactive_decision_support/figures/vine_gof.py",
     }
 
 

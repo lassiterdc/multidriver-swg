@@ -21,7 +21,8 @@ run's selection, and this module answers, as pure functions:
   document carries no ruling for a required statistic ends after the checkpoint, and a resumed run whose
   document gained it continues, which is the whole purpose of holding the decision in the document.
 - `stop_targets` returns the run's target list with the outputs of every row downstream of a checkpoint
-  whose reader reports a lack removed, which is what a stopped run builds.
+  whose reader reports a lack removed, except the retained rows (a report row at selection stage `none` whose
+  every input was built before the stop), which is what a stopped run builds.
 
 `CheckpointReader` is the signature every reader keeps: it takes the path of its row's first declared
 output and the run's selection, or `None` when the run has none, and returns the entries the selection
@@ -181,6 +182,37 @@ def stub_checkpoint_reader(path: Path, selection: SelectionArtifact | None) -> t
     return missing_entries(required_entries(document), selection)
 
 
+def _transitive_producers(rule: RuleSpec, rows: Sequence[RuleSpec]) -> set[str]:
+    """Return the names of every row that produces a file `rule` reads, directly or through another row's reads.
+
+    A read is a declared read or a reached read, the artifact a row reads only when the run's configuration reaches it.
+    """
+    producers = {output: row for row in rows for output in row.outputs}
+    found: set[str] = set()
+    pending = [rule]
+    while pending:
+        current = pending.pop()
+        reads = [*current.reads, *(read.artifact for read in current.reached_reads)]
+        for read in reads:
+            producer = producers.get(read)
+            if producer is not None and producer.name not in found:
+                found.add(producer.name)
+                pending.append(producer)
+    return found
+
+
+def _retained(cut: set[str], rows: Sequence[RuleSpec]) -> set[str]:
+    """Return the rows of `cut` the stop still builds: report-item rows at selection stage `none` with no producer in `cut`."""
+    return {
+        row.name
+        for row in rows
+        if row.name in cut
+        and row.report_items
+        and row.selection_stage == "none"
+        and not _transitive_producers(row, rows) & cut
+    }
+
+
 def stop_targets(
     targets: Iterable[str],
     lacks: Callable[[RuleSpec], Sequence[str]],
@@ -202,6 +234,12 @@ def stop_targets(
     targets whose rule directory is not in the cut set are returned in the order given, so the end-of-run
     record stays last and `method_attribution` is kept: its reads are computed, so no row reaches it as a
     downstream row. A table with no checkpoint row returns the targets unchanged.
+
+    A row of the cut that the stop leaves its page is RETAINED and built: it declares at least one report item, its
+    `selection_stage` is `none`, and no producer of any of its declared or transitive reads is in the cut, so every
+    input it reads was built before the stop and it reads no ruling the stop is waiting for. This is the retained-row
+    contract: a decision view whose evidence is complete at the stop still shows it, while a row that reads the
+    ruling the run stopped for, or builds nothing a report shows, stays cut.
     """
     rows = GRAPH if table is None else table
     given = tuple(targets)
@@ -215,4 +253,5 @@ def stop_targets(
             continue
         if lacks(rule):
             cut |= downstream
+    cut -= _retained(cut, rows)
     return tuple(target for target in given if target.split("/", 1)[0] not in cut)

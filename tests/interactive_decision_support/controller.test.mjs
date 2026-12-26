@@ -316,6 +316,18 @@ test("a unit with no variants keeps its figure inputs as text and draws no image
   assert.equal(descendants(slot, "pre")[0].textContent, JSON.stringify({ threshold: 10 }));
 });
 
+test("a unit with no variants and a reason prints the reason in place of a figure and of the figure inputs", () => {
+  const reason = "no paired source rates are published for this statistic";
+  const slot = ids.buildFigureSlot(fakeDocument(), { members: ["surge_peak"], figure_inputs: { reason, other: 1 } });
+  assert.equal(descendants(slot, "img").length, 0);
+  assert.equal(descendants(slot, "pre").length, 0);
+  const [printed] = descendants(slot, "p");
+  assert.equal(printed.textContent, reason);
+
+  const figured = { members: ["a", "b"], figure_inputs: { variants: FIGURE_VARIANTS, reason } };
+  assert.equal(descendants(ids.buildFigureSlot(fakeDocument(), figured), "p").length, 0);
+});
+
 test("units that carry a choice key show only under that key, whatever statistic names the classes share", () => {
   const candidates = [
     { key: ["rain"], identifier: "peak", metrics: {}, figure_inputs: {} },
@@ -333,4 +345,108 @@ test("units that carry a choice key show only under that key, whatever statistic
   // a unit with no key keeps matching by its members alone
   const bare = { members: ["peak"], figure_inputs: {} };
   assert.equal(ids.filterComparisonUnits([bare], ["surge"], candidates).length, 1);
+});
+
+function exclusionData() {
+  const event = (identifier, missing, span) => ({
+    key: ["run"],
+    identifier,
+    metrics: {},
+    figure_inputs: { missing_steps: missing, span_steps: span },
+  });
+  return {
+    row_key: "exclusion",
+    candidates: [
+      { key: ["run"], identifier: "20", metrics: {}, figure_inputs: {} },
+      event("rain:a:e1", 5, 10),
+      event("rain:a:e2", 2, 10),
+      event("surge:b:e3", 101, 1000),
+    ],
+    comparison_units: [
+      { members: ["20"], figure_inputs: { variants: { v: "figures/p20.svg" }, default_variant: "v" } },
+    ],
+  };
+}
+
+test("choosing a percent clears the events and choosing an event clears the percent", () => {
+  const events = ids.composeExclusion(ids.composeExclusion([], "rain:a:e1", true), "rain:a:e2", true);
+  assert.deepEqual(events, ["rain:a:e1", "rain:a:e2"]);
+  assert.deepEqual(ids.composeExclusion(events, "20", true), ["20"]);
+  assert.deepEqual(ids.composeExclusion(["20"], "5", true), ["5"]);
+  assert.deepEqual(ids.composeExclusion(["20"], "rain:a:e1", true), ["rain:a:e1"]);
+  assert.deepEqual(ids.composeExclusion(events, "rain:a:e1", false), ["rain:a:e2"]);
+});
+
+test("an event list previews the events and no percent, and keeps every event it does not name", () => {
+  const preview = ids.exclusionPreview(exclusionData(), ["rain:a:e1"]);
+  assert.equal(preview.table, '[exclusions]\nevents = ["rain:a:e1"]\n');
+  assert.deepEqual(preview.metrics, {
+    "events kept": 2,
+    "events excluded": 1,
+    "largest missing fraction kept": 0.2,
+  });
+  assert.equal(ids.exclusionPreview(exclusionData(), []), null);
+});
+
+test("a percent keeps an event at exactly the threshold, however the percent is written", () => {
+  const data = exclusionData();
+  assert.equal(ids.exclusionPreview(data, ["20"]).table, "[exclusions]\npercent_missing = 20\n");
+  assert.equal(ids.exclusionPreview(data, ["20"]).metrics["events kept"], 2);
+  assert.equal(ids.exclusionPreview(data, ["10.1"]).metrics["events kept"], 1);
+  assert.equal(ids.exclusionPreview(data, ["10"]).metrics["events kept"], 0);
+  assert.equal(ids.exclusionPreview(data, ["10"]).metrics["largest missing fraction kept"], null);
+  assert.equal(ids.missingAbove({ missing_steps: 101, span_steps: 1000 }, "10.1"), false);
+  assert.equal(ids.missingAbove({ missing_steps: 7, span_steps: 1000 }, "0.7"), false);
+  assert.equal(ids.missingAbove({ missing_steps: 1, span_steps: 1000000000 }, "1e-7"), false);
+  assert.equal(ids.missingAbove({ missing_steps: 1, span_steps: 999999999 }, "1e-7"), true);
+});
+
+test("a typed percent is read from 0 to 100 in one spelling", () => {
+  assert.equal(ids.typedPercent("10.0"), "10");
+  assert.equal(ids.typedPercent("0"), "0");
+  assert.equal(ids.typedPercent("100"), "100");
+  assert.equal(ids.typedPercent("100.5"), null);
+  assert.equal(ids.typedPercent("-1"), null);
+  assert.equal(ids.typedPercent(""), null);
+});
+
+test("the figure is the percent's file, the marked list, or the text for a typed percent", () => {
+  const data = exclusionData();
+  assert.deepEqual(ids.exclusionFigure(data, ["20"]), { kind: "percent", path: "figures/p20.svg" });
+  assert.deepEqual(ids.exclusionFigure(data, ["7"]), {
+    kind: "typed",
+    text: "no figure is drawn for a typed percent",
+  });
+  assert.deepEqual(ids.exclusionFigure(data, ["rain:a:e1"]), { kind: "list", marked: ["rain:a:e1"] });
+  assert.deepEqual(ids.exclusionFigure(data, []), { kind: "none" });
+});
+
+test("marking sets every chosen marker and clears the others", () => {
+  const marker = (identifier) => {
+    const attributes = { id: "ids-event-" + identifier };
+    return {
+      getAttribute: (name) => attributes[name],
+      setAttribute: (name, value) => {
+        attributes[name] = value;
+      },
+    };
+  };
+  const markers = [marker("rain:a:e1"), marker("rain:a:e2")];
+  const root = { querySelectorAll: () => markers };
+  ids.markChosenEvents(root, ["rain:a:e2"]);
+  assert.deepEqual(
+    markers.map((item) => item.getAttribute("data-chosen")),
+    ["false", "true"],
+  );
+});
+
+test("the choose boxes follow the choice on every row of the table, shown or filtered out", () => {
+  const box = (identifier, checked) => ({ dataset: { identifier }, checked });
+  const boxes = [box("rain:a:e1", true), box("10", false)];
+  const rows = boxes.map((input) => ({ getElement: () => ({ querySelector: () => input }) }));
+  ids.syncChoiceBoxes({ getRows: () => rows }, ["10"]);
+  assert.deepEqual(
+    boxes.map((input) => input.checked),
+    [false, true],
+  );
 });

@@ -37,6 +37,7 @@ from multidriver_swg.workflow.end_of_run import END_OF_RUN_RECORD
 from multidriver_swg.workflow.exercised_set import PROVENANCE_FILE, read_provenance
 from multidriver_swg.workflow.graph import GRAPH, IDENTITY_FILE, RuleSpec, downstream_of
 from multidriver_swg.workflow.pre_run import prepare_run
+from multidriver_swg.workflow.report_items import ReportItem
 from multidriver_swg.workflow.rule_bodies import RULE_BODIES
 from multidriver_swg.workflow.ruling_stop import (
     LICENCE_FILE,
@@ -169,15 +170,17 @@ def _lacking(*names: str) -> Callable[[RuleSpec], tuple[str, ...]]:
     return lacks
 
 
-# The three rows before the merge, the no-read view rows the licence stop leaves in the kept-absent target
-# list, and the attribution row: the directories a stopped run builds.
+# The rows before the merge, the pooling page (it reads the licence's own evidence, so the licence stop keeps it), the
+# thresholds page the licence stop leaves in the kept-absent target list, and the attribution row: the directories a
+# stopped run builds.
 # The design branch reads nothing a checkpoint writes in the design-less graph, so a stopped run still builds it.
 STOPPED_DIRECTORIES = {
     "observed_record_pre_selection",
     "per_source_event_selection",
+    "threshold_sweep",
     "observed_record_licence",
     "ids_thresholds",
-    "ids_exclusion",
+    "ids_pooling",
     "selection_summary",
     "method_attribution",
 }
@@ -429,17 +432,18 @@ def test_missing_entries_without_a_selection_reports_every_entry() -> None:
 def test_stop_targets_on_the_full_list_drops_every_row_downstream_of_the_licence_and_keeps_the_attribution_and_record() -> (
     None
 ):
-    """Property: over the full list, the stopped run keeps the rows not downstream of the checkpoint, the attribution row's output and the end-of-run record.
+    """Property: over the full list, the stopped run keeps the rows not downstream of the checkpoint, the retained pooling page, the attribution row's output and the end-of-run record.
 
     Class: the full target list the pre-run step writes for a present selection.
     Why it is required: the stopped run's report must still carry the citation section and the run its
-    closing record, and the merge row's output and every later stage's must be gone.
+    closing record, the pooling page its evidence, and the merge row's output and every later stage's must be gone.
     What kills it: cutting at "the checkpoint's position in table order", which drops the last row; or
     keeping the merge row's output.
-    Second correct implementation: filtering by the set from `downstream_of`; the same list.
+    Second correct implementation: filtering by the set from `downstream_of`, less the retained rows; the same list.
     """
     full = [f"{rule.name}/{output}" for rule in GRAPH for output in rule.outputs] + [END_OF_RUN_RECORD]
-    cut = {rule.name for rule in downstream_of(CHECKPOINT.name)}
+    retained = {"ids_pooling"}
+    cut = {rule.name for rule in downstream_of(CHECKPOINT.name)} - retained
 
     stopped = stop_targets(full, _lacking(CHECKPOINT.name))
 
@@ -467,6 +471,88 @@ def test_stop_targets_on_the_kept_absent_list_drops_the_merge_row_and_keeps_the_
     assert "method_attribution/citation_section.html" in stopped
     assert END_OF_RUN_RECORD in stopped
     assert "observed_record_assembly/observed_record.json" not in stopped
+
+
+FIT_CHECKPOINT = "event_frequency_fit"
+
+
+def _full_list() -> list[str]:
+    return [f"{rule.name}/{output}" for rule in GRAPH for output in rule.outputs] + [END_OF_RUN_RECORD]
+
+
+def _kept_directories(*lacking: str) -> set[str]:
+    return {target.split("/", 1)[0] for target in stop_targets(_full_list(), _lacking(*lacking))}
+
+
+def test_a_stop_at_the_licence_keeps_the_pooling_page_and_cuts_the_pages_that_read_what_the_stop_withholds() -> None:
+    """Property: with the licence lacking a ruling the kept targets include ids_pooling and exclude ids_exclusion, ids_marginals and observed_record_assembly.
+
+    Class: the shipped graph's full target list stopped at the licence.
+    Why it is required: the pooling page decides the very ruling the run stopped for, so it must be built from the
+    licence's evidence; the exclusion page reads the event set the stop withholds, and the merge reads the ruling.
+    What kills it: the plain downstream cut, which drops ids_pooling with every row after the licence; a retained
+    rule that also keeps a row reading the event set or the merge's output.
+    Second correct implementation: the cut minus the rows with a report item, no selection stage and no producer in the cut.
+    """
+    assert "ids_pooling" in {rule.name for rule in downstream_of(CHECKPOINT.name)}, "the plain cut drops it"
+    kept = _kept_directories(CHECKPOINT.name)
+
+    assert "ids_pooling" in kept
+    assert not {"ids_exclusion", "ids_marginals", "observed_record_assembly"} & kept
+    assert "ids_thresholds" in kept
+
+
+def test_a_stop_at_the_fit_keeps_the_frequency_page_and_cuts_the_event_set() -> None:
+    """Property: with only the fit lacking a ruling the kept targets include ids_frequency and exclude combined_event_identification.
+
+    Class: the shipped graph's full target list stopped at the fit, the licence supplying its ruling.
+    Why it is required: the frequency page decides the choice the run stopped for, from the fits that were built.
+    What kills it: cutting the page with every row after the fit, or retaining the event identification the fit's
+    ruling gates.
+    Second correct implementation: the same retained-row rule over the shipped graph.
+    """
+    kept = _kept_directories(FIT_CHECKPOINT)
+
+    assert {"ids_frequency", "ids_pooling", "observed_record_assembly"} <= kept
+    assert not {"combined_event_identification", "ids_exclusion", "ids_marginals"} & kept
+
+
+def test_a_retained_row_needs_a_report_item_no_selection_stage_and_every_input_built_before_the_stop() -> None:
+    """Property: of the rows after a stop, only the one with a report item, selection stage none and no producer of a read in the cut is kept.
+
+    Class: a hand-built table with a stop, a row of each kind the rule separates, and one row independent of the stop.
+    Why it is required: each of the three conditions keeps out a different row: a row that builds no page, a row
+    that reads the selection the stop waits on, and a row that reads (directly or through another row) what the stop withholds.
+    What kills it: dropping any one condition, or reading only the declared reads and not the transitive ones.
+    Second correct implementation: any computation of the cut's complement by these three conditions.
+    """
+    heading = "Decision views"
+
+    def row(name: str, reads: tuple[str, ...] = (), *, page: bool = True, stage: str = "none") -> RuleSpec:
+        return RuleSpec(
+            name=name,
+            system="s",
+            reads=reads,
+            outputs=(f"{name}.html",),
+            report_items=(ReportItem(f"{name}.html", heading),) if page else (),
+            selection_stage=stage,
+        )
+
+    table = (
+        row("early", page=False),
+        replace(row("gate", ("early.html",), page=False), checkpoint_reader="m:f"),
+        row("complete_page", ("gate.html",)),
+        row("middle", ("gate.html",), page=False),
+        row("indirect_page", ("middle.html",)),
+        row("selection_page", ("gate.html",), stage="marginals"),
+        row("no_page", ("gate.html",), page=False),
+        row("independent_page", ("early.html",)),
+    )
+    targets = [f"{rule.name}/{rule.name}.html" for rule in table]
+
+    stopped = stop_targets(targets, lambda rule: ("x",), table=table)
+
+    assert [target.split("/", 1)[0] for target in stopped] == ["early", "gate", "complete_page", "independent_page"]
 
 
 def test_the_table_holds_two_checkpoints_the_licence_and_the_fit_in_that_order() -> None:
@@ -572,9 +658,10 @@ def _built(estate: Estate) -> set[str]:
             (
                 "observed_record_pre_selection",
                 "per_source_event_selection",
+                "threshold_sweep",
                 "observed_record_licence",
                 "ids_thresholds",
-                "ids_exclusion",
+                "ids_pooling",
             ),
             "observed_record_assembly",
             id="licence",
@@ -584,12 +671,13 @@ def _built(estate: Estate) -> set[str]:
             (
                 "observed_record_pre_selection",
                 "per_source_event_selection",
+                "threshold_sweep",
                 "observed_record_licence",
                 "ids_thresholds",
-                "ids_exclusion",
                 "observed_record_assembly",
                 "event_frequency_fit",
                 "ids_pooling",
+                "ids_frequency",
             ),
             "combined_event_identification",
             id="fit",

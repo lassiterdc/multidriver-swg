@@ -29,6 +29,7 @@ from multidriver_swg.workflow.cli import EXIT_COMPLETED, EXIT_REFUSED, EXIT_WRIT
 from multidriver_swg.workflow.run_start import RUN_START_FILE, RunStart
 from tests.combined_event_identification import test_rules as rules_fixture
 from tests.combined_event_identification.test_exclusion_scopes import _kept, _two_radars
+from tests.interactive_decision_support.test_candidates import written_licence
 from tests.workflow.conftest import BASELINE_TABLES, configuration_text
 
 PROJECT = "smoke.run"
@@ -613,19 +614,19 @@ def test_a_statistic_no_evidence_offers_is_refused(tmp_path: Path, capsys: pytes
 
 def test_a_pooling_decision_is_written_as_a_ruling_with_its_writer_and_note(tmp_path: Path) -> None:
     run = make_run(tmp_path)
-    run.evidence("licence.json", {"required_entries": ["compound.rainfall_depth"]})
+    run.evidence("licence.json", written_licence(("rain", "trailing_mean@24h")))
     run.evidence("licence_pairs.json", {})
     records = {
         "licence.json": f"{EVIDENCE_DIRECTORY}/licence.json",
         "licence_pairs.json": f"{EVIDENCE_DIRECTORY}/licence_pairs.json",
     }
     fragment = run.fragment(
-        "pooling", records, {"statistic": "rainfall_depth"}, ["do-not-pool"], "the products disagree"
+        "pooling", records, {"statistic": "rain_trailing_mean_24h"}, ["do-not-pool"], "the products disagree"
     )
 
     assert apply_fragment(fragment, run.directory) == EXIT_COMPLETED
 
-    ruling = load_selection(run.selection).pooling_ruling("rainfall_depth")
+    ruling = load_selection(run.selection).pooling_ruling("rain_trailing_mean_24h")
     assert ruling is not None
     assert (ruling.decision, ruling.writer, ruling.justification) == (
         "do-not-pool",

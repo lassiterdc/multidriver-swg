@@ -4,15 +4,17 @@
 travel between processes in, and `assembled_candidates` reads the field `observed_record.json` carries a variable's
 licensed, merged candidate events in. Every consumer obtains a fit through `read`, and none parses the file itself.
 
-THE FILE STORES LAWS AND THE COUNTS A RATE READS, AND NO LEVEL. One entry per statistic and method states the family, the
-fitted parameters and the settings the law reads: an annual-maxima law states its censoring level, its no-value share, its
-year rule and its record-year count, and a peaks-over-threshold law states its threshold and its exceedance count. One
-entry per bootstrap replicate states the same law as fitted on that replicate's own sample, beside the replicate's own
-record-year count and, for peaks over threshold, its own exceedance count, so the replicate's rate is that count over those
-years and is never taken from the point fit (decisions DR-6 and DR-7). No level, interval, measure or observation is
-stored: a level is computed from the law through `levels.level_maps`, and a measure is the fit's own statement about a
-sample this file does not carry (gate G1 question 13). A replicate whose sample cannot be fitted is stored invalid with
-the reason it holds none, and is read as invalid rather than dropped, refitted or replaced.
+THE FILE STORES LAWS, THE COUNTS A RATE READS, AND WHAT EACH POINT FIT PUBLISHES. One entry per statistic and method
+states the family, the fitted parameters and the settings the law reads: an annual-maxima law states its censoring level,
+its no-value share, its year rule and its record-year count, and a peaks-over-threshold law states its threshold and its
+exceedance count. One entry per bootstrap replicate states the same law as fitted on that replicate's own sample, beside
+the replicate's own record-year count and, for peaks over threshold, its own exceedance count, so the replicate's rate is
+that count over those years and is never taken from the point fit (decisions DR-6 and DR-7). Each entry also states the
+sample the point fit was estimated on (the excesses over the threshold for a peaks-over-threshold fit), the fit's
+goodness-of-fit measures, with a measure that is not finite stated as null, and its return levels: the annual-scale level
+at each of `RETURN_PERIODS`, a period the law refuses left out. No interval is stored, and no replicate states a sample,
+a measure or a level. A replicate whose sample cannot be fitted is stored invalid with the reason it holds none, and is
+read as invalid rather than dropped, refitted or replaced.
 
 THE IDENTIFIER IS RECOMPUTED, NOT TRUSTED. Each entry states the fit identifier its settings name, which is the digest
 `fit.fit_identifier` computes over the record, the statistic, the method, the family, the estimator, the interval method and
@@ -39,7 +41,7 @@ import hashlib
 import json
 import math
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any
@@ -67,8 +69,11 @@ from multidriver_swg.run_configuration.main_configuration import (
 SCHEMA_NAME = "event-frequency-assessment.exceedance-fits"
 """The schema name the artifact states, which a reader of any other name refuses."""
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 """The schema version the artifact states, which a reader of any other version refuses."""
+
+RETURN_PERIODS = (2, 5, 10, 25, 50, 100, 200, 500)
+"""The return periods, in years, the artifact states each fit's annual level at."""
 
 ASSEMBLED_CANDIDATES = "assembled_candidates"
 """The field `observed_record.json` carries a variable's assembled candidate events in (decision DR-1)."""
@@ -95,8 +100,12 @@ _FIT_FIELDS = frozenset(
         "min_valid_replicate_share",
         "fit",
         "replicates",
+        "fitted_sample",
+        "measures",
+        "return_levels",
     }
 )
+_RETURN_LEVEL_FIELDS = frozenset({"period", "level"})
 # The members one law states: an annual-maxima law the four settings its inverse reads, and a peaks-over-threshold law the
 # threshold and the counts its rate is read from. A replicate's law is the same member set, so one reader reads both.
 _AM_LAW_FIELDS = frozenset({"parameters", "censoring_level", "no_value_share", "year_rule", "record_years"})
@@ -231,9 +240,10 @@ class FitRecord:
 
     `key` is the statistic and duration and `method` the fit method; `fit` is the point law, `replicates` the
     bootstrap's laws, and `identifier` the digest of the settings the fit read, which keys the stream a later draw for
-    this fit comes from. The record states the members the level reader reads -- `level`, `replicates`, `identifier` and
-    `min_valid_share` -- and no observation or measure, because the file stores laws and the counts a rate reads and
-    nothing a fit measured (gate G1 question 13).
+    this fit comes from. The level reader reads `level`, `replicates`, `identifier` and `min_valid_share`.
+    `fitted_sample`, `measures` and `return_levels` (period in years to annual level) are what the point fit publishes for
+    a reader that draws or compares it; no level computation reads them, so a record built for levels alone states none.
+    A measure that is not finite reads as `None`.
     """
 
     key: StatisticKey
@@ -244,6 +254,9 @@ class FitRecord:
     estimator: str
     family: str
     min_valid_share: float
+    fitted_sample: tuple[float, ...] = ()
+    measures: Mapping[str, float | None] = field(default_factory=dict)
+    return_levels: Mapping[int, float] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         """Refuse a method, a law, a replicate, a family and a share that disagree with one another."""
@@ -300,6 +313,9 @@ class FitRecord:
         object.__setattr__(
             self, "min_valid_share", _share(self.min_valid_share, f"the minimum valid replicate share of {self.key}")
         )
+        object.__setattr__(self, "fitted_sample", tuple(self.fitted_sample))
+        object.__setattr__(self, "measures", MappingProxyType(dict(self.measures)))
+        object.__setattr__(self, "return_levels", MappingProxyType(dict(self.return_levels)))
 
     @property
     def year_rule(self) -> str | None:
@@ -577,7 +593,22 @@ def _fit_document(fitted: FittedStatistic, record_id: str, interval_method: str)
             _replicate_document(replicate, method, f"replicate {position} of statistic {key}")
             for position, replicate in enumerate(fitted.replicates)
         ],
+        "fitted_sample": [_number(value, f"a fitted value of statistic {key}") for value in fitted.observations],
+        "measures": {name: float(value) if math.isfinite(value) else None for name, value in fitted.measures.items()},
+        "return_levels": _return_levels(fitted.fit),
     }
+
+
+def _return_levels(fit: AnnualMaximaFit | PeaksOverThresholdFit) -> list[dict[str, Any]]:
+    """The fit's annual level at each of `RETURN_PERIODS`, a period the law refuses left out."""
+    levels: list[dict[str, Any]] = []
+    for period in RETURN_PERIODS:
+        try:
+            level = fit.annual_level(period)
+        except FitError:
+            continue
+        levels.append({"period": period, "level": float(level)})
+    return levels
 
 
 def _law_document(fit: AnnualMaximaFit | PeaksOverThresholdFit) -> dict[str, Any]:
@@ -652,7 +683,44 @@ def _fit(entry: object, record_id: str, label: str) -> FitRecord:
         estimator=estimator,
         family=family,
         min_valid_share=share,
+        fitted_sample=_fitted_sample(stated["fitted_sample"], label),
+        measures=_measures(stated["measures"], label),
+        return_levels=_read_return_levels(stated["return_levels"], label),
     )
+
+
+def _fitted_sample(value: object, label: str) -> tuple[float, ...]:
+    """The values the point fit was estimated on."""
+    if not isinstance(value, Sequence) or isinstance(value, str):
+        raise ArtifactError(f"the fitted sample of {label} is a {type(value).__name__}: a fit states a list of values")
+    return tuple(_number(item, f"a fitted value of {label}") for item in value)
+
+
+def _measures(value: object, label: str) -> dict[str, float | None]:
+    """The fit's goodness-of-fit measures, null where a measure is not finite."""
+    return {
+        name: None if number is None else _number(number, f"the {name} measure of {label}")
+        for name, number in _mapping(value, f"the measures of {label}").items()
+    }
+
+
+def _read_return_levels(value: object, label: str) -> dict[int, float]:
+    """The fit's level per return period, refused for a period outside `RETURN_PERIODS` or stated twice."""
+    if not isinstance(value, Sequence) or isinstance(value, str):
+        raise ArtifactError(f"the return levels of {label} is a {type(value).__name__}: a fit states a list of them")
+    levels: dict[int, float] = {}
+    for position, item in enumerate(value):
+        entry_label = f"return level {position} of {label}"
+        entry = _mapping(item, entry_label)
+        _fields(entry, _RETURN_LEVEL_FIELDS, entry_label)
+        period = _whole(entry["period"], f"the period of {entry_label}")
+        if period not in RETURN_PERIODS or period in levels:
+            raise ArtifactError(
+                f"{entry_label} states a period of {period} years: each of "
+                f"{', '.join(map(str, RETURN_PERIODS))} is stated at most once"
+            )
+        levels[period] = _number(entry["level"], f"the level of {entry_label}")
+    return levels
 
 
 def _replicate(value: object, method: str, family: str, label: str) -> ReplicateRecord:

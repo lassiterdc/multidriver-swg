@@ -6,7 +6,7 @@ identifiers a choice can name and, where the row accepts a number in a closed ra
 page adapters both read candidates through this table, so the candidate domain of a row is stated here and nowhere else.
 
 Each reader reads its record through the producer's published reader where one exists: the event set through
-`read_event_set`, the licence through `required_entries`, an exclusion identifier through
+`read_event_set`, the licence's `required_entries` list through `required_entries`, an exclusion identifier through
 `configuration.read_exclusion_identifier`, and a frequency fit's statistic through `StatisticKey.parse`. A producer that
 publishes no reader (the threshold sweep, the candidate-marginals record, the dependence diagnostics, the exceedance
 fits' family and method, the statistic evidence) is read through the form its writer states, and a record that departs
@@ -20,7 +20,8 @@ What each row's key and candidates are:
                                              grammar accepts, and any number in [0, 100] as the percent missing
     statistics    (event class,)             the class's statistic identifiers
     marginals     (event class, statistic)   the fit identifiers of that class's statistic
-    lag-supports  (event class, statistic)   the fit identifiers of the lag statistic
+    lag-supports  (event class, statistic)   the fit identifiers of each lag statistic the event set declares in its
+                                             `lag_declarations` table
     dependence    (event class,)             the fit-setting keys of the class's diagnostic records
     frequency     (statistic, duration)      a family; `{method}:{family}` where the statistic is fitted by more than one
                                              method
@@ -39,9 +40,9 @@ from pathlib import Path
 
 from multidriver_swg.combined_event_identification.configuration import ConfigurationError, read_exclusion_identifier
 from multidriver_swg.combined_event_identification.event_set import EventSetError, read_event_set
-from multidriver_swg.combined_event_identification.statistics import StatisticKey
+from multidriver_swg.combined_event_identification.statistics import StatisticKey, frequency_address
 from multidriver_swg.interactive_decision_support.judgements import Judgement
-from multidriver_swg.workflow.ruling_stop import RulingStopError, required_entries
+from multidriver_swg.workflow.ruling_stop import REQUIRED_ENTRIES_KEY, RulingStopError, required_entries
 
 #: The two decisions a pooling ruling can state; the ruling's `decision` field holds the chosen one.
 POOLING_DECISIONS = ("pool", "do-not-pool")
@@ -162,7 +163,8 @@ def _pooling(records: Mapping[str, Path]) -> Mapping[ChoiceKey, Domain]:
     name = "licence.json"
     document = _mapping(_read_json(records, name), name, "the document")
     try:
-        entries = required_entries(document)
+        # The licence writes its evidence beside the list, and the reader takes the list alone.
+        entries = required_entries({REQUIRED_ENTRIES_KEY: document.get(REQUIRED_ENTRIES_KEY)})
     except RulingStopError as error:
         raise CandidateError(f"the evidence record {name!r} is refused by its reader: {error}") from error
     statistics = {entry.partition(".")[2] for entry in entries}
@@ -230,6 +232,18 @@ def _fit_identifiers(records: Mapping[str, Path]) -> Mapping[ChoiceKey, Domain]:
     return domains
 
 
+def _lag_fit_identifiers(records: Mapping[str, Path]) -> Mapping[ChoiceKey, Domain]:
+    """The fit identifiers of the statistics the event set declares as lag statistics; none declared offers none."""
+    name = "event_set.json"
+    document = _mapping(_read_json(records, name), name, "the document")
+    declared = _mapping(document.get("lag_declarations") or {}, name, "lag_declarations")
+    return {
+        (event_class, statistic): domain
+        for (event_class, statistic), domain in _fit_identifiers(records).items()
+        if statistic in _mapping(declared.get(event_class, {}), name, f"lag_declarations.{event_class}")
+    }
+
+
 def _dependence(records: Mapping[str, Path]) -> Mapping[ChoiceKey, Domain]:
     name = "dependence_diagnostics.json"
     domains: dict[ChoiceKey, Domain] = {}
@@ -243,6 +257,16 @@ def _dependence(records: Mapping[str, Path]) -> Mapping[ChoiceKey, Domain]:
     return domains
 
 
+def frequency_choice_key(statistic: str) -> tuple[str, str] | None:
+    """The frequency row's choice key `(statistic, duration)` for a fit's `statistic` text, or `None` with no duration.
+
+    The fit row fits no statistic with no duration, so the row offers no choice for one. A text that names no statistic
+    is refused with `ConfigurationError`, a `ValueError`.
+    """
+    key = StatisticKey.parse(statistic)
+    return None if key.duration is None else frequency_address(key)
+
+
 def _frequency(records: Mapping[str, Path]) -> Mapping[ChoiceKey, Domain]:
     name = "exceedance_fits.json"
     fits = _sequence(_mapping(_read_json(records, name), name, "the document").get("fits"), name, "fits")
@@ -251,16 +275,14 @@ def _frequency(records: Mapping[str, Path]) -> Mapping[ChoiceKey, Domain]:
         entry = _mapping(fit, name, f"fits[{position}]")
         statistic = _text(entry.get("statistic"), name, f"fits[{position}].statistic")
         try:
-            key = StatisticKey.parse(statistic)
+            choice_key = frequency_choice_key(statistic)
         except ConfigurationError as error:
             raise CandidateError(f"the evidence record {name!r} holds statistic {statistic!r}: {error}") from error
-        if key.duration is None:
-            # A statistic with no duration has no `frequency.{statistic}.{duration}` address to choose for.
+        if choice_key is None:
             continue
-        duration = statistic.partition("@")[2]
         method = _text(entry.get("method"), name, f"fits[{position}].method")
         family = _text(entry.get("family"), name, f"fits[{position}].family")
-        families.setdefault((key.name, duration), {}).setdefault(method, set()).add(family)
+        families.setdefault(choice_key, {}).setdefault(method, set()).add(family)
     domains: dict[ChoiceKey, Domain] = {}
     for key, by_method in families.items():
         if len(by_method) == 1:
@@ -277,7 +299,7 @@ CANDIDATE_READERS: Mapping[str, CandidateReader] = {
     "exclusion": _exclusion,
     "statistics": _statistics,
     "marginals": _fit_identifiers,
-    "lag-supports": _fit_identifiers,
+    "lag-supports": _lag_fit_identifiers,
     "dependence": _dependence,
     "frequency": _frequency,
 }

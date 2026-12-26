@@ -13,6 +13,7 @@ import pytest
 from multidriver_swg.combined_event_identification.event_set import EventSetDocument, EventSetEvent, write_event_set
 from multidriver_swg.interactive_decision_support.adapters.statistics import ADAPTER, StatisticsViewError
 from multidriver_swg.interactive_decision_support.figures import figure_name
+from multidriver_swg.interactive_decision_support.figures.statistic_pair import render_statistics
 from multidriver_swg.interactive_decision_support.judgements import JUDGEMENTS, resolve_adapter
 from multidriver_swg.interactive_decision_support.statistic_evidence import (
     CORRELATION_METHODS,
@@ -190,11 +191,69 @@ def test_a_view_without_figures_has_no_figures_directory(tmp_path: Path) -> None
     assert not (tmp_path / "view" / "figures").exists()
 
 
-def test_the_adapter_refuses_a_missing_evidence_record_and_missing_values() -> None:
+def test_the_adapter_and_the_renderer_refuse_a_missing_evidence_record_and_missing_values() -> None:
     with pytest.raises(StatisticsViewError, match=r"statistic_evidence\.json"):
         ADAPTER.candidates({})
     with pytest.raises(StatisticsViewError, match=r"event_set\.json"):
-        ADAPTER.figures({"statistic_evidence.json": build_statistic_evidence(_event_set())})
+        render_statistics({"statistic_evidence.json": build_statistic_evidence(_event_set())})
+
+
+def test_a_stub_record_gives_no_candidate_no_unit_and_no_figure_and_another_malformed_record_is_refused() -> None:
+    """An upstream stub rule writes a zero-byte record, which the engine parses as an empty mapping."""
+    stub = {"statistic_evidence.json": {}, "event_set.json": {}}
+    assert ADAPTER.candidates(stub) == []
+    assert ADAPTER.comparison_units(stub) == []
+    assert render_statistics(stub) == {}
+    for malformed in ([], "text", {"classes": []}):
+        with pytest.raises(StatisticsViewError, match=r"statistic_evidence\.json"):
+            ADAPTER.candidates({"statistic_evidence.json": malformed})
+
+
+def test_the_adapter_names_figures_that_the_renderer_writes_and_draws_none_itself(records: dict[str, Path]) -> None:
+    parsed = {name: json.loads(path.read_text("utf-8")) for name, path in records.items()}
+    named = {
+        Path(path).name
+        for unit in ADAPTER.comparison_units(parsed)
+        for path in unit.figure_inputs["variants"].values()  # type: ignore[union-attr]
+    }
+    assert named == set(render_statistics(parsed))
+    assert not hasattr(ADAPTER, "figures")
+
+
+# The sha256 of the statistics page of `records` (the fixed fixture of this file) written by the tree before the
+# figures module became a package and the adapter stopped drawing: the page and each of its figures. The controller
+# and the vendored table library are not pinned, because the controller is the file this chunk's UI change edits.
+PAGE_BEFORE_THE_MOVE = {
+    "figures/rain-peak-duration-blom-cbaa77cdbc.svg": "35d65a955894d21ee612d5806b5f0a53aca3ec45ebdd88c7116352969cb52182",
+    "figures/rain-peak-duration-cunnane-ef568fd33f.svg": "1f5a3b895b687ad6b55b191403373e774491cdcff8ad204341108dc8b75d849e",
+    "figures/rain-peak-duration-gringorten-70dee0c228.svg": "e8827d5df5bcd49aec977f308787498ec8af0967946ab64d8202c8d07958e653",
+    "figures/rain-peak-duration-hazen-c92a729115.svg": "1ee713ed4eb8e1c53d7fa0cc0ff5f984d248223db4b939111321b00e4f55a7fb",
+    "figures/rain-peak-duration-weibull-77a18d79ed.svg": "e581e8bc63247f7a6467c1c25e178c15def93265e3a49227fd938cb2cfccf020",
+    "figures/rain-peak-volume-blom-f183dfd459.svg": "73a20117c0651c0bf28021ee7273f68ab40887d1c66cff855b5f00cb7adc0a36",
+    "figures/rain-peak-volume-cunnane-b1747a752c.svg": "df2e398b58ceac6a5e5cca771dfbb54c7faf97b9cba690c1ac8cd5793933b844",
+    "figures/rain-peak-volume-gringorten-75fd3b6bda.svg": "77d8590f0e3e412118a176d517be22af61d000da549469a6c02e24a3048bf8cc",
+    "figures/rain-peak-volume-hazen-0ac64afa44.svg": "0cee19625af6478407d68f7b1d8015e49e6f1d2c4d68ffc0d3ed371922b95821",
+    "figures/rain-peak-volume-weibull-aaf77b61c8.svg": "e3d2d513dee3a18059e9e9fc079ccd1c3eee6080b2e61593646aeebc11825b06",
+    "figures/rain-volume-duration-blom-0f51d786f1.svg": "289e32cf706c21d53d5eec6fddef695652ead520a53422bef0fd4d63c3aed2b6",
+    "figures/rain-volume-duration-cunnane-c81cf42b38.svg": "0f3a933ea74f0af503a5a5f525242b89349594eb74eddb2636e3fca2535c1316",
+    "figures/rain-volume-duration-gringorten-3cc7a5e2b7.svg": "606cd366c53723ed25ab381f23927bd59b4caad87e916298ef10b075bd0a1dc7",
+    "figures/rain-volume-duration-hazen-0a8c6b6106.svg": "5f8bc844ac14acb74eb1f3d377afdd8926590400941f61d9aaa0d1529079b025",
+    "figures/rain-volume-duration-weibull-a996aa1841.svg": "5ba64d8f924a41900e624b71f7624272e6736a18178ba72385ed7d86af9d8574",
+    "index.html": "3faee13deefd4d60b225296afb4a9701399a77e334b3191bd76489d9534e48c7",
+}
+
+
+def test_the_statistics_page_of_the_fixed_fixture_is_byte_identical_to_the_page_before_the_move(
+    tmp_path: Path, records: dict[str, Path]
+) -> None:
+    run_view(_context(tmp_path, list(records.values())))
+    directory = tmp_path / "ids_statistics_view"
+    written = {
+        path.relative_to(directory).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
+        for path in sorted(directory.rglob("*"))
+        if path.is_file() and path.name not in {"controller.js"} and "vendor" not in path.relative_to(directory).parts
+    }
+    assert written == PAGE_BEFORE_THE_MOVE
 
 
 def test_the_two_graph_rows_carry_the_evidence_from_the_event_set_to_the_view() -> None:

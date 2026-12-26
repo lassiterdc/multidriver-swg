@@ -1,6 +1,7 @@
 """The current-side univariate labels: one return period per event, statistic and duration from the selected fit.
 
-`univariate_labels` reads the fit artifact's fits and the run's selection, calls the fit library's selection-totality
+`univariate_labels` reads the fit artifact's fits, the run's selection and the variable each fitted statistic measures
+(`fitted_variables`), calls the fit library's selection-totality
 check before any row is computed, and labels two event classes: `current_observed` rows for the observed event set's
 events and `current_generated` rows for the generated events `generated.assigned_events` reads. A generated event's
 value is its realised statistic, recomputed from its series by `combined_event_identification.statistics.event_statistics`
@@ -27,6 +28,7 @@ import math
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any
 
 import pandas as pd
@@ -37,11 +39,11 @@ from multidriver_swg.boundary_condition_output.label_tables import (
 )
 from multidriver_swg.combined_event_identification.configuration import RAIN, SURGE
 from multidriver_swg.combined_event_identification.statistics import (
-    NAMES,
-    PEAK,
+    TRAILING_MEAN,
     DurationStepError,
     StatisticKey,
     event_statistics,
+    frequency_address,
     require_whole_steps,
 )
 from multidriver_swg.event_frequency_assessment.fit import (
@@ -67,6 +69,7 @@ __all__ = [
     "SelectedFit",
     "build_label_frame",
     "empty_label_frame",
+    "fitted_variables",
     "inactive_reason",
     "label_interval",
     "row_active",
@@ -99,11 +102,11 @@ class LabelError(ValueError):
 
 @dataclass(frozen=True)
 class SelectedFit:
-    """One fitted statistic the run labels: its selection segments, variable, key and selected fit record.
+    """One fitted statistic the run labels: its published names, variable, key and selected fit record.
 
-    `statistic` is the variable-qualified segment of the selection's frequency table (`rain_trailing_mean`), `duration`
-    its duration segment (`24h`), `variable` the modelled variable (`rain` or `surge`), `name` the statistic name
-    before the duration, `key` its `StatisticKey`, and `record` the method's fit record.
+    `statistic` is the published statistic name `{variable}_{name}` (`rain_trailing_mean`), `duration` the duration
+    segment (`24h`), `variable` the modelled variable (`rain` or `surge`), `name` the statistic name before the
+    duration, `key` its `StatisticKey`, and `record` the method's fit record.
     """
 
     statistic: str
@@ -179,31 +182,18 @@ def _frequency(selection: Any) -> Mapping[tuple[str, str], Any]:
     return frequency
 
 
-def _segment_key(statistic_segment: str, duration_segment: str) -> tuple[str, str, StatisticKey | None]:
-    """The variable, statistic name and `StatisticKey` a frequency table entry states; non-modeled entries are skipped."""
-    variable = None
-    for candidate in (RAIN, SURGE):
-        if statistic_segment.startswith(f"{candidate}_"):
-            variable = candidate
-            break
-    if variable is None:
-        return "", "", None
-    name = statistic_segment[len(variable) + 1 :]
-    if name not in NAMES:
-        raise LabelError(
-            f"frequency statistic {statistic_segment!r} names {name!r} for the {variable} fit: a statistic is one of "
-            f"{', '.join(repr(candidate) for candidate in NAMES)}"
-        )
-    if name == PEAK:
-        if duration_segment != "step":
-            raise LabelError(
-                f"frequency entry {statistic_segment}.{duration_segment} states a duration for {PEAK!r}: it is measured "
-                "over one step, so its duration segment is 'step'"
-            )
-        key = StatisticKey(PEAK)
-    else:
-        key = StatisticKey(name, duration_segment)
-    return variable, name, key
+def fitted_variables(table: Any) -> dict[StatisticKey, str]:
+    """The variable each statistic the fit row fits under `[event_frequency_assessment]` `table` measures.
+
+    Only a member flagged true is fitted, so a `methods` entry of a member flagged false names no statistic. Two flagged
+    members never share a duration here: the fit row refuses such a run.
+    """
+    return {
+        StatisticKey(TRAILING_MEAN, duration): variable
+        for variable in (RAIN, SURGE)
+        if table.members.get(variable)
+        for duration in table.methods.get(variable, {})
+    }
 
 
 def _method_name(value: object, where: str) -> str | None:
@@ -219,10 +209,12 @@ def _method_name(value: object, where: str) -> str | None:
     return mapped
 
 
-def selected_fits(fits: Any, selection: Any) -> tuple[SelectedFit, ...]:
-    """The selected fit of every statistic the run labels, in selection segment order.
+def selected_fits(fits: Any, selection: Any, variables: Mapping[StatisticKey, str]) -> tuple[SelectedFit, ...]:
+    """The selected fit of every statistic the run labels, in published statistic and duration order.
 
-    Calls `check_selection_totality` on the artifact's method set and the selection's frequency methods, mapping the
+    Each fitted statistic's choice is read at its `frequency_address`, and `variables` states the variable it measures.
+    A fitted statistic with no choice or no variable is refused; a frequency entry for a statistic the run does not fit
+    is ignored. Calls `check_selection_totality` on the artifact's method set and the chosen methods, mapping the
     selection's `annual-maxima` and `peaks-over-threshold` spellings to the fit library's method names, before any row
     is computed. A statistic fitted by one method is read through that method; one fitted by both is read through the
     method the selection names.
@@ -230,44 +222,24 @@ def selected_fits(fits: Any, selection: Any) -> tuple[SelectedFit, ...]:
     mapping = _fit_mapping(fits)
     frequency = _frequency(selection)
     method_set = {key: tuple(by_method) for key, by_method in mapping.items()}
-    parsed: dict[StatisticKey, tuple[str, str, str]] = {}
     selected_methods: dict[StatisticKey, str] = {}
-    for (statistic_segment, duration_segment), entry in frequency.items():
-        if not isinstance(statistic_segment, str) or not isinstance(duration_segment, str):
+    for key in mapping:
+        address = frequency_address(key)
+        where = f"frequency.{address[0]}.{address[1]}"
+        if address not in frequency:
+            raise LabelError(f"the fit artifact holds statistic {key}, and the selection holds no {where} choice")
+        if key not in variables:
             raise LabelError(
-                f"frequency entry ({statistic_segment!r}, {duration_segment!r}) is not keyed by statistic and duration "
-                "text"
+                f"the fit artifact holds statistic {key}, and the run's [event_frequency_assessment] table states no "
+                "variable for it"
             )
-        variable, name, key = _segment_key(statistic_segment, duration_segment)
-        if variable == "":
-            continue
-        if key in parsed:
-            other = parsed[key]
-            raise LabelError(
-                f"the selection maps both {other[2]!r}.{other[1]!r} and {statistic_segment!r}.{duration_segment!r} to "
-                f"statistic {key}: the fit artifact keys a fit by its statistic alone"
-            )
-        parsed[key] = (variable, duration_segment, statistic_segment)
-        method = _method_name(
-            getattr(entry, "method", entry if isinstance(entry, str) else None),
-            f"frequency.{statistic_segment}.{duration_segment}",
-        )
+        entry = frequency[address]
+        method = _method_name(getattr(entry, "method", entry if isinstance(entry, str) else None), where)
         if method is not None:
             selected_methods[key] = method
     check_selection_totality(method_set, selected_methods)
-    for key in parsed:
-        if key not in mapping:
-            raise LabelError(
-                f"the selection names statistic {key} through {parsed[key][2]!r}.{parsed[key][1]!r}, which the fit "
-                f"artifact does not fit: it holds {', '.join(str(held) for held in mapping) or 'no fit'}"
-            )
     selected: list[SelectedFit] = []
     for key, by_method in mapping.items():
-        if key not in parsed:
-            raise LabelError(
-                f"the fit artifact holds statistic {key}, which the selection's frequency table names no segment for"
-            )
-        variable, duration_segment, statistic_segment = parsed[key]
         if len(by_method) == 1:
             method = next(iter(by_method))
         else:
@@ -278,9 +250,9 @@ def selected_fits(fits: Any, selection: Any) -> tuple[SelectedFit, ...]:
                 )
         selected.append(
             SelectedFit(
-                statistic=statistic_segment,
-                duration=duration_segment,
-                variable=variable,
+                statistic=f"{variables[key]}_{key.name}",
+                duration=frequency_address(key)[1],
+                variable=variables[key],
                 name=key.name,
                 key=key,
                 record=by_method[method],
@@ -450,15 +422,17 @@ def univariate_labels(
     alpha: float | None = None,
     beta: float | None = None,
     assign_dup_vals_max_return: bool | None = None,
+    variables: Mapping[StatisticKey, str] = MappingProxyType({}),
 ) -> LabelTable:
     """The current-side univariate label table and its unlabelled entries.
 
     `fits` is the fit artifact or its fits mapping, `selection` the selection document, its path or its frequency
     table, `selection_id` the sha256 of the selection document's bytes (computed from the path when omitted and
     `selection` is a path), `observed` the observed events (each carrying an identifier and a statistics mapping),
-    `generated` the generated events, and `n_synthetic_years` the occurrence record's year count a generated row
-    publishes. The keyword-only pre-refactor arguments (`rain_durations`, `alpha`, `beta`,
-    `assign_dup_vals_max_return`) keep both sides of the pair on one signature and are not read by this side.
+    `generated` the generated events, `n_synthetic_years` the occurrence record's year count a generated row
+    publishes, and `variables` the variable each fitted statistic measures (`fitted_variables`). The keyword-only
+    pre-refactor arguments (`rain_durations`, `alpha`, `beta`, `assign_dup_vals_max_return`) keep both sides of the
+    pair on one signature and are not read by this side.
     """
     del rain_durations, alpha, beta, assign_dup_vals_max_return
     if isinstance(selection, str | Path):
@@ -471,7 +445,7 @@ def univariate_labels(
         isinstance(n_synthetic_years, bool) or not isinstance(n_synthetic_years, int) or n_synthetic_years < 0
     ):
         raise LabelError(f"n_synthetic_years {n_synthetic_years!r} is not a whole number of synthetic years")
-    selected = selected_fits(fits, selection)
+    selected = selected_fits(fits, selection, variables)
     generated = tuple(generated)
     observed = tuple(observed)
     _preflight_durations(generated, selected)

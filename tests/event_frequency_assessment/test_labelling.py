@@ -53,10 +53,20 @@ def test_a_several_sample_event_is_labelled_from_the_realised_statistic_and_the_
     fits_short, selection_short = _generated_fit("1h")
     fits_long, selection_long = _generated_fit("24h")
     fits = {**fits_short, **fits_long}
-    chosen = type(selection_short)(frequency={**selection_short.frequency, **selection_long.frequency})
+    chosen = type(selection_short)(
+        frequency={**selection_short.frequency, **selection_long.frequency},
+        variables={**selection_short.variables, **selection_long.variables},
+    )
     several = generated_event("rain_0_1", [1.0, 2.0, 3.0, 4.0])
     single = generated_event("rain_0_2", [5.0])
-    result = univariate_labels(fits, chosen, SELECTION_ID, generated=(several, single), n_synthetic_years=YEAR_COUNT)
+    result = univariate_labels(
+        fits,
+        chosen,
+        SELECTION_ID,
+        generated=(several, single),
+        n_synthetic_years=YEAR_COUNT,
+        variables=chosen.variables,
+    )
 
     assert len(result.rows) == 1
     row = result.rows.iloc[0]
@@ -102,7 +112,7 @@ def test_an_observed_row_omits_the_synthetic_count_and_a_pot_row_carries_its_exc
     fits = {DAILY: {"peaks_over_threshold": record}}
     chosen = selection(**{"rain.trailing_mean.24h": "peaks-over-threshold"})
     observed = observed_event("evt-1", {"rain_trailing_mean@24h": 12.0})
-    result = univariate_labels(fits, chosen, SELECTION_ID, observed=(observed,))
+    result = univariate_labels(fits, chosen, SELECTION_ID, observed=(observed,), variables=chosen.variables)
 
     assert len(result.rows) == 1
     row = result.rows.iloc[0]
@@ -123,7 +133,9 @@ def test_a_generated_surge_row_reads_the_boundary_series_and_carries_the_synthet
     fits = {HOURLY: {"peaks_over_threshold": record}}
     chosen = selection(**{"surge.trailing_mean.1h": "peaks-over-threshold"})
     event = generated_event("surge_0_0", [6.0, 7.0, 8.0, 9.0], variable="boundary")
-    result = univariate_labels(fits, chosen, SELECTION_ID, generated=(event,), n_synthetic_years=YEAR_COUNT)
+    result = univariate_labels(
+        fits, chosen, SELECTION_ID, generated=(event,), n_synthetic_years=YEAR_COUNT, variables=chosen.variables
+    )
     assert len(result.rows) == 1
     row = result.rows.iloc[0]
     assert row["statistic"] == "surge_trailing_mean"
@@ -141,10 +153,19 @@ def test_a_both_methods_pair_with_no_selected_method_is_refused_before_any_row()
     chosen = selection(**{"rain.trailing_mean.1h": None})
     event = generated_event("rain_0_1", [6.0, 7.0, 8.0, 9.0])
     with pytest.raises(FitError, match="selection names neither"):
-        univariate_labels(fits, chosen, SELECTION_ID, generated=(event,), n_synthetic_years=YEAR_COUNT)
+        univariate_labels(
+            fits, chosen, SELECTION_ID, generated=(event,), n_synthetic_years=YEAR_COUNT, variables=chosen.variables
+        )
 
     chosen_pot = selection(**{"rain.trailing_mean.1h": "peaks-over-threshold"})
-    result = univariate_labels(fits, chosen_pot, SELECTION_ID, generated=(event,), n_synthetic_years=YEAR_COUNT)
+    result = univariate_labels(
+        fits,
+        chosen_pot,
+        SELECTION_ID,
+        generated=(event,),
+        n_synthetic_years=YEAR_COUNT,
+        variables=chosen_pot.variables,
+    )
     assert result.rows.iloc[0]["method"] == "peaks_over_threshold"
 
 
@@ -154,7 +175,9 @@ def test_a_share_refused_interval_publishes_missing_bounds_and_keeps_the_point_p
     fits = {HOURLY: {"annual_maxima": record}}
     chosen = selection(**{"rain.trailing_mean.1h": "annual-maxima"})
     event = generated_event("rain_0_1", [1.0, 2.0, 3.0, 4.0])
-    result = univariate_labels(fits, chosen, SELECTION_ID, generated=(event,), n_synthetic_years=YEAR_COUNT)
+    result = univariate_labels(
+        fits, chosen, SELECTION_ID, generated=(event,), n_synthetic_years=YEAR_COUNT, variables=chosen.variables
+    )
     row = result.rows.iloc[0]
     assert row["return_period"] == pytest.approx(point.annual_period(4.0))
     assert pd.isna(row["interval_lower"]) and pd.isna(row["interval_upper"])
@@ -169,7 +192,7 @@ def test_an_event_above_the_point_endpoint_gets_an_infinite_period_and_an_infini
     fits = {DAILY: {"annual_maxima": record}}
     chosen = selection(**{"rain.trailing_mean.24h": "annual-maxima"})
     observed = observed_event("evt-high", {"rain_trailing_mean@24h": 35.0})
-    result = univariate_labels(fits, chosen, SELECTION_ID, observed=(observed,))
+    result = univariate_labels(fits, chosen, SELECTION_ID, observed=(observed,), variables=chosen.variables)
     row = result.rows.iloc[0]
 
     assert math.isinf(row["return_period"]) and not math.isnan(row["return_period"])
@@ -186,7 +209,9 @@ def test_a_duration_not_a_whole_number_of_the_step_is_refused_naming_event_step_
     chosen = selection(**{"rain.trailing_mean.90min": "annual-maxima"})
     event = generated_event("rain_0_1", [1.0, 2.0, 3.0])
     with pytest.raises(LabelError) as refusal:
-        univariate_labels(fits, chosen, SELECTION_ID, generated=(event,), n_synthetic_years=YEAR_COUNT)
+        univariate_labels(
+            fits, chosen, SELECTION_ID, generated=(event,), n_synthetic_years=YEAR_COUNT, variables=chosen.variables
+        )
     message = str(refusal.value)
     assert "rain_0_1" in message
     assert "90min" in message
@@ -196,7 +221,7 @@ def test_a_duration_not_a_whole_number_of_the_step_is_refused_naming_event_step_
 def test_an_observed_missing_statistic_is_listed_in_unlabelled() -> None:
     fits, chosen = _generated_fit("24h")
     observed = observed_event("evt-null", {"rain_trailing_mean@24h": None})
-    result = univariate_labels(fits, chosen, SELECTION_ID, observed=(observed,))
+    result = univariate_labels(fits, chosen, SELECTION_ID, observed=(observed,), variables=chosen.variables)
     assert len(result.rows) == 0
     assert result.unlabelled == (("evt-null", "rain_trailing_mean", "24h", REASON_MISSING_STATISTIC),)
 
@@ -206,9 +231,13 @@ def test_the_label_interval_draws_no_random_number_and_is_repeatable() -> None:
     fits, chosen = _generated_fit("1h")
     event = generated_event("rain_0_1", [1.0, 2.0, 3.0, 4.0])
     before = np.random.get_state()
-    first = univariate_labels(fits, chosen, SELECTION_ID, generated=(event,), n_synthetic_years=YEAR_COUNT)
+    first = univariate_labels(
+        fits, chosen, SELECTION_ID, generated=(event,), n_synthetic_years=YEAR_COUNT, variables=chosen.variables
+    )
     after = np.random.get_state()
-    second = univariate_labels(fits, chosen, SELECTION_ID, generated=(event,), n_synthetic_years=YEAR_COUNT)
+    second = univariate_labels(
+        fits, chosen, SELECTION_ID, generated=(event,), n_synthetic_years=YEAR_COUNT, variables=chosen.variables
+    )
     assert before[0] == after[0]
     assert np.array_equal(before[1], after[1])
     assert before[2:] == after[2:]
@@ -223,7 +252,7 @@ def test_the_selection_id_is_the_sha256_of_the_selection_documents_bytes(tmp_pat
     assert digest == hashlib.sha256(document.read_bytes()).hexdigest()
     fits, chosen = _generated_fit("24h")
     observed = observed_event("evt-1", {"rain_trailing_mean@24h": 12.0})
-    result = univariate_labels(fits, chosen, digest, observed=(observed,))
+    result = univariate_labels(fits, chosen, digest, observed=(observed,), variables=chosen.variables)
     assert result.rows.iloc[0]["selection_id"] == digest
 
 
@@ -238,9 +267,9 @@ def test_row_activation_and_the_empty_contract_frame() -> None:
     assert len(frame) == 0
 
 
-def test_the_selected_fit_list_maps_the_frequency_segment_to_the_variable_and_duration() -> None:
+def test_the_selected_fit_list_publishes_the_variable_qualified_statistic_and_duration() -> None:
     fits, chosen = _generated_fit("24h")
-    (selected,) = selected_fits(fits, chosen)
+    (selected,) = selected_fits(fits, chosen, chosen.variables)
     assert selected.statistic == "rain_trailing_mean"
     assert selected.duration == "24h"
     assert selected.variable == "rain"

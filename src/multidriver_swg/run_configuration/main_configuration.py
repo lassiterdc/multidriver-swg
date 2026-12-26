@@ -69,7 +69,8 @@ in a run that selects no event.
 
 The optional table `[dependence_modelling]` carries `candidate_grid`, an array of fit-setting tables that
 the joint-model diagnostics compare before any selection exists. Absent, it is the legacy grid of 48
-settings; an empty grid and a repeated setting are refused. The final fit never reads it.
+settings; an empty grid and a repeated setting are refused. The final fit never reads it. It is a
+compute-system table of the run-start record, which writes it where the grid is not the legacy one.
 
 The optional table `[reconciliation]` carries the tolerances `boundary-condition-output` reconciles a published
 statistics table against its series under: one sub-table per registered reconciliation pair, each stating `rtol` and
@@ -430,6 +431,7 @@ _OPTIONAL_COMPUTE_SYSTEM_TABLE_KEYS = (
     "reconciliation",
     "observed_record_assembly",
     "monte_carlo_design_storms",
+    "dependence_modelling",
 )
 
 # The closed key set of `[generator_validation]`: one key per decision generator-validation registers, and the
@@ -679,6 +681,21 @@ class DependenceModellingConfiguration:
                     f"field 'dependence_modelling.candidate_grid' entry {index} repeats an earlier setting "
                     f"{setting!r}: a repeated setting would be fitted and tested twice for one model; remove it"
                 )
+
+    def to_document(self) -> dict[str, object]:
+        """Return the table as the mapping the file states, with the grid written out setting by setting."""
+        return {
+            "candidate_grid": [
+                {
+                    "selection_criterion": setting.selection_criterion,
+                    "parametric_method": setting.parametric_method,
+                    "tree_criterion": setting.tree_criterion,
+                    "select_trunc_lvl": setting.select_trunc_lvl,
+                    "conditioning_set": list(setting.conditioning_set),
+                }
+                for setting in self.candidate_grid
+            ]
+        }
 
 
 @dataclass(frozen=True)
@@ -1494,12 +1511,14 @@ class ComputeSystemTables:
     reconciliation: ReconciliationConfiguration | None = None
     observed_record_assembly: ObservedRecordAssemblyConfiguration | None = None
     monte_carlo_design_storms: Mapping[str, object] | None = None
+    dependence_modelling: DependenceModellingConfiguration = field(default_factory=DependenceModellingConfiguration)
 
     def to_document(self) -> dict[str, object]:
         """Return the tables as a one-level document mapping each table's name to its own fields.
 
         An optional table the run did not carry is not written, so the record of a run without it is the record
-        the form had before the table existed.
+        the form had before the table existed. `dependence_modelling` is not written where its grid is the legacy
+        one, which is what a record without the table reads back as.
         """
         document: dict[str, object] = {
             "marginal_distribution_fitting": self.marginal_distribution_fitting.to_document(),
@@ -1519,6 +1538,8 @@ class ComputeSystemTables:
             document["observed_record_assembly"] = self.observed_record_assembly.to_document()
         if self.monte_carlo_design_storms is not None:
             document["monte_carlo_design_storms"] = dict(self.monte_carlo_design_storms)
+        if self.dependence_modelling.candidate_grid != LEGACY_CANDIDATE_GRID:
+            document["dependence_modelling"] = self.dependence_modelling.to_document()
         return document
 
     @classmethod
@@ -1607,6 +1628,11 @@ class ComputeSystemTables:
                     _monte_carlo_design_storms_value(optional_declared["monte_carlo_design_storms"])
                     if "monte_carlo_design_storms" in optional_declared
                     else None
+                ),
+                dependence_modelling=(
+                    _dependence_modelling_value(optional_declared["dependence_modelling"])
+                    if "dependence_modelling" in optional_declared
+                    else DependenceModellingConfiguration()
                 ),
             )
         except MainConfigurationError as error:
@@ -1893,6 +1919,7 @@ class MainConfiguration:
             reconciliation=self.reconciliation,
             observed_record_assembly=self.observed_record_assembly,
             monte_carlo_design_storms=self.monte_carlo_design_storms,
+            dependence_modelling=self.dependence_modelling,
         )
 
     def _validated_project(self) -> None:
@@ -2972,8 +2999,11 @@ def _version_stacking_configuration(document: Mapping[str, object]) -> VersionSt
 def _dependence_modelling_configuration(document: Mapping[str, object]) -> DependenceModellingConfiguration:
     """Return the `[dependence_modelling]` table as a configuration, or the default table when it is absent."""
     declared = _table(document, "dependence_modelling", "dependence_modelling")
-    if declared is None:
-        return DependenceModellingConfiguration()
+    return DependenceModellingConfiguration() if declared is None else _dependence_modelling_value(declared)
+
+
+def _dependence_modelling_value(declared: Mapping[str, object]) -> DependenceModellingConfiguration:
+    """Return one `[dependence_modelling]` table as a configuration, refusing an unnamed key or a malformed grid."""
     _require_named_keys(declared, _DEPENDENCE_MODELLING_KEYS, label="'dependence_modelling' table")
     if "candidate_grid" not in declared:
         return DependenceModellingConfiguration()
