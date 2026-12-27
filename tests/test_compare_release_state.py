@@ -33,12 +33,11 @@ REFUSAL_LINE = re.compile(r"^refused: (?P<name>[a-z-]+): (?P<detail>.+)$")
 
 # The export-ignore paths whose absence from the source archive this repository's tree must keep
 # true. The three guard-script lines are not here: the guard moves out of this repository, and its
-# lines may go with it. These six name the classes whose size this checkout's tree fixes.
+# lines may go with it. These five name the classes whose size this checkout's tree fixes.
 EXPECTED_IGNORED = (
     "/tests",
     "/.github",
     "/.pre-commit-config.yaml",
-    "/_old_code_to_refactor",
     "/legacy_corpus_record.toml",
     "/_refactor_tools",
 )

@@ -1,8 +1,19 @@
 # The corpus record of the pre-refactor correspondence: one section per upstream source of legacy code.
-# Fields marked derived are recomputed from the files git tracks on every test run (tests/correspondence/corpus_record.py);
+# Fields marked derived are recomputed from each section's files (tests/correspondence/corpus_record.py);
 # the others are written by hand and checked for presence and form only.
 
 rule = "corpus-record:1"
+
+# The legacy directories were removed from the default branch and remain in the tree of this protected tag.
+# The three conditions for removing the legacy corpus were run at that commit and are recorded beside the tag.
+preserved_tag = "legacy-corpus-1"
+preserved_commit = "60fd001892c637d7cbda2d0229e2fac0ae5ccb64"
+preserved_condition_command = "python -m pytest -m 'equivalence or state_check' -p no:cacheprovider -q"
+preserved_condition_date = "2026-12-26"
+preserved_condition_environment = "numpy 2.4.6, xarray 2026.9.0"
+preserved_condition_result = "1128 passed, 0 failed"
+preserved_corpus_record_result = "passed (2 sections, 23 files, 0 findings)"
+preserved_extraction_check_result = "passed (152 rows, 0 findings)"
 
 [[section]]
 name = "stormy"

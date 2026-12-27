@@ -1,4 +1,4 @@
-"""Tests of the three-way fidelity check of the stored extractions and of its place in the chain.
+"""Tests of the two-way fidelity check of the stored extractions against their recorded digests and of its place in the chain.
 
 The failing-case tests run on a temporary copy of the corpus, its record, the ledger, the stored
 texts and the extraction record, held in a git repository inside `tmp_path` that is staged and
@@ -84,7 +84,7 @@ def test_the_check_passes_on_the_real_tree_with_a_row_for_every_cited_range():
     assert extraction_check.main(REAL) == 0
 
 
-def test_three_agreeing_values_pass_and_do_not_skip(tmp_path, monkeypatch):
+def test_the_stored_text_and_recorded_digest_agree_pass_and_do_not_skip(tmp_path, monkeypatch):
     """Property: on an untouched copy there is no finding and `require_extractions` returns without skipping.
 
     Class: a faithful copy of the whole population. Why it is required: it is the control for
@@ -100,10 +100,11 @@ def test_three_agreeing_values_pass_and_do_not_skip(tmp_path, monkeypatch):
 def test_an_edited_stored_text_fails_naming_that_text(tmp_path, monkeypatch):
     """Property: one edited byte in a stored text is reported as the copy being edited, naming the text, and nothing else.
 
-    Class: S alone differs (the cut and the record still agree). Why it is required: the cause
+    Class: S alone differs (the record's two digests are coherent). Why it is required: the cause
     decides the remedy, and here re-running the generator restores agreement. Killed by: a
     check that reports every disagreement as one message, or that names the record. Second
-    correct implementation: comparing S with C first and then R passes.
+    correct implementation: comparing S with the stored digest and then the pair's coherence
+    passes.
     """
     root = _copy(tmp_path, monkeypatch)
     row = _rows(root)[5]
@@ -113,37 +114,14 @@ def test_an_edited_stored_text_fails_naming_that_text(tmp_path, monkeypatch):
     assert "re-running" in finding
 
 
-def test_a_changed_cut_fails_naming_the_range(tmp_path, monkeypatch):
-    """Property: a cut that now returns other bytes is reported as the cutting function having changed, naming the range.
-
-    Class: C alone differs (the stored text and the record agree). Why it is required: the
-    remedy is a rule-version change and not a regeneration. Killed by: reporting this as a
-    stored-text edit. Second correct implementation: any check that tests the three in
-    another order passes. The rebinding stands for a changed `cut` in `extraction`, whose
-    own tests pin its behaviour.
-    """
-    root = _copy(tmp_path, monkeypatch)
-    row = _rows(root)[7]
-    real_cut = extraction.cut
-
-    def other_bytes(r, section, file, first, last):
-        """Return the real cut, with one byte appended for the one range under test."""
-        data = real_cut(r, section, file, first, last)
-        return data + b"#" if (file, first, last) == (row["file"], row["first"], row["last"]) else data
-
-    monkeypatch.setattr(extraction, "cut", other_bytes)
-    finding = _one(extraction_check.extraction_findings(root), f"{row['file']}:{row['first']}-{row['last']}")
-    assert "without a rule-version change" in finding
-
-
 @pytest.mark.parametrize("field", ["cut", "stored"])
 def test_an_edited_record_digest_fails_naming_the_row(tmp_path, monkeypatch, field):
     """Property: one edited digest in a record row is reported as the record having been edited, naming the row.
 
-    Class: R alone differs, for either of the row's two digests (the cut and the stored text
-    agree). Why it is required: the generator restores it. Killed by: checking only one of the
-    two digests. Second correct implementation: comparing the two digests with each other
-    first passes.
+    Class: R alone differs, for either of the row's two digests (the stored text agrees with the
+    other recorded digest). Why it is required: the generator restores it. Killed by: checking
+    only one of the two digests. Second correct implementation: comparing the two digests with
+    each other first passes.
     """
     root = _copy(tmp_path, monkeypatch)
     row = _rows(root)[3]
@@ -156,9 +134,9 @@ def test_an_edited_record_digest_fails_naming_the_row(tmp_path, monkeypatch, fie
 def test_a_stored_text_and_its_digest_edited_to_different_values_fail_naming_both(tmp_path, monkeypatch):
     """Property: when the stored text and its recorded digest are both edited to unequal values, the finding names the stored text and the record row.
 
-    Class: all three differ. Why it is required: neither the copy nor the record can be
-    trusted, and the message must say so. Killed by: calling this a stored-text edit alone,
-    which is what comparing S with the cut and R with the cut separately gives. Second
+    Class: the stored text and both recorded digests all differ. Why it is required: neither the
+    copy nor the record can be trusted, and the message must say so. Killed by: calling this a
+    stored-text edit alone, which is what comparing S with one recorded digest gives. Second
     correct implementation: a coherence test of the record's two digests first passes.
     """
     root = _copy(tmp_path, monkeypatch)
@@ -172,7 +150,7 @@ def test_a_stored_text_and_its_digest_edited_to_different_values_fail_naming_bot
 
 
 def test_a_label_under_an_older_rule_version_fails_naming_the_label(tmp_path, monkeypatch):
-    """Property: a label recorded under another rule version is a finding naming the label, with no comparison of the three made.
+    """Property: a label recorded under another rule version is a finding naming the label, with no comparison with the stored text made.
 
     Class: a record row whose `cut` label reads version 0. Why it is required: a digest under
     another rule cannot be checked against a cut made under this one. Killed by: comparing the

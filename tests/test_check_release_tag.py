@@ -75,19 +75,20 @@ def _repository(
     version: str = "1.0.0",
     citation: str | None = None,
     legacy: tuple[str, ...] = (),
+    legacy_dir: str = "_old_code_to_refactor",
 ) -> str:
     """A throwaway repository whose HEAD conforms on every ground but the deviations named.
 
     `citation` replaces the whole citation file, so a case can give it no version line or two;
-    `legacy` names files to commit under the directory a release must not carry. The commit's sha is
-    returned because the script reads the commit and never the working tree.
+    `legacy` names files to commit under `legacy_dir`, a directory a release must not carry. The
+    commit's sha is returned because the script reads the commit and never the working tree.
     """
     path.mkdir(parents=True, exist_ok=True)
     _git(path, "init", "--quiet", "-b", "main")
     (path / "pyproject.toml").write_text(_pyproject(version), encoding="utf-8")
     (path / "CITATION.cff").write_text(_citation(version) if citation is None else citation, encoding="utf-8")
     for name in legacy:
-        target = path / "_old_code_to_refactor" / name
+        target = path / legacy_dir / name
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text("# the unported legacy module\n", encoding="utf-8")
     return _commit(path, "the release")
@@ -283,15 +284,16 @@ def test_a_commit_off_the_main_reference_is_refused(tmp_path):
     assert "main" in refusals["not-on-main"]
 
 
-def test_a_tree_carrying_the_legacy_directory_is_refused_and_counts_its_files(tmp_path):
-    """Property: a tree listing the legacy directory is refused, and the detail counts the tracked files.
+@pytest.mark.parametrize("legacy_dir", ["_old_code_to_refactor", "_old_code_to_refactor_flood_frequency"])
+def test_a_tree_carrying_a_legacy_directory_is_refused_and_counts_its_files(tmp_path, legacy_dir):
+    """Property: a tree listing either legacy directory is refused, and the detail counts its tracked files.
 
     The count comes from the tree and not from the working directory, so it is the number a release
     would ship. Untracked leftovers are not part of any commit and must not appear in it.
     """
     repo = tmp_path / "legacy"
-    commit = _repository(repo, legacy=("b1_module.py", "b2_module.py", "nested/b3_module.py"))
-    (repo / "_old_code_to_refactor" / "untracked.py").write_text("# never committed\n", encoding="utf-8")
+    commit = _repository(repo, legacy=("b1_module.py", "b2_module.py", "nested/b3_module.py"), legacy_dir=legacy_dir)
+    (repo / legacy_dir / "untracked.py").write_text("# never committed\n", encoding="utf-8")
     record = _record(tmp_path / "record.json")
 
     result = _run(repo, tag="v1.0.0", commit=commit, record=record)
@@ -299,7 +301,30 @@ def test_a_tree_carrying_the_legacy_directory_is_refused_and_counts_its_files(tm
     assert result.returncode == 1, result.stdout
     refusals = _refusals(result)
     assert set(refusals) == {"legacy-tree"}, sorted(refusals)
-    assert refusals["legacy-tree"].startswith("3 tracked files under _old_code_to_refactor/")
+    assert refusals["legacy-tree"].startswith(f"3 tracked files under {legacy_dir}/")
+
+
+def test_a_tree_carrying_both_legacy_directories_is_refused_naming_both(tmp_path):
+    """Property: a tree listing both legacy directories is one legacy-tree refusal naming each count.
+
+    A gate that checked only the first directory would still ship the flood-frequency scripts; a
+    gate that reported only one directory's files would understate what the tagged tree carries.
+    """
+    repo = tmp_path / "legacy-both"
+    commit = _repository(repo, legacy=("b1_module.py", "b2_module.py"), legacy_dir="_old_code_to_refactor")
+    (repo / "_old_code_to_refactor_flood_frequency").mkdir()
+    (repo / "_old_code_to_refactor_flood_frequency" / "__inputs.py").write_text("# legacy\n", encoding="utf-8")
+    commit = _commit(repo, "add the second legacy directory")
+    record = _record(tmp_path / "record.json")
+
+    result = _run(repo, tag="v1.0.0", commit=commit, record=record)
+
+    assert result.returncode == 1, result.stdout
+    refusals = _refusals(result)
+    assert set(refusals) == {"legacy-tree"}, sorted(refusals)
+    assert refusals["legacy-tree"].startswith(
+        "2 tracked files under _old_code_to_refactor/; 1 tracked file under _old_code_to_refactor_flood_frequency/"
+    )
 
 
 def test_one_run_reports_every_ground_it_finds(tmp_path):

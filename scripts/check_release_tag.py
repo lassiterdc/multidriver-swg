@@ -33,8 +33,8 @@ The five grounds:
   one of these and does not count either way.
 - `not-on-main`: the commit is not an ancestor of the named main reference, so a release would ship
   a commit that main has never held.
-- `legacy-tree`: the commit's tree lists a path under `_old_code_to_refactor/`, the unported legacy
-  code that a release carries none of.
+- `legacy-tree`: the commit's tree lists a path under `_old_code_to_refactor/` or
+  `_old_code_to_refactor_flood_frequency/`, the unported legacy code that a release carries none of.
 - `whole-suite-record`: the whole-suite result record at the commit does not read `verdict` as
   `pass`, `completeness` as `complete`, `exclusion` as `[]` and `invocation.collection_scope` as
   null. Each of those four is a way a run can be a pass over a subset: an incomplete run, a run
@@ -66,7 +66,7 @@ VERSION_FILE = "pyproject.toml"
 VERSION_TABLE = "project"
 VERSION_KEY = "version"
 CITATION_FILE = "CITATION.cff"
-LEGACY_DIRECTORY = "_old_code_to_refactor/"
+LEGACY_DIRECTORIES = ("_old_code_to_refactor/", "_old_code_to_refactor_flood_frequency/")
 
 # The four facts a release's result record must report, held here as constants because this gate runs
 # before any project environment: the record's own schema module imports `pytest`, so a gate that
@@ -187,15 +187,20 @@ def _check_on_main(repo: Path, commit: str, main_ref: str) -> str | None:
 
 def _check_legacy_tree(repo: Path, commit: str) -> str | None:
     """Refuse a commit whose tree still lists the unported legacy code."""
-    listed = _git(repo, "ls-tree", "-r", "--name-only", commit, "--", LEGACY_DIRECTORY)
-    if listed.returncode != 0:
-        return f"the tree of {commit} could not be read ({_reason(listed)}); tag a commit this repository holds"
-    paths = [line for line in listed.stdout.splitlines() if line.strip()]
-    if not paths:
+    found = []
+    for directory in LEGACY_DIRECTORIES:
+        listed = _git(repo, "ls-tree", "-r", "--name-only", commit, "--", directory)
+        if listed.returncode != 0:
+            return f"the tree of {commit} could not be read ({_reason(listed)}); tag a commit this repository holds"
+        paths = [line for line in listed.stdout.splitlines() if line.strip()]
+        if paths:
+            noun = "file" if len(paths) == 1 else "files"
+            found.append(f"{len(paths)} tracked {noun} under {directory}")
+    if not found:
         return None
     return (
-        f"{len(paths)} tracked files under {LEGACY_DIRECTORY}; remove that directory from the tagged commit, "
-        f"which a release carries none of"
+        f"{'; '.join(found)}; remove {'those directories' if len(found) > 1 else 'that directory'} "
+        "from the tagged commit, which a release carries none of"
     )
 
 

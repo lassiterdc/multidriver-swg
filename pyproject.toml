@@ -120,7 +120,6 @@ exclude-newer = "2026-11-16T00:00:00Z"
 
 [tool.ruff]
 line-length = 120
-extend-exclude = ["./_old_code_to_refactor_flood_frequency"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "N", "UP", "B", "C4", "SIM"]

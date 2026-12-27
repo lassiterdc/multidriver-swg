@@ -604,15 +604,6 @@ def test_a_file_name_is_scanned_like_its_bytes(tmp_path) -> None:
     assert hits[0].render().endswith("(in the path)")
 
 
-def test_legacy_code_is_out_of_scope_and_legacy_records_are_not(tmp_path) -> None:
-    root = _init_repo(
-        tmp_path,
-        {"_old_code_to_refactor/a.py": "# ADR-" + "1\n", "_old_code_to_refactor/README.md": "ADR-" + "2\n"},
-    )
-    hits = _classes(core.scan(root, [planning_reference.load()]))["planning_reference"].findings
-    assert [(hit.path, hit.line) for hit in hits] == [("_old_code_to_refactor/README.md", 1)]
-
-
 def test_exit_codes(tmp_path) -> None:
     """0 clean, 1 findings, 2 a corpus that holds nothing to scan."""
     clean = _init_repo(tmp_path / "c", {"a.py": "x = 1\n"})

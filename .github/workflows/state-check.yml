@@ -20,6 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Fetch the preserved legacy corpus tag
+        run: git fetch --depth=1 origin refs/tags/legacy-corpus-1:refs/tags/legacy-corpus-1
       - name: Set up Python
         uses: actions/setup-python@v5
         with:

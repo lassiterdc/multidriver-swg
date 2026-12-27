@@ -1,18 +1,20 @@
-"""Check that every stored copy of a cited legacy range still equals its range, and that the record still describes it.
+"""Check that every stored copy of a cited legacy range still equals its recorded digest, and that the record still describes it.
 
-A stored copy of legacy code is trusted by the tests that run lifts on it only while three things
-agree: the range cut from the corpus now (C), the stored text on disk now (S), and the digest
-recorded for it when the generator wrote it (R). This module compares them for the row of
-each range in `extraction_record.toml`, and reports exactly one cause for each disagreement, so that a person
-reading one failure knows which of the three moved and which command restores agreement: an edited
-copy is restored by re-running the generator, a changed cutting function is not.
+A stored copy of legacy code is trusted by the tests that run lifts on it only while the stored
+text on disk now (S) agrees with the digests recorded for it when the generator wrote it (R). The
+corpus itself is checked by the corpus record against the tagged commit, so this check reads no
+legacy file: it compares each stored copy with the record row's digests for its range in
+`extraction_record.toml`, and reports exactly one cause for each disagreement, so that a person
+reading one failure knows whether the copy or the record moved and which command restores
+agreement.
 
-The record is read by the key names the generator writes. Before the three are compared, each row's
+The record is read by the key names the generator writes. Before S and R are compared, each row's
 two labels are compared with the current cutting rules, because a label recorded under an older
-rule version cannot be checked against a cut made under the current one. The record holds one row per range, as the generator writes it, and a range with a second row
-is reported as an edit and is not compared row by row. Completeness is checked
-in both directions: every range a scope-in key cites has a row, every row is such a range, nothing
-else lies under `extractions/` but its `LICENSE`, and the `LICENSE` is there.
+rule version cannot be checked against a digest recorded under the current one. The record holds
+one row per range, as the generator writes it, and a range with a second row is reported as an
+edit and is not compared row by row. Completeness is checked in both directions: every range a
+scope-in key cites has a row, every row is such a range, nothing else lies under `extractions/`
+but its `LICENSE`, and the `LICENSE` is there.
 
 The check sits below the corpus record and the extent check in the chain: `require_extractions`
 skips its callers as not measured when either fails, and skips them again when this check has a
@@ -58,35 +60,31 @@ def _rule_finding(row: dict, field: str, rule: str) -> str | None:
     return None
 
 
-def _outcome(row: dict, cut_now: bytes | None, stored_now: bytes | None) -> str | None:
-    """Return the one finding for a row whose C, S and R do not all agree, or None when they do.
+def _outcome(row: dict, stored_now: bytes) -> str | None:
+    """Return the one finding for a row whose stored text S and recorded digests R disagree, or None when they agree.
 
-    C is the cut now, S the stored text, and R the recorded pair of digests. R is coherent only
-    when its two digests are equal, because the generator writes them equal; a row whose two
-    differ disagrees with C and with S alike. The five outcomes are: all agree; S alone differs
-    (C and R agree); C alone differs (S and R agree); R alone differs (C and S agree); all three
-    differ.
+    S is the stored text on disk now, and R the recorded pair of digests. R is coherent only when
+    its two digests are equal, because the generator writes them equal. The outcomes are: all
+    agree; R is coherent and S differs (the copy was edited); R is incoherent and S agrees with one
+    of its digests (the record was edited); and S agrees with neither digest of an incoherent R
+    (all differ).
     """
     name, path = _row_name(row), row.get("path")
     cut_digest = _parse(row.get("cut"))[2]
     stored_digest = _parse(row.get("stored"))[2]
-    coherent = cut_digest == stored_digest
-    c = extraction.label(extraction.CUT_RULE, cut_now).rsplit(":", 1)[1]
     s = extraction.label(extraction.STORED_RULE, stored_now).rsplit(":", 1)[1]
-    c_matches_r, s_matches_r, c_matches_s = coherent and c == cut_digest, coherent and s == stored_digest, c == s
-    if c_matches_r and s_matches_r:
+    coherent = cut_digest == stored_digest
+    if coherent and s == stored_digest:
         return None
-    if c_matches_s:
-        return f"record row {name}: the range cut now and the stored text {path} agree and the record differs; the record was edited, and {REGENERATE}"
-    if c_matches_r:
-        return f"stored text {path}: it differs from the range cut now and from the recorded digest; the copy was edited, and {REGENERATE}"
-    if s_matches_r:
-        return f"range {name}: the cut now differs from stored text {path} and from the record, which agree; the cutting function's output changed without a rule-version change"
-    return f"stored text {path} and record row {name}: the range cut now, the stored text and the record all differ"
+    if coherent:
+        return f"stored text {path}: it differs from the recorded digest; the copy was edited, and {REGENERATE}"
+    if s in (cut_digest, stored_digest):
+        return f"record row {name}: the recorded digests differ while the stored text {path} agrees with one; the record was edited, and {REGENERATE}"
+    return f"stored text {path} and record row {name}: the stored text and the record's digests all differ"
 
 
 def _row_findings(root: Path, row: dict) -> list[str]:
-    """Return the findings of one record row: its labels' rules, then its stored text, then the three-way comparison."""
+    """Return the findings of one record row: its labels' rules, then its stored text against the recorded digests."""
     findings = [
         f
         for f in (_rule_finding(row, "cut", extraction.CUT_RULE), _rule_finding(row, "stored", extraction.STORED_RULE))
@@ -97,11 +95,7 @@ def _row_findings(root: Path, row: dict) -> list[str]:
     path = root / str(row.get("path"))
     if not path.is_file():
         return [f"stored text {row.get('path')}: missing for record row {_row_name(row)}; {REGENERATE}"]
-    try:
-        cut_now = extraction.cut(root, row["section"], row["file"], row["first"], row["last"])
-    except (extraction.ExtractionError, KeyError) as exc:
-        return [f"range {_row_name(row)}: the cut was refused ({exc})"]
-    outcome = _outcome(row, cut_now, path.read_bytes())
+    outcome = _outcome(row, path.read_bytes())
     return [outcome] if outcome else []
 
 

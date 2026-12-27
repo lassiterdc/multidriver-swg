@@ -4,8 +4,8 @@ The pattern and the allowlist are the two lines that lived inline in the anonymi
 bash step before this scanner existed, kept unchanged here. A home directory, a Windows drive and
 a named sync folder say where a file lives on the author's machine and resolve for nobody else,
 so they are defects in a published tree; the allowlist names the files that carry one on purpose
-(the path resolver's own tests, a test that builds a throwaway worktree, and the answer key of the
-pre-refactor corpus).
+(the path resolver's own tests, a test that builds a throwaway worktree, and two stored
+reference-value tables).
 
 Nothing here reads a private file: the label names are public, so a finding may be printed with
 its name even in a log a stranger can read. What may NOT be printed is a path, which the report
@@ -41,8 +41,6 @@ PATTERN = re.compile(
 
 ALLOWLIST = re.compile(
     r"^(\.copier-answers\.yml"
-    r"|_old_code_to_refactor/_inputs\.py"
-    r"|_old_code_to_refactor_flood_frequency/__inputs\.py"
     r"|tests/correspondence/test_pair_scan\.py"
     r"|tests/correspondence/test_write_root\.py"
     r"|tests/correspondence/write_root\.py"

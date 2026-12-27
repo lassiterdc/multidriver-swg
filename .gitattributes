@@ -20,9 +20,6 @@
 /scripts/anonymization_blocklist.txt export-ignore
 /scripts/anonymization_baseline.txt export-ignore
 
-# private-estate, class AC-7 (the legacy corpus)
-/_old_code_to_refactor export-ignore
-
 # private-estate, class AC-8 (inherited planning records): no tracked instance in this tree, so
 # this class needs no line yet; the change that first adds a record adds its line,
 # under the comment naming this class.

@@ -14,8 +14,6 @@ a sentence copied out of a planning document, and a machine path have no pattern
 
 This class reads the WIDER corpus -- tracked files plus the untracked files git does not ignore --
 because an inherited reference must fail for the next author and not only for whoever added it.
-Legacy code under `_old_code_to_refactor/` is out of scope; the record files beside it are not,
-and that directory's README is a record like any other.
 
 To keep a match on purpose, put `planning-ref-ok: {reason}` on the same line. This is the one
 class with a skip marker, and the marker is honoured only for this class: a marker the scanner
@@ -37,9 +35,6 @@ except ImportError:  # run as a directory: `python3 scripts/content_scan` puts t
 NAME = "planning_reference"
 
 SKIP_MARKER = "planning-ref-ok:"
-
-LEGACY_DIR = "_old_code_to_refactor/"
-LEGACY_CODE_SUFFIXES = (".py", ".sh", ".ipynb")
 
 PATTERNS = {
     "decision or record number": re.compile(r"\b(?:ADR|D|U|UC|UG|TO|OD|OI|O)-\d+[a-z]?\b"),
@@ -87,11 +82,6 @@ PATH_PATTERNS = {"chunk identifier in a file name": re.compile(r"(?:^|[/_])\d+[a
 LABEL_SHAPES: tuple[str, ...] = (*PATTERNS, *PATH_PATTERNS)
 
 
-def scope(rel: str) -> bool:
-    """Legacy CODE is out of scope: it is being replaced, and its records are read as records."""
-    return not (rel.startswith(LEGACY_DIR) and rel.endswith(LEGACY_CODE_SUFFIXES))
-
-
 def labels() -> tuple[core.Label, ...]:
     """The class's line labels, in the table's declaration order."""
     return tuple(core.Label(name, pattern) for name, pattern in PATTERNS.items())
@@ -111,7 +101,6 @@ def load() -> core.Matcher:
         predicate=core.line_predicate(line_labels),
         corpus=core.working_tree_files,
         skip_marker=SKIP_MARKER,
-        scope=scope,
         path_labels=path_labels,
         loaded="the pattern table of this module",
     )
