@@ -992,12 +992,33 @@ def test_an_unquoted_value_assigns_a_credential_everywhere_but_in_a_python_file(
     while a configuration file spells the secret itself without quotes. Killed by dropping the unquoted
     arm for every file, and by dropping the quoted arm with it in `.py` files.
     """
-    unquoted = "api_" + "token = load_the_token_value\n"
+    unquoted = "api_token" + " = load_the_token_value\n"
     quoted = "pass" + 'word = "' + "hunter2hunter2" + '"\n'
     root = _init_repo(tmp_path, {"a.py": unquoted, "b.py": quoted, "c.env": unquoted, "d.env": quoted})
 
     found = _classes(core.scan(root, [secret.load()]))["secret"].findings
     assert [hit.path for hit in found] == ["b.py", "c.env", "d.env"]
+
+
+def test_an_unquoted_value_inside_a_string_or_comment_of_a_python_file_is_a_credential(tmp_path: Path) -> None:
+    """A connection string, a URL, a docstring and a comment in a `.py` file still carry the secret itself.
+
+    Class: the unquoted assignment in each non-code position, beside one in code. Required because the
+    `.py` exemption is for expressions only. Killed by exempting every unquoted match in a `.py` file.
+    """
+    assigned = "pass" + "word=" + "Sup3rS3cretPw"
+    root = _init_repo(
+        tmp_path,
+        {
+            "dsn.py": f'dsn = "host=db {assigned}"\n',
+            "comment.py": f"x = 1  # {assigned}\n",
+            "doc.py": f'"""\n{assigned}\n"""\n',
+            "code.py": "api_token" + " = load_the_token_value\n",
+        },
+    )
+
+    found = _classes(core.scan(root, [secret.load()]))["secret"].findings
+    assert sorted(hit.path for hit in found) == ["comment.py", "doc.py", "dsn.py"]
 
 
 def test_the_private_key_shape_covers_the_pgp_algorithm_word() -> None:

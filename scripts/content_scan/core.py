@@ -150,6 +150,10 @@ def _accept_nothing(rel: str, lineno: int, line: str, label: Label) -> bool:
     return False
 
 
+def _accept_no_line(rel: str, text: str) -> frozenset[tuple[int, str]]:
+    return frozenset()
+
+
 def _no_stale() -> tuple[str, ...]:
     return ()
 
@@ -258,6 +262,9 @@ class Matcher:
     # An acceptance is a class-side decision: the identity class pins a finding to one line's
     # content hash, and a class with no ledger accepts nothing.
     accepts: Callable[[str, int, str, Label], bool] = _accept_nothing
+    # The `(line number, label name)` pairs a class accepts after reading the whole file, for an
+    # acceptance that one line alone cannot decide. Asked only for a file with a finding.
+    accepts_in_file: Callable[[str, str], frozenset[tuple[int, str]]] = _accept_no_line
     stale: Callable[[], tuple[str, ...]] = _no_stale
     ledger_note: Callable[[], str] | None = None
     loaded: str = ""
@@ -309,6 +316,7 @@ def scan(root: Path, matchers: Sequence[Matcher], *, corpus: Callable[[Path], li
             in_path = matcher.path_labels(rel)
             if in_path:
                 found.findings.append(Hit(matcher.name, rel, None, ", ".join(label.name for label in in_path)))
+            in_file: frozenset[tuple[int, str]] | None = None
             for lineno, line in enumerate(text.splitlines(), start=1):
                 labels = matcher.predicate(line)
                 if not labels:
@@ -317,7 +325,13 @@ def scan(root: Path, matchers: Sequence[Matcher], *, corpus: Callable[[Path], li
                     found.kept += 1
                     report.skipped.append(f"[skip] {rel}:{lineno}: kept by a {matcher.skip_marker} marker")
                     continue
-                reported = [label for label in labels if not matcher.accepts(rel, lineno, line, label)]
+                if in_file is None:
+                    in_file = matcher.accepts_in_file(rel, text)
+                reported = [
+                    label
+                    for label in labels
+                    if (lineno, label.name) not in in_file and not matcher.accepts(rel, lineno, line, label)
+                ]
                 if reported:
                     found.findings.append(Hit(matcher.name, rel, lineno, ", ".join(label.name for label in reported)))
         found.stale = matcher.stale()

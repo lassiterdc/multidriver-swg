@@ -198,8 +198,7 @@
     ],
     "verbatim_span": "\\boldsymbol{n}_{\\text{obs}}=\\{[n_{\\text{rain},1}, n_{\\text{surge},1}, n_{\\text{combined},1}], \\dots, [n_{\\text{rain},y}, n_{\\text{surge},y}, n_{\\text{combined},y}]\\}$$\n    \\item Bootstrap $\\boldsymbol{n}_{\\text{obs}}$ $y_g$ times, yielding annual event counts for $y_g$ years, $\\boldsymbol{n}_g$",
     "defect_list": [
-      "the bootstrap resamples the joint vector, preserving inter-type correlation — a substantive choice the paper's notation implies but does not state",
-      "Code draws 1.5y_g years (`_b6:17`), not y_g"
+      "the bootstrap resamples the joint vector, preserving inter-type correlation — a substantive choice the paper's notation implies but does not state"
     ]
   },
   "E-19": {

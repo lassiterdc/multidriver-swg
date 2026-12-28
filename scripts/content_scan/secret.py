@@ -5,8 +5,9 @@ Every pattern here is PUBLIC and every one is a SHAPE, never a value: a PEM priv
 a cloud access-key identifier, and an assignment whose identifier ENDS in `token`, `secret`,
 `password`, `passwd` or `api_key` -- `access_token`, `GITHUB_TOKEN`, `db_password` and
 `client_secret` are the shapes a repository actually holds -- carrying either a quoted literal or
-an unquoted one -- except in a `.py` file, where only a quoted literal is a credential: an unquoted
-value there is a variable, a type or a call, never the secret itself. That is what lets the clone-carried test load this module and run it in the
+an unquoted one -- except in the code of a `.py` file, where only a quoted literal is a credential: an unquoted
+value there is a variable, a type or a call. Inside a string or a comment of that file the
+unquoted arm still applies. That is what lets the clone-carried test load this module and run it in the
 toolkit's own suite: it needs no private list, because the shapes are the contract.
 
 Every other file keeps both arms: an unquoted value is how a configuration or environment file
@@ -29,7 +30,9 @@ is what blocks the upload.
 
 from __future__ import annotations
 
+import io
 import re
+import tokenize
 
 try:  # imported as part of the scanner's package (the test suite, and `python3 -m`)
     from . import core
@@ -63,9 +66,27 @@ def labels() -> tuple[core.Label, ...]:
     return tuple(core.Label(name, pattern) for name, pattern in PATTERNS.items())
 
 
-def unquoted_in_python(rel: str, lineno: int, line: str, label: core.Label) -> bool:
-    """Whether a finding is an assignment of an unquoted value in a `.py` file, which assigns no credential."""
-    return label.name == ASSIGNED_LABEL and rel.endswith(".py") and _QUOTED_ASSIGNMENT.search(line) is None
+def unquoted_in_python_code(rel: str, text: str) -> frozenset[tuple[int, str]]:
+    """The lines of a `.py` file whose only assigned values are unquoted ones in code, which assign no credential.
+
+    An assignment written inside a string or a comment is not code: there the value is the text
+    itself, so it stays a finding. A file the tokenizer cannot read accepts nothing.
+    """
+    if not rel.endswith(".py"):
+        return frozenset()
+    try:
+        names = {
+            token.start for token in tokenize.generate_tokens(io.StringIO(text).readline) if token.type == tokenize.NAME
+        }
+    except (tokenize.TokenError, SyntaxError):
+        return frozenset()
+    pattern = PATTERNS[ASSIGNED_LABEL]
+    accepted = set()
+    for lineno, line in enumerate(text.splitlines(), start=1):
+        matches = list(pattern.finditer(line))
+        if matches and _QUOTED_ASSIGNMENT.search(line) is None and all((lineno, m.start()) in names for m in matches):
+            accepted.add((lineno, ASSIGNED_LABEL))
+    return frozenset(accepted)
 
 
 def load() -> core.Matcher:
@@ -75,6 +96,6 @@ def load() -> core.Matcher:
         name=NAME,
         labels=line_labels,
         predicate=core.line_predicate(line_labels),
-        accepts=unquoted_in_python,
+        accepts_in_file=unquoted_in_python_code,
         loaded="the public label shapes of this module",
     )
