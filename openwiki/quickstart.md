@@ -5,7 +5,7 @@ description: Install the current source, prepare external estate inputs, and fin
 tags: [quickstart, installation, workflow, navigation]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-26T05:53:26.385Z
+    at: 2026-12-28T14:47:42.981Z
 sources:
   - id: openwiki-source-133836d39d09110782d86224
     resource: repo://docs/estate-bindings.md
@@ -17,6 +17,8 @@ sources:
     resource: repo://docs/usage.md
   - id: openwiki-source-415975539ac8f3e3f99a56f2
     resource: repo://examples/worked_example/setup.py
+  - id: openwiki-source-06d6c722b8b86cdeb7a0d39c
+    resource: repo://legacy_corpus_record.toml
   - id: openwiki-source-05ccef8d4cf1698187f20464
     resource: repo://pyproject.toml
   - id: openwiki-source-23775c3de52f3ab95a13cb8b
@@ -29,8 +31,12 @@ sources:
     resource: repo://src/multidriver_swg/boundary_condition_output/writer.py
   - id: openwiki-source-24b0845566d5fdd0475e171a
     resource: repo://src/multidriver_swg/boundary_condition_output/zarr_store.py
+  - id: openwiki-source-ba103bf904a0e603a637b642
+    resource: repo://src/multidriver_swg/combined_event_identification/rules.py
   - id: openwiki-source-900b7bcace9a83f152c4a8db
     resource: repo://src/multidriver_swg/generator_validation/rule.py
+  - id: openwiki-source-7115e31ca7cbbb17b17e68ad
+    resource: repo://src/multidriver_swg/interactive_decision_support/judgements.py
   - id: openwiki-source-cbe72cc984be72be9238163e
     resource: repo://src/multidriver_swg/interactive_decision_support/views.py
   - id: openwiki-source-daf4751ab732654a5a7adc3d
@@ -59,11 +65,13 @@ sources:
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
   - id: openwiki-source-4502e3299f4e21e60492892a
     resource: repo://src/multidriver_swg/workflow/rule_runner.py
+  - id: openwiki-source-685829dfcc70e72379d29f44
+    resource: repo://src/multidriver_swg/workflow/ruling_stop.py
   - id: openwiki-source-bf0baac1e6499a4b9ba451d5
     resource: repo://src/multidriver_swg/workflow/run_graph.py
   - id: openwiki-source-de9274ba9e42deec3d3631b9
     resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
+generated: { by: "omp", at: "2026-12-28T14:47:42.981Z" }
 ---
 
 # Quickstart and task routing
@@ -80,11 +88,13 @@ For an existing catalog, use the separate Python composition path: read it with 
 
 For already assembled boundary-condition data, the Python library can publish grouped netCDF-4 or a Zarr store. Use `gate.publish` for a complete payload; use the Zarr region protocol when separate workers fill the store before final checks and commit. The CLI's `boundary_condition_output` row still writes a `boundary_conditions.json` stub; it does not call that library.
 
-The registered [event-frequency labelling](workflows/event-frequency-labelling.md) row writes univariate labels and target intervals when active and can also write multivariate labels when the required joint-model and event inputs are available. An inactive row writes zero rows in both label tables. The [statistics decision view](workflows/decision-views.md) is wired: `ids_statistic_evidence` builds evidence from the event set, then `ids_statistics` renders the offline page and pair figures. Other decision-view rows still write empty entry pages.
+The registered [event-frequency labelling](workflows/event-frequency-labelling.md) row writes univariate labels and target intervals when active and can also write multivariate labels when the required joint-model and event inputs are available. An inactive row writes zero rows in both label tables.
+
+The workflow renders eight [offline decision views](workflows/decision-views.md) when their evidence is available: thresholds, pooling, exclusions, statistics, marginals, lag supports, dependence and frequency. The threshold sweep supplies threshold evidence; `ids_statistic_evidence` ranks and correlates statistics from the event set for `ids_statistics`, which renders pair figures. A checkpoint cut can still leave views whose evidence is complete: the pooling view at a licence stop, or the frequency view at a fit stop.
 
 [Generator validation](workflows/generator-validation.md) is a standalone Python workflow over published inputs. `generator_validation.rule.run_validation` writes the validation record; the Snakemake row of the same name still writes a stub `validation_results.json`.
 
-Use a released library for imports from your own code. The README identifies the older PyPI release as `0.1.0` (MIT); installing it does not give you this source, which declares **`0.2.0.dev0`, AGPL-3.0-or-later**. Both legacy corpora (`_old_code_to_refactor/` and `_old_code_to_refactor_flood_frequency/`) carry separate MIT licences; the first also carries third-party attribution notices.
+The README identifies the older PyPI release as `0.1.0` (MIT); installing it does not give you this source, which declares **`0.2.0.dev0`, AGPL-3.0-or-later**. The two separately MIT-licensed legacy corpora were removed from the default branch and remain at `legacy-corpus-1`. The first corpus also carries a third-party attribution notice.
 
 ## Install from the intended checkout
 
@@ -122,7 +132,7 @@ For a layered estate, pass a `run-entry:1` file in the project's `machines/` dir
 
 `[timeseries_synthesis]` is optional in the main configuration, unlike the two required compute tables. If supplied, it also requires `[reconciliation]`. The [synthesis API](concepts/timeseries-synthesis.md) has its own preflight, which requires explicit route choices when exercising synthesis; the CLI does not run that preflight or synthesize forcing.
 
-The selection **binding** is required even when the file is absent. Preparation validates any existing document: rulings or frequency choices alone keep the shorter graph, marginal choices extend it through dependence diagnostics, and complete or successfully delegated selection enables full targets. A registered automatic-selection route can complete the joint choice from existing diagnostics after marginal choices have been supplied. With marginal choices but no diagnostic file, preparation keeps the marginal target set; an empty or unreadable diagnostic record cannot be used for delegation. The diagnostics row is still a stub, so do not assume an initial run produces usable diagnostics. See [model selection](configuration/model-selection.md) and [run lifecycle](workflows/run-lifecycle.md).
+The selection **binding** is required even when the file is absent. Preparation validates any existing document: rulings or frequency choices alone keep the shorter graph, marginal choices extend it through dependence diagnostics, and complete or successfully delegated selection enables full targets. A registered automatic-selection route can complete the joint choice from existing diagnostics after marginal choices have been supplied. With marginal choices but no diagnostic file, preparation keeps the marginal target set; an empty or unreadable diagnostic record cannot be used for delegation. The executable [diagnostics row](concepts/dependence-diagnostics.md) compares candidate joint settings, but writes no class records if `[generator_validation]` is absent or either the accepted-marginal or copula input is zero bytes. See [model selection](configuration/model-selection.md) and [run lifecycle](workflows/run-lifecycle.md).
 
 ## Launch and interpret the result
 

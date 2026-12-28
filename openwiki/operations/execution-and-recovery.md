@@ -5,7 +5,7 @@ description: How local and SLURM launches bind resources, classify completion, r
 tags: [execution, slurm, recovery]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-26T05:53:26.385Z
+    at: 2026-12-28T14:47:42.981Z
 sources:
   - id: openwiki-source-642add6b4a8bd8436dd0bc71
     resource: repo://docs/usage.md
@@ -13,6 +13,8 @@ sources:
     resource: repo://src/multidriver_swg/boundary_condition_output/gate.py
   - id: openwiki-source-24b0845566d5fdd0475e171a
     resource: repo://src/multidriver_swg/boundary_condition_output/zarr_store.py
+  - id: openwiki-source-fe24b01cf79121f927abed14
+    resource: repo://src/multidriver_swg/event_frequency_assessment/artifact.py
   - id: openwiki-source-537855d51c8182373b454e4d
     resource: repo://src/multidriver_swg/event_frequency_assessment/checkpoint.py
   - id: openwiki-source-5ecb7f1965f3f4ae30c4ac49
@@ -57,7 +59,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/selection_summary.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
-generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
+generated: { by: "omp", at: "2026-12-28T14:47:42.981Z" }
 ---
 
 # Local and SLURM execution, exits, and recovery
@@ -135,7 +137,7 @@ For parallel Zarr, a commit timeout waiting for active writers leaves the privat
 
 ## Resume after a checkpoint
 
-A checkpoint that reports missing rulings cuts its downstream targets without failing the invocation. Attribution and the closing record still describe the retained work. Supply the missing [pooling rulings or frequency choices](../configuration/model-selection.md), then invoke the same configuration again. Preparation rereads the selection and recomputes the initial targets; the engine reevaluates the checkpoint against the updated choices. Do not unlock for a ruling stop or force completed rows merely to supply a choice.
+A checkpoint that reports missing rulings cuts its downstream targets without failing the invocation. A downstream report row can still run if it reads no selection and none of its transitive producers were cut. Attribution and the closing record describe the retained work. Supply the missing [pooling rulings or frequency choices](../configuration/model-selection.md), then invoke the same configuration again. Preparation rereads the selection and recomputes the initial targets; the engine reevaluates the checkpoint against the updated choices. Do not unlock for a ruling stop or force completed rows merely to supply a choice.
 
 At the assembly licence checkpoint, `do-not-pool` keeps a rejected entry stopped; only a `pool` ruling releases it. Leave the run shortened if pooling is not justified rather than treating any recorded ruling as authorization to merge.
 

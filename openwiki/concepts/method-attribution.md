@@ -5,7 +5,7 @@ description: How runtime method tags, producer records, and equation status dete
 tags: [method-attribution, citations, conformance, workflow]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-26T05:53:26.385Z
+    at: 2026-12-28T14:47:42.981Z
 sources:
   - id: openwiki-source-858f8095aec9f647d9896eb7
     resource: repo://docs/method-register.md
@@ -43,9 +43,11 @@ sources:
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
   - id: openwiki-source-4502e3299f4e21e60492892a
     resource: repo://src/multidriver_swg/workflow/rule_runner.py
+  - id: openwiki-source-685829dfcc70e72379d29f44
+    resource: repo://src/multidriver_swg/workflow/ruling_stop.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
-generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
+generated: { by: "omp", at: "2026-12-28T14:47:42.981Z" }
 ---
 
 # Method attribution and citation artifacts
@@ -56,7 +58,7 @@ The packaged `method_register.toml` defines stable work IDs, bibliographic metad
 
 `@implements_method("entry-id")` wraps a function without changing its return value. A call records the ID only after it returns successfully and only while a recording scope is open. One process-wide scope admits calls from job threads, rejects nested scopes, and closes to a sorted, deduplicated snapshot. The shared rule runner opens that scope around the body and writes `<rule>/method_entries.json` after the body returns a valid result. An empty file in the sense of an empty entries list means the job recorded no tags; a missing file is not equivalent.
 
-The runner writes implementation identity separately from the method entries. For example, `event_frequency_fit` uses `exceedance-fit`, the two event-selection rows use `event-rules`, and both marginal rows use `marginal-fitting`. Those implementation names do not identify published works or qualify a row for an `on-exercise` citation. The producer entry file supplies attribution evidence.
+The runner writes implementation identity separately from the method entries. The body registry assigns identities such as `exceedance-fit` for frequency fitting, `event-rules` for event selection and the threshold sweep, `marginal-fitting` for both marginal rows, `dependence-diagnostics` for the joint-model comparison, and `view` for judgement pages. Those identities describe which body ran; none identifies a published work or qualifies it for an `on-exercise` citation. The producer entry file supplies that evidence.
 
 The AST scanner counts source tags and parsed modules without importing the scanned modules. It can expose tag placement, nonliteral arguments, function kinds, and renamed imports for precision checks. It does not see arbitrary dynamic decoration or definitions nested in function bodies. Neither these counts nor the citation section proves that all published methods have entries, every implementation is tagged, or the recorded relation is true.
 
@@ -66,6 +68,8 @@ The AST scanner counts source tags and parsed modules without importing the scan
 2. An `on-exercise` entry is named only if a producer recorded it. An `unconditional` entry is named even with no producers. Named entries and their producer lists are sorted independently of scheduling order.
 3. Bound equations are checked against `conformance/equation_status.json`. An absent table or missing equation gives the ground `status not readable` for that equation. A blocking status gives its equation, verdict, and binding as a ground. Malformed table content raises an error rather than acting like an absent table.
 4. Entries with any ground are `EXERCISED-BUT-BLOCKED`; entries without grounds are `CITED`, including entries with no bound equations. The label alone is not proof of runtime exercise: check the policy and producer list.
+
+Attribution remains a target when a checkpoint stops the run: its inputs are computed after the cut rather than declared as fixed downstream edges. The cut can retain a report row if its selection stage is `none` and none of its direct or transitive producers were cut. If a retained view is among the post-checkpoint targets, attribution reads its producer entry file too. This does not include producers whose targets were cut.
 
 The target list comes from the graph resolved for the run's design configuration. A design-storm row contributes a producer directory when one of its outputs survives the checkpoints, just like any other row. Attribution groups by producer directory, not by compute system: the sampler, design synthesis, and design publisher all belong to `monte-carlo-design-storms`, but each producer has its own entry file.
 

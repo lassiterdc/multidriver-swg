@@ -5,7 +5,7 @@ description: Record-year exposure, annual maxima and threshold exceedances, pers
 tags: [frequency-analysis, return-levels, bootstrap, workflow]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-26T05:53:26.385Z
+    at: 2026-12-28T14:47:42.981Z
 sources:
   - id: openwiki-source-fe24b01cf79121f927abed14
     resource: repo://src/multidriver_swg/event_frequency_assessment/artifact.py
@@ -23,6 +23,8 @@ sources:
     resource: repo://src/multidriver_swg/event_frequency_assessment/sample.py
   - id: openwiki-source-499e980284684fb25ff57c00
     resource: repo://src/multidriver_swg/event_occurrence_modelling/record_years.py
+  - id: openwiki-source-25290b03ffd0ff9b1612d14f
+    resource: repo://src/multidriver_swg/interactive_decision_support/adapters/frequency.py
   - id: openwiki-source-95a66f4e0ec9912a98cc899b
     resource: repo://src/multidriver_swg/monte_carlo_design_storms/design_inputs.py
   - id: openwiki-source-daf4751ab732654a5a7adc3d
@@ -37,7 +39,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/ruling_stop.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
-generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
+generated: { by: "omp", at: "2026-12-28T14:47:42.981Z" }
 ---
 
 # Univariate event-frequency assessment
@@ -63,9 +65,11 @@ Intervals use either whole-record-year resampling or a parametric bootstrap of t
 
 ## Artifact, stream, and selection
 
-The artifact stores the SHA-256 of the input file bytes and one record per statistic, duration, and method. It persists the point law, replicate laws or failure states, and counts needed to evaluate rates, not the raw sample or diagnostic scores. Its reader refuses unknown schemas, duplicate fits, and inconsistent laws or identifiers. The fit identifier hashes the record ID, statistic (including duration), method, family, estimator, interval method, and annual-maxima year rule when applicable. The row uses the run's seed and the fit identifier to obtain a per-fit bootstrap stream; it does not use a single stream consumed in fit order.
+The version 2 artifact stores the SHA-256 of the input file bytes and one record per statistic, duration, and method. Each entry persists the point law, replicate laws or failure states, and the counts needed to evaluate rates. It also publishes the fitted sample, fit measures (nonfinite measures become `null`), and annual levels at supported periods from the fixed 2–500 year grid for comparison and plotting. Level calculation uses the laws, not those display fields. The reader refuses other schema versions, duplicate fits and inconsistent laws or identifiers. It recomputes the fit identifier from the record ID, statistic (including duration), method, family, estimator, interval method, and annual-maxima year rule when applicable. The run seed and fit identifier key a per-fit bootstrap stream, independent of fit order.
 
-The checkpoint reader asks only about the fitted statistics that the configured event-selection methods read. A choice must match the fitted family and, when both methods fitted that statistic, must name the method. A non-empty answer excludes the checkpoint's downstream targets, not the fit output itself. A run resumed with usable choices can continue beyond that cut, subject to the remaining selection and workflow requirements.
+When `event_frequency_labelling` is among the run-start targets, the checkpoint reader checks every fitted statistic. Otherwise it checks only fitted statistics read by the configured event-selection methods. A choice must match the fitted family and must name the method when both methods fitted the statistic.
+
+A missing or unusable choice cuts downstream targets, not the fit itself. A targeted `ids_frequency` report can remain after the cut: it needs no selection of its own and reads only `exceedance_fits.json`. The view compares fitted families or method–family pairs by statistic and duration using the published evidence. Resuming with usable choices can clear this cut, subject to the remaining selection and workflow requirements.
 
 A run without the assessment table writes a valid empty `fits` list and still hashes the input file. This is not a successful calibration. For configured members, the fit reads the covered-day calendar and variable-specific candidates and floors from `observed_record.json`, written by the registered priority-merge assembly row after the pooling licence checkpoint. It also needs the run-start event definitions for thinning and censoring.
 

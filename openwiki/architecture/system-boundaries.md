@@ -5,10 +5,12 @@ description: The scientific library APIs, the installed workflow's artifact and 
 tags: [architecture, workflow, scientific-computing]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-26T05:53:26.385Z
+    at: 2026-12-28T14:47:42.981Z
 sources:
-  - id: openwiki-source-58d270f56db6b6279ab1d325
-    resource: repo://_old_code_to_refactor/README.md
+  - id: openwiki-source-06d6c722b8b86cdeb7a0d39c
+    resource: repo://legacy_corpus_record.toml
+  - id: openwiki-source-23775c3de52f3ab95a13cb8b
+    resource: repo://README.md
   - id: openwiki-source-237081be6decbd2758994ca4
     resource: repo://src/multidriver_swg/__init__.py
   - id: openwiki-source-6c4154aa2df032b30d5f9a2f
@@ -25,12 +27,18 @@ sources:
     resource: repo://src/multidriver_swg/event_frequency_assessment/checkpoint.py
   - id: openwiki-source-db27de156f52bb5a141cb99c
     resource: repo://src/multidriver_swg/event_occurrence_modelling/__init__.py
+  - id: openwiki-source-771d8899838a4b811bf33c63
+    resource: repo://src/multidriver_swg/interactive_decision_support/adapters/statistics.py
+  - id: openwiki-source-7115e31ca7cbbb17b17e68ad
+    resource: repo://src/multidriver_swg/interactive_decision_support/judgements.py
   - id: openwiki-source-3a10c8a620aceddcc9ceacf7
     resource: repo://src/multidriver_swg/method_attribution/resolution.py
   - id: openwiki-source-daf4751ab732654a5a7adc3d
     resource: repo://src/multidriver_swg/monte_carlo_design_storms/row.py
   - id: openwiki-source-1f8e9f3cb81fce4b82aa20ba
     resource: repo://src/multidriver_swg/observed_record_assembly/__init__.py
+  - id: openwiki-source-ea5a4dfd97624b9d4aee409b
+    resource: repo://src/multidriver_swg/observed_record_assembly/rules.py
   - id: openwiki-source-366d5c0f5370b0d8004e489b
     resource: repo://src/multidriver_swg/timeseries_synthesis/__init__.py
   - id: openwiki-source-62fcd54400593fae524757b0
@@ -55,7 +63,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/Snakefile
   - id: openwiki-source-de9274ba9e42deec3d3631b9
     resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
+generated: { by: "omp", at: "2026-12-28T14:47:42.981Z" }
 ---
 
 # System boundaries and scientific workflow graph
@@ -68,13 +76,13 @@ The package exposes callable scientific APIs even where the installed workflow d
 
 The observed-record spine is registered: pre-selection reads the prepared products and rejects changed digests; per-source selection uses the run-start event definitions; the licence checkpoint writes comparison evidence and paired data. Priority merge requires an explicit `pool` ruling for a rejected statistic, including when the body is called outside Snakemake. It writes the observed record and assembly manifest.
 
-`event_frequency_fit` runs `exceedance-fit` on the merged record. Without a frequency-assessment table it writes an input-identified artifact with no fits; configured fits use the assembled calendar and candidates. The reader asks for usable choices only for fitted statistics reached by configured selection methods. Combined event identification reads the merged fields, fits and per-source measures, verifies the fits identify the same record, and applies the recorded selection when present.
+`event_frequency_fit` runs `exceedance-fit` on the merged record. Without a frequency-assessment table it writes an input-identified artifact with no fits; configured fits use the assembled calendar and candidates. The reader requires usable choices for every fitted statistic when `event_frequency_labelling` is a run-start target; otherwise it checks only fitted statistics read by the configured selection methods. Combined event identification reads the merged fields, fits and per-source measures, verifies the fits identify the same record, and applies the recorded selection when present.
 
 `marginal_distribution_fitting` runs the candidate-fit body: it reads `event_set.json` and the run-start fitting settings, side selection and seed, not the model selection, and writes `candidate_marginals.json`. `marginal_acceptance` runs a separate deterministic body against the recorded model selection. It writes accepted fits, copula input and lag supports, or refuses before writing them if a modelled statistic lacks exactly one passing fit or a required lag support cannot be produced.
 
 `event_frequency_labelling` writes empty NetCDF tables and a reason when inactive. When active it writes univariate labels and target intervals, and publishes multivariate rows returned by the selected assignment side. With current assignment and joint models, it needs accepted marginals and the observed occurrence record; the registered consumer does not make those upstream stub products available.
 
-Method attribution runs `use-resolution`. The two dependence rows, the two occurrence rows, stochastic synthesis, stochastic boundary-condition output, and generator validation still use the ordinary stub.
+Method attribution runs `use-resolution`. `dependence_diagnostics` has a registered pre-selection body; `dependence_modelling` still uses the ordinary stub. The two occurrence rows, stochastic synthesis, stochastic boundary-condition output, and generator validation also use the ordinary stub.
 
 The design branch has three rows under one system owner. Only the sampler has a registered body: it resolves the run's design and checks that the engine inputs match the design's read set. With no configured design it writes an empty design result. With a design, declared copula and occurrence inputs can still come from stub producers; the design synthesis and catalog publisher rows are themselves stubs. The synthesis orchestrator and design catalog publisher are callable library APIs, not a working end-to-end catalog workflow.
 
@@ -92,6 +100,7 @@ The workflow separates three owners:
 | --- | --- | --- |
 | `observed_record_pre_selection` | — | `pre_selection.json`, `pre_selection_status.json` |
 | `per_source_event_selection` | `pre_selection.json` | `per_source_event_sets.json` |
+| `threshold_sweep` | `pre_selection.json` | `threshold_sweep.json` |
 | `observed_record_licence` (checkpoint) | `pre_selection.json`, `pre_selection_status.json`, `per_source_event_sets.json` | `licence.json`, `licence_pairs.json` |
 | `observed_record_assembly` | `licence.json`, `pre_selection.json`, `per_source_event_sets.json` | `observed_record.json`, `assembly_manifest.json` |
 | `event_frequency_fit` (checkpoint) | `observed_record.json` | `exceedance_fits.json` |
@@ -100,10 +109,11 @@ The workflow separates three owners:
 | `event_occurrence_counts` | `observed_record.json`, `event_set.json` | `observed_occurrence.json`, `simulated_occurrence.json`, `event_slots.json`, `occurrence_figures.html` |
 | `marginal_acceptance` | `candidate_marginals.json`, `event_set.json` | `accepted_marginals.json`, `copula_input.json`, `lag_supports.json` |
 | `dependence_diagnostics` | `accepted_marginals.json`, `copula_input.json` | `dependence_diagnostics.json` |
-| `ids_thresholds`, `ids_exclusion` | — | Separate `ids_*_view` directories |
+| `ids_thresholds` | `threshold_sweep.json` | `ids_thresholds_view` |
+| `ids_exclusion` | `event_set.json` | `ids_exclusion_view` |
 | `ids_statistic_evidence` | `event_set.json` | `statistic_evidence.json` |
 | `ids_statistics` | `statistic_evidence.json`, `event_set.json` | `ids_statistics_view` |
-| `ids_pooling` | `licence.json` | `ids_pooling_view` |
+| `ids_pooling` | `licence.json`, `licence_pairs.json` | `ids_pooling_view` |
 | `ids_marginals`, `ids_lag_supports` | `event_set.json`, `candidate_marginals.json` | Separate `ids_*_view` directories |
 | `ids_dependence` | `dependence_diagnostics.json`; prepared selection if the procedure ran | `ids_dependence_view` |
 | `ids_frequency` | `exceedance_fits.json` | `ids_frequency_view` |
@@ -129,11 +139,13 @@ The renderer adds the `lag_supports.json` edge only if the synthesis configurati
 
 The two occurrence rows declare `occurrence_figures.html` and `candidate_figures.html` under the Occurrence report category. A report flag tells Snakemake how to present an output; it does not register a body or make the placeholder HTML a generated figure.
 
-The eight decision-view rows declare report directories with an `index.html` entry under Decision Views. Only `ids_statistics` runs the view engine: `ids_statistic_evidence` ranks and correlates event statistics, then the view uses that evidence and the event values to draw pair figures. Only `ids_dependence` declares a display input, and the prepared selection becomes its file dependency only when the procedure outcome is `called`. Separately, the registered `selection_summary` row reports the choices in force and matching notes; a named selection document is a file dependency even for note-only rewrites.
+All eight decision-view rows run the shared view engine with the adapters and renderers named in the judgement table. Each declares a report directory with an `index.html` entry under Decision Views. `ids_statistic_evidence` ranks and correlates event statistics; `ids_statistics` uses that evidence and the event values to draw pair figures. Only `ids_dependence` declares a display input, and the prepared selection becomes its file dependency only when the procedure outcome is `called`. Separately, the registered `selection_summary` row reports the choices in force and matching notes; a named selection document is a file dependency even for note-only rewrites.
 
 ## Rendering and dynamic edges
 
-At parse time the Snakefile puts this checkout's `src` first on `sys.path` and calls `require_graph_start()`. The first rule, `all`, uses the validated run-start targets after checkpoint cuts. A row with a reader path becomes a Snakemake checkpoint. The reader receives the first output and the run's selection; a non-empty response cuts the checkpoint's fixed downstream rows, not the checkpoint itself. A checkpoint with no surviving target below it need not be evaluated.
+At parse time the Snakefile puts this checkout's `src` first on `sys.path` and calls `require_graph_start()`. The first rule, `all`, uses the validated run-start targets after checkpoint cuts. A row with a reader path becomes a Snakemake checkpoint. The reader receives the first output and the run's selection; a non-empty response puts the checkpoint's fixed descendants in the cut, not the checkpoint itself. Readers are skipped for checkpoints already cut or with no surviving downstream target.
+
+Before filtering targets, the stop logic retains a cut report row if its selection stage is `none` and none of its transitive producers are cut. This second walk checks both fixed and declared reached reads. For example, a licence stop can retain a targeted pooling view that reads only licence outputs; a fit stop can retain a targeted frequency view that reads only the fit artifact.
 
 `method_attribution` consumes the surviving targets except its own outputs and `END_OF_RUN_RECORD`. It reads the reached producers' method-entry files and publishes the citation record and HTML section. `end_of_run` is a local rule outside `GRAPH`; it waits on all surviving targets other than its own record directory, including attribution.
 
@@ -147,7 +159,7 @@ To wire in a scientific implementation, register its body in `RULE_BODIES` and u
 
 ## Legacy and acquisition boundary
 
-`_old_code_to_refactor/` is a manually selected legacy snapshot, not the active workflow implementation. Its README assigns AORC downloads, NCEI station processing, MRMS-to-subcatchment averaging, and NOAA CO-OPS acquisition to `hydro-fetch`; the callable observed-record APIs start from delivered products, not acquisition.
+The legacy corpora are snapshots for correspondence, not the active workflow implementation. They were removed from the default branch and are preserved at `legacy-corpus-1`; `legacy_corpus_record.toml` records the revision and corpus paths. The preserved Stormy README assigns AORC downloads, NCEI station processing, MRMS-to-subcatchment averaging, and NOAA CO-OPS acquisition to `hydro-fetch`. Observed-record assembly starts from delivered products.
 
 ## Related pages
 

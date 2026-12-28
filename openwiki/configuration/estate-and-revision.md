@@ -5,10 +5,12 @@ description: Flat and layered TOML, pointer bases, machine and project ownership
 tags: [configuration, estate, paths, reproducibility]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-26T05:53:26.385Z
+    at: 2026-12-28T14:47:42.981Z
 sources:
   - id: openwiki-source-b98a31da6c93ba1cdb628ccb
     resource: repo://docs/main-configuration.md
+  - id: openwiki-source-9b81cc7255679ec1905ffd7e
+    resource: repo://src/multidriver_swg/combined_event_identification/configuration.py
   - id: openwiki-source-311eb5e8577b5019287e5d89
     resource: repo://src/multidriver_swg/dependence_modelling/selection_procedure.py
   - id: openwiki-source-537855d51c8182373b454e4d
@@ -47,7 +49,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/run_start.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
-generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
+generated: { by: "omp", at: "2026-12-28T14:47:42.981Z" }
 ---
 
 # Estate forms, project binding, and revision admission
@@ -105,11 +107,15 @@ Preparation resolves an omitted `count_route` to `resample_record_years`. It rec
 
 `[dependence_modelling]` optionally defines an ordered `candidate_grid` for pre-selection diagnostics, defaulting to the 48-setting legacy grid. Each entry names `selection_criterion`, `parametric_method`, `tree_criterion`, `select_trunc_lvl`, and optionally an ordered `conditioning_set`. Empty grids, duplicate settings and malformed entries are refused. Class-specific admissibility is checked when the settings are used, not at configuration load. Final fitting reads the selected setting, not the grid.
 
+The run-start compute-table snapshot omits `[dependence_modelling]` when the grid equals the default, including an explicitly supplied identical grid. A nondefault grid is serialized in order with each entry's conditioning set.
+
 `[event_frequency_assessment]` is optional. If present it must declare `members`, `methods`, `plotting_convention`, and `min_valid_replicate_share`; the loader resolves defaults for other fit settings. Omitting it does not choose a default fit: the fit row writes `exceedance_fits.json` with no fits. If any member is enabled, the row requires `[combined_event_identification]` for the variable's separation and inactive level.
 
 When the frequency table is present, preparation also checks its multivariate route names against the multivariate registries. An unknown route is refused before launch.
 
 `[combined_event_identification]` is optional at load time, where it is accepted as a table. Preparation validates a supplied table through the event-definition reader, using the selection-method and route registries. Fit-backed thresholds require a modelled duration for an enabled fit member; methods that threshold configured rain depth or surge peak/count evidence do not need a fit. The same reader is shared with the fit body and checkpoint. After computing the initial target list, preparation refuses an absent table if the targets include `per_source_event_sets.json` or `event_set.json`. This check runs before checkpoint pruning. Supplying the table is not equivalent to enabling a fit.
+
+The event-definition reader validates optional `[combined_event_identification.threshold_sweep]` keys `rain` (mm) and `surge` (ft). Each supplied list must be nonempty and contain finite, distinct numbers; each omitted key takes its own five legacy candidates. These lists configure the evidence built in `threshold_sweep.json`, not the threshold used for event selection. The run-start snapshot retains the supplied event-definition mapping rather than expanding its sweep defaults.
 
 `[timeseries_synthesis]` is optional at load time. The loader checks the shape of the named decision tables, including `pattern_resampling`, `huff_derivation`, `surge_shape_derivation`, `surge_source`, `acceptance_policy`, and `window`, and the ordered `lag_supply.methods` list. It checks route text, not registry membership. Named route tables take `route` and optional `parameters`. A file that supplies `[timeseries_synthesis]` must supply `[reconciliation]` with explicit finite, non-negative `rtol` and `atol` for each registered reconciliation pair.
 

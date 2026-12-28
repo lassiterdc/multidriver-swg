@@ -5,7 +5,7 @@ description: How the synthesis library admits candidates, composes and gates for
 tags: [time-series, synthesis, rainfall, water-level]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-26T05:53:26.385Z
+    at: 2026-12-28T14:47:42.981Z
 sources:
   - id: openwiki-source-39ccdd774090cab494a239ef
     resource: repo://src/multidriver_swg/combined_event_identification/pairing.py
@@ -53,14 +53,14 @@ sources:
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
-generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
+generated: { by: "omp", at: "2026-12-28T14:47:42.981Z" }
 ---
 
 # Time-series synthesis, acceptance, and outputs
 
 The library transforms event statistics and observed donor series into forcing components. [Event occurrence](event-occurrence.md) supplies slots and candidate vectors. The `timeseries_synthesis` graph row reads the joint model, slots, candidate pools and observed record. It adds `lag_supports.json` only when the configured lag methods and truncation route reach a support entry; a `configured_lag`-only run does not need the file. The row declares `synthetic_forcing.json` and `synthesis_statistics.json`; frequency labelling and [boundary-condition publication](../workflows/boundary-condition-publication.md) read the forcing path. The row still runs a stub, not the synthesis library.
 
-The configured return-level design branch is separate: `timeseries_synthesis_design` reads the sampler's attempt and modal-vector artifacts and declares `design_storm_forcing.json` and `design_storm_outcomes.json`. It also still runs a stub. The vector and composition APIs below describe library behavior, not forcing produced by the installed graph.
+The configured return-level design branch is separate: `timeseries_synthesis_design` reads the sampler's attempt and modal-vector artifacts and declares `design_storm_forcing.json` and `design_storm_outcomes.json`. If resolved targets reach the donor index, the graph also adds the observed record and donor index as inputs. The row still runs a stub. The vector and composition APIs below describe library behavior, not forcing produced by the installed graph.
 
 ## Choose the form and admit inputs before drawing
 
@@ -119,7 +119,7 @@ The publisher returns an in-memory xarray dataset, a candidate statistics frame 
 
 ## Handoff to frequency labelling
 
-The active frequency labelling body reads both declared synthesis outputs. Its generated-event reader takes only `assigned` rows from the `statistics` table and joins them to the forcing series by `emission_identity`. The identity must be a slot key (`{event_type}_{year}_{event_number}`), not a design-event ID. Duplicate assigned keys and keys present on only one side are errors. Rejected and admissible-but-unassigned draws are not realized events and supply no label inputs.
+The [frequency labelling](../workflows/event-frequency-labelling.md) row declares both synthesis outputs as inputs, but opens neither when labelling is inactive (no frequency-assessment table or no fit). On an active run its generated-event reader takes only `assigned` rows from the `statistics` table and joins them to the forcing series by `emission_identity`. The identity must be a slot key (`{event_type}_{year}_{event_number}`), not a design-event ID. Duplicate assigned keys and keys present on only one side are errors. Rejected and admissible-but-unassigned draws are not realized events and supply no label inputs.
 
 The reader treats a zero-byte input as empty for that side of the join, so the two empty synthesis stub outputs yield no generated events. That does not mean synthesis ran. If generated events are present, active labelling also requires the synthetic year count from `simulated_occurrence.json`.
 

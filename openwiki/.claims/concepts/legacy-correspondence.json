@@ -1,48 +1,36 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:a086c2854fe9a617fd3e4495aaacf342ca9038af8c7f9be573c9230b2cc6abd0",
+  "pageVersion": "sha256:a0cd4dbdacbd5fb0a2bfd86ad878e1f327c7011404b4588bbe20d8fb7f94713c",
   "claims": [
     {
       "id": "claim_d515cb6568914b7ea1753eed744250d3",
-      "statement": "The manually selected legacy corpus is pinned to stormy revision c74c8a4052efcbb1345981721532f462090d1a12 and records digests and dated upstream verification rather than certifying all scripts runnable.",
+      "statement": "The manually selected stormy corpus is pinned to upstream revision c74c8a4052efcbb1345981721532f462090d1a12 and records digests and dated upstream verification rather than certifying all scripts runnable.",
       "evidence": [
         {
-          "resource": "repo://_old_code_to_refactor/README.md#L3-L14",
-          "version": "repo-lines-v1:sha256:437b7e1e222efce760c226c48edb50e56ba3689586ac934cb81a94e5543dc7bb:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg0NmMxNDk4YTQ1NjJkYTdiYzRlNTJiODY5MTZiOTI3Njg3ZWRhNjM3NDA2N2M3OTZkNTdhMGYxY2VjOWRiY2QiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBhNzg4ZDkwZWMzZDI4MTE1MmY4MDNmMmY0ZGJmODBiMjU3OWVmNTM1NGJkNzQxODhhOWU3MjgyM2YyNmIyZmQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjoyLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQwMjVlOGNiYTg2MTViOWEwZDhmOGExNzBmYmNmOTJjY2ZkNDU2NDNkNWM1MmNlOTdkM2JmMWE1MDQxMDkwM2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk5ZjdmY2I0NGNiYTgyMDY0YWQ4YTg1NTBlODAwN2JmYmEyOGQ2Y2FlMWI3MmFjMmFmZTM4MzgzOTkzZTQwOGUifQ"
+          "resource": "repo://README.md#L36-L43",
+          "version": "repo-lines-v1:sha256:795a12303b234f3ed26c054d841967fc65957b0fd31941b63c9ec013a6a0c321:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzg4NGZhZDliNmFjM2RhYTJhMWNiOTJjMzkzNmE2NTJiMDY2MDkwM2YyODY4ZWNjYWYxZTM3YzRhZDEyYTk5MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDM5NDZhYjBiMjdmNWJkNWNhM2FkNjY5MGRlYjU0ODc1OGNkOGFhZmVhNTI0OWFlMGMxZTAyNjg3YWMyZDMxOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWNhOGM4ZTM2Y2FkZDY2ZjJlOTA1ODMwYmFhYTdiNjBmODk4OTQ5OWI3ODRhZWVhNzJhNDFlYTlkODBhNmMyNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDFlN2RlM2IxZmNkNjgzMDUxYzQ5Mzg3ZmMzOGNmZDc0ZDJiODRiZGJiNDFlMjQxNTgzMDA2NjA5ZTIwMDFkZSJ9"
         },
         {
-          "resource": "repo://legacy_corpus_record.toml#L153-L171",
-          "version": "repo-lines-v1:sha256:1c1b889f30ebaea67669ee1cecd6b62c459aa09cc8d9daa672e5bba0860efb45:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFlMzc2ZWQwZjMzZTNmZDBjZjBmOGNhODRkZTI1MzAzNTBmMTA0MzVmOGU3YTFjYzRmYWFhZWQwM2ZiZDRkNmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ3ODVkMDkwMmQ5YzIzOGVlYWQ4ZmZjYzJlNDc2ZWFmMTc0NDYyMzZkMTI1ZmNmZDQ4OGFiMzk0OWQ3YmEyMmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFmZTIyOGRkYTRlZGI2Y2IzNjVjNzAyNzM1NDg5MTgzZGMwZTMxNDhmMjZjOTBiYTdhNzJhZjZiODNmOGU1YTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg5OWM3YTk5N2Q4Zjc2MmYyNjIyYWY5YzZkMDc1NGYwY2NkMGE2ZmE3YTc1YTczMjcwMDA2Y2FkZjBkNTgyMGYifQ"
+          "resource": "repo://legacy_corpus_record.toml#L154-L202",
+          "version": "repo-lines-v1:sha256:855b9581c01431289726d8e6567649a644417669008fbef5cc2a5bd798745052:eyJzZWxlY3RlZExpbmVDb3VudCI6NDksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFlMzc2ZWQwZjMzZTNmZDBjZjBmOGNhODRkZTI1MzAzNTBmMTA0MzVmOGU3YTFjYzRmYWFhZWQwM2ZiZDRkNmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYzMTYwZDM4Yzg1YmU0YmFmYTBhODQ4YWZmMWNhMzUyNTc1OWU4OTk3YWViMzQ5MWRiM2I5M2VlM2Y2ZTFjOTciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFmZTIyOGRkYTRlZGI2Y2IzNjVjNzAyNzM1NDg5MTgzZGMwZTMxNDhmMjZjOTBiYTdhNzJhZjZiODNmOGU1YTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYyNjBiYTc2ODkzYzUzZDAwOTRmMDc2OGI1ZmQ4ODZkYzBjNTlhOWE2YTdjMWJiNTA5N2VkMGMwOWNhNjRmMzEifQ"
         },
         {
-          "resource": "repo://legacy_corpus_record.toml#L193-L233",
-          "version": "repo-lines-v1:sha256:933ef60fd2de13dfa92e829ea1187a21c4152fafafe0d6284ac438ee0da51688:eyJzZWxlY3RlZExpbmVDb3VudCI6NDEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQyOWZkMmI2M2FkMWQyNTlkNGI2N2IxMTcyNGNiN2JiYmNmOTYyNDE1ZmFjNzZlMTM2OTc2YjU4MWU5OTkzYTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM4ZGIwZTY1YmU1MDExNTE3MGE1MmIwMmY4NDdjOGEyODllNjFmYjMzYWYyMzJhYmJjNzM4YzZhY2RmZWFkZmEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFmZTIyOGRkYTRlZGI2Y2IzNjVjNzAyNzM1NDg5MTgzZGMwZTMxNDhmMjZjOTBiYTdhNzJhZjZiODNmOGU1YTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
-        },
-        {
-          "resource": "repo://legacy_corpus_record.toml#L7-L20",
-          "version": "repo-lines-v1:sha256:61a2fb10b8c4c3fb252b1e95f6e1e78955df76fc8d28535864043a6083df2407:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkxOTA4MDFjZTJlNjMzODQ0N2E5Zjk4MWMyYTY3ODQ5ZWYwNDQ1M2E0ZWI5ODRiMjk2ZTEyM2MyMmZiMmIwMDMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE1ZjhkNmJhZDY1YWUwNjNkYmZiNjllYzA3ZmUyN2NiNjQ5ZjQ3OTgxZDgzNTBjNDgwZTFlODI1NzllNDE4N2MiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjMzOTQxOGZmYjY2YTdjZmY4OTA2OTdmMjEyZGVjZjlmYTQwZDg2MDllNDA4Y2NkM2Y0YzFkZmRlNGRjYTU3ZTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhiMjg2ODgwOWUzMWU1Mzk4YzVlZDI3ZjgyMzAzMGE1ZDQ1MmUzNGY3ODU0NTgzMTJmYjljMzQ2MWZlNzhkYWIifQ"
+          "resource": "repo://legacy_corpus_record.toml#L18-L31",
+          "version": "repo-lines-v1:sha256:61a2fb10b8c4c3fb252b1e95f6e1e78955df76fc8d28535864043a6083df2407:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkxOTA4MDFjZTJlNjMzODQ0N2E5Zjk4MWMyYTY3ODQ5ZWYwNDQ1M2E0ZWI5ODRiMjk2ZTEyM2MyMmZiMmIwMDMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE1ZjhkNmJhZDY1YWUwNjNkYmZiNjllYzA3ZmUyN2NiNjQ5ZjQ3OTgxZDgzNTBjNDgwZTFlODI1NzllNDE4N2MiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjllYTYyODQ3MTkxZjg1ZDFkZjBmZDI0MmE4OWQ4OWJlMTQwMDdkYWQ3OTNkM2QwODI4NWJiZmRlZjhiMDI3NDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhiMjg2ODgwOWUzMWU1Mzk4YzVlZDI3ZjgyMzAzMGE1ZDQ1MmUzNGY3ODU0NTgzMTJmYjljMzQ2MWZlNzhkYWIifQ"
         }
       ]
     },
     {
       "id": "claim_4582161c0e474766baf5d866cf114367",
-      "statement": "The corpus has an MIT license and separate third-party attribution, while the toolkit metadata declares AGPL-3.0-or-later; acquisition work is assigned to hydro-fetch.",
+      "statement": "The MIT licence for the preserved legacy corpora and source extracts and the stormy third-party notice are distinct from the toolkit's declared AGPL-3.0-or-later licence.",
       "evidence": [
         {
-          "resource": "repo://_old_code_to_refactor/LICENSE#L1-L13",
-          "version": "repo-lines-v1:sha256:29c71178e181881732031b2d5114f700e9dc4925e95f7420d6e0e25b7b4070bb:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI2N2Y3YTJlMTlkZmE5ZGY5OWFmNzc0NTIwOTg1YTBlNTIxOTI1MjkzZWE1YjdlNzY3YWIwNjk2OWQwNmJmOTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI0ODU4MDY1ODM5ZTM0MTU0NjQ2NDBkYzMwZDYwMjJlYjQ2NDQzNDU2OWIyODdiN2YwZDVmZDRkYTBkMTUwNjAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg3ODliOTQzNWY2NDYzY2QyNDZlNzExNDRlODk2YzhmZTYxMzAxMGFmYzE5MmYxMjU0YTkxOTM3N2Q4NjdkZmQifQ"
-        },
-        {
-          "resource": "repo://_old_code_to_refactor/README.md#L20-L24",
-          "version": "repo-lines-v1:sha256:eb05b23e0420ee544900e9d7b2a6d7a93f6996db3393d3973991a873f796722d:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMWE3MWZmZjAxZmZlZjIzNDAyYTRiZjQ3ZjU0NjFjZmFlMjE3ODNmYjYwOTIzNzE5OTkxMmZlMzNkMGYxMThjZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNGE4ZWYxYjI2ZGU2MjE5NzUyM2ZkNjE2NDg3Zjk5NjY3YmExYTVjYmMwOWIzMmM5M2MwMDA3MDQ1MGU3MzczMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzNhMjRmYmJhOWJkOWUzN2ZkZDM1ZWJlZDA5YTRlZjFiYTRjNmZiZjgyNWQ2YTFmOTk1ZGMwYjFmNjAxN2YxNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDY1NjM4ZjEwNzM4MjI0MjUzNmVjYjdjOTBmNTk3YmMzNjU5Njc4NzkyYjMxNDhiZGI3Mzk4MGJiOGQyYmM1MiJ9"
-        },
-        {
-          "resource": "repo://_old_code_to_refactor/README.md#L62-L64",
-          "version": "repo-lines-v1:sha256:e2d30f42e5087f4af3baf6853fa9689b314f12355a32b17decc2fdf4f7b89366:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjZiYWZkMTkzOTZjNmUzZDQ4MDI1NmViNGNjMzliNDRjMzgxYmU4ZmJkYzNhYzNiZGY0Nzg2OGE3ZmMxNjUwOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjViYTYxMjg0ZTc5ZDMzYjFjMGMxOGVlMDkwNzIwMWU2ZmEzYmQyZWZmZTYyOTA0OWI2MjY4NTAwOWUzMzIwMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmM5YTMxNGJkOTZjMmVlMGE4ZDhkN2FhODdhN2Y4Zjg0OTk2NWYxYTY4NWY5ZWQ5YmRmMmUxYjM2ZTc0ZWZhZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+          "resource": "repo://README.md#L32-L51",
+          "version": "repo-lines-v1:sha256:ed8c73f988bae04607cf4736fbc017f220ac2026e8bb4a4b6381e9a0ab8c3a4b:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRkMzAwOTQzZjI2MmJhZTEwMDJkM2Q4ODRkOTU2ODFhYzNhOTUwODNlMTViNDQ4MWYxM2JiNjlkYjhlNThjNjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVlYTQyMmQ5ODlhNTgyYzhlZjM2MmI2Y2VhNzQxOTMxZmE2ODczMTZiMmM1NjM5MDdiY2NhNWFmOTE1MDY4MGIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZlY2JmYjEzZDY5ZGRmOTY2OWVkNzcxNDczZDY5OWI0MjFlZWNjMGUwYTQ2ZjM4NmZlMGYwYTAwZjdmNGVjMWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI3ZjMyMDE4MmVhOWIxMGEzYTUxNDk5ZDliNWM2NzM5MWExNWNmYjVhZjQyMTkwZjFhY2I1NjIyNjU1YWFiMDkifQ"
         },
         {
           "resource": "repo://pyproject.toml#L27-L31",
-          "version": "repo-lines-v1:sha256:e0d36cae5791c6751438036420bbb9d78a292e448bd844c70e1236bba594e852:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmJiZWFjZjc3MDQxMjA3NTEzNmE2MmMzMTExOTg2NWQ0MGNjZDI5NDA5Zjg0YTZkM2QzZmZhYTc1YjQwNzM4OCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzZhYjQ3MWNlNTk3OTAwMWVjNTFmOTc4OTNjYjdkYjU0OWQwNzQyZTE3OWIxN2U5MzBiNDNiYjlmM2FjZTVlOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjIzOTgyYWJjYmY1NjZmM2ZmYWI1MTEzNThjMWY1NGIxYjNkMDVhZmNiMGRhZTdjNTAxZWZjZDQzMDkzOTc0YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDE0NmNjYTFkYWZiZmJhMGY1ZjQzNGI3ZTJjMzZkMGEyNmQ2ZDcyYjc2MzViM2MyMjg4OTUwODU0NGYxZjZjNSJ9"
+          "version": "repo-lines-v1:sha256:e0d36cae5791c6751438036420bbb9d78a292e448bd844c70e1236bba594e852:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmJiZWFjZjc3MDQxMjA3NTEzNmE2MmMzMTExOTg2NWQ0MGNjZDI5NDA5Zjg0YTZkM2QzZmZhYTc1YjQwNzM4OCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzZhYjQ3MWNlNTk3OTAwMWVjNTFmOTc4OTNjYjdkYjU0OWQwNzQyZTE3OWIxN2U5MzBiNDNiYjlmM2FjZTVlOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTRhYWQ2N2YxNjA0YmEwMzVmYjE0NDEzMWMxMjM4M2VhMzRiYzJiZDA1NzA5ZGIzZDk0MmJjZDFhMTMyY2E3MCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDE0NmNjYTFkYWZiZmJhMGY1ZjQzNGI3ZTJjMzZkMGEyNmQ2ZDcyYjc2MzViM2MyMjg4OTUwODU0NGYxZjZjNSJ9"
         }
       ]
     },
@@ -123,11 +111,11 @@
           "version": "repo-lines-v1:sha256:900acec643eb0ed351569ef4e84f218d548abab004f0610f87bd7c533166b16a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNhYzliNGJhMmJjMzczNzg0ZjQ3ODc1NmIyOWUzMzJiYWFiZWRiMjUyZjM2OGI4Njk3YzM1NmJmMzNlNWQ0YTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc3ZTMwNWM5OWY5YzNhNzYxZDJkNzM4ODk0YWYwNjQ1ZDY0NTMyYzYwNDZhYmZjNzk3YTkzYWVkMDg5ZWMzZjciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE0OTlhN2Q4MzNhOTFhNzQ0NWU4NzAxMjZiZTYwY2NmNGMzZDEzNDk0OGZjMzEyZjgyNGY5NmQ1OWE1NWE2MTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNkMDkxZjM5YzYzMGJlODEzYzhlM2NmODFkYWRmNDk5M2I0ZjVlMmNmZDBhZThkNGUzMWE2NjE5YmM5YzVhNDYifQ"
         },
         {
-          "resource": "repo://src/multidriver_swg/divergence_ledger.toml#L454-L462",
+          "resource": "repo://src/multidriver_swg/divergence_ledger.toml#L458-L466",
           "version": "repo-lines-v1:sha256:aba2fb04cc7b5bb6392cf76fd206d25b6897af396086cb6c33ca66da086b3cb5:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiM2FjOWI0YmEyYmMzNzM3ODRmNDc4NzU2YjI5ZTMzMmJhYWJlZGIyNTJmMzY4Yjg2OTdjMzU2YmYzM2U1ZDRhNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDI5MGQ0ZmQyZmM3NGFjZWQ5MzI0NTIzMDY5YzNmODYyZTg3MTAwZmQxMjBmMzI1NTQ0YjkwZGM4MmJkNTIxMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDk4YmVmNTEzNjE5NWI3ZGFmMmJjYWNjYTI1ZWRhNjA0ZjZlNmU1Nzc4MTI4Y2NmMmY0OWQxNzExNjAzMGMxOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDdiYTA4NjViMzE3MGI3ODI0NzYzYTAzNjg1MGU3OGIwOTI1OTg3ZGUyMjQ0MzI5OTQxMzY0NWJjYTQ5OTQ2ZCJ9"
         },
         {
-          "resource": "repo://src/multidriver_swg/divergence_ledger.toml#L709-L716",
+          "resource": "repo://src/multidriver_swg/divergence_ledger.toml#L713-L720",
           "version": "repo-lines-v1:sha256:608b470a9eb797f3d2d0dcc9170d5e1db3040a08ede77940acdc4f4ce9001a3e:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWIxOGM1MWVjNzMyODY5NzJlOWY3ZmU2YWJhNGNlYWQwOTI3ZWYzZTVlNjhhNWQ5OTcwNDdmMjNkOGYzZTcyMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2UyZmIyNGFhMmNjNjg4NzhkMjU5MDczODljMjQyMTc2ZjBhOTFjZTFmN2IxM2I1YTVjNjkzNDJjMmU2OGI4MCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjUxYmE0ODJkMThlNWZhOWI0NTFjZjU5NGYyYTExYzkyNjdiNGRkMGEzMjI5Y2QyNzRiMDRhYjY3MzEyMDk1MiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWMwM2Y2ODgzYzcxOWIwMjFlMjEyZDJlM2EyN2EyNGJhN2Q5NzZhMDliZjY0Mjg5ZDQzZjI3NmI0OTk4NDVkOCJ9"
         }
       ]
@@ -156,7 +144,7 @@
       "evidence": [
         {
           "resource": "repo://src/multidriver_swg/divergence_ledger.toml",
-          "version": "repo-file-v1:sha256:9a93557a48a790512fb33adbc4604ce4fe78f11da79096ff3cc8f4e7ffdb5485"
+          "version": "repo-file-v1:sha256:b16b8cb47bac90d7d6d4b9d2575daa601502bba38a7c5b4d09d088d6cd319b89"
         }
       ]
     },
@@ -183,7 +171,7 @@
       "statement": "A separate flood-frequency-toolkit legacy corpus section pins revision a53adf20910bbe6e0fc0e686cf8fe2592071548d and records a separate manifest and dated verification of four upstream-sourced files.",
       "evidence": [
         {
-          "resource": "repo://legacy_corpus_record.toml#L235-L289",
+          "resource": "repo://legacy_corpus_record.toml#L246-L300",
           "version": "repo-lines-v1:sha256:7068db5dd34699a26e0957e8a114b9b7c193b9efd8b5a2e8e7650b8c447b7951:eyJzZWxlY3RlZExpbmVDb3VudCI6NTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkxOTA4MDFjZTJlNjMzODQ0N2E5Zjk4MWMyYTY3ODQ5ZWYwNDQ1M2E0ZWI5ODRiMjk2ZTEyM2MyMmZiMmIwMDMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhiNWU3MjU3MjY4MTRhNjAxYjQyNzY1MTliZDIyODkyNjBmMDgyOGZkNWE2OGM4ODBiMDVkM2EwYjc3ZmE1NTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA5YmUxMGJhNzEyMmUyZjJiOWQ2MTBlMjdiMmM0YTM5ZjMwNWZmYTEyNjE4ODk1ZDcxNmNkNzJmZTAzMTY3ZWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRhYTI1OWRiZjUyNjU0OGRhMDNiYTdkMWE0ZWY5ODBiMmFlZGUyOWNhMTI4NjIyOGIxN2VlNTU1MTU2MGNlMzUifQ"
         }
       ]
@@ -200,15 +188,15 @@
     },
     {
       "id": "claim_35efc055e1f24fef9886c3a4c7f28326",
-      "statement": "The late flood-frequency corpus identifies three unit-source scripts without attesting that they run. Its scope dispositions and reminder inventory are distinct from evidence of executable equivalence; the State check workflow excludes both refactor reminders and equivalence tests.",
+      "statement": "The late flood-frequency corpus records three unit-source scripts as unestablished to run; a scope disposition or stored extract is not evidence of executable equivalence.",
       "evidence": [
         {
-          "resource": "repo://.github/workflows/state-check.yml#L19-L31",
-          "version": "repo-lines-v1:sha256:82da59cd645075679a76455b824def5674f33539693d9333027857ee7c0e4766:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU5ZDgwMTU0ZWQ0MmZjNWM3NzliMTMzMTU3OGI1OGI4OWM4MDFlYWNlNzRmMjRjZDQ4ZWI0YTIzNTc5NDBhOTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjllMGUxOGRmMDNjOTM2NGRkMGE0YTExNmRiNjQwYjkyNWIyNTBiNTViOGI1MGRiOWJhMmM2ZDkyYjgxOTZjMjciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZmMWQ3MGQ3MmJhZDIzMWQ0M2M1NzVhY2VmNjk0NjU4MGU0MzljODc5Nzk0ZWQyZWExZjRhNDAzNDAyNDUxNzIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+          "resource": "repo://legacy_corpus_record.toml#L246-L260",
+          "version": "repo-lines-v1:sha256:7fd1f8ba8f8534d2d41c3577a98ccf4f86b7c3d6b1ab7b2ab5e7bedf02239731:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkxOTA4MDFjZTJlNjMzODQ0N2E5Zjk4MWMyYTY3ODQ5ZWYwNDQ1M2E0ZWI5ODRiMjk2ZTEyM2MyMmZiMmIwMDMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFhYWQ3YzQ2NjJjY2E2ZGRiNjBhMDQxNDVjOGFiYzM5YmIzOTA4YTY5ZDFjMzRhNzY1YWU4NDdlNTZiNWE1N2YiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA5YmUxMGJhNzEyMmUyZjJiOWQ2MTBlMjdiMmM0YTM5ZjMwNWZmYTEyNjE4ODk1ZDcxNmNkNzJmZTAzMTY3ZWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhiMjg2ODgwOWUzMWU1Mzk4YzVlZDI3ZjgyMzAzMGE1ZDQ1MmUzNGY3ODU0NTgzMTJmYjljMzQ2MWZlNzhkYWIifQ"
         },
         {
-          "resource": "repo://legacy_corpus_record.toml#L235-L293",
-          "version": "repo-lines-v1:sha256:35ec8f82596c1c461ff1ae8b3e89569e570c2d7fea0151ffb9a65cb37c077f0a:eyJzZWxlY3RlZExpbmVDb3VudCI6NTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkxOTA4MDFjZTJlNjMzODQ0N2E5Zjk4MWMyYTY3ODQ5ZWYwNDQ1M2E0ZWI5ODRiMjk2ZTEyM2MyMmZiMmIwMDMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU0NWNmNjJiMDI2YjJiODNkOTliYjlhZjIxMzIwMWE3ODE0ODc2NGIyMGRjNmEyMmIyNDBmYjYxODM4M2ZiYWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA5YmUxMGJhNzEyMmUyZjJiOWQ2MTBlMjdiMmM0YTM5ZjMwNWZmYTEyNjE4ODk1ZDcxNmNkNzJmZTAzMTY3ZWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+          "resource": "repo://legacy_corpus_record.toml#L276-L304",
+          "version": "repo-lines-v1:sha256:e3a5f6a36d8e1c8e709327eb91ba0110708b909c41bf173461758b91604e5c5e:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFlMzc2ZWQwZjMzZTNmZDBjZjBmOGNhODRkZTI1MzAzNTBmMTA0MzVmOGU3YTFjYzRmYWFhZWQwM2ZiZDRkNmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU0NWNmNjJiMDI2YjJiODNkOTliYjlhZjIxMzIwMWE3ODE0ODc2NGIyMGRjNmEyMmIyNDBmYjYxODM4M2ZiYWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc0MzJhNjI1OTRkNWUyM2M5NDQ5MjY2ZjIzYjY0ZjAzMmRjZTBmOGQ4MDY5ZjJkZDYzM2Y1ZjEzNTliNmEyYmQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         }
       ]
     },
@@ -217,7 +205,7 @@
       "statement": "The installed ledger reader only validates form and delegates fingerprint resolution to the separate test-tree detector, which is configured as a pre-commit hook rather than an output-equivalence comparison.",
       "evidence": [
         {
-          "resource": "repo://.pre-commit-config.yaml#L58-L65",
+          "resource": "repo://.pre-commit-config.yaml#L56-L63",
           "version": "repo-lines-v1:sha256:b4c54a26e88ab3850dce584c8c71570a4b4461eb216dbaa2bdb2b3d6ed4e5cfe:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTA1YWM3YTc4Y2U4ODNmYTE4YjcwN2U4MmYzNTVmNGRkNDQ5Y2ZlY2M3OTJmZWQxZjBkZDI4YWUzZjYwOTg1NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNGQ4ZjgwYjVhNzNlODRiMjY2ZDQ5ZDc3ZGI1NDg1NzQzNjJlNzkxNjBjMDliZjQ2MDExMTJmM2JhZjNlY2RhMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTA1YjI2NzE0Mjg0YjYyNWM3YTQyY2QwYThkYTVkNTM2Njk1ODNlZjZlZDA5NmQyNTEyODQwMjg3MDUwNWM3YSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
         },
         {
@@ -249,7 +237,7 @@
       "statement": "The installed marginal acceptance pair entries document exact identifier-component matching instead of substring tests and refusal of missing or duplicate fit coverage instead of warning-only handling.",
       "evidence": [
         {
-          "resource": "repo://src/multidriver_swg/divergence_ledger.toml#L736-L752",
+          "resource": "repo://src/multidriver_swg/divergence_ledger.toml#L740-L756",
           "version": "repo-lines-v1:sha256:79e61b7d243b2caf24f1a81f53d11f1c4c7a03f71b38875026026dde9db0c340:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFiMThjNTFlYzczMjg2OTcyZTlmN2ZlNmFiYTRjZWFkMDkyN2VmM2U1ZTY4YTVkOTk3MDQ3ZjIzZDhmM2U3MjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY1N2M2ZTczY2FiZDc0ODFhMzZiODgzM2JhMzMwOTIwMDJiMjQ4NGFkYmE4NjFhYWNhNGY1Mjg1OWI3OTc0YjQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjlmMjg2ZWI4NWIwNDFjOWQ5MTYxZmM4OWEyNTEyNTA2NWFiODY0MTFlNDY3OGI4YmFmZDhjN2JiNmU4NWIwMTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         }
       ]
@@ -259,7 +247,7 @@
       "statement": "The synthesis finalising-cell pair documents a change from batch finalisation and file writing for all events of a type to per-attempt finalisation and publication of only events passing the gate.",
       "evidence": [
         {
-          "resource": "repo://src/multidriver_swg/divergence_ledger.toml#L623-L630",
+          "resource": "repo://src/multidriver_swg/divergence_ledger.toml#L627-L634",
           "version": "repo-lines-v1:sha256:5e68010edeebd0ff270c4f8a14ecaa958edb777725aa24656ebdb5a5ac4e3a08:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWIxOGM1MWVjNzMyODY5NzJlOWY3ZmU2YWJhNGNlYWQwOTI3ZWYzZTVlNjhhNWQ5OTcwNDdmMjNkOGYzZTcyMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTI5Mjc3NjljZGEzYTRjYTMyNDkzM2ZhZDM1Yzg4ODYxNzlhMDgwYmRkYTM3YzI4OGQxMzk4Yjk0ZTk0ZjIzZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzY4MGM0OTU3MDVmNTAxNmE2ZWMyZTljZDIzNDUxNTE0MDFkMDAzZDA0NTE5YzRmYzVkZTI4ZDAxNjAzMmNiMCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmUzNGIzYmJlOTRkODZjNzljMjAyMzBmYTE2MDZhNjUyMjJjMTNmNWUyNGVlMTY4MzE5MzgwODA4YzlhY2IxNyJ9"
         }
       ]
@@ -269,7 +257,7 @@
       "statement": "The boundary output conversion pair documents exact multiplication by 0.3048 on the current side versus division by the rounded reciprocal 3.28084 on the legacy side.",
       "evidence": [
         {
-          "resource": "repo://src/multidriver_swg/divergence_ledger.toml#L632-L639",
+          "resource": "repo://src/multidriver_swg/divergence_ledger.toml#L636-L643",
           "version": "repo-lines-v1:sha256:88f077eb3c967f46135aaa8123437855c54ed88e470aeb9a2e4abb3b9c21edff:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWIxOGM1MWVjNzMyODY5NzJlOWY3ZmU2YWJhNGNlYWQwOTI3ZWYzZTVlNjhhNWQ5OTcwNDdmMjNkOGYzZTcyMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYWE2OWEwOTI4MjgzY2E4ZDYzNzk0NDEyNTM0NzA4ZDgwMzA4Y2Y0M2ZiNzU4MGM2YTNmNmJlOGNjMzY5YWVmYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTk2NTYyYzlhMzE5MWI3NTZlNTFhMGY0YjE4Njk5NTJhM2Q3YjEwYWEzNzY4ZDA2OTA3NTI2OGJjM2M5YzBmZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiY2YwNTUxZmZhZjZkMWI4NGU5MzAxZWZjODgwZTQ1M2IzNjdmZGRhNzc1Y2U2NTFiZDMzNTZiYjgyNzdmZDlkYSJ9"
         }
       ]
@@ -279,16 +267,12 @@
       "statement": "The univariate assignment pair contrasts current fitted labels for observed and generated events with pre-refactor empirical labels for generated rain depths and surge peaks only.",
       "evidence": [
         {
-          "resource": "repo://src/multidriver_swg/divergence_ledger.toml#L754-L761",
-          "version": "repo-lines-v1:sha256:93ef868212dd8df8882680db5a535e48016046471d9988ac11b8e6776599b533:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWIxOGM1MWVjNzMyODY5NzJlOWY3ZmU2YWJhNGNlYWQwOTI3ZWYzZTVlNjhhNWQ5OTcwNDdmMjNkOGYzZTcyMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzRjNDFhZTU5MmNjYTQ5ZjVlNGQxMDIyY2Q4NDQ3OGJlNjM3MDA5NWU4ZjE1YmJlNzZkODBkMTdkYzIwOTgwNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNWVlMzg0Nzc3MjU1NTIwN2VkYWMxZjE3ZGFmMjgzYTg4MDkwMmU4YzNhYzhjODQzMTFkNTZmMjE1NTdkNGI0NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTI1Zjg5NmJkOWM4NDhiOWRlN2U4NjFjMmMwMTg4YTM2MDYwYmZjZTNhYWRlOTFjNjU1NjA5NTZlODk3OWUzNiJ9"
+          "resource": "repo://src/multidriver_swg/divergence_ledger.toml#L758-L765",
+          "version": "repo-lines-v1:sha256:49dc941538212ff60356969ee42caee0abe3b2c2dfed745c1ef6b98bd8c55b6b:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWIxOGM1MWVjNzMyODY5NzJlOWY3ZmU2YWJhNGNlYWQwOTI3ZWYzZTVlNjhhNWQ5OTcwNDdmMjNkOGYzZTcyMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzRjNDFhZTU5MmNjYTQ5ZjVlNGQxMDIyY2Q4NDQ3OGJlNjM3MDA5NWU4ZjE1YmJlNzZkODBkMTdkYzIwOTgwNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNWVlMzg0Nzc3MjU1NTIwN2VkYWMxZjE3ZGFmMjgzYTg4MDkwMmU4YzNhYzhjODQzMTFkNTZmMjE1NTdkNGI0NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTI1Zjg5NmJkOWM4NDhiOWRlN2U4NjFjMmMwMTg4YTM2MDYwYmZjZTNhYWRlOTFjNjU1NjA5NTZlODk3OWUzNiJ9"
         },
         {
-          "resource": "repo://src/multidriver_swg/event_frequency_assessment/labelling.py#L440-L470",
-          "version": "repo-lines-v1:sha256:19b1213a3669d950e0ff901bf161e960dba7b2214ea1c31ce7b8420a488f49f7:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZjNzlkMjcyMzNlZGFjZGQ5Y2U4Yzg0MDUyMzZhMjljMDNjZmEyNDEzZDIwOWU1MTA0MjY1YmQ5MWM3MjZkYmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg1ZWU3YTk5NjAxZDEzN2NjOGU4YTFkMjYwMTI5NGRkOTYzYTUxMTYwMjZmN2VkYWUwOWIxNGM3ZWYzODBlMjEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRiOTNmMjM3YjU1NGViMDlhMjg5MDY3YjkxODVjNzhlYjg1YzQ4Y2ExZWMyMjE1OTIxMjkzNGI5YTJiYTY4ODgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY4YTFlMjNlNzRhOWViMTVkOTBlMTM2ZmYyYWQ4NmIyZDRkNGIzNGVkMWM5YzU5OWRjNmE0YmRkM2U2YWY2NTgifQ"
-        },
-        {
-          "resource": "repo://src/multidriver_swg/event_frequency_assessment/pre_refactor.py#L550-L582",
-          "version": "repo-lines-v1:sha256:235e4b9c68aa1a076404047a5c8220a4e98bc5ebaab0e722242b490cd2c8d114:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjExNmNiM2RlM2FhODcyOGVjY2Q4OTVkMGY0ZjYxNGU1ODlmNGE3NTNmYjJjMzQwYjlhYTVjMDg5M2I3M2YzMzMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYwNGZmNWEzM2IxZmYwYWRiMjYxMzVjOWQxMWQ2NTc4OWU0ZWU0YTJjYzEyMzA0YjkyMzU0ZGVmYjE0ZDU5OTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYzNzI2Mjg3YWNmZTIxODQ4YWU0ZTAxZDAzMWUwZmEzNzUxMzAyNGQwOTY4ZDQ0YjNiZGI4OTIwNmE1NDlhZjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMwMDFkNzQzYTU0Y2EzMzM5ZmJjM2FkYmI0OGE1YjRlMDdkZGZlMjcyNzRhYWRlZTYxNGE2ZTFmYTI5MzY5MjQifQ"
+          "resource": "repo://src/multidriver_swg/event_frequency_assessment/pre_refactor.py#L552-L578",
+          "version": "repo-lines-v1:sha256:19263c6fdea29056b68b5023d67d1b298f3b5204ef83df3454d90c05f3b4e242:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjExNmNiM2RlM2FhODcyOGVjY2Q4OTVkMGY0ZjYxNGU1ODlmNGE3NTNmYjJjMzQwYjlhYTVjMDg5M2I3M2YzMzMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBjODA0ZDg4OGI4ZjZhMmNiNDc1ZGIyYTI5NzkzNjUxNDk2OTA4MGM4MTMwZTA2NmRkYTFjMGU4ZDRhODQ3MmEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYzNzI2Mjg3YWNmZTIxODQ4YWU0ZTAxZDAzMWUwZmEzNzUxMzAyNGQwOTY4ZDQ0YjNiZGI4OTIwNmE1NDlhZjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE0MDYwNzM4ZmU5NjE5MjA3ZjEzMzkyYzVkNTVjMDNlMmMyNmE3MDIwYzBhZDNkZjgzMTZmYmM0YTAzYTIwYjIifQ"
         }
       ]
     },
@@ -297,7 +281,7 @@
       "statement": "The current univariate target interval uses stored fit replicates. The pre-refactor bootstrap resamples synthetic years with a run-derived seed per replicate, omits draws without event years, and reports all-empty bootstraps as unavailable.",
       "evidence": [
         {
-          "resource": "repo://src/multidriver_swg/divergence_ledger.toml#L763-L770",
+          "resource": "repo://src/multidriver_swg/divergence_ledger.toml#L767-L774",
           "version": "repo-lines-v1:sha256:b276a0af3891246d4731b65fc59584a1d3e92cfc63a505852ac2a8587031e652:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWIxOGM1MWVjNzMyODY5NzJlOWY3ZmU2YWJhNGNlYWQwOTI3ZWYzZTVlNjhhNWQ5OTcwNDdmMjNkOGYzZTcyMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTI3YjE5NjliM2JjZjI1ZWQyNDZmNWM1ZWEwOTEwOTIwN2RkMWRkZjE0Yzk2Yzk0OWQ2ZjZlMTAwNWYyZmMxMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiY2E1MTMwZjk4NDZhZTBmNmE0NTk4ODQwNTMxZGYxZWNjYjQzNWZkMzRkNjBiNWIwZmZkYjc5NDUzMzJhYjQ3ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
         },
         {
@@ -305,7 +289,7 @@
           "version": "repo-lines-v1:sha256:1b866a81046ee09d30e991997310c3bb88585a67270afa09b7f148a7e5a5f4a9:eyJzZWxlY3RlZExpbmVDb3VudCI6NTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIyZjJiYTRhOGZiODI0OTM4NmViM2RjYzljYjE5NDZiNzgzZDkzMjM2OWEwY2Q0ZmRiZjdhN2ZlNjJkOGUxOGUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ3MTIzNjVjOWU4OGI3YWQyMDQ3ZjI1OGNiNWM4MDZkMjVjMDFjNmYzNGZhNmJiM2RlYjg4ZjUxZDkzYjk2ZTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZmNjlkMjExODg4NTcxNWEyYWI0NDNkZTRmYWY3NzBkMjY2NGJjMjAyMTUwYjc3NGEyM2QyMjQ4NWI5OTQ3NWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRmYmQwMDkzMTRiYzI3MDg0MTY3MzRhMDJhZTVmZjM5YTFlNDhhMDUwYmU5MWY0M2IyZmFhOTIwMDJjNjJiZmMifQ"
         },
         {
-          "resource": "repo://src/multidriver_swg/event_frequency_assessment/pre_refactor.py#L623-L710",
+          "resource": "repo://src/multidriver_swg/event_frequency_assessment/pre_refactor.py#L626-L713",
           "version": "repo-lines-v1:sha256:95af678eb842391742c9176ae1d3254ecbe630b08a7b2eb5ea289c39eafc7490:eyJzZWxlY3RlZExpbmVDb3VudCI6ODgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg2YzI3ZWYzNzQ0ZjYyMDAyNjBiNzRjOWRlMjhhZDU4ZmU1NjFhZmU1YjlhZTQ5NjliMmU4MGYwYzU3YzVlZWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY4ZDU3MmQzM2FjM2QwZWVkODVmNWVhZDY1NzcwOTBiYjY3NjMyM2VlZDE5MjU3YzFlZjAxODAyYTNkNWQ4OWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNiOTBmN2QyMDNlYWNjZGExOGVmNjkxNmY3MmNmNmUwNTM1Mzk1MmUwNjUwYWQ2NGJlOWUxYjZiY2YyMmE2ODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQxMTRjMWE0NmQ3MjA2ZDUzZjIwYjAyYTgyYTIyYmIwNzAxYmM4YWE0MDAzNGE3MzIzYmI1NDQyNWRjYzYwOGQifQ"
         }
       ]
@@ -315,11 +299,11 @@
       "statement": "The multivariate assignment pair contrasts fitted joint exceedance with empirical AND and OR assignment on generated events; the pre-refactor side explicitly binds the simulated year count where the legacy combination function reads an unbound name.",
       "evidence": [
         {
-          "resource": "repo://src/multidriver_swg/divergence_ledger.toml#L473-L489",
+          "resource": "repo://src/multidriver_swg/divergence_ledger.toml#L477-L493",
           "version": "repo-lines-v1:sha256:a8924db05b668c2b17f7fb387b9dc1d2fd1de61fc93b8ea23a9d8d135938a9e6:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNhYzliNGJhMmJjMzczNzg0ZjQ3ODc1NmIyOWUzMzJiYWFiZWRiMjUyZjM2OGI4Njk3YzM1NmJmMzNlNWQ0YTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkwYmQyNmJmMzU2M2NjZDcyOWM0OTQyZGIyMWI3MWE1ZjcwOWRjMDhlY2UyZTVlNTYzNmM2MjBmNzYzNjIzMmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNlNDEyMGE0NzdjOTY3ZmRkNjFkZGQ0ODgzMmFlZThhZmE2N2E5Mzk0N2YyMzljZjU1NzQyNWM4NTQ5NzBlMTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM2NmNjNDFkNWUwYzdhMWM5OTljNWY2ZWExMjZmYjU3MGU3MjI5YmU3NDM3OWM0YjA5YTg5MGE3ZGJiZjY3ZmUifQ"
         },
         {
-          "resource": "repo://src/multidriver_swg/divergence_ledger.toml#L772-L779",
+          "resource": "repo://src/multidriver_swg/divergence_ledger.toml#L776-L783",
           "version": "repo-lines-v1:sha256:c4b0ad0a1b65d46999216835fe8bc7c2abaab20e970db2a9a77f88780fd4b95c:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWIxOGM1MWVjNzMyODY5NzJlOWY3ZmU2YWJhNGNlYWQwOTI3ZWYzZTVlNjhhNWQ5OTcwNDdmMjNkOGYzZTcyMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjg3ZGMwYjNiZTU2MmJmYmIxYTEwMzNhZGNhYjBkYTVmYjQxYWYwOGZjNTRhOWU5NDJhZWUxYzQ2MWNmMWQ0ZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzVlZTUwZWFhNjQzNmI5NDk1YzRlNWJkZWY5YzMyNTlmMDZmNTdmY2FmMmMzNzJmZDBkZmEzYjRhYjgyYjI4NyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWU1MzU1NDA5ZGJhZWEyNjExMjllMGI0M2Q4ZDc3MzNjZTc1YjY3YWZmMWFhZTcxODE3ZjE0YmU2MjAxOWJlZSJ9"
         }
       ]
@@ -329,32 +313,70 @@
       "statement": "The current multivariate target interval uses a record-year bootstrap; the pre-refactor side resamples generated years with a run-derived seed per replicate under mv-bs/{bs_id}.",
       "evidence": [
         {
-          "resource": "repo://src/multidriver_swg/divergence_ledger.toml#L781-L788",
+          "resource": "repo://src/multidriver_swg/divergence_ledger.toml#L785-L792",
           "version": "repo-lines-v1:sha256:c1ef3c5e80be6d1f78c0320dc5c05e54e4c8a7b5fd4e829adfcaacebb914eb1e:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWIxOGM1MWVjNzMyODY5NzJlOWY3ZmU2YWJhNGNlYWQwOTI3ZWYzZTVlNjhhNWQ5OTcwNDdmMjNkOGYzZTcyMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMGUxYTY5YmU2YzUwMDE5N2YyNzJlYmQyZGQwZWQxZTVjMjhmOGIwYmQ1ODQ5NDNiYTc2MWE5ODliMDFmMzJkNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTFiOGI3ZDc3ZTkwMGQ1NjcxM2ViYjEyNTRkNjI1YTA4NDI1ZTIzY2I5ZWE5OWViZDNhOTM5ZTdmMDAwNmUzNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
         }
       ]
     },
     {
       "id": "claim_cb581b94701040a4917d28550095b6c6",
-      "statement": "The installed ledger and corpus manifest do not supply runnable correspondence tests; pytest uses the tests tree, and State check selects only its marked subset while excluding equivalence and refactor reminders.",
+      "statement": "Pytest collects correspondence tests from the tests tree rather than the installed ledger or corpus manifest. State check selects state_check and excludes refactor_reminder without excluding equivalence independently; Whole suite has no marker deselection and uploads its result record.",
       "evidence": [
         {
-          "resource": "repo://.github/workflows/state-check.yml#L24-L31",
-          "version": "repo-lines-v1:sha256:b5c2d92f1f47ab240235e49e2955fbcf17bcd245342362196198dbe030c10eea:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNmRmNzA3YTM5MzgzMzJkNzc0MDg5MDljMTk0OTczOTNlMzhjNjVmNjk4Njk1Y2U3OGZiYjJjNTZkMThlMTEwNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOWUwZTE4ZGYwM2M5MzY0ZGQwYTRhMTE2ZGI2NDBiOTI1YjI1MGI1NWI4YjUwZGI5YmEyYzZkOTJiODE5NmMyNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzU4MmVhYjhhNTk3YTg3MDg0YzY0MTEyMTgxM2IwZGU2ZjYyODdkOGQ1ZWIxNzhmMzM0N2Y4MDBjNDk4NzllZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+          "resource": "repo://.github/workflows/state-check.yml#L25-L32",
+          "version": "repo-lines-v1:sha256:bc35289b16f3293d9d03456847d324a59e2577dde2d7ee9ab77b5b0bbb7bd121:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNmRmNzA3YTM5MzgzMzJkNzc0MDg5MDljMTk0OTczOTNlMzhjNjVmNjk4Njk1Y2U3OGZiYjJjNTZkMThlMTEwNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzFhNWFiMzVhMzZhYmU5MDBmNTVkZmZiMDA5Mzc4ODc0ZWVmYmJmYjNkNTFiYTI4MDViNWU2YjE4M2M1ZDY4ZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTkzYTMwNTk1NDNhMDM1N2Q5NmFiYjE0MmVkOWFlZTJkY2UwZjgzZjc4MDNjMGRhZmQ3ZmMyYTAzNmQ1MGM0MyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
         },
         {
-          "resource": "repo://pyproject.toml#L129-L137",
+          "resource": "repo://.github/workflows/whole-suite.yml#L46-L54",
+          "version": "repo-lines-v1:sha256:4fa4eb367437c314306c8a7b84a433649338a215952eb5587767d7fe50253e20:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDMzMDkzNzE1ZGI3NGZkMzE5MDVlYjIxOTFhZjY4NzNhNDAwZjBlOWJmYTQ4YTlkMjQyZGVhMTZmOTM5NWRlZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMGI0OTQwNjI0MWM1ZTFhZDJlMTVmMjY5MTgzNTAyOTRmYmYxYzBjMWFiMzc0MmI3ZTc5ZTdjMzhlYzE0MTI2NyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiN2QzNGUxMDM3YzQ1ZjM2MWZmNTljYTQwYzMyMDk4MmVmZDRkNDRhZGZhOGUwYmIxNTE5YzJjNTc3MTk1M2EwOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        },
+        {
+          "resource": "repo://pyproject.toml#L128-L136",
           "version": "repo-lines-v1:sha256:e89b129afe2bc1242d202b27b9a1b65d0b0911b66bb6c5c070e3c580719b1e1b:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODY3NmU2NDE0NjVhNjU1MWU5ZTljZmZkN2ZhYTFlNmE0MmY5YjcyNDgwOTgxM2M5MDNkN2VkY2I1MmYzMDA2ZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMGI0MzZmYzIxNmNjNjA0YmI3YjAwMjZkYWY5OTk5YWZlOGUxZjg4ZDY3MTAzNzE2Y2Q1Y2JjNTQ3OWY4Y2Y4MCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDU4YTAwMWM3MjEwNGJhMDdmOGE3NjEzMGI0OWE3MjM2ZTdkOTM3MjNiMDQyZDNkN2E5YzVmMzdlMTc0OTcyNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_a742594cb56f4e2dbac68695e0f56367",
+      "statement": "The legacy directories remain in the preserved tag rather than on the default branch; both test workflows fetch that tag explicitly.",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/state-check.yml#L21-L24",
+          "version": "repo-lines-v1:sha256:daf4f8469fbe1eb92a43a5bacceb8cd4c8717280e39ebdd745af3f0261b8be67:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzg5OTkxMTAzZjZiYTg4OGUzZGU3NjUxYzVhMzA1Yzc3ZTU1NDc2NzczYWJhODM5NTkxZWNjNWJkMGYyYWIxZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzk5MzZlOGY5YThhZDIxNzk1NjA4ZmM2NThiMmFlYzYyYzBjNWU2MWNiZGFlYmM0YjhkYWI3MDNkNGZkNWY0YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDIzYmVjODIzY2QyZTdkOTVhMGZmMDBiZjY3ZjRkN2FmZmU1ZDE1MmI2YWI3OGQxMTlkZDJkMWM1YWFmNjAxMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzk1NzljMzZlNjdkOGEyYzg4YjdkMDBkMTk1ZTY3MTg4N2ExZDM0ZTQwYzRhMDhjYTc4MjRiZWUyM2ZkN2E0MSJ9"
         },
         {
-          "resource": "repo://src/multidriver_swg/divergence_ledger.toml#L1-L17",
-          "version": "repo-lines-v1:sha256:74d0159f0d902231354f8ae3cfa021cb7ea983ade8f42558eaec20e06a81e26b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQwMzkxNjE0NjdmZDMxYzAxYmFlZDdhZjRjMTk3ZmRmODgyNzMzYWQxZTE3NTUyZDhmNWFiOWJiZTY2NTdlYWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIxYWIzMzY0MTA2YjZkNzUwNjU5YmM2MTQzYTg2YmI5YWQ5ODkxNWM2OGNmNjExMjY3MzJmOWI0NDRlZTg5YmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZhMjE5MjZiNTU5Y2ZkZTdlODQzZjgzYmM2MzFhMTIzNTQwYmVlNzMyYTIxZmQ5ZjdlMjM2ZjliOGUyZmIzZjgifQ"
+          "resource": "repo://.github/workflows/whole-suite.yml#L30-L33",
+          "version": "repo-lines-v1:sha256:daf4f8469fbe1eb92a43a5bacceb8cd4c8717280e39ebdd745af3f0261b8be67:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzg5OTkxMTAzZjZiYTg4OGUzZGU3NjUxYzVhMzA1Yzc3ZTU1NDc2NzczYWJhODM5NTkxZWNjNWJkMGYyYWIxZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzk5MzZlOGY5YThhZDIxNzk1NjA4ZmM2NThiMmFlYzYyYzBjNWU2MWNiZGFlYmM0YjhkYWI3MDNkNGZkNWY0YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDEyZjhmM2NkYWNmZmJjZDlmMmMwY2QxZGZkYjNmYTdlZDAzN2RjY2NkMGYzZGYyMmNlNDRhNGM5Y2Y1ZjM1YyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzk1NzljMzZlNjdkOGEyYzg4YjdkMDBkMTk1ZTY3MTg4N2ExZDM0ZTQwYzRhMDhjYTc4MjRiZWUyM2ZkN2E0MSJ9"
+        },
+        {
+          "resource": "repo://legacy_corpus_record.toml#L7-L10",
+          "version": "repo-lines-v1:sha256:46ff14461e754f8d53b66be8bec16f319ce66a086ccd54be77077f726bcfd839:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMWExNjQ2MGYzYzM1Mzg4YjkyNzhjZTM5YTRjZmEwMGIwYjI3MjUyNzY1M2ViNDQ4OWUxMGYzN2I4MTE4MDA3YSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMWVhY2FlNzViYjAxNjcwNzYyZTZiNTA5ODA0MmMyZjdkN2E3ZDIzZTNhYWExMGM4NTI0ZDJiOTRmNWFmOTllOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzM5NDE4ZmZiNjZhN2NmZjg5MDY5N2YyMTJkZWNmOWZhNDBkODYwOWU0MDhjY2QzZjRjMWRmZGU0ZGNhNTdlNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjIyMDUyYmE1MzNhNmMzNGY1ZmQxYjcxMzc1Y2NhZjdhYzc0MTMwZDM5NjJmNTc4ZDkwZTA4NjFjMDU2ZWM0ZCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_8751b2efc8de4098b0c3c5b120c95a26",
+      "statement": "The manifest reports past checks at the preserved commit: 1128 passing selected tests, corpus validation covering two sections and 23 files, and extraction validation covering 152 rows. These are not results for the current checkout.",
+      "evidence": [
+        {
+          "resource": "repo://legacy_corpus_record.toml#L7-L16",
+          "version": "repo-lines-v1:sha256:3e6130b35a3919f54a62d88e6a30f3c56e821ac0770fa09f310f246ea1853a7c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFhMTY0NjBmM2MzNTM4OGI5Mjc4Y2UzOWE0Y2ZhMDBiMGIyNzI1Mjc2NTNlYjQ0ODllMTBmMzdiODExODAwN2EiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUwYzU4MGM1YmMyYzVhYWFhNzQzYjhkZWE3YmQ1ZWFkZmI3OTNmOGQzYWYzMjY3MjM4N2Y3N2U3YWI5YTk0YmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjMzOTQxOGZmYjY2YTdjZmY4OTA2OTdmMjEyZGVjZjlmYTQwZDg2MDllNDA4Y2NkM2Y0YzFkZmRlNGRjYTU3ZTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjgyOGUyNzliN2RhYTJkZWExZTAyNGZiN2EwNDdiOTEyMTIxMDZkNmM4ZGNjYzdiMThlODg2YzAxM2QwOGRmYmUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_97f40056a2394cc196ae31d75832b969",
+      "statement": "Stored numerical references record their producing versions, and the test group pins those versions so that a moved environment is distinguished from a scientific divergence.",
+      "evidence": [
+        {
+          "resource": "repo://pyproject.toml#L46-L58",
+          "version": "repo-lines-v1:sha256:9cb3cf7ee9379388c413b144ae214b6c35be81927b6fab5bf1f31d98b5defa54:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU0NDY5ZWIzODk4ZTA2ZWZhNDcxNGFmOTVmNTNkODkzZjc3MmRjODY4MWQyNGJhOWQ4ZTlkOWRjZTE0NmM3NWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4MTEzMzBkYzBkMTJiZjMzY2U3NGJlNGMxNDM0ZWQ1OTgxODc3OTRmNjFkMTkzOGI5ZTUyMGEyN2QxZmY0NDMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVjYjM2MzI5NjBkZjdhYWYwMTg3NmQzZmZhZTk1MjEzNDE3MGVhOTdiMjdiNzkzODMxMmQxYjU2N2JiNjNiOGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZjZGNlYzg3MzI4ODc2YmI3OTIxOTY1YjE3NjQwZWVkMjRkNGFiYzhmMmE1Zjg4ZWFjMTAzNGY5ZmJlZGJkODIifQ"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-26T05:53:26.385Z"
+    "at": "2026-12-28T14:47:42.981Z"
   }
 }

@@ -5,7 +5,7 @@ description: From command admission and the run-start snapshot through Snakemake
 tags: [workflow, lifecycle, snakemake, provenance]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-26T05:53:26.385Z
+    at: 2026-12-28T14:47:42.981Z
 sources:
   - id: openwiki-source-642add6b4a8bd8436dd0bc71
     resource: repo://docs/usage.md
@@ -57,14 +57,14 @@ sources:
     resource: repo://src/multidriver_swg/workflow/Snakefile
   - id: openwiki-source-de9274ba9e42deec3d3631b9
     resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
+generated: { by: "omp", at: "2026-12-28T14:47:42.981Z" }
 ---
 
 # Run lifecycle and artifact handoffs
 
 ## Run success is not weather-generation capability
 
-The body registry runs observed-record pre-selection, pooling licence and merge; both event-selection rules; frequency fitting and labelling; candidate marginal fitting and acceptance; statistics evidence and view; selection summary; attribution; and the Monte Carlo design sampler. Ordinary unregistered rows still write empty artifacts, including an empty entry page for an unimplemented decision view. Generator synthesis, boundary-condition output and validation, and the design branch's downstream synthesis and publisher rows remain stubs. The shared runner writes method entries and the implementation identity with any returned seed origin after the body returns. Engine success does not establish that rainfall, surge or tide were generated.
+The body registry runs observed-record pre-selection, pooling licence and merge; both event-selection rules and the threshold sweep; frequency fitting and labelling; candidate marginal fitting and acceptance; dependence diagnostics; statistics evidence and the decision views; selection summary; attribution; and the Monte Carlo design sampler. Ordinary unregistered rows still write empty artifacts. Occurrence counts and candidates, joint modelling, generator synthesis, boundary-condition output and validation, and the design branch's downstream synthesis and publisher rows remain stubs. The shared runner writes method entries and the implementation identity with any returned seed origin after the body returns. Engine success does not establish that rainfall, surge or tide were generated.
 
 ## 1. Command admission and preparation
 
@@ -83,13 +83,13 @@ Binding, revision, selection, or write failures become pre-run refusals. Prepara
 
 The graph declares ordered selection stages `none`, `marginals`, and `complete`. Unless the choice was delegated, a row is included only when its stage is at or below readiness and its fixed producers in the resolved graph have been included. Method attribution is retained and `end_of_run/record` is appended last.
 
-- `none`: absent, rulings-only or frequency-only selection. The prepared graph targets `observed_record_pre_selection`, `per_source_event_selection`, `observed_record_licence`, `observed_record_assembly`, and `event_frequency_fit`, plus the threshold, pooling, exclusion and frequency view stubs and the selection summary. An existing selection document remains named by path. The stage gate excludes `combined_event_identification`; producer closure also excludes the statistics evidence and view.
-- `marginals`: accepted marginal choices without a joint setting. Adds combined event identification, candidate marginal fitting, occurrence counts and slots, marginal acceptance (`accepted_marginals.json`, `copula_input.json`, `lag_supports.json`), dependence diagnostics (`dependence_diagnostics.json`), the statistics evidence and view, and the marginal, lag-support and dependence view stubs. Neither joint modelling nor occurrence candidate pools are targeted.
+- `none`: absent, rulings-only or frequency-only selection. The prepared graph targets observed-record pre-selection, per-source event selection, the threshold sweep, pooling licence, merge, and frequency fitting, plus the threshold, pooling and frequency views and the selection summary. An existing selection document remains named by path. The stage gate excludes combined event identification; producer closure then excludes the exclusion and statistics views and statistics evidence.
+- `marginals`: accepted marginal choices without a joint setting. Adds combined event identification, candidate marginal fitting, occurrence counts and slots, marginal acceptance (`accepted_marginals.json`, `copula_input.json`, `lag_supports.json`), dependence diagnostics (`dependence_diagnostics.json`), statistics evidence, and the exclusion, statistics, marginal, lag-support and dependence views. Neither joint modelling nor occurrence candidate pools are targeted.
 - `complete`: adds joint modelling, occurrence candidates, generator time-series synthesis, frequency labelling, generator boundary-condition output, and validation.
 
 The three [design branch](../concepts/design-storm-sampling.md) rows have no stage gate of their own. Without a design table they are targeted even at `none`; the sampler has no inputs and writes structured files with no targets or ledger rows. With a design, their inclusion follows the actual fitted-input closure: for example, a target needing the observed occurrence record waits on combined events, and a copula read waits on dependence modelling. None of their edges requires the generator's synthetic-event products.
 
-Automatic selection chooses only the joint fit setting. It refuses readiness `none`, leaves a complete document unchanged, and leaves a marginal-only document unchanged if diagnostics have not yet been produced. If the diagnostic file exists but is empty or invalid, preparation refuses. Otherwise it passes the diagnostics and their path and digest, the accepted marginal and copula input paths, and the run seed to the registered procedure, writes the completed selection, reloads it, and targets the full graph as delegated. The diagnostics row still has no scientific body.
+Automatic selection chooses only the joint fit setting. It refuses readiness `none`, leaves a complete document unchanged, and leaves a marginal-only document unchanged if diagnostics have not yet been produced. If the diagnostic file exists but is empty or invalid, preparation refuses. Otherwise it passes the diagnostics and their path and digest, the accepted marginal and copula input paths, and the run seed to the registered procedure, writes the completed selection, reloads it, and targets the full graph as delegated.
 
 ## 3. Persisted handoff
 
@@ -113,13 +113,13 @@ This backstop also applies to a direct Snakemake invocation; no environment swit
 
 ## 5. Runtime checkpoint cuts
 
-The graph names readers on `observed_record_licence` (`licence.json`) and `event_frequency_fit` (`exceedance_fits.json`). Snakemake renders those rows as checkpoints. Its target function starts with the prepared list, loads the selection document if named, and asks each applicable reader after the checkpoint output exists. A nonempty result removes downstream targets, not the checkpoint itself. A checkpoint cut by an earlier reader, or with no kept target downstream, is not queried.
+The graph names readers on `observed_record_licence` (`licence.json`) and `event_frequency_fit` (`exceedance_fits.json`). Snakemake renders those rows as checkpoints. Its target function starts with the prepared list, loads the selection document if named, and passes each applicable reader the checkpoint's first output. A nonempty result cuts downstream targets, not the checkpoint itself. A checkpoint cut by an earlier reader, or with no remaining target downstream, is not queried. A row in the cut can survive if it publishes a report item, has selection stage `none`, and none of its transitive producers are in the cut. This lets a decision page show the evidence needed to clear the stop.
 
-The licence reader checks `required_entries` (`variable.pooling_key`) from the actual comparison output. Only an exact `pool` ruling at that key releases a rejected statistic. A licence cut retains the pooling view and independent selection summary but drops the merge, fit and their consumers. The merge body also enforces the pooling decision when called directly.
+The licence reader checks `required_entries` (`variable.pooling_key`) from the actual comparison output. Only an exact `pool` ruling at that key releases a rejected statistic. A licence cut retains the pooling view because both of its inputs come from the checkpoint itself. The threshold view and independent selection summary also remain; the cut drops merge, fit and the frequency view. The merge body also enforces the pooling decision when called directly.
 
 The fit row reads the merge's `observed_record.json` and the preparation-time settings and seed, not a freshly loaded configuration. Without an assessment table it still writes `exceedance_fits.json`, with the record identity and no fits. With configured members it fits each configured statistic, duration and method, keying bootstrap streams on the fit identifiers.
 
-The fit reader inspects `exceedance_fits.json`, not `required_entries`. It only checks fitted statistics that the configured rain or surge selection methods read. A frequency choice must match a fitted family and must name the method when both annual maxima and peaks over threshold were fitted. A pooling ruling does not satisfy this check. The cut removes the frequency view and combined-event consumers, not the pooling view or selection summary. Missing choices can yield a shorter successful run if retained work closes normally; malformed input or a failed fit is not a checkpoint stop.
+The fit reader inspects `exceedance_fits.json`, not `required_entries`. When the prepared targets include frequency labelling, it requires choices for every fitted statistic and duration. Otherwise it checks only the fits the configured rain or surge selection methods read. A frequency choice must match a fitted family and must name the method when both annual maxima and peaks over threshold were fitted. A pooling ruling does not satisfy this check. The cut retains the frequency view because its only input is the fit checkpoint's output; it drops combined event identification and its consumers, including the exclusion view. Missing choices can yield a shorter successful run if retained work closes normally; malformed input or a failed fit is not a checkpoint stop.
 
 To continue after a runtime stop, supply the missing pooling rulings or frequency choices and rerun against the same output directory. To extend a preparation-shortened run, supply marginal choices, then a joint setting (or complete the latter through an applicable automatic route). Existing upstream artifacts can be reused if Snakemake still considers them up to date and no explicit rerun forces them.
 
@@ -134,6 +134,8 @@ Candidate marginal fitting consumes `event_set.json` and writes `candidate_margi
 Synthesis has fixed inputs from joint modelling, occurrence slots and candidate pools, and observed record assembly. Its `lag_supports.json` input from marginal acceptance is a *reached read*: the renderer adds the producer path only when the saved synthesis configuration requests an empirical or fitted lag draw, not for configured lags alone or an absent method list. That conditional edge orders file production; it does not register a synthesis body.
 
 File inputs are distinct from config-driven rerun triggers. Both rendering branches bind `row_fingerprint` into Snakemake `params`; it hashes the rule name, prepared seed, own table, declared foreign fields, optional foreign tables, declared display outcomes and attached resolved settings. For the fit row this covers the assessment table, the occurrence year start and missing-day limit, and the optional combined-event-identification table in full. Candidate floors instead travel in the assembled record file, so they are tracked as a file input, not a config key. For the configured design sampler and publisher, resolved settings include the design and coordinates, including changes to a design file that do not change graph edges.
+
+For example, a threshold change can invalidate both per-source selection and the threshold sweep because each declares the combined-event configuration table. The threshold view reruns through its `threshold_sweep.json` input. Dependence diagnostics fingerprints its own modelling table and the optional generator-validation table, and also tracks the accepted marginals and copula input as files. Its view reads the resulting diagnostics artifact.
 
 Rows bind system and rule name into `params` before execution; delayed rule bodies do not accidentally read the final loop iteration. Report items are flags on declared outputs selected by row metadata, not a separate inventory in the Snakefile.
 

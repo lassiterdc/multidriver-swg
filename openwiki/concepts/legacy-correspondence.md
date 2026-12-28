@@ -5,20 +5,20 @@ description: How frozen stormy source relates to import-time implementation pair
 tags: [legacy, correspondence, provenance, divergence]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-26T05:53:26.385Z
+    at: 2026-12-28T14:47:42.981Z
 sources:
-  - id: openwiki-source-3bd4cb6c4bcb18e7402fe74b
-    resource: repo://_old_code_to_refactor/LICENSE
-  - id: openwiki-source-58d270f56db6b6279ab1d325
-    resource: repo://_old_code_to_refactor/README.md
   - id: openwiki-source-191a678c740b0d4e6eb5b163
     resource: repo://.github/workflows/state-check.yml
+  - id: openwiki-source-a55b1eaa43892421d129f18d
+    resource: repo://.github/workflows/whole-suite.yml
   - id: openwiki-source-4d1645cb6317345817452838
     resource: repo://.pre-commit-config.yaml
   - id: openwiki-source-06d6c722b8b86cdeb7a0d39c
     resource: repo://legacy_corpus_record.toml
   - id: openwiki-source-05ccef8d4cf1698187f20464
     resource: repo://pyproject.toml
+  - id: openwiki-source-23775c3de52f3ab95a13cb8b
+    resource: repo://README.md
   - id: openwiki-source-3cad5b5a455758e0582635bd
     resource: repo://src/multidriver_swg/combined_event_identification/predicates.py
   - id: openwiki-source-19ee173e8beea204d2daa418
@@ -33,8 +33,6 @@ sources:
     resource: repo://src/multidriver_swg/divergence_report.py
   - id: openwiki-source-f00a533552ba08fa8ae6866e
     resource: repo://src/multidriver_swg/event_frequency_assessment/intervals.py
-  - id: openwiki-source-6b7dc4bbc5ca586e6157c8e7
-    resource: repo://src/multidriver_swg/event_frequency_assessment/labelling.py
   - id: openwiki-source-833513205ca6ee57d95ef779
     resource: repo://src/multidriver_swg/event_frequency_assessment/pre_refactor.py
   - id: openwiki-source-3a10c8a620aceddcc9ceacf7
@@ -45,26 +43,30 @@ sources:
     resource: repo://src/multidriver_swg/side_record.py
   - id: openwiki-source-0a1a55ae1a1203be303d69b5
     resource: repo://src/multidriver_swg/workflow/end_of_run.py
-generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
+generated: { by: "omp", at: "2026-12-28T14:47:42.981Z" }
 ---
 
 # Legacy corpus, paired implementations, and deliberate divergence
 
 ## Frozen input, not the runtime implementation
 
-`_old_code_to_refactor/` is a manually selected snapshot of 15 scripts from `lassiterdc/stormy`. `legacy_corpus_record.toml` pins upstream revision `c74c8a4052efcbb1345981721532f462090d1a12`, branch `working-ornl-hpc11`, and the `stochastic_storm_rescaling` path. It records file digests, retained/ceded groups, a manifest digest, and a dated verification result of 16 upstream-sourced files being byte-identical. That result is recorded provenance, not a fresh upstream comparison performed by this wiki.
+The legacy directories were removed from the default branch, not from history. `legacy_corpus_record.toml` names `legacy-corpus-1` at commit `60fd001892c637d7cbda2d0229e2fac0ae5ccb64` as the preserved tree. Its stormy section describes the manually selected snapshot of 15 scripts under `_old_code_to_refactor/`: upstream revision `c74c8a4052efcbb1345981721532f462090d1a12`, branch `working-ornl-hpc11`, and path `stochastic_storm_rescaling`. The record carries file and manifest digests, retained/ceded groups, and a dated result of 16 upstream-sourced files being byte-identical.
 
 A second corpus section pins `_old_code_to_refactor_flood_frequency/` to `lassiterdc/flood-frequency-toolkit` revision `a53adf20910bbe6e0fc0e686cf8fe2592071548d`, branch `develop`. It records a separate manifest and a dated result of four upstream-sourced files being byte-identical (three scripts and the license).
 
-The test-tree correspondence ledger scopes legacy units; that scope is distinct from the installed divergence ledger below. A stored extract or `refactor_reminder` is not a passing comparison, a registered replacement callable, or evidence that an original script runs. The installed multivariate frequency pairs now identify specific replacements for parts of the late flood-frequency corpus.
+## Correspondence checks and recorded results
 
-The State check workflow excludes both `refactor_reminder` and `equivalence` tests. A green State check does not establish agreement with the frozen corpus.
+Both State check and Whole suite explicitly fetch `legacy-corpus-1`. The committed correspondence reader uses `preserved_commit` to read the original bytes from Git objects rather than from deleted directories. Without that commit in the clone, it reports that the preserved input is absent. Pytest collects from `tests/`; the corpus manifest and installed divergence ledger cannot run correspondence tests in a checkout that lacks the test tree.
 
-Check availability separately from scope. Pytest collects from `tests/`; a checkout without the correspondence tests cannot run them merely because it still has the corpus manifest and the installed divergence ledger. Stored source extracts and reference values are comparison inputs, not test results.
+Corpus, extent, and extraction checks establish different things. The committed extraction check does not read the legacy files: it compares stored text with the cutting-rule and copy digests, checks both directions between in-scope ranges and record rows, and rejects stray files other than the required licence. A stored extract or `refactor_reminder` is not a passing comparison, a registered replacement callable, or evidence that an original script runs. The installed multivariate frequency pairs identify specific replacements for parts of the late flood-frequency corpus.
 
-The corpus is not a claim that all scripts execute. The record marks the water-level acquisition, NCEI, and abandoned water-level-generator scripts `DOES-NOT-RUN`, while other files are generally `UNESTABLISHED`, not certified runnable. Stop-site entries distinguish unconditional exits from exits inside functions or loops that require those paths to execute. The README assigns acquisition and preprocessing work to `hydro-fetch` rather than this toolkit.
+State check selects `state_check and not refactor_reminder`; it does not independently exclude `equivalence`. Whole suite runs without a marker filter and uploads a result record. The manifest's **1128 passed, 0 failed** on `equivalence or state_check`, **2 sections and 23 files** on the corpus check, and **152 extraction rows** on the extraction check are recorded results at the preserved commit, not fresh verification of this checkout.
 
-Licenses have separate scopes: the corpus `LICENSE` is MIT, while `pyproject.toml` declares the toolkit `AGPL-3.0-or-later`. The legacy README also identifies a third-party block whose attribution/license belongs in `NOTICE.md`; do not treat one license declaration as replacing the others.
+Stored numerical references also record the environment that produced them. The pinned test group treats a different environment as distinct from a scientific divergence. The committed migration record (`tests/correspondence/reference_values_migration.toml`) distinguishes bounded numerical rounding from explicitly listed changes to seeded samples during the Python 3.12 migration; it does not isolate the effect of the interpreter from the other dependency changes.
+
+The corpus is not a claim that all scripts execute. The record marks the water-level acquisition, NCEI, and abandoned water-level-generator scripts `DOES-NOT-RUN`, while other files are generally `UNESTABLISHED`, not certified runnable. Stop-site entries distinguish unconditional exits from exits inside functions or loops that require those paths to execute. The stormy README preserved at `legacy-corpus-1` records that AORC and NOAA acquisition, NCEI processing, and MRMS-to-subcatchment averaging were ceded to `hydro-fetch`.
+
+Licenses have separate scopes: the root README identifies the legacy corpora as MIT-licensed, while `pyproject.toml` declares the toolkit `AGPL-3.0-or-later`. The preserved stormy `NOTICE.md` covers one third-party block; copied source extracts carry the MIT notice in the test tree. None of these notices changes the toolkit's licence.
 
 ## Registration and selection
 

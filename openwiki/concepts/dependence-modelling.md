@@ -5,7 +5,7 @@ description: Complete-event copula input, per-class vine fitting and persistence
 tags: [dependence, copula, modelling, sampling]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-26T05:53:26.385Z
+    at: 2026-12-28T14:47:42.981Z
 sources:
   - id: openwiki-source-eaa7c87e315eeef87b542a2e
     resource: repo://src/multidriver_swg/dependence_modelling/__init__.py
@@ -47,12 +47,12 @@ sources:
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
-generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
+generated: { by: "omp", at: "2026-12-28T14:47:42.981Z" }
 ---
 
 # Joint dependence modelling
 
-The package implements a vine copula per event class. Its callable APIs are separate from the workflow bodies: the graph declares `dependence_diagnostics` before dependence selection and `dependence_modelling` after complete selection, but the scientific bodies are still stubs. The library interfaces below describe actual computation, not what a stub run produces.
+The package implements a vine copula per event class. The installed workflow runs [`dependence_diagnostics`](dependence-diagnostics.md) to compare grid settings after marginal acceptance, before a dependence setting is chosen. The separate `dependence_modelling` row requires complete selection and declares `fit_input_census.json` and `joint_model.json`, but still dispatches to a stub. Call `final_fit` directly for the computation described below; the diagnostic record is not a published final model.
 
 ## Fit input and missingness census
 

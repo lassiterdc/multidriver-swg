@@ -5,7 +5,7 @@ description: How event statistics become candidate fits, explicitly accepted mar
 tags: [marginals, model-selection, copula, bootstrap, lag-support]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-26T05:53:26.385Z
+    at: 2026-12-28T14:47:42.981Z
 sources:
   - id: openwiki-source-1df0e69fba6ae1edbac5cb55
     resource: repo://src/multidriver_swg/combined_event_identification/event_set.py
@@ -13,6 +13,12 @@ sources:
     resource: repo://src/multidriver_swg/divergence_ledger.toml
   - id: openwiki-source-7683214778233e593b6aa362
     resource: repo://src/multidriver_swg/event_occurrence_modelling/observed_occurrence.py
+  - id: openwiki-source-fab51425b99da475ca44cd8a
+    resource: repo://src/multidriver_swg/interactive_decision_support/adapters/fits.py
+  - id: openwiki-source-8b776fe3b5f0e43128b53341
+    resource: repo://src/multidriver_swg/interactive_decision_support/apply.py
+  - id: openwiki-source-51e3b254f50a660675b87b26
+    resource: repo://src/multidriver_swg/interactive_decision_support/figures/marginal.py
   - id: openwiki-source-a88c847960ca511076de24d3
     resource: repo://src/multidriver_swg/marginal_distribution_fitting/acceptance.py
   - id: openwiki-source-1d3f9918f6fcdf5f3f6e47a8
@@ -29,7 +35,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
-generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
+generated: { by: "omp", at: "2026-12-28T14:47:42.981Z" }
 ---
 
 # Marginal fitting, acceptance, and copula inputs
@@ -38,7 +44,7 @@ generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
 
 The `marginal_distribution_fitting` row reads the structured `event_set.json` written by [combined identification](event-selection.md) and writes `candidate_marginals.json`. It uses the fitting configuration and implementation side saved at run start, but does not read the model-selection artifact. `marginal_acceptance` reads the candidates, the same event set, and the recorded [selection](../configuration/model-selection.md), then deterministically builds `accepted_marginals.json`, `copula_input.json`, and `lag_supports.json`. Both rows have registered compute bodies. The shared event-set reader accepts an empty `events` list, but refuses a zero-byte or malformed file.
 
-The accepted marginals and copula input feed [dependence diagnostics and fitting](dependence-modelling.md); joint fitting also reads the original event set. The synthesis row declares a reached read of `lag_supports.json`, rather than an unconditional input.
+The accepted marginals and copula input feed the registered [dependence diagnostics](dependence-diagnostics.md) row, which compares settings for classes with more than one selected statistic before a joint setting is chosen. The separate [joint-fitting](dependence-modelling.md) row also declares the original event set as an input, but still runs a stub. The synthesis row declares a reached read of `lag_supports.json`, rather than an unconditional input.
 
 ## Fit the grid, then calibrate candidates
 
@@ -53,6 +59,12 @@ The candidate rule returns a seed origin only when calibration instantiated a ra
 ### Refit an observed-year replicate
 
 The same deterministic `refit_function(family, chain)` can refit an observed sample using `years` and `event_years` together. `EventYears` maps each input value to a retained year and lists all retained years, even those with no values. The refit concatenates each listed year's values in draw order, including repeated years; a year with no values contributes none. It refits the family and chain on that concatenated sample. Invalid year metadata raises `ResamplingError`; a valid sample that cannot be fitted returns `None`. This is distinct from the candidate calibration above, which draws values from the fitted law rather than resampling the observed record by year.
+
+## Compare candidate fits
+
+The [marginals and lag-supports views](../workflows/decision-views.md) both read `candidate_marginals.json` and `event_set.json`. They group published candidates by `(event class, statistic)` and identify each by its fit identifier. The lag-supports view offers only statistics named in the event set's `lag_declarations`. Each candidate has its own figure, drawn from the observed values and the published fit, with table columns for fit metrics, calibration p-values, `m_out`, and sample size.
+
+Applying a choice records the fit identifier under the marginal selection or lag-support entry as appropriate. An offered or recorded candidate is not necessarily acceptable; the acceptance row enforces the fit and lag-support requirements below.
 
 ## Accept the recorded choice
 

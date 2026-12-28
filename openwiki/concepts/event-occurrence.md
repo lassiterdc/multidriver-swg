@@ -5,7 +5,7 @@ description: How calendar coverage and classified events become annual counts, s
 tags: [event-occurrence, coverage, simulation, sampling]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-26T05:53:26.385Z
+    at: 2026-12-28T14:47:42.981Z
 sources:
   - id: openwiki-source-b98a31da6c93ba1cdb628ccb
     resource: repo://docs/main-configuration.md
@@ -43,7 +43,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
-generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
+generated: { by: "omp", at: "2026-12-28T14:47:42.981Z" }
 ---
 
 # Event occurrence, slots, and candidate supply
@@ -86,7 +86,7 @@ For a generated-series boundary-condition publication, the gate checks both the 
 
 `[event_occurrence_modelling]` records the year start, missing-day limit, synthetic year count, candidate reserve and draw limit, and optional count route. Omitting the route selects the default; run preparation rejects unregistered route names.
 
-The graph declares `event_occurrence_counts` to produce observed and simulated occurrence records, slots, and a report figure. `event_occurrence_candidates` reads those slots with the joint model, accepted marginals, and event set, and declares candidate pools, rejected draws, and a second report figure. Both occurrence rows still write placeholders; their callable library APIs do not depend on the stubs. Synthesis declares the slots and pools as inputs but is itself a stub.
+The graph declares `event_occurrence_counts` to produce observed and simulated occurrence records, slots, and a report figure. `event_occurrence_candidates` reads those slots with the joint model, accepted marginals, and event set, and declares candidate pools, rejected draws, and a second report figure. Neither row has a registered compute body, so dispatch selects the placeholder writer. Synthesis declares the slots and pools as inputs but is itself a stub. The callable occurrence APIs do not depend on these workflow bodies.
 
 The registered [frequency-labelling row](../workflows/event-frequency-labelling.md) declares both occurrence records as dependencies. For generated labels it reads `year_count` from `simulated_occurrence.json`, not from the number of slots or assigned events. A zero-byte occurrence placeholder supplies no year count; if there are generated events on the active labelling path, the row refuses that input.
 

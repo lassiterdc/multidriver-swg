@@ -5,7 +5,7 @@ description: Configured CI checks, pinned test environments, generated documenta
 tags: [testing, ci, environments, evidence]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-26T05:53:26.385Z
+    at: 2026-12-28T14:47:42.981Z
 sources:
   - id: openwiki-source-4cd1f7cdaad0608a7dcfb6b8
     resource: repo://.github/workflows/anonymization-guard.yml
@@ -29,6 +29,8 @@ sources:
     resource: repo://docs/tutorial.md
   - id: openwiki-source-790678b0228405d401f13444
     resource: repo://environment.yaml
+  - id: openwiki-source-06d6c722b8b86cdeb7a0d39c
+    resource: repo://legacy_corpus_record.toml
   - id: openwiki-source-2ad8d46f963d4ae256e63884
     resource: repo://mkdocs_hooks.py
   - id: openwiki-source-757f2a5291d89612677f740d
@@ -41,6 +43,8 @@ sources:
     resource: repo://src/multidriver_swg/boundary_condition_output/catalog.py
   - id: openwiki-source-24b0845566d5fdd0475e171a
     resource: repo://src/multidriver_swg/boundary_condition_output/zarr_store.py
+  - id: openwiki-source-537855d51c8182373b454e4d
+    resource: repo://src/multidriver_swg/event_frequency_assessment/checkpoint.py
   - id: openwiki-source-5f121377ec661c6274c447dd
     resource: repo://src/multidriver_swg/generator_validation/record.py
   - id: openwiki-source-900b7bcace9a83f152c4a8db
@@ -69,16 +73,18 @@ sources:
     resource: repo://src/multidriver_swg/workflow/pre_run.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
+  - id: openwiki-source-685829dfcc70e72379d29f44
+    resource: repo://src/multidriver_swg/workflow/ruling_stop.py
   - id: openwiki-source-bf0baac1e6499a4b9ba451d5
     resource: repo://src/multidriver_swg/workflow/run_graph.py
-generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
+generated: { by: "omp", at: "2026-12-28T14:47:42.981Z" }
 ---
 
 # Verification environments and available evidence
 
 ## Available evidence versus intended checks
 
-The tracked `tests/` files are deleted in this working tree. Directory names are not coverage, and the committed suite can orient readers but does not provide executable checks here. No suite was run for this wiki, and no passing results or live-cluster verification are asserted.
+The tracked `tests/` files are deleted in this working tree. Inspect committed tests with `git show HEAD:<path>` to choose checks for a checkout that contains them. No suite was run for this wiki, and no current passing results or live-cluster verification are asserted.
 
 For example, the committed candidate-supply tests show where to look for the exact-budget completion case, and the committed synthesis preflight tests show where to look for ordered aggregation of refusals. These are examples of test intent, not observed results. The current calibration and legacy comparison implementations likewise provide source evidence, not passing test evidence.
 
@@ -116,13 +122,15 @@ These are focused checks to select in a checkout containing the committed suite,
 
 | Concern | Committed test intent |
 |---|---|
-| Univariate fit and checkpoint | Start with `tests/event_frequency_assessment/test_fit.py` and `test_checkpoint.py`. The checkpoint cases distinguish a wrong family from a wrong estimator and require a method when both estimators fit a statistic; fitted statistics unused by configured readers do not hold the checkpoint. |
+| Univariate fit and checkpoint | Start with `tests/event_frequency_assessment/test_fit.py` and `test_checkpoint.py`. The checkpoint rejects choices that do not match the fitted family and method. Runs that target labelling need a choice for every fitted statistic; otherwise only fits read by configured selection methods can hold the checkpoint. |
+| Checkpoint retention | `tests/workflow/test_ruling_stop.py` distinguishes decision pages that survive from consumers that lose an input. A retained row must publish a report item, need no selection stage, and have no transitive producer in the cut. |
 | Fit row invalidation | Use `tests/workflow/test_row_fingerprint.py` to distinguish changed own-table or declared upstream settings from unrelated settings, which should not invalidate the row. |
 | Pairing and typing | Use `tests/combined_event_identification/test_pairing.py` for touching spans and routes that disagree when the surge peak lies outside the rain span. Use `test_predicates.py` for incomplete statistic vectors, criterion-based promotion and parity between observed and simulated labels given the same flags. |
 | Boundary-condition publication | Use `tests/boundary_condition_output/test_container.py` for root and group layout, replacement, and two-engine readback. Use `test_drift_gate.py` separately for downstream schema and census drift at a committed upstream revision, not for netCDF round trips. |
 | Event rules | `tests/combined_event_identification/test_rules.py` distinguishes candidate-only multi-duration sources from selected events and checks refusal of fits from another observed record. |
 | Event-frequency labelling | `tests/event_frequency_assessment/test_labelling.py` covers realised statistics, missing labels and interval behaviour; `tests/workflow/test_labelling_row.py` checks inactive output, active input refusal and reconciliation of label coverage. |
 | Interactive decision views | `tests/interactive_decision_support/test_view_rows.py` checks the judgement-to-rule and input boundary; `test_controller.py` drives the JavaScript under Node and parses emitted TOML fragments; `test_offline_report.py` drives the zipped report with an offline Chromium context. |
+| Candidate diagnostics and report evidence | `tests/dependence_modelling/test_diagnostics.py` checks grid order, refit criteria and reproducible calibration streams. `tests/interactive_decision_support/test_dependence_view.py` checks that a procedure marks a setting only when its evidence digest matches; `test_thresholds_view.py` checks per-source curves and the candidate threshold marker. |
 | Observed-record pooling and merge | In `tests/observed_record_assembly/`, start with `test_pooling_licence.py` for draw order and explicit `pool` rulings, and `test_priority_merge.py` for the boundary between overlap, replacement of empty higher-priority spans, and non-overlap. |
 | Generator validation | In `tests/generator_validation/`, use `test_record.py` for schema refusals and JSON pointers, and `test_rule.py` for seed reproducibility, missing-input refusal, and delivery of figures to the caller. These checks target publication of evidence, not a generator pass/fail verdict. |
 | Publication conformance | Use `tests/conformance/register/test_register.py` for equation-register shape and `tests/conformance/test_binding_coverage.py` for the relationship between equation bindings and tests. That is distinct from checking stored boundary-condition artifacts. |
@@ -159,13 +167,15 @@ Whole suite also provisions Node 24 and installs Chromium with its system depend
 
 | Workflow | Configured invocation or check | Evidence boundary |
 |---|---|---|
-| `state-check.yml` | `python -m pytest -m "state_check and not equivalence and not refactor_reminder" -p no:cacheprovider -ra` on branch pushes and PRs to main/develop | A selected state subset, not whole-suite release evidence. |
+| `state-check.yml` | `python -m pytest -m "state_check and not refactor_reminder" -p no:cacheprovider -ra` on branch pushes and PRs to main/develop | A selected state subset; equivalence-marked tests are not excluded if they also satisfy this expression. |
 | `whole-suite.yml` | `python -m pytest -p no:cacheprovider -ra --result-record "$RUNNER_TEMP/result-record.json"` on branches, non-release tags, and reusable release calls | No marker/path filtering; artifact upload runs even on failure and only warns if missing. Recorder unavailable in this checkout. |
 | `docs-corpus.yml` | `python -m pytest -p no:cacheprovider -ra -m docs_corpus` on branch and tag pushes, using the whole-suite install sequence | Configured selection for documentation checks; the test-tree collection hook and checks are absent here. |
 | `install-check.yml` | Build sdist/wheel; `check_install.py --dist dist` and `--resolution lowest-direct`; highest-resolution job also runs `check_public_api.py` on wheel | Distribution installation/import/declaration checks, not scientific-method verification. |
 | `anonymization-guard.yml` | Public control-file and machine-path checks, synthetic count-only self-test, private identity scan, secret count reporting | Working-tree/tracked-content policy, not Git history remediation. Missing carrier fails rather than skipping. |
 
 Workflow comments describe branch protection policy, but local YAML does not verify remote ruleset settings. The release workflow explicitly depends on its own whole-suite call and admission gate regardless of those comments.
+
+State-check and whole-suite CI explicitly fetch `legacy-corpus-1`; the docs-corpus job does not. For corpus availability and extraction integrity, start with the committed `tests/correspondence/test_corpus_record.py` and `test_extraction_check.py`. The corpus record reports 1,128 passing tests and zero failures at the preserved commit, plus clean corpus-record and extraction checks; that is recorded historical evidence, not a measurement of this tree.
 
 ## Documentation checks and generated surfaces
 
@@ -175,7 +185,7 @@ The worked-example tutorial marks commands with `corpus-run` and associates quot
 
 ## Markers and result-record contract
 
-`pyproject.toml` declares `docs_corpus` for documentation checks, `state_check` for pre-refactor state checks and `conformance(unit, system, part)` for publication-math tests. It does not declare the `equivalence` or `refactor_reminder` names used in the state workflow's exclusion expression; the committed test-tree conftest registers those names. The marker declarations and `strict_markers = true` are configuration, not proof of collected tests or runtime marker enforcement.
+`pyproject.toml` declares `docs_corpus` for documentation checks, `state_check` for pre-refactor state checks and `conformance(unit, system, part)` for publication-math tests. The committed test-tree conftest registers `equivalence` and `refactor_reminder`. The marker declarations and `strict_markers = true` are configuration, not proof of collected tests or runtime marker enforcement.
 
 The release tag checker requires the result record to report `pass`, `complete`, no exclusions, and a null collection scope. A passing subset cannot meet that policy. The checker reads these fields but does not compare an embedded record commit against `--commit`; the release workflow separately checks enumeration identity against gate outputs. Never infer whole-suite success from an uploaded artifact name alone.
 

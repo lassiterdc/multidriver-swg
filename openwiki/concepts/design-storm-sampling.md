@@ -5,7 +5,7 @@ description: How configured return periods become attempt vectors or modal produ
 tags: [design-storms, return-periods, sampling, uncertainty]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-26T05:53:26.385Z
+    at: 2026-12-28T14:47:42.981Z
 sources:
   - id: openwiki-source-642add6b4a8bd8436dd0bc71
     resource: repo://docs/usage.md
@@ -35,11 +35,13 @@ sources:
     resource: repo://src/multidriver_swg/workflow/design_graph.py
   - id: openwiki-source-5e9410740dc9e2cc20ec239e
     resource: repo://src/multidriver_swg/workflow/fingerprint.py
+  - id: openwiki-source-b27a2f93c215033e37aa355a
+    resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
   - id: openwiki-source-bf0baac1e6499a4b9ba451d5
     resource: repo://src/multidriver_swg/workflow/run_graph.py
-generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
+generated: { by: "omp", at: "2026-12-28T14:47:42.981Z" }
 ---
 
 # Monte Carlo design-storm sampling
@@ -80,5 +82,5 @@ A joint interval uses a versioned, seeded plan drawn from all observed record ye
 
 - Without a design table, the registered sampler reads nothing and writes empty structured target and ledger files. The sampler and publisher fingerprints include the resolved design and coordinates when configured, even when a design edit does not change the edges.
 - A companion-free univariate target can use a stored annual fit from `exceedance_fits.json`. The configured statistic must match the fit's own key, such as `window_mean@24h`; an existing identifier for a different statistic is refused.
-- Joint level-set and companion routes need per-event marginals, which the stored annual fits do not supply. The workflow's dependence row also writes placeholder copula files. The timing route additionally lacks a producer for the lag quantile function. These library routes need inputs the installed graph does not provide.
+- Joint level-set and companion routes need per-event marginals, which the stored annual fits do not supply. The sampler reads the named `<identifier>.json` copulas as individual artifacts. The final `dependence_modelling` row still writes placeholders for those files; the registered `dependence_diagnostics` row publishes candidate evidence, not fitted copula artifacts for the sampler. The timing route additionally lacks a producer for the lag quantile function. These library routes need inputs the installed graph does not provide.
 - The design synthesis and publication rows remain stubs. The sampler's files are not a forcing time series or a published catalog; see [Boundary-condition publication](../workflows/boundary-condition-publication.md) for the separate publication contract.

@@ -5,7 +5,7 @@ description: Read and admit a design-storm catalog, bind rainfall and coastal in
 tags: [design-storms, rainfall, storm-tide, preflight, replay]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-26T05:53:26.385Z
+    at: 2026-12-28T14:47:42.981Z
 sources:
   - id: openwiki-source-a8cb4e7d8305f878b0a1a8f4
     resource: repo://src/multidriver_swg/boundary_condition_output/artifact_table.toml
@@ -39,14 +39,14 @@ sources:
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
   - id: openwiki-source-de9274ba9e42deec3d3631b9
     resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
+generated: { by: "omp", at: "2026-12-28T14:47:42.981Z" }
 ---
 
 # Compose and replay a catalog design storm
 
 `read_design_storm_catalog` in `timeseries_synthesis.design_storms` and `attempt` in `timeseries_synthesis.attempt` are Python library entrypoints. The caller supplies the catalog, selects an entry, and binds the run's inputs; there is no executable design-storm CLI here. The workflow graph declares a three-row design branch: `monte_carlo_design_storms` (the sampler), `timeseries_synthesis_design` and `boundary_condition_output_design`. None of them runs the catalog composer or reads the catalog.
 
-The registered sampler writes `design_storm_targets.json`, `design_storm_attempts.json` and `design_storm_modal_vectors.json`. Its graph inputs are the union of the resolved target reads, not generator outputs; the body refuses a mismatch between that union and the engine inputs. Without a design table it writes structured files with no target or ledger rows. The downstream synthesis and publisher rows are still stubs: their declared outputs are not composed forcing, replayable outcomes, or a published catalog. See [Monte Carlo design-storm sampling](../concepts/design-storm-sampling.md#installed-workflow-boundary) for the configured reads and current producer limits.
+The registered sampler resolves the design from the run's `[monte_carlo_design_storms]` table and writes `design_storm_targets.json`, `design_storm_attempts.json` and `design_storm_modal_vectors.json`. Its graph inputs are the union of the resolved target reads, not generator outputs; the body refuses a mismatch between that union and the engine inputs. Without a design table it writes structured files with no target or ledger rows. The downstream synthesis and publisher rows are still stubs: their declared outputs are not composed forcing, replayable outcomes, or a published catalog. See [Monte Carlo design-storm sampling](../concepts/design-storm-sampling.md#installed-workflow-boundary) for the configured reads and current producer limits.
 
 ## Declare the catalog
 

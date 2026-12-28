@@ -5,7 +5,7 @@ description: Assemble and publish checked netCDF-4 or Zarr artifacts, compute st
 tags: [boundary-conditions, netcdf, identity, hhemt]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-26T05:53:26.385Z
+    at: 2026-12-28T14:47:42.981Z
 sources:
   - id: openwiki-source-a8cb4e7d8305f878b0a1a8f4
     resource: repo://src/multidriver_swg/boundary_condition_output/artifact_table.toml
@@ -61,7 +61,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
   - id: openwiki-source-de9274ba9e42deec3d3631b9
     resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
+generated: { by: "omp", at: "2026-12-28T14:47:42.981Z" }
 ---
 
 # Publish and inspect boundary-condition artifacts
@@ -73,6 +73,8 @@ generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
 The design branch is separate. Its real `monte_carlo_design_storms` sampler writes targets, attempt ledgers and modal vectors, but `timeseries_synthesis_design` and `boundary_condition_output_design` still use stub bodies. `design_storm_catalog.json` in run output is not a catalog produced by `publish_design_storm_catalog`.
 
 The separate `event_frequency_labelling` row writes netCDF-4: `univariate_labels.nc` contains `tables/labels_univariate`, and `multivariate_labels.nc` contains `tables/labels_multivariate`. An inactive run writes two empty tables; an active run writes the multivariate rows returned by its selected assignment route and carries unlabelled and unresolved entries in root attributes. The shared contract keys the tables by `(event, statistic, duration)` and `(event, statistic_subset, kind)` respectively. The row builds one `label_tables` publication per file, takes nullable columns from the contract, and calls `write_file` with `NetCDF4Container` directly. This is workflow interchange, not a call to `gate.publish`; it does not get the gate's ordered checks or no-clobber commit. The labelling row checks its own coverage before writing active current-side univariate labels.
+
+The labelling row also writes `univariate_target_intervals.json` as a separate output, not as a netCDF group. An inactive run writes an inactive interval record alongside the empty tables. Do not use the presence of these interchange files to infer that either forcing publisher ran.
 
 ## Assemble the publication
 

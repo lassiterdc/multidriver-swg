@@ -5,12 +5,14 @@ description: How per-rule identity and seed origins become cumulative run proven
 tags: [provenance, randomness, workflow, reporting]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-26T05:53:26.385Z
+    at: 2026-12-28T14:47:42.981Z
 sources:
   - id: openwiki-source-032771d5644a544086219fbf
     resource: repo://src/multidriver_swg/boundary_condition_output/identity.py
   - id: openwiki-source-d3d1000fc9a1ee02f232a7ee
     resource: repo://src/multidriver_swg/dependence_modelling/cvm.py
+  - id: openwiki-source-5a81d5ad29578083a9f10737
+    resource: repo://src/multidriver_swg/dependence_modelling/diagnostics.py
   - id: openwiki-source-776546cd08e327c5d67b2c65
     resource: repo://src/multidriver_swg/dependence_modelling/fit.py
   - id: openwiki-source-f6e5bc9329ef9eed9b651cf6
@@ -65,7 +67,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/run_graph.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
-generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
+generated: { by: "omp", at: "2026-12-28T14:47:42.981Z" }
 ---
 
 # Producer identity, run provenance, reports, and seed contracts
@@ -73,6 +75,8 @@ generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
 ## Identity is declared by producers
 
 `ImplementationIdentity` names a system, implementation, code version, and declared package versions. `run_rule()` takes the system from the graph row, the implementation from the body, and the code version from the running checkout. After the body returns, the runner writes method entries and then `implementation_identity.json`; it persists the body's returned `SeedOrigin` or explicit null. A raised exception or invalid return prevents these writes for that attempt. The runner uses no third-party package versions. Attribution stamps `use-resolution`, frequency fitting stamps `exceedance-fit`, and placeholders stamp `stub`.
+
+The registered diagnostics body stamps `dependence-diagnostics` and the labelling body stamps `labelling`. The threshold sweep shares `event-rules` with the event-selection bodies; the interactive decision views stamp `view`. These are implementation names from the registry, not graph system names or artifact filenames.
 
 `resolve_package_versions()` resolves declared distribution names against the running environment and refuses absent distributions. It is not a census of installed packages: the shipped runner passes an empty tuple directly.
 
@@ -135,6 +139,8 @@ On the pre-refactor target-interval routes, `event_frequency_labelling` requests
 ## Dependence-specific random streams
 
 `vine_seeds()` turns the caller's NumPy generator into a one-element integer seed list in the inclusive range 0 to 2³¹−1. Each seeded library call consumes one integer regardless of the requested sample size. `class_generator()` derives a stream keyed by the `event_class` wildcard from the run seed and rule name. Fitting, sampling, exceedance queries and calibrated CDF evaluations fix library thread counts at one.
+
+The workflow's [dependence diagnostics](dependence-diagnostics.md) draw from a separate class stream for each event class and use a rule-keyring object stream named `two_sample_tests` for the two-sample battery. Diagnostic evidence includes the seed sequence and starting generator state for the candidate's test. The body returns the rule keyring's origin when it publishes diagnostic records; this is not a substitute for the per-candidate state. Without validation settings or with a zero-byte upstream input, it writes empty diagnostics without drawing and returns `None`; an empty record set also returns `None`.
 
 The automatic `lowest-bic-calibrated` selection procedure uses a separate generator derived from the run seed, rule name `dependence_modelling_selection`, and empty wildcards. It shares that generator across classes in the procedure's input order, rather than using `class_generator()`. The completed selection document carries the origin under `stamp.seeds.dependence-modelling` and the procedure identity, toolkit version and declared dependency versions under `stamp.identities.dependence-modelling`. This selection stamp is distinct from the workflow producer identities.
 

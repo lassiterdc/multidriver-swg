@@ -1,16 +1,28 @@
 ---
 type: workflow
 title: Decision evidence, offline views, and applying selections
-description: Follow statistics evidence from the event set to offline comparison figures, then validate and apply a decision fragment to the run's documents.
+description: Follow eight decision views from workflow evidence to offline comparisons, checkpoint availability, and persistent selection or configuration changes.
 tags: [decision-support, evidence, reporting, selection]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-26T05:53:26.385Z
+    at: 2026-12-28T14:47:42.981Z
 sources:
   - id: openwiki-source-771d8899838a4b811bf33c63
     resource: repo://src/multidriver_swg/interactive_decision_support/adapters/statistics.py
   - id: openwiki-source-8b776fe3b5f0e43128b53341
     resource: repo://src/multidriver_swg/interactive_decision_support/apply.py
+  - id: openwiki-source-d66c405a8c3f1f4b62b591dd
+    resource: repo://src/multidriver_swg/interactive_decision_support/figures/frequency.py
+  - id: openwiki-source-51e3b254f50a660675b87b26
+    resource: repo://src/multidriver_swg/interactive_decision_support/figures/marginal.py
+  - id: openwiki-source-34c8abbd455f8f934070f313
+    resource: repo://src/multidriver_swg/interactive_decision_support/figures/source_scatter.py
+  - id: openwiki-source-2d5529e937612d5bf0fc92a5
+    resource: repo://src/multidriver_swg/interactive_decision_support/figures/statistic_pair.py
+  - id: openwiki-source-08eed44764d23511473e5569
+    resource: repo://src/multidriver_swg/interactive_decision_support/figures/threshold_sweep.py
+  - id: openwiki-source-798780e2e0fafb6d67a3c4ff
+    resource: repo://src/multidriver_swg/interactive_decision_support/figures/vine_gof.py
   - id: openwiki-source-7115e31ca7cbbb17b17e68ad
     resource: repo://src/multidriver_swg/interactive_decision_support/judgements.py
   - id: openwiki-source-533c43261d73b8d8dc2d2e08
@@ -23,17 +35,15 @@ sources:
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
-  - id: openwiki-source-4502e3299f4e21e60492892a
-    resource: repo://src/multidriver_swg/workflow/rule_runner.py
+  - id: openwiki-source-685829dfcc70e72379d29f44
+    resource: repo://src/multidriver_swg/workflow/ruling_stop.py
   - id: openwiki-source-e6732b5e2c894519d2f82693
     resource: repo://src/multidriver_swg/workflow/run_start.py
   - id: openwiki-source-0456890892b7dbb86ee83807
     resource: repo://src/multidriver_swg/workflow/selection_summary.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
-  - id: openwiki-source-de9274ba9e42deec3d3631b9
-    resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
+generated: { by: "omp", at: "2026-12-28T14:47:42.981Z" }
 ---
 
 # Decision evidence, offline views, and applying selections
@@ -42,18 +52,18 @@ generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
 
 `interactive_decision_support.judgements.JUDGEMENTS` owns the closed mapping from judgement to evidence, choice key, destination, writer and loader. It does not own the scientific calculation or write decisions. The designated main-configuration and selection-document targets are distinct from what the generic page emits.
 
-| Judgement | Evidence named by the judgement | Choice key and destination |
-| --- | --- | --- |
-| Thresholds | `threshold_sweep.json` | Variable → threshold field in main configuration |
-| Pooling | `licence.json`, `licence_pairs.json` | Statistic → selection `pooling` ruling |
-| Exclusion | `event_set.json` | Run → main-configuration exclusions table |
-| Statistics | `statistic_evidence.json` | Event class → selection statistic set |
-| Marginals | `candidate_marginals.json`, `event_set.json` | Event class and statistic → selection fit identifier |
-| Lag supports | `candidate_marginals.json`, `event_set.json` | Event class and lag statistic → selection lag-support request |
-| Dependence | `dependence_diagnostics.json` | Event class → selection dependence setting |
-| Frequency | `exceedance_fits.json` | Statistic and duration → selection frequency setting |
+| Judgement | Evidence named by the judgement | Choice key and destination | Figure |
+| --- | --- | --- | --- |
+| Thresholds | `threshold_sweep.json` | Variable → threshold field in main configuration | Events per year by source, with the candidate threshold marked |
+| Pooling | `licence.json`, `licence_pairs.json` | Statistic → selection `pooling` ruling | Radar versus gridded rain rates, by hour and by event |
+| Exclusion | `event_set.json` | Run → main-configuration exclusions table | Missing fraction by event and variable; the inline list view marks chosen events |
+| Statistics | `statistic_evidence.json` | Event class → selection statistic set | Paired values and plotting-position variants; raw values come from the figure-only `event_set.json` |
+| Marginals | `candidate_marginals.json`, `event_set.json` | Event class and statistic → selection fit identifier | Fit diagnostics against transformed event observations |
+| Lag supports | `candidate_marginals.json`, `event_set.json` | Event class and lag statistic → selection lag-support request | Fit diagnostics for lag observations |
+| Dependence | `dependence_diagnostics.json` | Event class → selection dependence setting | Observed pseudo-observations over the published simulated sample, pair by pair for one setting |
+| Frequency | `exceedance_fits.json` | Statistic and duration → selection frequency setting | Fitted density, quantile plot and published return levels |
 
-A row adapter supplies candidates and comparison units separately. A candidate is a choice-keyed selectable identifier with metrics and figure inputs. A comparison unit contains one identifier or a pair; the absence of a comparable pair does not disable an otherwise available choice. Adapter resolution is lazy (`module:object`). Only the statistics judgement registers an adapter; the generic body supplies empty candidate and comparison collections for the other judgements.
+All eight judgements register an adapter and figure renderer, both resolved lazily (`module:object`). An adapter supplies choice-keyed candidates separately from figure comparison units. Statistics uses pair units within an event class; the other views compare single-candidate units. A statistic with no comparable pair remains selectable. The controller keeps comparison state separate from the selection emitted in a fragment. Statistics and exclusion accept composite choices; exclusion also exposes a typed missing-percent input and a preview of the selected event list.
 
 ## From evidence bytes to an offline page
 
@@ -75,7 +85,9 @@ The dependence row alone declares a display input. Preparation records the outco
 
 The controller generates copyable TOML for a selected choice, not an applied decision. Its header names the judgement, the interactive writer and the evidence path/digest pairs. Its body carries the entry type, selected identifiers, the choice-key fields and optional justification. It neither edits the prepared selection nor updates the main configuration; those remain the responsibility of the designated writer and loader.
 
-The workflow declares eight `ids_*` view directories, each with `index.html` as its report entrypoint. Only `ids_statistics` has a registered rendering body. The other seven fall through to the stub: when a row runs, it writes an empty index and records `stub` as its implementation. For example, pooling's graph row currently reads only `licence.json` although its judgement names both licence records, and thresholds and exclusion have no graph evidence reads. A report attachment alone does not establish that a view rendered.
+## Which views are available at a checkpoint?
+
+All eight `ids_*` rows use the shared `view` body and publish a report directory with `index.html` when reached. The threshold sweep reads pre-selection data; the pooling view reads both outputs of the licence checkpoint, and the frequency view reads the fit checkpoint's output. When targeted, the threshold and pooling pages can be present at a licence stop, and the frequency page can be present at a fit stop. The stop retains a downstream report row only if it needs no selection stage and none of its transitive inputs were cut. Views that depend on the combined event set or later evidence cannot be built at those stops.
 
 ## Apply a fragment
 

@@ -5,7 +5,7 @@ description: Candidate-grid diagnostics, bootstrap calibration, model selection,
 tags: [dependence, diagnostics, validation, statistics]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-26T05:53:26.385Z
+    at: 2026-12-28T14:47:42.981Z
 sources:
   - id: openwiki-source-d3d1000fc9a1ee02f232a7ee
     resource: repo://src/multidriver_swg/dependence_modelling/cvm.py
@@ -23,6 +23,8 @@ sources:
     resource: repo://src/multidriver_swg/generator_validation/figures.py
   - id: openwiki-source-38f344696798e1bcc39198d5
     resource: repo://src/multidriver_swg/generator_validation/shared_tests.py
+  - id: openwiki-source-37754ecf3cd0be506382ef8b
+    resource: repo://src/multidriver_swg/interactive_decision_support/adapters/dependence.py
   - id: openwiki-source-b27a2f93c215033e37aa355a
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-f0ef694cda92c207cdb31d2a
@@ -31,9 +33,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
-  - id: openwiki-source-de9274ba9e42deec3d3631b9
-    resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
+generated: { by: "omp", at: "2026-12-28T14:47:42.981Z" }
 ---
 
 # Dependence diagnostics and generator validation
@@ -42,9 +42,11 @@ generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
 
 `dependence_modelling.diagnostics.pre_selection` reads `accepted_marginals.json` and `copula_input.json` with the same fit-input reader as the final fit. It takes a class vocabulary, ordered grid of `FitSetting` values and a generator per class. It rejects an empty or duplicate-setting grid and refits each setting once per class using the common fit implementation. The output is a class-keyed collection in grid order, optionally written to `dependence_diagnostics.json` only after all classes finish.
 
-Each candidate records log likelihood, AIC, BIC, CvM calibration, marginal screen, pairwise tau results and the other settings producing identical model text. The CvM record includes the generator's seed sequence and state at the start of the test; prior candidates consume the same class stream. Shared tests take resolved validation routes, and a randomized two-sample battery needs a separate test generator. The graph declares a pre-selection diagnostics row, but its workflow body remains a stub.
+Each candidate records log likelihood, AIC, BIC, CvM calibration, marginal screen, pairwise tau results and the other settings producing identical model text. The CvM record includes the generator's seed sequence and state at the start of the test; prior candidates consume the same class stream. Shared tests take resolved validation routes, and a randomized two-sample battery needs a separate test generator. After testing the grid, diagnostics add a seeded simulated sample for each candidate and the observed pseudo-observations for its class so the view can plot both.
 
-The registered `marginal_acceptance` body produces both diagnostics inputs. For a run not completed by delegation, preparation walks the configured graph in producer order: the diagnostics row has no selection stage of its own, but it enters the target list only once its producer's `marginals` stage is met. Scheduling does not make the row a calculator: use callable `pre_selection` to build the diagnostic record rather than treating the stub's output as candidate evidence.
+The registered workflow body reads the candidate grid from `[dependence_modelling]`, test routes from `[generator_validation]`, and class vocabularies from the recorded marginal choices. It skips classes with fewer than two modelled statistics and writes `{}` without drawing when the validation table is absent or either input is zero-byte. Each included class draws from its own seeded stream, separate from the two-sample test stream. This row compares candidates; it neither chooses a setting nor publishes the final joint model.
+
+The registered `marginal_acceptance` body produces both diagnostics inputs. For a run not completed by delegation, preparation walks the configured graph in producer order: the diagnostics row has no selection stage of its own, but it enters the target list only once its producer's `marginals` stage is met.
 
 ## Joint goodness of fit
 
@@ -60,9 +62,9 @@ The separate marginal screen is not applicable to rank pseudo-observations (unif
 
 `selection_procedure.lowest_bic_calibrated` ranks finite-BIC candidates per class, breaking ties by grid order. It refits and recomputes CvM with the calibration replicate count, taking the first candidate reaching the calibration threshold. It refuses if a selected class has no candidate records, no finite BIC, or no setting that calibrates. It preserves the marginal choices, adds dependence entries, and stamps the diagnostic path and digest, procedure identity, and seed origin. The alternative `interactive` route uses the person's document without calling an automatic procedure.
 
-Preparation invokes a named procedure only for a marginal-only selection with an existing diagnostic record. A complete selection bypasses the procedure, no marginal selection is refused, and an absent diagnostic record leaves the run at the diagnostic stage. If the file is present, preparation requires a nonempty class-keyed JSON object and passes the accepted marginals and copula input from the same run directory to the procedure. The workflow stub's empty file fails JSON parsing; it cannot complete the selection.
+Preparation invokes a named procedure only for a marginal-only selection with an existing diagnostic record. A complete selection bypasses the procedure, no marginal selection is refused, and an absent diagnostic record leaves the run at the diagnostic stage. If the file is present, preparation requires a nonempty class-keyed JSON object and passes the accepted marginals and copula input from the same run directory to the procedure. An empty mapping produces no candidates for the view and cannot complete delegated selection.
 
-Preparation records the dependence outcome as `interactive`, `elected-not-called`, or `called`. The `ids_dependence` report row declares the diagnostic record as evidence and receives the prepared selection as an extra input only on `called`. That row still runs a stub: the [decision-view engine](../workflows/decision-views.md) is separate from both the diagnostic calculation and the selection procedure.
+Preparation records the dependence outcome as `interactive`, `elected-not-called`, or `called`. The `ids_dependence` report row runs the [decision-view engine](../workflows/decision-views.md) with the diagnostic record as evidence. Its adapter exposes one candidate and one goodness-of-fit figure per grid setting and class, and the renderer draws from the diagnostic samples. The prepared selection is an extra display input only on `called`.
 
 ## Legacy and manuscript comparisons
 

@@ -5,7 +5,7 @@ description: Ordered tag and artifact gates, reproducible lock checks, release-s
 tags: [release, packaging, licensing, provenance]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-26T05:53:26.385Z
+    at: 2026-12-28T14:47:42.981Z
 sources:
   - id: openwiki-source-3c099d9af7cba6b30d6eaf07
     resource: repo://.gitattributes
@@ -31,6 +31,8 @@ sources:
     resource: repo://examples/worked_example/deposit.toml
   - id: openwiki-source-c3ce713cfe96ca8849b49b7f
     resource: repo://examples/worked_example/fetch_deposit.py
+  - id: openwiki-source-06d6c722b8b86cdeb7a0d39c
+    resource: repo://legacy_corpus_record.toml
   - id: openwiki-source-140abf15242885583cc66fba
     resource: repo://MANIFEST.in
   - id: openwiki-source-97955db31fe91fe905aca1ce
@@ -75,7 +77,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
-generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
+generated: { by: "omp", at: "2026-12-28T14:47:42.981Z" }
 ---
 
 # Release gates, distribution bytes, licensing, and identifiers
@@ -89,7 +91,7 @@ A pushed `v*` tag starts `publish.yml`. Its reusable whole-suite job runs first;
 - Tag exactly `v` plus the version read at the tagged commit.
 - Exactly one top-level citation version matching the project version.
 - Tagged commit an ancestor of `origin/main`.
-- No tracked files beneath `_old_code_to_refactor/` at that commit.
+- No tracked files beneath either `_old_code_to_refactor/` or `_old_code_to_refactor_flood_frequency/` at that commit.
 - A result record with `verdict = pass`, `completeness = complete`, empty exclusions, and null collection scope.
 
 The record checker validates those fields; despite its docstring it does not compare a commit identity inside that result record. Workflow provenance supplies additional context, not an extra check hidden in the script. Archive exclusion of legacy files is insufficient for tag admission: the gate checks the Git tree itself.
@@ -116,7 +118,7 @@ The `documentation-and-examples` system declares `examples/**` released under `A
 
 | Distribution | Inclusion boundary |
 | --- | --- |
-| Git source archive | Committed `.gitattributes` controls `git archive`. It keeps the worked example and excludes `openwiki/`, tests, CI, legacy sources, corpus records, and refactor tools. |
+| Git source archive | Committed `.gitattributes` controls `git archive`. It keeps the worked example and excludes `openwiki/`, tests, CI, the corpus record, and refactor tools. The legacy source directories are absent from the default branch, not filtered out by an archive rule. |
 | sdist | Built from a checkout; `.gitattributes` does not govern it. `MANIFEST.in` includes `pylock.toml` and `requirements.txt` and prunes `tests/`. Check enumeration for actual contents, rather than assuming every source-archive exclusion applies. |
 | Wheel | `pyproject.toml` declares the divergence ledger, method register, Snakefile, generator-validation results schema, `timeseries_synthesis/patterns/*`, `boundary_condition_output/*.toml`, the decision-view controller JavaScript and `interactive_decision_support/vendor/tabulator/*` as runtime package data. The worked-example installation instructions use a checkout, not the installed wheel. |
 
@@ -134,13 +136,13 @@ The declared resolution cutoff is `2026-11-16T00:00:00Z`. The renderer resolves 
 
 The runtime declaration pins `pyvinecopulib==1.0.1` and `scipy==1.17.1` for dependence modelling and `scikit-learn==1.9.1` for synthesis donor selection. It also requires `lmoments3` for L-moment fitting and `xarray` and `netCDF4` for netCDF-4 publication. The test group pins all six and adds the test-only `h5netcdf` read-back engine. Zarr publication has its own runtime constraint, `zarr>=3.1.5,<4` on Python 3.12 and later; the test group pins `zarr==3.4.2` under the same condition. This marker does not raise the package minimum from Python 3.11.
 
-Both committed runtime locks contain the three exact runtime pins, `lmoments3==1.0.8`, `xarray==2026.9.0`, `netCDF4==1.7.5.1.post1`, and `zarr==3.4.2` marked for Python 3.12 and later. Whole-suite CI runs on Python 3.12 and installs hashed `requirements.txt`, installs the editable package without dependencies, then installs the test group separately. A whole-suite result is therefore not proof that the runtime locks match a fresh resolution; the release performs a separate lock comparison.
+Both committed runtime locks contain the three exact runtime pins, `lmoments3==1.0.8`, `xarray==2026.9.0`, `netCDF4==1.7.5.1.post1`, and `zarr==3.4.2` marked for Python 3.12 and later. Whole-suite CI explicitly fetches `legacy-corpus-1` for correspondence tests. It runs on Python 3.12 and installs hashed `requirements.txt`, installs the editable package without dependencies, then installs the test group separately. A whole-suite result is therefore not proof that the runtime locks match a fresh resolution; the release performs a separate lock comparison.
 
 Generator validation uses `jsonschema` to validate its results record against the packaged schema. The decision-view `apply` command uses `tomlkit` to preserve configuration comments and layout. Both are direct runtime dependencies, and both committed locks resolve them to `jsonschema==4.26.0` and `tomlkit==0.15.2`. The separate Conda development environment declares both and uses Python 3.12; it is not the hashed installation used by whole-suite CI.
 
 Python 3.11 is the minimum. A library installation can use the released distribution, but workflow execution requires an editable install from the declared clean checkout.
 
-Project metadata and citation declare `AGPL-3.0-or-later`. README scopes the MIT legacy corpora in `_old_code_to_refactor/` and `_old_code_to_refactor_flood_frequency/`, as well as MIT-licensed test extractions, separately; do not flatten that into one repository-wide licence. The release licence gate compares artifact `License-Expression`, covering licences, README distribution statements, and citation terms against declared release classes. Source-tree licensing and admissible release contents are distinct questions.
+Project metadata and citation declare `AGPL-3.0-or-later`. README scopes the MIT legacy corpora separately: `_old_code_to_refactor/` and `_old_code_to_refactor_flood_frequency/` remain at `legacy-corpus-1`, and copied test extractions retain their separate notice in `tests/correspondence/extractions/LICENSE`. The release licence gate compares artifact `License-Expression`, covering licences, README distribution statements, and citation terms against declared release classes. Source-tree licensing and admissible release contents are distinct questions.
 
 The decision-view renderer copies its controller alongside the vendored Tabulator JavaScript, CSS and MIT `LICENSE`. The vendor manifest records version `6.7.1`, upstream and the three file digests. The release-state `tabulator` class matches `*vendor/tabulator/*` under the different archive and wheel prefixes; it is released as MIT with `*vendor/tabulator/LICENSE` as its covering file, not under the project root licence.
 

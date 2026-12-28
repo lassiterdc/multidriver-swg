@@ -5,7 +5,7 @@ description: How independent rain and surge candidates become paired, measured a
 tags: [event-selection, rainfall, storm-surge, statistics]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-26T05:53:26.385Z
+    at: 2026-12-28T14:47:42.981Z
 sources:
   - id: openwiki-source-e353ba71172ed7296a6cec0f
     resource: repo://src/multidriver_swg/combined_event_identification/commensurability.py
@@ -31,6 +31,8 @@ sources:
     resource: repo://src/multidriver_swg/combined_event_identification/statistics.py
   - id: openwiki-source-44992947d8bed6b047a4e249
     resource: repo://src/multidriver_swg/combined_event_identification/surge_selection.py
+  - id: openwiki-source-4826c733e57fc8707d625ff9
+    resource: repo://src/multidriver_swg/combined_event_identification/threshold_sweep.py
   - id: openwiki-source-c553034b6e73873176cb608d
     resource: repo://src/multidriver_swg/dependence_modelling/census.py
   - id: openwiki-source-f05ca03ae718fc87cb56259c
@@ -39,6 +41,8 @@ sources:
     resource: repo://src/multidriver_swg/event_occurrence_modelling/candidate_supply.py
   - id: openwiki-source-7683214778233e593b6aa362
     resource: repo://src/multidriver_swg/event_occurrence_modelling/observed_occurrence.py
+  - id: openwiki-source-8b776fe3b5f0e43128b53341
+    resource: repo://src/multidriver_swg/interactive_decision_support/apply.py
   - id: openwiki-source-4592172af6525e062d715f14
     resource: repo://src/multidriver_swg/timeseries_synthesis/event_buffer.py
   - id: openwiki-source-c7dd7424a5e091be0ce95938
@@ -47,7 +51,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
-generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
+generated: { by: "omp", at: "2026-12-28T14:47:42.981Z" }
 ---
 
 # Combined event selection, pairing, and typing
@@ -72,6 +76,14 @@ Both selection entry points check that the declared statistic durations are whol
 | Either `multi_duration_return_period` | Gates candidates by a floor, then selects an event if any configured duration's trailing mean reaches its fitted level. It has no pre-refactor side. |
 
 For the multi-duration route the floor is event depth in millimetres for rain and peak level in feet for surge. Rain trailing means remain rates, so the floor check converts a fitted rain rate to depth over its duration; surge thresholds and floor are already in feet. A level at or below the floor is refused. The caller supplies a covered-day calendar and one or more `LevelMap`s. The first refit supplies the selection criterion; the rate record reports that refit's realized rate, the across-refit rate band, the candidate rate, and per-statistic additions relative to the one-step statistic. Covered years are covered days divided by 365.25.
+
+## Threshold sweep: evidence before selection
+
+`threshold_sweep` reads `pre_selection.json` independently of `per_source_event_selection`. It publishes `threshold_sweep.json` for the [threshold decision view](../workflows/decision-views.md); neither the licence nor combined identification uses the sweep to select events. Applying a threshold choice changes the event-definition configuration if the value differs, rather than treating a sweep row as a selected event set.
+
+For a method with a threshold stop rule, the sweep tries the sorted union of the configured threshold and `threshold_sweep.rain` or `threshold_sweep.surge` candidates (millimetres and feet, respectively). An omitted candidate list uses the five values from the legacy experiment. Count and return-period stops have no threshold to sweep. Each trial replaces only the stop threshold after clearing both configured event-ID and percent-missing exclusions. It counts the method's returned events on each source separately, dividing by that source's covered days over 365.25 to produce `events_per_year`.
+
+A surge level the series never reaches gets a zero count. That differs from a missing trial: the pre-refactor side omits legacy rain levels that could stall on an opening burst, and omits trials that hit the recognized rain missing-start or surge missing-boundary errors. Other selection errors propagate. The view compares per-source evidence; the final selection still runs with the chosen configuration and its actual exclusions.
 
 ## Workflow: source selection and assembled selection
 

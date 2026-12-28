@@ -5,7 +5,7 @@ description: The versioned modelling-choice TOML contract, from marginal and joi
 tags: [configuration, selection, marginals, dependence, provenance]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-26T05:53:26.385Z
+    at: 2026-12-28T14:47:42.981Z
 sources:
   - id: openwiki-source-311eb5e8577b5019287e5d89
     resource: repo://src/multidriver_swg/dependence_modelling/selection_procedure.py
@@ -41,9 +41,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/selection_summary.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
-  - id: openwiki-source-de9274ba9e42deec3d3631b9
-    resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
+generated: { by: "omp", at: "2026-12-28T14:47:42.981Z" }
 ---
 
 # Model selection, frequency choices, and pooling rulings
@@ -94,9 +92,9 @@ Run preparation refuses `rank` when the run selects the pre-refactor side of the
 
 `[frequency.<statistic>.<duration>]` records a required `family` and an optional `method` (`annual-maxima` or `peaks-over-threshold`). The statistic, duration and family use the name-segment grammar. Use a nested table, not a quoted flat dotted key. `frequency_selection(statistic, duration)` returns the frozen choice or `None`; `holds_frequency` does not imply marginal readiness.
 
-The [frequency fit checkpoint](../concepts/event-frequency-assessment.md) checks only fitted statistics that the configured rain or surge selection methods read, using the event definitions in `run_start.json`. It splits each fitted statistic key at `@` to look up the statistic and duration. A choice must match the fitted family. It may omit `method` when exactly one method was fitted; otherwise name a fitted method. Missing or mismatched choices are reported as `<statistic>.<duration>` and stop dependent rows. A fitted statistic no configured selection method reads requires no choice. This stop is independent of marginal and joint readiness.
+The [frequency fit checkpoint](../concepts/event-frequency-assessment.md) checks every fitted statistic when the initial targets include `event_frequency_labelling`. Otherwise it checks only fitted statistics that the configured rain or surge selection methods read. Both the targets and event definitions come from `run_start.json`. A choice must match the fitted family. It may omit `method` when exactly one method was fitted; otherwise name a fitted method. Missing or mismatched choices are reported as `<statistic>.<duration>` and stop dependent computations. This is a separate gate from marginal and joint readiness, though readiness affects which targets the reader sees.
 
-`[pooling.<statistic>]` records a decision and its writer, plus optional justification. It carries no fit or test statistic. The assembly licence names required entries with a prefix and a pooling key separated by a dot; the checkpoint looks up the key after the dot. Only `pool` releases a required entry. A missing ruling, `do-not-pool`, a frequency choice, or a marginal fit does not release it. Unreleased entries prune downstream targets, leaving the checkpoint, attribution, and closing record.
+`[pooling.<statistic>]` records a decision and its writer, plus optional justification. It carries no fit or test statistic. The assembly licence names required entries with a prefix and a pooling key separated by a dot; the checkpoint looks up the key after the dot. Only `pool` releases a required entry. A missing ruling, `do-not-pool`, a frequency choice, or a marginal fit does not release it. Unreleased entries prune downstream targets without dropping attribution or the closing record. A cut can retain a report row at stage `none` if none of its direct or transitive producers is cut. The pooling view can therefore still show the licence evidence at a pooling stop; the frequency view can similarly show the fits at a frequency stop.
 
 ## Lag support requests
 
@@ -133,7 +131,7 @@ Readiness schedules the rule; it does not accept any fit. The registered `margin
 
 The default `interactive` route preserves the person's choices. `judgement.automatic_selection = "lowest-bic-calibrated"` chooses only the joint fit setting, not the marginals. It refuses readiness `none`; with marginal readiness but no diagnostic file yet, it leaves the document unchanged so diagnostics can be produced. On subsequent preparation with diagnostics it reads accepted marginals and copula input, ranks settings by BIC and chooses the first whose recomputed calibration passes. It atomically replaces the document with the completed selection and updated stamp, then targets the full graph with judgement `delegated`. An already complete selection is left unchanged.
 
-The shipped `dependence_diagnostics` row writes an empty stub artifact. Its presence is not evidence that diagnostics are available: delegation refuses a file that is not valid JSON or does not contain a nonempty class mapping.
+The registered [dependence diagnostics](../concepts/dependence-diagnostics.md) body reads accepted marginals and copula input and writes the configured grid's evidence for modelled classes. Without validation settings or with a zero-byte upstream input it writes an empty record; a class with only one modelled statistic contributes no joint-model record. Automatic delegation refuses an existing file that is not valid JSON or lacks a nonempty class mapping. The empty-mapping error still describes the body as unregistered; the current body is registered.
 
 `run_start.json` (`run-start:4`) carries configuration path, targets, nullable selection path and one of four judgement states, plus the compute-system tables, seed, side selection, mixed-version switch, `procedure_outcome` and the occurrence route's `known_issues` report. Only the outcome mapping and known-issue report may be omitted on disk; the reader defaults them to empty. Path and target shape checks alone do not establish existence, graph membership or selection/judgement consistency.
 

@@ -5,10 +5,12 @@ description: Run standalone generator validation over published artifacts, inter
 tags: [generator-validation, diagnostics, observed-record, synthetic-forcing]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-26T05:53:26.385Z
+    at: 2026-12-28T14:47:42.981Z
 sources:
   - id: openwiki-source-d3d1000fc9a1ee02f232a7ee
     resource: repo://src/multidriver_swg/dependence_modelling/cvm.py
+  - id: openwiki-source-5a81d5ad29578083a9f10737
+    resource: repo://src/multidriver_swg/dependence_modelling/diagnostics.py
   - id: openwiki-source-549dc7d982de89500d60a2f7
     resource: repo://src/multidriver_swg/generator_validation/cells.py
   - id: openwiki-source-610a14e4e1f44c5e57959f11
@@ -37,12 +39,14 @@ sources:
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
   - id: openwiki-source-de9274ba9e42deec3d3631b9
     resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
+generated: { by: "omp", at: "2026-12-28T14:47:42.981Z" }
 ---
 
 # Validate generated forcing against the observed record
 
 Call `generator_validation.rule.run_validation(inputs, outputs, routes, keyring, save=...)` directly. Snakemake declares a `generator_validation` row that reads `observed_record.json`, `event_set.json`, and `boundary_conditions.json`, but dispatches it to the stub. Its `validation_results.json` is an empty placeholder, not a validation record; the library call requires the artifacts below.
+
+The executable [dependence diagnostics](../concepts/dependence-diagnostics.md) row uses `[generator_validation]` routes for its candidate margin screens and pairwise rank tests. It writes an empty class record without drawing if that table is absent or either upstream input is zero bytes. Its output is `dependence_diagnostics.json`, not a generator validation record.
 
 ## Bind the published inputs
 
