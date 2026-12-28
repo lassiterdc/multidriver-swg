@@ -164,8 +164,8 @@ def test_a_constant_or_empty_sample_charts_zero_density_not_an_error() -> None:
 
 
 def test_the_distribution_chart_holds_one_panel_per_modelled_statistic(loaded: ValidationInputs) -> None:
-    chart = distribution_chart(loaded, "compound")
-    assert [panel.statistic for panel in chart.panels] == list(loaded.modelled_statistics["compound"])
+    chart = distribution_chart(loaded, "combined")
+    assert [panel.statistic for panel in chart.panels] == list(loaded.modelled_statistics["combined"])
     with pytest.raises(ComparisonFigureError, match="hail"):
         distribution_chart(loaded, "hail")
 

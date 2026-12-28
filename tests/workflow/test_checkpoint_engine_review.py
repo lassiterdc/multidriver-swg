@@ -46,7 +46,7 @@ def toolkit_copy(toolkit_copy: ToolkitCopy, request: pytest.FixtureRequest) -> T
     return stubbed_bodies(toolkit_copy, real_assembly="real_route" in request.fixturenames)
 
 
-REQUIREMENTS = {"observed_record_licence": ("compound.rainfall_depth",)}
+REQUIREMENTS = {"observed_record_licence": ("combined.rainfall_depth",)}
 # The statistics view reads the statistic evidence, which reads the event set, so it is built only once the combined
 # events are identified, after the fit's stopping point, and is not in either stopping set; nor is the exclusion view,
 # which reads the event set. The pooling view reads the licence's own evidence and the frequency view the fit's, so each

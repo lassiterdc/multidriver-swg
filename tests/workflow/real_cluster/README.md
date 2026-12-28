@@ -31,7 +31,7 @@ because the probe's graph-start check is the toolkit's own.
 - `fail` makes the first rule's directory read-only before the launch, so that rule's job fails.
 - `checkpoint-noruling` launches the checkpoint workflow over a fixture with no pooling entry.
 - `checkpoint-resume` adds the entry and launches it again on the same output.
-- `graph-checkpoint-noruling` launches the probe over the toolkit's own graph. It requires the configuration's selection file to be absent, writes `measurement/licence_required.json` naming `compound.rainfall_depth`, and launches, so the run ends after the licence with exit 0, its report and its end-of-run record.
+- `graph-checkpoint-noruling` launches the probe over the toolkit's own graph. It requires the configuration's selection file to be absent, writes `measurement/licence_required.json` naming `combined.rainfall_depth`, and launches, so the run ends after the licence with exit 0, its report and its end-of-run record.
 - `graph-checkpoint-resume --selection-from PATH` copies `PATH` to the configuration's selection path and launches on the same output, so the run continues from the merge and does not rebuild the licence.
 
 ```bash

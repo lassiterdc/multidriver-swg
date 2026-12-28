@@ -55,7 +55,7 @@ DEFAULT_ROUTE = "resample_record_years"
 LEGACY_OVERSIMULATION = 1.5
 LEGACY_SEED = 24
 
-PANELS = ("any", "rain", "surge", "compound")
+PANELS = ("any", *EVENT_TYPES)
 SERIES = ("Simulated", "Observed")
 BAR_FRACTION = 0.85  # the legacy histogram's `rwidth`: the share of a bin its bars fill
 AUTOSCALE_MARGIN = (
@@ -102,7 +102,7 @@ def resample_record_years(
 ) -> OccurrenceRecord:
     """Draw `synthetic_years` record years uniformly with replacement and copy the three counts of each drawn year together.
 
-    The row positions are drawn with `rng.integers`; the simulated year takes the drawn row's rain, surge and compound
+    The row positions are drawn with `rng.integers`; the simulated year takes the drawn row's rain, surge and combined
     counts as they stand, so the dependence between the types is the observed record's, and `source_year` is the
     position of the observed row it was drawn from. The record has exactly `synthetic_years` rows.
     """
@@ -132,7 +132,7 @@ ROUTES: dict[str, RouteEntry] = {
         independent_poisson,
         (
             "independent_poisson loses the dependence between event types: each type's yearly count is drawn on its "
-            "own, so a simulated year holds rain, surge and compound events in combinations that no observed year "
+            "own, so a simulated year holds rain, surge and combined events in combinations that no observed year "
             "need show.",
         ),
     ),
@@ -207,8 +207,8 @@ def legacy_simulated_counts(observed: OccurrenceRecord, synthetic_years: int, ro
 def count_histograms(simulated: pd.DataFrame, observed: pd.DataFrame) -> pd.DataFrame:
     """The bars of the figure of simulated against observed annual counts, one row per bar of its four panels.
 
-    `simulated` and `observed` are frames with the columns `any`, `rain`, `surge` and `compound`, one row per year. The
-    four panels (`any`, `rain`, `surge`, `compound`) each hold two series, `Simulated` then `Observed`, as density
+    `simulated` and `observed` are frames with the columns `any`, `rain`, `surge` and `combined`, one row per year. The
+    four panels (`any`, `rain`, `surge`, `combined`) each hold two series, `Simulated` then `Observed`, as density
     histograms over whole-number bins: bins are centred on the whole numbers from the smaller of the two samples'
     minima to the larger of their maxima, and each bin is shared by two bars that together fill `BAR_FRACTION` of it.
     A row gives the bar's `left` edge, `width` and density `height`, the panel's `x_min` and `x_max` (the panel `any`
@@ -217,7 +217,7 @@ def count_histograms(simulated: pd.DataFrame, observed: pd.DataFrame) -> pd.Data
     panel's sample-size note states. Rows are in the order the figure draws them: panel, then series, then bin.
     """
     observed = observed.astype(int)
-    shared_x_max = max(simulated["rain"].max(), simulated["surge"].max(), simulated["compound"].max()) + 0.5
+    shared_x_max = max(simulated["rain"].max(), simulated["surge"].max(), simulated["combined"].max()) + 0.5
     rows = []
     for panel in PANELS:
         sim_values, obs_values = simulated[panel], observed[panel].dropna()

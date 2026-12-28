@@ -62,7 +62,8 @@ DRAW_THREADS = 1
 # The literal the legacy draw seeded the library with (`random_seed = 24`).
 LEGACY_SEED = 24
 
-# The event types of the original run, each with a stored model file named `vinecop_params_{type}.json`.
+# The event types of the original run, each with a stored model file named `vinecop_params_{type}.json`; the
+# original run's own event-table keys name those files (DQ-1).
 STORED_MODEL_TYPES = ("compound_events", "rain_events", "surge_events")
 
 # The fit setting the original run selected for each event type: the criterion, the estimation method and the tree criterion

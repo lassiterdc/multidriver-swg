@@ -413,8 +413,8 @@ def test_thresholds_and_labels_equal_the_stored_cells_at_equality_and_with_missi
     """Property: thresholds and the three label columns equal what the stored cells leave, with a value equal to a threshold and NaNs.
 
     Class: a table holding values below, exactly at and above each threshold, and missing in each variable and in both.
-    Killed by: `>` for `>=`, a threshold that is not the minimum, a missing value counted as reaching, a compound label that
-    is not both, or the label columns out of order.
+    Killed by: `>` for `>=`, a threshold that is not the minimum, a missing value counted as reaching, a combined label
+    that is not both, or the label columns out of order.
     """
     surge_events = pd.DataFrame({"surge_peak_ft": [2.5, 3.0, np.nan, 4.1]})
     rain_events = pd.DataFrame({"precip_depth_mm": [np.nan, 12.0, 20.0]})

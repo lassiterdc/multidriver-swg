@@ -6,7 +6,7 @@ type (in the order of `EVENT_TYPES`), year and number. `check_cardinality` compa
 keyed by the same three columns and refuses a disagreement, naming the type and year of each fault.
 
 The legacy numbering identified an event by one running counter across the three types, in the order surge, rain and
-compound within each year, so an event's identifier depended on the counts of the other types. `legacy_event_ids` is
+combined within each year, so an event's identifier depended on the counts of the other types. `legacy_event_ids` is
 that numbering, the pre-refactor side of the pair `event-occurrence-modelling.event-numbering`; `slot_table` is the
 current side.
 """
@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import pandas as pd
 
+from multidriver_swg.combined_event_identification.pairing import EventType
 from multidriver_swg.event_occurrence_modelling.occurrence_record import (
     EVENT_TYPES,
     SIMULATED,
@@ -28,7 +29,8 @@ YEAR = "year"
 EVENT_NUMBER = "event_number"
 EVENT_ID = "event_id"
 SLOT_COLUMNS = (EVENT_TYPE, YEAR, EVENT_NUMBER)
-LEGACY_ORDER = ("surge", "rain", "compound")  # the order the legacy loop numbers a year's events in
+# The order the legacy loop numbers a year's events in.
+LEGACY_ORDER = (EventType.SURGE.value, EventType.RAIN.value, EventType.COMBINED.value)
 
 
 class CardinalityError(ValueError):
@@ -56,7 +58,7 @@ def slot_table(simulated: OccurrenceRecord) -> pd.DataFrame:
     """One row per slot of the simulated record: `event_type`, `year` (0 to `year_count` - 1) and `event_number`.
 
     A type's slots in a year are numbered from 1 to that year's count of the type. The rows are ordered by type (rain,
-    surge, compound), year and number, so a type holds exactly as many slots as the record's simulated counts sum to.
+    surge, combined), year and number, so a type holds exactly as many slots as the record's simulated counts sum to.
     """
     counts = _simulated_counts(simulated)
     rows = [
@@ -74,7 +76,7 @@ def slot_table(simulated: OccurrenceRecord) -> pd.DataFrame:
 def legacy_event_ids(simulated: OccurrenceRecord) -> pd.DataFrame:
     """The legacy numbering: every event gets one running `event_id` from 0, across the three types.
 
-    Within a year the surge events are numbered first, then the rain events, then the compound events, and the counter
+    Within a year the surge events are numbered first, then the rain events, then the combined events, and the counter
     carries on into the next year. Each row also holds the event's `event_type`, `year` and `event_number` (counted from
     1 within the type and year), so the legacy rows can be set beside the slots. The rows are ordered by `event_id`.
     """

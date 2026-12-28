@@ -20,11 +20,11 @@ from multidriver_swg.event_occurrence_modelling import (
     simulate_counts,
 )
 
-TYPES = ("rain", "surge", "compound")
+TYPES = ("rain", "surge", "combined")
 
 
 def _observed(counts: list[tuple[int, int, int]], covered_days: int | None = None) -> OccurrenceRecord:
-    """An observed record of one row per count triple (rain, surge, compound), one year each from 2001 on."""
+    """An observed record of one row per count triple (rain, surge, combined), one year each from 2001 on."""
     frame = pd.DataFrame(counts, columns=list(TYPES))
     frame["any"] = frame[list(TYPES)].sum(axis=1)
     frame["first_day"] = pd.to_datetime([f"{2001 + i}-01-01" for i in range(len(frame))])
@@ -72,7 +72,7 @@ def test_the_poisson_route_draws_its_types_independently_of_one_another():
     correlation = columns.corr().to_numpy()
     assert np.abs(correlation[np.triu_indices(3, k=1)]).max() < 0.05, correlation.tolist()
     assert not (columns["rain"] == columns["surge"]).all()
-    assert not (columns["surge"] == columns["compound"]).all()
+    assert not (columns["surge"] == columns["combined"]).all()
 
 
 def test_the_poisson_route_rates_are_per_record_year_even_when_the_record_covers_fewer_days():

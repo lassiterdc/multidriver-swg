@@ -85,14 +85,14 @@ ALL_TARGETS = tuple(f"{rule.name}/{output}" for rule in GRAPH for output in rule
 # A selection document the artifact's own reader admits: two marginals of one event class, one edge's
 # family, and a non-empty stamp. Its content is irrelevant to this step, which reads only its FORM.
 VALID_SELECTION = """rule = "modelled-selection:4"
-selection = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]
+selection = ["combined.rainfall_depth.gamma.identity", "combined.surge_height.lognormal.identity"]
 
 [copula_input]
 copula_input_values = "rank"
 
 [[dependence]]
-event_class = "compound"
-marginals = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]
+event_class = "combined"
+marginals = ["combined.rainfall_depth.gamma.identity", "combined.surge_height.lognormal.identity"]
 
 [dependence.fit_setting]
 selection_criterion = "aic"
@@ -356,8 +356,8 @@ def test_a_present_selection_is_validated_and_the_whole_graph_is_targeted(
 
 _MARGINALS_ONLY_SELECTION = VALID_SELECTION.replace(
     """[[dependence]]
-event_class = "compound"
-marginals = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]
+event_class = "combined"
+marginals = ["combined.rainfall_depth.gamma.identity", "combined.surge_height.lognormal.identity"]
 
 [dependence.fit_setting]
 selection_criterion = "aic"
@@ -501,7 +501,7 @@ _GRID = tuple(
 
 # The marginals document over the two classes of the dependence-modelling fixtures.
 _FIXTURE_MARGINALS = _MARGINALS_ONLY_SELECTION.replace(
-    'selection = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]',
+    'selection = ["combined.rainfall_depth.gamma.identity", "combined.surge_height.lognormal.identity"]',
     'selection = ["rain.volume.gamma.identity", "rain.intensity.gamma.identity", "rain.duration.gamma.identity", '
     '"surge.surge_peak.gamma.identity", "surge.surge_volume.gamma.identity"]',
 )

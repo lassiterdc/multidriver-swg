@@ -535,7 +535,7 @@ def fit_control_sensitivity(
             continue  # done
         if key == "rain_events":
             continue  # done
-        if key == "compound_events":
+        if key == "compound_events":  # legacy event-table key (DQ-1)
             continue  # done
         fldr_cntrl_sensitivity = dir_vinecop + f"plots_{key}_control_testing/"
         with contextlib.suppress(OSError):
@@ -670,7 +670,7 @@ def plot_final_fits(
     alpha = 0.05
     for key in dic_event_summaries:
         fldr_cntrl_sensitivity = dir_vinecop + f"plots_{key}_control_testing/"
-        if key in ("surge_events", "rain_events", "compound_events"):
+        if key in ("surge_events", "rain_events", "compound_events"):  # legacy event-table keys (DQ-1)
             continue  # done
         df_controls_and_results = pd.read_csv(
             f"{fldr_cntrl_sensitivity}copula_fit_sensitivity_analysis_results.csv", index_col="control_idx"

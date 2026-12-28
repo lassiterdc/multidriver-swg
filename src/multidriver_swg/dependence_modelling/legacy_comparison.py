@@ -34,7 +34,8 @@ from multidriver_swg.generator_validation.shared_tests import (
 )
 from multidriver_swg.pairs import pair_side
 
-# The columns of the simulated table that are tags of the event and not statistics to compare.
+# The columns of the simulated table that are tags of the event and not statistics to compare; the combined event's
+# legacy column name is the one the legacy tables carry (DQ-1).
 TAG_COLUMNS = ("rain_event", "surge_event", "compound_event", "copula_source")
 
 

@@ -360,7 +360,7 @@ class ComparisonFiguresContributor:
     It draws one distribution figure per published event class and one contour figure for each pair cell through
     `figures.pairwise_realspace_comparison`, with the cell's `routes` and its test generator. Each contour figure is
     named `contours_{event_class}_{first}_vs_{second}`: the event class the helper's bare name lacks is added, so the
-    rain and compound charts of one statistic pair carry distinct names. A pair whose Gaussian density is undefined,
+    rain and combined charts of one statistic pair carry distinct names. A pair whose Gaussian density is undefined,
     whose colour scale rounds to zero, or whose bootstrap rank correlations are so nearly constant that the helper's
     fixed histogram cannot bin them is drawn with `contour_figure` from its exact values under the same
     class-carrying name. Every figure is returned as a `ReportFigure` carrying its bare report name for the rule

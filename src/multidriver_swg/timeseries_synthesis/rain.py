@@ -684,7 +684,7 @@ def legacy_storm_rescaling_cell(
         df_obs_event_summaries = event_summaries[event_type_key]
         if event_type_key in ["rain_events", "surge_events"]:
             max_obs_strm_duration = max_storm_length + np.timedelta64(buffer_hours * 2, "h")
-        elif event_type_key == "compound_events":
+        elif event_type_key == "compound_events":  # legacy event-table key (DQ-1)
             max_obs_strm_duration = (
                 df_obs_event_summaries["event_end"] - df_obs_event_summaries["event_start"]
             ).max() * compound_window_multiplier

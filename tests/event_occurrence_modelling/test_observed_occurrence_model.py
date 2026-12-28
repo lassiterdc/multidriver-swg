@@ -27,7 +27,7 @@ def _calendar_and_events() -> tuple[pd.DataFrame, pd.DataFrame]:
         ("rain", "2001-03-01"),
         ("rain", "2002-03-01"),
         ("surge", "2002-04-01"),
-        ("compound", "2003-05-01"),
+        ("combined", "2003-05-01"),
         ("rain", "2004-06-01"),
     ]
     events = pd.DataFrame(rows, columns=["event_type", "event_start"]).astype({"event_start": "datetime64[ns]"})

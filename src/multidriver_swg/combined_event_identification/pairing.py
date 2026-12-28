@@ -56,7 +56,6 @@ from multidriver_swg.combined_event_identification.statistics import (
     legacy_event_statistics,
 )
 from multidriver_swg.pairs import pair_side
-from multidriver_swg.timeseries_synthesis.event_buffer import legacy_event_buffer
 
 __all__ = [
     "COMBINATION_RULES",
@@ -722,6 +721,8 @@ def legacy_combined_event_statistics(
 
     The result is the legacy pair: the summary table with its statistics, and the series table with the data sources.
     """
+    from multidriver_swg.timeseries_synthesis.event_buffer import legacy_event_buffer
+
     lst_time_durations_h_to_analyze = _legacy_hours(durations)
     df_combined_event_summaries = legacy_event_combination(
         df_wlevel_event_tseries, df_wlevel_event_summaries, df_rainevent_tseries, df_rainevent_summary

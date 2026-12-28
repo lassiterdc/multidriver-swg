@@ -132,28 +132,28 @@ def test_an_exclusion_note_is_shown_only_while_the_table_in_force_is_the_one_it_
 
 def test_the_selection_documents_own_rows_show_their_notes_when_the_recorded_choice_is_in_force(tmp_path: Path) -> None:
     run = make_run(tmp_path)
-    in_force = "compound.rainfall_depth.gamma.identity"
+    in_force = "combined.rainfall_depth.gamma.identity"
     statistics = ["rainfall_depth", "surge_height", "wind"]
     update_selection(
         run.selection,
         {
-            ("justifications", "statistics.compound"): {
+            ("justifications", "statistics.combined"): {
                 "writer": "interactive",
                 "text": "keep wind",
                 "choice": canonical_choice(statistics),
             },
-            ("justifications", "selection.compound.rainfall_depth"): {
+            ("justifications", "selection.combined.rainfall_depth"): {
                 "writer": "interactive",
                 "text": "gamma was stale",
-                "choice": canonical_choice("compound.rainfall_depth.lognormal.identity"),
+                "choice": canonical_choice("combined.rainfall_depth.lognormal.identity"),
             },
         },
     )
 
     text = page(run)
 
-    assert "keep wind" in line(text, "statistics.compound")
-    shown = line(text, "selection.compound.rainfall_depth")
+    assert "keep wind" in line(text, "statistics.combined")
+    shown = line(text, "selection.combined.rainfall_depth")
     assert in_force in shown
     assert "gamma was stale" not in shown
 

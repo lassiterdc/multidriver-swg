@@ -30,7 +30,7 @@ table, and the parse refuses the metric's surface spellings.
 What none of the three mechanisms closes is stated here rather than left for a reader to assume. A metric SMUGGLED
 INSIDE a legal segment is admitted, because `gamma_ks003` is a run of letters, digits and `_` and is a
 legal `distribution_family`. The chain is the widest position of all: its steps are joined by `+`, so
-`compound.rainfall_depth.gamma.identity+ks0_03` is four dotted components, a two-step chain, and a legal
+`combined.rainfall_depth.gamma.identity+ks0_03` is four dotted components, a two-step chain, and a legal
 spelling carrying a Kolmogorov-Smirnov statistic. That residual is the emission surface's discipline and
 not a defect a charset could close — refusing digit-bearing steps would refuse `log10` while a metric
 spelled `kstest` passed anyway.
@@ -142,11 +142,15 @@ a re-fit is not part of a decision. This is the one thing the run's stop reads �
 when its statistic has a ruling — so the table is what turns "the run cannot proceed" into a decision
 someone recorded, and the absence of a ruling is the honest state of a decision not yet taken.
 
-Deliberately NOT a list of event classes, statistics, distribution families or chains: that vocabulary
-is the emission surface's, and a toolkit-side enumeration would be a second source that drifts when the
-emitter gains a value — and would make every new family a toolkit release. So an identifier naming a
-family no emitter would offer, such as `atlantis.junk.gamma.identity`, is WELL-FORMED here, and whether
-a run may select it is its consumer's judgement.
+The event class is the one closed word of the identifier: it is one of the three values of `EventType`
+in `combined_event_identification.pairing`, imported rather than restated, and a selection that names
+another event class is refused at load naming the entry and the three allowed words; no alias and no
+translation of a saved selection exists. Statistics, distribution families and chains are deliberately
+NOT enumerated here: that vocabulary is the emission surface's, and a toolkit-side enumeration would be
+a second source that drifts when the emitter gains a value — and would make every new family a toolkit
+release. So an identifier naming a family no emitter would offer, such as `combined.junk.atlantis.identity`,
+is WELL-FORMED as long as its event class is one of the three, and whether a run may select it is its
+consumer's judgement.
 
 Not established: that the emission surface writes identifiers in the spelling this module accepts, that
 it writes a dependence block whose family positions follow the consumer's convention, that a named
@@ -211,6 +215,32 @@ _CHAIN_STEP_SEPARATOR = "+"
 def _is_segment(value: object) -> bool:
     """Whether `value` is a non-empty run of letters, digits, `_` and `-`, which is what a name component is."""
     return isinstance(value, str) and _SEGMENT_PATTERN.fullmatch(value) is not None
+
+
+def _event_class_words() -> tuple[str, ...]:
+    """The three allowed event class words, the values of `EventType` in `combined_event_identification.pairing`.
+
+    Imported here rather than at module level because the package's own import chain reaches this module through
+    the event-identification configuration; the words themselves are stated once, on `EventType`.
+    """
+    from multidriver_swg.combined_event_identification.pairing import EventType
+
+    return tuple(member.value for member in EventType)
+
+
+def _require_event_class(event_class: object, where: str) -> None:
+    """Refuse an event class other than the three allowed words, naming the entry and the three words.
+
+    No alias and no translation of a saved selection exists: a document naming another event class is refused rather
+    than mapped to one of the three.
+    """
+    allowed = _event_class_words()
+    if not isinstance(event_class, str) or event_class not in allowed:
+        raise SelectionArtifactError(
+            f"{where} names the event class {event_class!r}: an event class is one of "
+            f"{', '.join(repr(word) for word in allowed)}; no alias and no translation of a saved selection exists, "
+            "so write the entry with one of the three words"
+        )
 
 
 def _require_component(role: str, segment: object) -> None:
@@ -316,9 +346,13 @@ class FitIdentifier:
     a malformed spelling — the recovery is a one-line rewrite of the identifier, which the message
     names.
 
-    Not established: that a component names something a run may select. The module holds no list of
-    event classes, statistics, families or chains, so `atlantis.junk.gamma.identity` constructs here,
-    and what it denotes is its consumer's judgement.
+    The event class is closed: it is one of the three values of `EventType` in
+    `combined_event_identification.pairing`, and another event class is refused naming the entry and
+    the three words.
+
+    Not established: that the statistic, family or chain names something a run may select. The module
+    holds no list of statistics, families or chains, so `combined.atlantis.junk.identity` constructs
+    here, and what it denotes is its consumer's judgement.
     """
 
     event_class: str
@@ -329,6 +363,7 @@ class FitIdentifier:
     def __post_init__(self) -> None:
         """Refuse an identifier whose components no dotted spelling could denote."""
         _require_component("event_class", self.event_class)
+        _require_event_class(self.event_class, f"selection entry {str(self)!r}")
         _require_component("statistic", self.statistic)
         _require_component("distribution_family", self.distribution_family)
         _require_chain(self.transformation_chain)
@@ -731,6 +766,7 @@ class DependenceSelection:
                 "same charset as a fit identifier's components, a non-empty run of letters, digits, '_' "
                 "and '-', so it can carry no separator, no dot, no '=' and no space"
             )
+        _require_event_class(self.event_class, f"dependence entry with event_class {self.event_class!r}")
         if not isinstance(self.fit_setting, FitSetting):
             raise SelectionArtifactError(
                 f"dependence entry's fit_setting {self.fit_setting!r} is not a FitSetting: build it from the "
@@ -1007,6 +1043,7 @@ def _parse_statistics(document: Mapping[str, object]) -> dict[str, tuple[str, ..
         where = f"selection document's 'statistics' entry {event_class!r}"
         if not _is_text(event_class):
             raise SelectionArtifactError(f"{where} is keyed by blank text: the key is an event class name")
+        _require_event_class(event_class, where)
         if not isinstance(identifiers, list) or not identifiers:
             raise SelectionArtifactError(
                 f"{where} is {identifiers!r}: the value is a non-empty list of statistic identifiers"
@@ -1105,6 +1142,7 @@ def _parse_lag_supports(document: Mapping[str, object]) -> tuple[LagSupportReque
                 raise SelectionArtifactError(
                     f"{where} field {field_name!r} is {entry[field_name]!r}: it is a non-empty string"
                 )
+        _require_event_class(entry["class"], f"{where} field 'class'")
         if key in seen:
             raise SelectionArtifactError(
                 f"{where} repeats the key {key!r}: one lag key names one support, and a scalar key and a "
@@ -1398,6 +1436,7 @@ class SelectionArtifact:
                     )
 
             event_class = entry["event_class"]
+            _require_event_class(event_class, f"selection document's 'dependence' entry {index} event_class")
             raw_marginals = entry["marginals"]
             if not isinstance(raw_marginals, list):
                 raise SelectionArtifactError(

@@ -74,7 +74,7 @@ def test_the_reader_loads_every_published_input_and_only_assigned_simulated_even
         event_class: [event for event in loaded.observed_events if event.event_class == event_class]
         for event_class in loaded.classes
     }
-    assert {name: len(events) for name, events in observed_by_class.items()} == {"rain": 8, "surge": 6, "compound": 5}
+    assert {name: len(events) for name, events in observed_by_class.items()} == {"rain": 8, "surge": 6, "combined": 5}
     # A published null statistic stays null: the reader neither fills it nor drops the event.
     assert observed_by_class["rain"][-1].statistics["peak_intensity"] is None
     assert {event.slot_key: event.event_class for event in loaded.simulated_events} == COMPLETE_RUN_LABELS
@@ -82,7 +82,7 @@ def test_the_reader_loads_every_published_input_and_only_assigned_simulated_even
     first_rain = next(event for event in loaded.simulated_events if event.slot_key == "rain_0_1")
     assert first_rain.statistics["rainfall_depth"] == pytest.approx(2.4)
     assert loaded.observed_occurrence.values("rain") == (2, 2, 1, 2)
-    assert loaded.simulated_occurrence.values("compound") == (1, 2, 1, 1)
+    assert loaded.simulated_occurrence.values("combined") == (1, 2, 1, 1)
     assert loaded.observed_occurrence.values("not_a_column") == ()
     assert len(loaded.slots) == len(COMPLETE_RUN_LABELS)
     assert len(loaded.synthetic_forcing.data_vars) > 0
