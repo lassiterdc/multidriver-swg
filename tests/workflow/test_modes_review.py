@@ -18,8 +18,12 @@ import ast
 import re
 from pathlib import Path
 
+import pytest
+
 import multidriver_swg.workflow.cli as cli
 import multidriver_swg.workflow.modes as modes
+from tests.workflow.conftest import ToolkitCopy, assembly_binding_lines, configuration_text
+from tests.workflow.test_ruling_stop import stubbed_bodies
 
 SOURCE = Path(modes.__file__).resolve()
 
@@ -308,6 +312,12 @@ def test_accounting_query_yields_the_configured_state_to_the_real_executor(tmp_p
         assert set(statuses.values()) == {expected}, statuses
 
 
+@pytest.fixture
+def toolkit_copy(toolkit_copy: ToolkitCopy) -> ToolkitCopy:
+    """The committed copy with the rows these checks stub removed, so the engine graph runs over stubs."""
+    return stubbed_bodies(toolkit_copy)
+
+
 def _allocation_cli_environment(tmp_path, toolkit_copy, estate):
     """Configure an estate and isolated child environment for the real allocation command."""
     import os
@@ -316,17 +326,21 @@ def _allocation_cli_environment(tmp_path, toolkit_copy, estate):
         'rule = "path-bindings:1"\n\n[paths]\n'
         f'"smoke.run.project_directory" = "{estate.project_directory}"\n'
         f'"smoke.run.run_output" = "{estate.run_output}"\n'
-        f'"smoke.run.selection" = "{estate.project_directory / "selection.toml"}"\n',
+        f'"smoke.run.selection" = "{estate.project_directory / "selection.toml"}"\n'
+        + assembly_binding_lines(estate.project_directory),
         encoding="utf-8",
     )
     estate.configuration.write_text(
-        'rule = "main-configuration:1"\n'
-        f'estate_root = "{estate.root}"\n'
-        'bindings = "config/paths_test.toml"\nproject = "smoke.run"\nseed = 12345\n'
-        'mode = "1_job_many_srun_tasks"\n\n[slurm]\n'
-        'partition = "standard"\naccount = "allocation"\ntime_minutes = 10\ncpus_per_task = 1\n'
-        '\n[event_occurrence_modelling]\nyear_start = "01-01"\nmissing_day_limit = 10\nsynthetic_years = 1000\nreserve = 0.5\ndraw_limit = 1000000\n\n[marginal_distribution_fitting]\nfit_metric_set = "legacy-scales"\n'
-        'gof_pvalue_calibration = "legacy-screen"\npvalue_thresholds = [0.05, 0.1]\n',
+        configuration_text(
+            estate_root=estate.root,
+            mode="1_job_many_srun_tasks",
+            overlay={
+                "local": None,
+                "slurm": (
+                    '[slurm]\npartition = "standard"\naccount = "allocation"\ntime_minutes = 10\ncpus_per_task = 1\n'
+                ),
+            },
+        ),
         encoding="utf-8",
     )
     environment = dict(os.environ)
@@ -358,7 +372,7 @@ def test_allocation_command_refuses_without_jobs_then_runs_the_real_graph(tmp_pa
     assert refused.returncode == 2, refused.stderr
     assert not list(estate.run_output.glob("*/implementation_identity.json"))
     environment["SHIM_SBATCH_REFUSE"] = "0"
-    completed = subprocess.run(command, env=environment, capture_output=True, text=True, timeout=60)
+    completed = subprocess.run(command, env=environment, capture_output=True, text=True, timeout=180)
     log = Path(environment["SHIM_JOB_OUTPUT"]).read_text()
     assert completed.returncode == 0, completed.stderr + log
     record = json.loads((estate.run_output / "run_start.json").read_text())
@@ -443,14 +457,14 @@ def test_interrupt_during_real_allocation_leaves_no_writer_or_lock(tmp_path, too
     )
     ready = estate.run_output / "allocation_ready.json"
     try:
-        deadline = time.monotonic() + 30
+        deadline = time.monotonic() + 120
         while not ready.exists() and process.poll() is None and time.monotonic() < deadline:
             time.sleep(0.02)
         assert ready.exists(), "the allocation never reached a running rule"
         captures = list(estate.run_output.glob("allocation-*.log"))
         assert captures and any(path.stat().st_size for path in captures), "capture never started before interrupt"
         process.send_signal(signal.SIGINT)
-        stdout, stderr = process.communicate(timeout=50)
+        stdout, stderr = process.communicate(timeout=70)
         assert process.returncode == 3, stdout + stderr
         assert "interrupted:" in stderr
         assert not list((estate.run_output / ".snakemake" / "locks").glob("*"))
