@@ -121,6 +121,25 @@ def check(
         ) from refused
 
 
+def assert_expected_failure(function: Callable[..., Any], equation_id: str, *, diverges: bool) -> None:
+    """Hold an equation test's marks to its recorded outcome, so a known divergence stays a failure of one kind.
+
+    A diverging row carries exactly a strict expected failure that admits only a `ConformanceDivergence` and
+    names its equation id, so it fails the suite both when the code starts agreeing and when it fails in another
+    way. An agreeing row carries no expected failure. Neither carries a skip.
+    """
+    marks = [mark for mark in function.pytestmark if mark.name in {"skip", "skipif", "xfail"}]
+    if not diverges:
+        assert not marks, f"{equation_id}: an agreeing row carries {[mark.name for mark in marks]}"
+        return
+    assert [mark.name for mark in marks] == ["xfail"], f"{equation_id}: {[mark.name for mark in marks]}"
+    assert not marks[0].args, f"{equation_id}: the expected failure is conditional"
+    assert set(marks[0].kwargs) == {"strict", "raises", "reason"}, f"{equation_id}: {sorted(marks[0].kwargs)}"
+    assert marks[0].kwargs["strict"] is True
+    assert marks[0].kwargs["raises"] is ConformanceDivergence
+    assert marks[0].kwargs["reason"].startswith(f"{equation_id} ")
+
+
 def implementation(
     unit: str,
     part: str | None,

@@ -423,7 +423,7 @@ def commit_regions(staging: Path, destination: Path, inputs: GateInputs, wait_se
         shutil.rmtree(writers)
         refuse_if_present(destination)
         run_checks(_assembled(staging, record, inputs), load_check_table())
-        import zarr  # declared for Python 3.12 and later only, so a 3.11 install imports this module without it
+        import zarr
 
         zarr.consolidate_metadata(str(staging), zarr_format=ZARR_FORMAT)
         commit_no_clobber(staging, destination)

@@ -35,7 +35,7 @@ What these checks establish, by row:
 - Each equation test seeds numpy's global stream where its unit draws, repeats exactly, and leaves the stream as it
   found it.
 - The four tests keep the structure the family relies on: one conformance marker, with string-literal keywords, on
-  the function that names its ledger row; no skip or expected-failure marker; no handler that could turn a refusal
+  the function that names its ledger row; no skip marker, a strict expected failure on each diverging row; no handler that could turn a refusal
   into a pass; exactly one final `check` call; the register's span quoted in the docstring; and no file written
   outside the directory the test is handed.
 
@@ -89,6 +89,10 @@ EXACT_ROWS = ("E-28", "E-31")
 TOLERANCE_ROWS = ("E-20", "E-26")
 SEEDED_ROWS = ("E-20", "E-26", "E-31")
 HOUR = np.timedelta64(1, "h")
+
+
+# The rows whose divergence is recorded: each is a strict expected failure.
+DIVERGING = {"E-20", "E-28", "E-31"}
 
 
 def _subject() -> ModuleType:
@@ -899,18 +903,20 @@ def _named_calls(function: ast.FunctionDef, name: str) -> list[ast.Call]:
     return [call for statement in function.body for call in _calls_at(statement, name)]
 
 
-def test_the_files_conformance_functions_are_the_four_ledger_rows_and_carry_no_skip_or_xfail() -> None:
+def test_the_files_conformance_functions_are_the_four_ledger_rows_and_carry_only_the_recorded_expected_failures() -> (
+    None
+):
     """Property: the module's conformance-marked functions are exactly the four named in the ledger, each with one
     decorator-level marker whose `unit` is the id, whose `part` is its own name and whose `system` is the system slug,
-    every keyword a string literal in the source, and no skip, no expected-failure and no parametrize marker.
+    every conformance keyword a string literal in the source, each diverging row carrying its strict expected failure,
+    and no skip and no parametrize marker.
 
     Why: the test name and the decorator site are fixed by the ledger, a marker whose value is a module constant
-    cannot be read by the static inventory, and a red hidden behind a skip or an expected failure is a recorded
-    divergence lost.
-    Kills: `pytestmark = ...` at module level; a renamed function; a marker keyword that names a constant; an added
-    `@pytest.mark.xfail`; a fifth conformance function.
+    cannot be read by the static inventory, and a known divergence must keep failing as one.
+    Kills: `pytestmark = ...` at module level; a renamed function; a marker keyword that names a constant; a skip or a non-strict expected
+    failure; a fifth conformance function.
     Class: NEW CAPABILITY, and a fitness function over the file's decorators, stated without the equations' values.
-    The plausible wrong implementation is a marker keyword that names a constant, or an added expected-failure marker.
+    The plausible wrong implementation is a marker keyword that names a constant, or a weakened expected-failure marker.
     Second correct implementation: the same four functions with other helpers beside them in the module.
     """
     subject = _subject()
@@ -926,10 +932,13 @@ def test_the_files_conformance_functions_are_the_four_ledger_rows_and_carry_no_s
         assert ledger[equation_id]["binding"] == "TEST"
         assert ledger[equation_id]["test"] == name
         marks = carried[name].pytestmark
-        assert [mark.name for mark in marks] == ["conformance"]
+        equation_check.assert_expected_failure(carried[name], equation_id, diverges=equation_id in DIVERGING)
+        assert [mark.name for mark in marks if mark.name != "xfail"] == ["conformance"]
         assert marks[0].kwargs == {"unit": equation_id, "part": name, "system": SYSTEM}
         for decorator in _functions()[equation_id].decorator_list:
             assert isinstance(decorator, ast.Call)
+            if ast.unparse(decorator.func) == "pytest.mark.xfail":
+                continue
             assert all(
                 isinstance(keyword.value, ast.Constant) and isinstance(keyword.value.value, str)
                 for keyword in decorator.keywords

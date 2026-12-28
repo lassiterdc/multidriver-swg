@@ -31,7 +31,9 @@ The six grounds, and the refusal set is CLOSED at these six:
   `Requires-Dist` does not name. The first case is an import of a library nothing declared; the second
   is a library that arrived as another package's dependency and that this package's declaration must
   therefore name itself.
-- `unimported`: a declared requirement names a distribution no module of the artifact imports. This is
+- `unimported`: a declared requirement names a distribution no module of the artifact imports. A module
+  that selects xarray's `netcdf4` engine counts as importing `netCDF4`, which xarray then imports for it,
+  so the same selection with `netCDF4` undeclared is refused as `undeclared`. This is
   the arm that keeps the declaration equal to what the scan decides: without it a declaration can only
   grow, and every growth is an install a user pays for.
 
@@ -87,7 +89,7 @@ from pathlib import Path
 # The floor of `requires-python`, and the interpreter the artifacts are installed against. The job that
 # runs this check selects the same version, so a module that needs a newer interpreter than the package
 # promises fails here rather than at a user's install.
-ARTIFACT_PYTHON = "3.11"
+ARTIFACT_PYTHON = "3.12"
 RESOLUTIONS = ("highest", "lowest-direct")
 SDIST_SUFFIX = ".tar.gz"
 WHEEL_SUFFIX = ".whl"
@@ -184,6 +186,10 @@ for entry in distribution.files or []:
         elif isinstance(node, ast.ImportFrom):
             if node.level == 0 and node.module:
                 imported.add(node.module.split(".", 1)[0])
+        elif isinstance(node, ast.keyword):
+            # xarray imports `netCDF4` itself when a caller selects its `netcdf4` engine, so selecting it is a use.
+            if node.arg == "engine" and isinstance(node.value, ast.Constant) and node.value.value == "netcdf4":
+                imported.add("netCDF4")
 
 providers = importlib.metadata.packages_distributions()
 outside = sorted(name for name in imported if name not in standard and name not in roots)

@@ -52,7 +52,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v6
         with:
-          python-version: '3.11'
+          python-version: '3.12'
       # The commit the TAG names, not the run's `github.sha`: a dispatched run starts from a branch
       # head, so `github.sha` would name that branch's commit and the archive would be asked about
       # a revision nobody released, which it answers with no locators at all.

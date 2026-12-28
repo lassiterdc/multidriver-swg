@@ -136,7 +136,7 @@ from multidriver_swg.timeseries_synthesis.timing import (
     supply_lag,
 )
 
-THIRD_PARTY_PACKAGES: tuple[str, ...] = ("numpy", "pandas", "scikit-learn", "scipy")
+THIRD_PARTY_PACKAGES: tuple[str, ...] = ("numpy", "pandas", "scikit-learn", "scipy", "xarray")
 
 __all__ = [
     "Candidate",

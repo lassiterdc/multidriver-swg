@@ -16,6 +16,6 @@ from multidriver_swg.event_frequency_assessment.empirical import (
     empirical_cdf,
 )
 
-THIRD_PARTY_PACKAGES: tuple[str, ...] = ("lmoments3", "numpy", "pandas", "scipy")
+THIRD_PARTY_PACKAGES: tuple[str, ...] = ("lmoments3", "numpy", "pandas", "scipy", "xarray")
 
 __all__ = ["EmpiricalError", "THIRD_PARTY_PACKAGES", "TIES", "calculate_positions", "empirical_cdf"]

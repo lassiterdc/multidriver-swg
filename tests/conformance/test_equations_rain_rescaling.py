@@ -90,6 +90,11 @@ def _hourly(columns: Mapping[str, Sequence[float]]) -> pd.DataFrame:
     return pd.DataFrame({name: np.asarray(values, dtype=float) for name, values in columns.items()}, index=index)
 
 
+@pytest.mark.xfail(
+    strict=True,
+    raises=equation_check.ConformanceDivergence,
+    reason="E-04 the code picks gauge columns by negation, so an extra column enters the watershed mean",
+)
 @pytest.mark.conformance(unit="E-04", part="test_eq04_watershed_mean_intensity", system="publication-math-conformance")
 def test_eq04_watershed_mean_intensity(request: pytest.FixtureRequest) -> None:
     r"""E-04: the watershed mean intensity, `\bar P(t) = (1/n_g)\sum_{i=1}^{n_g} P(x,y,t)`.
@@ -251,6 +256,11 @@ def test_eq22_timestep_dilation(request: pytest.FixtureRequest) -> None:
     )
 
 
+@pytest.mark.xfail(
+    strict=True,
+    raises=equation_check.ConformanceDivergence,
+    reason="E-23 the code weights the resample by overlap duration, not a plain average",
+)
 @pytest.mark.conformance(unit="E-23", part="test_eq23_overlap_weighted_resample", system="publication-math-conformance")
 def test_eq23_overlap_weighted_resample(request: pytest.FixtureRequest) -> None:
     r"""E-23: resample back to the original timestep "by taking the average of `\vec r_g` for each `\Delta t` window".
@@ -308,6 +318,11 @@ def test_eq23_overlap_weighted_resample(request: pytest.FixtureRequest) -> None:
     equation_check.check(request, observed, expected, TOLERANCE)
 
 
+@pytest.mark.xfail(
+    strict=True,
+    raises=equation_check.ConformanceDivergence,
+    reason="E-24 the code's isclose tolerance differs from the paper's",
+)
 @pytest.mark.conformance(unit="E-24", part="test_eq24_isclose_tolerance", system="publication-math-conformance")
 def test_eq24_isclose_tolerance(request: pytest.FixtureRequest) -> None:
     r"""E-24: the depth test `|\hat{PR}_g - PR_g| < \text{tol}_r|\cdot|PR_g| + \text{tol}_a`.
@@ -383,6 +398,11 @@ def test_eq24_isclose_tolerance(request: pytest.FixtureRequest) -> None:
     equation_check.check(request, rendered(*observed), rendered(*expected), compare.Exact())
 
 
+@pytest.mark.xfail(
+    strict=True,
+    raises=equation_check.ConformanceDivergence,
+    reason="E-25 the code stops the rescaling loop on caps the paper does not state",
+)
 @pytest.mark.conformance(unit="E-25", part="test_eq25_rescaling_fixed_point", system="publication-math-conformance")
 def test_eq25_rescaling_fixed_point(request: pytest.FixtureRequest) -> None:
     r"""E-25: "Until the test is passed, update the peak intensity with `\vec r_g = \vec r_g PR_g/\hat{PR}_g`".

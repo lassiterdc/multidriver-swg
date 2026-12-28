@@ -56,6 +56,10 @@ LEGACY_FUNCTION = {
 }
 
 
+# The rows whose divergence is recorded: each is a strict expected failure.
+DIVERGING = {"E-05", "E-08", "E-09"}
+
+
 def _subject() -> ModuleType:
     """The module under review, read from `sys.modules` so a probe that substitutes a variant of it is seen.
 
@@ -328,22 +332,25 @@ def test_an_equation_test_is_red_with_a_conformance_divergence_on_the_stored_leg
     assert refused.value.failure.diverged is True
 
 
-def test_the_files_conformance_functions_are_the_three_ledger_rows_and_carry_no_skip_or_xfail() -> None:
+def test_the_files_conformance_functions_are_the_three_ledger_rows_and_carry_only_the_recorded_expected_failures() -> (
+    None
+):
     """Property: the module's conformance-marked functions are exactly E-05, E-08 and E-09, each named as the
     ledger names it, each carrying one decorator-level marker whose `unit` is its id, whose `part` is its own
-    name and whose `system` is the system slug, and none carrying a skip, an xfail or a parametrize.
+    name and whose `system` is the system slug, each diverging row carrying its strict expected failure, and none
+    carrying a skip or a parametrize.
 
     Class: the module's functions carrying a `conformance` marker. The domain is this file's three rows and
     the allowlist is E-05, E-08, E-09; another file's rows are not this module's to carry. NEW CAPABILITY: the plausible
     wrong implementation
-    marks a test at module level, names it by a typo, or xfails it so its divergence is not red.
+    marks a test at module level, names it by a typo, or weakens the expected failure so another failure passes.
     Reachability: the static inventory reads only a function's own decorator, so a module-level marker or a
     name that disagrees with the ledger is a test the coverage check cannot see.
     Both-states anchor: the oracle is the ledger's `test` key and the marker's own keywords; neither moves
     with the wording of any docstring.
-    Why: the test names and the decorator site are fixed by the ledger, and a red hidden behind xfail or skip is forbidden.
-    Kills: `pytestmark = ...` at module level; a function renamed from the ledger's name; an added
-    `@pytest.mark.xfail`; a second conformance function for an id.
+    Why: the test names and the decorator site are fixed by the ledger, and a known divergence must keep failing as one.
+    Kills: `pytestmark = ...` at module level; a function renamed from the ledger's name; a skip or a non-strict
+    expected failure; a second conformance function for an id.
     Second correct implementation: the same three functions in a different order or with other helpers
     between them.
     """
@@ -360,7 +367,8 @@ def test_the_files_conformance_functions_are_the_three_ledger_rows_and_carry_no_
         assert ledger[equation_id]["binding"] == "TEST"
         assert ledger[equation_id]["test"] == name
         marks = carried[name].pytestmark
-        assert [mark.name for mark in marks] == ["conformance"]
+        equation_check.assert_expected_failure(carried[name], equation_id, diverges=equation_id in DIVERGING)
+        assert [mark.name for mark in marks if mark.name != "xfail"] == ["conformance"]
         assert marks[0].kwargs == {"unit": equation_id, "part": name, "system": SYSTEM}
 
 

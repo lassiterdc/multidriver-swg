@@ -269,6 +269,23 @@ def test_a_declared_dependency_no_module_imports_is_refused(tmp_path):
     assert DEPENDENCY in result.stdout
 
 
+def test_selecting_the_netcdf4_engine_uses_the_netcdf4_distribution(tmp_path):
+    """A declared `netCDF4` no module imports by name conforms when a module selects the `netcdf4` engine.
+
+    Class: NEW CAPABILITY -- xarray imports the backend library itself, so the module names it only in an
+    `engine="netcdf4"` argument. Why: the runtime declaration must carry the library or the write fails at a
+    user's call. What kills it: a scan of import statements alone, which refuses the declaration as `unimported`.
+    """
+    body = f'import {DEPENDENCY}\n\n\ndef write(dataset, path):\n    dataset.to_netcdf(path, engine="netcdf4")\n'
+    links = _links(tmp_path / "links")
+    _wheel(links, "netCDF4", "1.0", "")
+    dist = _dist(tmp_path / "dist", body=body, requires=(f"{DEPENDENCY}>=1", "netCDF4>=1"))
+
+    result = _run("--dist", str(dist), links=links, cache=tmp_path / "cache")
+
+    assert result.returncode == 0, f"{result.stdout}\n{result.stderr}"
+
+
 def test_an_import_no_installed_distribution_provides_is_refused(tmp_path):
     """An import whose name no installed distribution provides is refused, even though the import succeeds.
 
@@ -482,7 +499,7 @@ def test_the_runtime_declaration_names_the_imports_and_the_test_group_pins_the_v
         "snakemake==9.15.0",
         "tomlkit>=0.13,<1",
         "xarray>=2026.9.0,<2027",
-        "zarr>=3.1.5,<4; python_version >= '3.12'",
+        "zarr>=3.1.5,<4",
     ], project["project"]["dependencies"]
     group = " ".join(project["dependency-groups"]["test"])
     for named in ("matplotlib==", "pandas==", "xarray=="):

@@ -27,8 +27,8 @@ from multidriver_swg.marginal_distribution_fitting.acceptance import (
     NO_P_VALUE,
     P_VALUE,
     REFUSED_CHAIN,
-    UNCOVERED,
     UNKNOWN,
+    UNSELECTED,
     AcceptanceError,
     accept_marginals,
     coverage_refusals,
@@ -173,7 +173,7 @@ def test_a_modelled_statistic_no_selected_fit_names_is_refused_naming_class_and_
     path, record = fitted
     record = _calibrated(record)
     refusals = _refusals(record, path, [PEAK_GAMMA])
-    assert [(r.kind, r.event_class, r.statistic) for r in refusals] == [(UNCOVERED, CLASS, LONG)]
+    assert [(r.kind, r.event_class, r.statistic) for r in refusals] == [(UNSELECTED, CLASS, LONG)]
     assert LONG in str(refusals[0]) and CLASS in str(refusals[0])
 
     selection, record_path = _run_files(tmp_path, record, [PEAK_GAMMA])
@@ -208,7 +208,7 @@ def test_every_gap_of_a_selection_is_reported_in_one_refusal(fitted: tuple[Path,
     _entry(record, SHORT, PEAK_GAMMA)["calibration"]["p_value"] = 0.01
     with pytest.raises(AcceptanceError) as raised:
         _accept(record, path, [PEAK_GAMMA])
-    assert sorted(r.kind for r in raised.value.refusals) == sorted([UNCOVERED, P_VALUE])
+    assert sorted(r.kind for r in raised.value.refusals) == sorted([UNSELECTED, P_VALUE])
     assert str(raised.value).count("\n- ") == 2
 
 
@@ -423,7 +423,7 @@ def test_the_pre_refactor_sides_reproduce_the_legacy_match_and_warning_where_the
     names = [LAG_NORM]
     assert legacy_coverage_warning(CLASS, [SHORT, LONG], names) is None
     refusals = coverage_refusals(CLASS, [SHORT, LONG], [FitIdentifier.parse(LAG_NORM)])
-    assert [(r.kind, r.statistic) for r in refusals] == [(UNCOVERED, SHORT)]
+    assert [(r.kind, r.statistic) for r in refusals] == [(UNSELECTED, SHORT)]
 
     warning = legacy_coverage_warning(CLASS, ["rain", LONG], names)
     assert warning is not None and "rain" in warning and "Non-modeled variables" in warning

@@ -112,7 +112,7 @@ def test_two_directories_render_byte_identical_lock_files(tmp_path):
     assert "numpy==2.4.6 \\" in (first / LOCK_FILES[1]).read_text(encoding="utf-8")
     pylock = (first / LOCK_FILES[0]).read_text(encoding="utf-8")
     assert pylock.startswith('lock-version = "1.0"'), pylock.splitlines()[:1]
-    assert 'requires-python = ">=3.11"' in pylock
+    assert 'requires-python = ">=3.12"' in pylock
 
 
 def test_a_fresh_rendering_conforms(rendered):

@@ -22,7 +22,7 @@ What is covered, by class:
 - the two rows that draw random numbers seed numpy's global stream before the draw, whatever the ambient state;
 - every equation test hands numpy's global stream back as it found it;
 - the six tests keep the structure the family relies on: one marker on the function that names its ledger row,
-  no skip and no expected failure, no handler that could turn a refusal into a pass, one final `check` call, and
+  no skip and an expected failure only on a diverging row, no handler that could turn a refusal into a pass, one final `check` call, and
   no reference computed through the comparison module.
 
 Not established: that the stand-ins' readings are the manuscript's. They share the module under review's readings
@@ -54,6 +54,10 @@ SYSTEM = "publication-math-conformance"
 EQUATION_IDS = ("E-11", "E-13", "E-14", "E-15", "E-16", "E-30")
 SOURCE = inspect.getsource(module_under_review)
 TREE = ast.parse(SOURCE)
+
+
+# The rows whose divergence is recorded: each is a strict expected failure.
+DIVERGING = {"E-11", "E-13", "E-15", "E-16"}
 
 
 def _equation_functions() -> dict[str, object]:
@@ -497,22 +501,30 @@ def _equation_function_nodes() -> list[ast.FunctionDef]:
 
 
 def test_no_equation_test_can_pass_by_skipping_or_by_swallowing_its_refusal():
-    """Property: none of the six functions is marked `skip`, `skipif` or `xfail`; the module calls no
-    `pytest.skip`, `pytest.xfail` or `pytest.importorskip`; and no function contains an exception handler.
+    """Property: no function is marked `skip` or `skipif`; each diverging row, and no other, carries the strict
+    expected failure that admits only a `ConformanceDivergence`; the module calls no `pytest.skip`,
+    `pytest.xfail` or `pytest.importorskip`; and no function contains an exception handler.
 
-    Class: the six marked functions and the module's calls. HELD: green.
-    Reachability: a divergence is a red by design; a skip or an expected failure or a handler around `check` turns
-    it into a result the family's census counts as green.
+    Class: the six marked functions and the module's calls.
+    Reachability: a divergence is a red by design; a skip, a non-strict or broader expected failure, or a handler
+    around `check` turns a different outcome into a result the family's census counts as green.
     Both-states anchor: a syntactic property of the source, true of any correct version of these tests.
-    Why: a diverging row is a red that stays red; a hidden pass defeats the record that the code diverges.
-    Kills: adding `@pytest.mark.xfail`, or wrapping the final `check` in `try/except AssertionError`.
+    Why: a diverging row must keep failing in the same way; anything wider defeats the record that the code diverges.
+    Kills: adding `@pytest.mark.skip`, dropping `strict` or `raises` from the expected failure, or wrapping the final
+    `check` in `try/except AssertionError`.
     Second correct implementation: a `try/finally` that restores state, which is not a handler and is admitted.
     """
-    for name, function in _equation_functions().items():
-        assert not [m for m in function.pytestmark if m.name in {"skip", "skipif", "xfail"}], name
+    for function in _equation_functions().values():
+        unit = next(mark for mark in function.pytestmark if mark.name == "conformance").kwargs["unit"]
+        equation_check.assert_expected_failure(function, unit, diverges=unit in DIVERGING)
     forbidden = {"skip", "xfail", "importorskip"}
     for node in ast.walk(TREE):
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in forbidden:
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr in forbidden
+            and isinstance(node.func.value, ast.Name)
+        ):
             raise AssertionError(f"line {node.lineno}: a call to {node.func.attr}")
     for function in _equation_function_nodes():
         handlers = [n for n in ast.walk(function) if isinstance(n, ast.ExceptHandler)]

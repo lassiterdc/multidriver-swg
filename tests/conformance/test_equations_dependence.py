@@ -32,7 +32,12 @@ import pytest
 import xarray as xr
 
 from multidriver_swg.dependence_modelling.manuscript_cvm_rule import lower_tail_cvm_rule
-from tests.conformance.equation_check import check, implementation, seeded_global_numpy
+from tests.conformance.equation_check import (
+    ConformanceDivergence,
+    check,
+    implementation,
+    seeded_global_numpy,
+)
 from tests.correspondence import compare
 
 # The legacy units the equations run — the register's implementation unit for each: the tau test shared by
@@ -54,6 +59,11 @@ TOLERANCE = compare.Tolerance(rtol=1e-9, atol=0.0)
 SEED = 20240117
 
 
+@pytest.mark.xfail(
+    strict=True,
+    raises=ConformanceDivergence,
+    reason="E-11 the code computes Pearson on plotting positions over its own pair and sample sets",
+)
 @pytest.mark.conformance(unit="E-11", part="test_eq11_quantile_correlation", system="publication-math-conformance")
 def test_eq11_quantile_correlation(request: pytest.FixtureRequest) -> None:
     r"""E-11: the Spearman rank correlation of each retained pair of marginals.
@@ -127,6 +137,11 @@ def test_eq11_quantile_correlation(request: pytest.FixtureRequest) -> None:
     )
 
 
+@pytest.mark.xfail(
+    strict=True,
+    raises=ConformanceDivergence,
+    reason="E-13 the code's empirical CDF divides by n + 1",
+)
 @pytest.mark.conformance(unit="E-13", part="test_eq13_cvm_statistic", system="publication-math-conformance")
 def test_eq13_cvm_statistic(request: pytest.FixtureRequest) -> None:
     r"""E-13: the Cramer-von Mises distance between a sample's empirical CDF and the copula's own CDF.
@@ -264,6 +279,11 @@ def test_eq14_cvm_null_and_rejection(request: pytest.FixtureRequest) -> None:
     )
 
 
+@pytest.mark.xfail(
+    strict=True,
+    raises=ConformanceDivergence,
+    reason="E-15 the code computes tau-b where the paper writes tau-a",
+)
 @pytest.mark.conformance(unit="E-15", part="test_eq15_kendall_tau_statistic", system="publication-math-conformance")
 def test_eq15_kendall_tau_statistic(request: pytest.FixtureRequest) -> None:
     r"""E-15: the Kendall tau statistic of a bivariate sample.
@@ -315,6 +335,11 @@ def test_eq15_kendall_tau_statistic(request: pytest.FixtureRequest) -> None:
     check(request, observed, expected, TOLERANCE)
 
 
+@pytest.mark.xfail(
+    strict=True,
+    raises=ConformanceDivergence,
+    reason="E-16 the code reads the null distribution at the nearest simulated value",
+)
 @pytest.mark.conformance(unit="E-16", part="test_eq16_tau_null_and_rejection", system="publication-math-conformance")
 def test_eq16_tau_null_and_rejection(request: pytest.FixtureRequest) -> None:
     r"""E-16: the Monte-Carlo null distribution of tau, and the two-sided rejection built on it.

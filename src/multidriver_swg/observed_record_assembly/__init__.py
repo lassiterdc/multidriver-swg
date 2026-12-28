@@ -58,11 +58,12 @@ from multidriver_swg.observed_record_assembly.source_inputs import (
 )
 
 # The distributions this system's modules import from outside the toolkit and the standard library, under the names
-# their installed metadata carries: `pandas`, which every module holding a frame imports, and `matplotlib`, which only
-# `figures` imports. A rule that persists its identity resolves this tuple into that identity's package versions, and a
+# their installed metadata carries: `pandas`, which every module holding a frame imports, `numpy`, which the array
+# computations use, `scipy`, which the pooling licence's tests compute with, and `matplotlib`, which only `figures`
+# imports. A rule that persists its identity resolves this tuple into that identity's package versions, and a
 # test holds it against the import statements above, so a module importing a library this tuple omits is refused rather
 # than recorded as a version set of some other environment.
-THIRD_PARTY_PACKAGES: tuple[str, ...] = ("matplotlib", "pandas")
+THIRD_PARTY_PACKAGES: tuple[str, ...] = ("matplotlib", "numpy", "pandas", "scipy")
 
 __all__ = [
     "OPERATIONS",

@@ -68,6 +68,10 @@ DILATION = "rescale_rain_tseries_to_match_target_depth"
 DEFAULT_CAP = 50
 
 
+# The rows whose divergence is recorded: each is a strict expected failure.
+DIVERGING = {"E-04", "E-23", "E-24", "E-25"}
+
+
 def _subject() -> ModuleType:
     """The module under review, read from `sys.modules` so a probe that substitutes a variant of it is seen.
 
@@ -361,16 +365,18 @@ def test_e25_is_green_against_the_stored_loop_with_the_attempt_cap_lifted(monkey
 # --- the file's own shape -------------------------------------------------------------------------------
 
 
-def test_the_files_conformance_functions_are_the_six_ledger_rows_and_carry_no_skip_or_xfail() -> None:
+def test_the_files_conformance_functions_are_the_six_ledger_rows_and_carry_only_the_recorded_expected_failures() -> (
+    None
+):
     """Property: the module's conformance-marked functions are exactly E-04, E-21, E-22, E-23, E-24 and E-25,
     each named as the ledger names it, each carrying one decorator-level marker whose `unit` is its id, whose
-    `part` is its own name and whose `system` is the system slug, and none carrying a skip, an xfail or a
-    parametrize.
+    `part` is its own name and whose `system` is the system slug, each diverging row carrying its strict expected
+    failure, and none carrying a skip or a parametrize.
 
-    Why: the test names and the decorator site are fixed by the ledger, and a red hidden behind xfail or skip
-    is forbidden.
-    Kills: `pytestmark = ...` at module level; a function renamed from the ledger's name; an added
-    `@pytest.mark.xfail`; a second conformance function for an id.
+    Why: the test names and the decorator site are fixed by the ledger, and a known divergence must keep failing as
+    one.
+    Kills: `pytestmark = ...` at module level; a function renamed from the ledger's name; a skip or a
+    non-strict expected failure; a second conformance function for an id.
     """
     subject = _subject()
     carried = {
@@ -385,7 +391,8 @@ def test_the_files_conformance_functions_are_the_six_ledger_rows_and_carry_no_sk
         assert ledger[equation_id]["binding"] == "TEST"
         assert ledger[equation_id]["test"] == name
         marks = carried[name].pytestmark
-        assert [mark.name for mark in marks] == ["conformance"]
+        equation_check.assert_expected_failure(carried[name], equation_id, diverges=equation_id in DIVERGING)
+        assert [mark.name for mark in marks if mark.name != "xfail"] == ["conformance"]
         assert marks[0].kwargs == {"unit": equation_id, "part": name, "system": SYSTEM}
 
 

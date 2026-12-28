@@ -54,9 +54,9 @@ def test_licence_keeps_the_full_sample_verdict_and_every_draw_in_order(tmp_path:
             "products": ["radar", name],
             "test": "Kolmogorov-Smirnov",
         }
-        stream_a, stream_b = np.random.default_rng(seed).spawn(2)
-        picks_a = stream_a.integers(len(first), size=(n_bootstrap, n_per_sample))
-        picks_b = stream_b.integers(len(second), size=(n_bootstrap, n_per_sample))
+        generator = np.random.default_rng(seed)
+        picks_a = generator.integers(len(first), size=(n_bootstrap, n_per_sample))
+        picks_b = generator.integers(len(second), size=(n_bootstrap, n_per_sample))
         expected_draws = [stats.ks_2samp(first[a], second[b]).pvalue for a, b in zip(picks_a, picks_b, strict=True)]
         rejection_fraction = np.mean(np.asarray(expected_draws) < alpha)
         if name == "gauge":

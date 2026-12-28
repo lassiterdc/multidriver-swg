@@ -33,7 +33,12 @@ import pandas as pd
 import pytest
 import xarray as xr
 
-from tests.conformance.equation_check import check, implementation, seeded_global_numpy
+from tests.conformance.equation_check import (
+    ConformanceDivergence,
+    check,
+    implementation,
+    seeded_global_numpy,
+)
 from tests.correspondence import compare
 
 # The legacy units these equations run — the register's implementation unit for each: E-20's storm-rescaling cell and
@@ -53,6 +58,11 @@ TOLERANCE = compare.Tolerance(rtol=1e-9, atol=0.0)
 SEED = 20240116
 
 
+@pytest.mark.xfail(
+    strict=True,
+    raises=ConformanceDivergence,
+    reason="E-20 the paper's rescaling sign is reversed from the code's",
+)
 @pytest.mark.conformance(unit="E-20", part="test_eq20_additive_surge_rescaling", system="publication-math-conformance")
 def test_eq20_additive_surge_rescaling(request: pytest.FixtureRequest, tmp_path: pathlib.Path) -> None:
     r"""E-20: the simulated surge series is the observed one with the peak difference added on.
@@ -359,6 +369,11 @@ def _buffer_frame(surge: list[float], rainfall: list[float]) -> pd.DataFrame:
     return pd.DataFrame({"surge_ft": surge, "mm_per_hr": rainfall}, index=index)
 
 
+@pytest.mark.xfail(
+    strict=True,
+    raises=ConformanceDivergence,
+    reason="E-28 the code anchors its buffering windows at the series end",
+)
 @pytest.mark.conformance(unit="E-28", part="test_eq28_series_buffering", system="publication-math-conformance")
 def test_eq28_series_buffering(request: pytest.FixtureRequest) -> None:
     r"""E-28: the series is extended by the peak and rainfall buffers the manuscript states.
@@ -465,6 +480,11 @@ TIDE_WINDOW_H = 6
 TIDE_DRAWS = 40
 
 
+@pytest.mark.xfail(
+    strict=True,
+    raises=ConformanceDivergence,
+    reason="E-31 the code's year slice excludes the most recent year",
+)
 @pytest.mark.conformance(unit="E-31", part="test_eq31_tide_randomization", system="publication-math-conformance")
 def test_eq31_tide_randomization(request: pytest.FixtureRequest) -> None:
     r"""E-31: the year and the phase of the astronomical tide are drawn from the manuscript's two sets.

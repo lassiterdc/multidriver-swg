@@ -58,6 +58,7 @@ table the form does not name is refused rather than ignored.
         - observed_record_assembly
         - reconciliation
         - generator_validation
+        - monte_carlo_design_storms
 
 ::: multidriver_swg.run_configuration.main_configuration.MarginalDistributionFittingConfiguration
     options:

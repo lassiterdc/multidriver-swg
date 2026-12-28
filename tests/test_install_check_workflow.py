@@ -34,7 +34,7 @@ UV_COMMAND = 'python -m pip install --disable-pip-version-check "uv==0.11.31"'
 SURFACE_COMMAND = "python scripts/check_public_api.py --wheel dist/*.whl"
 # The floor of `requires-python`, as the file writes it. The reader returns scalars as written, so this
 # is compared as text rather than as a number.
-PYTHON_VERSION = "3.11"
+PYTHON_VERSION = "3.12"
 
 _KEY_VALUE = re.compile(r"^([A-Za-z_][A-Za-z0-9_-]*):(?:\s+(.*))?$")
 _BLOCK_SCALAR = re.compile(r"^[|>][+-]?$")

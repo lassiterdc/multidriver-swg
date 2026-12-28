@@ -582,7 +582,7 @@ def test_the_distribution_check_places_the_enumeration_steps_in_the_plan_order()
 
 def test_the_checkout_and_the_interpreter_before_the_download_carry_the_pinned_settings():
     """Property: the checkout of the tagged commit takes one commit and keeps no credential, and the
-    interpreter is 3.11, the version the whole suite runs under.
+    interpreter is 3.12, the version the whole suite runs under.
 
     Class: NEW CAPABILITY — plausible wrong implementations are a checkout with the default depth,
     which is correct by accident and stops being correct at the first archive the enumeration reads
@@ -611,7 +611,7 @@ def test_the_checkout_and_the_interpreter_before_the_download_carry_the_pinned_s
     assert _uses(interpreter, "actions/setup-python@v6"), interpreter.get("uses")
     interpreter_arguments = interpreter.get("with")
     assert isinstance(interpreter_arguments, dict), interpreter_arguments
-    assert interpreter_arguments.get("python-version") == "3.11", interpreter_arguments
+    assert interpreter_arguments.get("python-version") == "3.12", interpreter_arguments
 
 
 def test_the_uv_install_is_pinned_to_the_renderer_the_lock_was_compared_under():

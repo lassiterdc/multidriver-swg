@@ -6,8 +6,7 @@ things break that without anyone noticing. A test can be red for a reason no cod
 is rendered differently from the value it compares, or it compares a quantity the equation does not state), so
 the divergence it reports can never be fixed. And a test can stay green on a wrong implementation (its literal
 input does not separate the right form from the wrong one), so a later change that breaks the code goes unseen.
-Neither shows up by running the tests against the legacy code, because the legacy code is wrong for both
-equations and a run against it can only report red.
+Neither shows up by running the tests against the legacy code alone, which gives one outcome per equation.
 
 So these tests replace the code under test with stand-ins written here from the manuscript's formulas. Each
 equation test in `test_equations_simulation.py` obtains its observed value by calling `implementation(unit,
@@ -25,9 +24,9 @@ What is covered, by class:
 - the E-19 test seeds numpy's global stream before the cell runs and hands it back as it found it;
 - the E-18 test leaves no scratch directory behind, and the E-19 test's pandas binding reads one file;
 - the variable names of the E-19 fit table are the ones the real cell's probability table carries;
-- both tests end in a `ConformanceDivergence` on the stored legacy text, which is the admissible red;
+- on the stored legacy text E-18 passes and E-19 ends in a `ConformanceDivergence`, the admissible red;
 - the two tests keep the structure the family relies on: one marker on the function that names its ledger row,
-  no skip and no expected failure, no handler that could turn a refusal into a pass, one final `check` call, no
+  no skip and an expected failure only on a diverging row, no handler that could turn a refusal into a pass, one final `check` call, no
   reference computed through the comparison module, and the register's span quoted exactly.
 
 Not established: that the stand-ins' readings are the manuscript's. They share the module under review's reading
@@ -63,6 +62,10 @@ SYSTEM = "publication-math-conformance"
 EQUATION_IDS = ("E-18", "E-19")
 SOURCE = inspect.getsource(module_under_review)
 TREE = ast.parse(SOURCE)
+
+
+# The rows whose divergence is recorded: each is a strict expected failure.
+DIVERGING = {"E-19"}
 
 
 def _equation_functions() -> dict[str, Any]:
@@ -344,6 +347,11 @@ FAITHFUL = [
         lambda tmp_path: _occurrences(tmp_path, preamble_years=_identity, bootstrap_rows=_unseeded_chained_joint),
         id="E-18-bootstrap-ignoring-the-bound-seed",
     ),
+    pytest.param(
+        "E-18",
+        lambda tmp_path: _occurrences(tmp_path, preamble_years=_one_and_a_half_times, bootstrap_rows=_chained_joint),
+        id="E-18-over-simulated-years-trimmed-to-the-requested-count",
+    ),
     pytest.param("E-19", lambda tmp_path: _inverse_transform_cell(), id="E-19-drawn-probabilities"),
     pytest.param("E-19", lambda tmp_path: _inverse_transform_cell(law="grid"), id="E-19-probabilities-on-a-grid"),
     pytest.param(
@@ -361,7 +369,7 @@ def test_a_manuscript_faithful_implementation_passes_the_equation_test(
 
     Class: each of the two equation tests against faithful stand-ins that differ in what the test cannot be
     allowed to depend on: for E-18 whether the preamble's own year count reaches the bootstrap, and which seed the
-    bootstrap draws with; for E-19 which probabilities the cell simulated, and whether its frame carries more
+    bootstrap draws with, and whether it over-simulates years the test trims; for E-19 which probabilities the cell simulated, and whether its frame carries more
     columns than the three marginals. REGRESSION: green on the tree at the reviewed tip.
     Reachability: every form is something a correct repair of the code may do; the test sees only the finished
     namespace, so what it can reach is its own rendering of the reference.
@@ -369,7 +377,7 @@ def test_a_manuscript_faithful_implementation_passes_the_equation_test(
     for the current code's repair and for any other repair.
     Why: a red that no implementation can clear is not a divergence the code owes a fix for.
     Kills: an E-19 reference taken over a probability grid the test chose instead of the cell's own; an E-18
-    value that fails when the over-count is made in the preamble and corrected before the draw; a column order or
+    value that fails when the over-count is made in the preamble, whether or not the cell draws it; a column order or
     extra column that moves the E-19 rendering.
     Second correct implementation: a stand-in that draws its probabilities from a different law; still passes.
     """
@@ -380,16 +388,6 @@ def test_a_manuscript_faithful_implementation_passes_the_equation_test(
 # --- a wrong form fails with a divergence --------------------------------------------------------------------
 
 WRONG = [
-    pytest.param(
-        "E-18",
-        lambda tmp_path: _occurrences(tmp_path, preamble_years=_one_and_a_half_times, bootstrap_rows=_chained_joint),
-        id="E-18-one-and-a-half-times-the-years",
-    ),
-    pytest.param(
-        "E-18",
-        lambda tmp_path: _occurrences(tmp_path, preamble_years=lambda years: years + 1, bootstrap_rows=_chained_joint),
-        id="E-18-one-year-too-many",
-    ),
     pytest.param(
         "E-18",
         lambda tmp_path: _occurrences(tmp_path, preamble_years=lambda years: years - 1, bootstrap_rows=_chained_joint),
@@ -447,8 +445,8 @@ def test_a_recorded_wrong_form_fails_the_equation_test_with_a_conformance_diverg
     """Property: with the code replaced by one wrong form of the equation, the equation test raises
     `ConformanceDivergence` and nothing else.
 
-    Class: the wrong forms the register records (the over-count of years for E-18, the flipped probability for
-    E-19), the neighbours of each (a count one off, the transform never reversed or reversed with the wrong
+    Class: the wrong form the register records (the flipped probability for E-19), its neighbours and E-18's
+    (a year too few, the transform never reversed or reversed with the wrong
     sign), and the forms that separate the two quantities E-18 compares (the count, and the joint-row
     containment) and the three marginals and every draw E-19 compares. NEW CAPABILITY: the plausible wrong test
     compares only the quantity the wrong form happens to move, or only the first draws, or only the bounded
@@ -477,7 +475,7 @@ def test_the_verdict_on_the_year_count_does_not_depend_on_the_bootstrap_seed(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, seed: int
 ) -> None:
     """Property: for any seed the test binds to the bootstrap, a faithful stand-in passes E-18 and the
-    over-counting stand-in fails it with a divergence.
+    under-counting stand-in fails it with a divergence.
 
     Class: seven seeds, including the largest a 32-bit generator takes. NEW CAPABILITY: the plausible wrong test
     compares which rows were drawn, so its verdict follows the seed; both verdicts here are the same for every seed.
@@ -490,8 +488,8 @@ def test_the_verdict_on_the_year_count_does_not_depend_on_the_bootstrap_seed(
     monkeypatch.setattr(module_under_review, "BOOTSTRAP_SEED", seed)
     faithful = _occurrences(tmp_path, preamble_years=_identity, bootstrap_rows=_chained_joint)
     assert _run(monkeypatch, "E-18", faithful, tmp_path) is None
-    over_counting = _occurrences(tmp_path, preamble_years=_one_and_a_half_times, bootstrap_rows=_chained_joint)
-    assert isinstance(_run(monkeypatch, "E-18", over_counting, tmp_path), equation_check.ConformanceDivergence)
+    under_counting = _occurrences(tmp_path, preamble_years=lambda years: years - 1, bootstrap_rows=_chained_joint)
+    assert isinstance(_run(monkeypatch, "E-18", under_counting, tmp_path), equation_check.ConformanceDivergence)
 
 
 def test_the_recorded_reflection_moves_the_bounded_marginal_on_every_draw_and_no_other_marginal(
@@ -764,15 +762,15 @@ def test_the_e18_test_leaves_no_scratch_directory_of_the_preamble_run_behind(
 # --- the stored legacy text ----------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("equation_id", EQUATION_IDS)
+@pytest.mark.parametrize("equation_id", sorted(DIVERGING))
 def test_an_equation_test_is_red_with_a_conformance_divergence_on_the_stored_legacy_text(
     tmp_path: Path, equation_id: str
 ) -> None:
     """Property: run unpatched, against the stored legacy text, each equation's test raises
     `ConformanceDivergence` for its own equation id, and raises nothing else.
 
-    Class: both equations of this file; each is expected to be red against the stored text, and a red is the
-    admissible state. NEW CAPABILITY: the plausible wrong test ends in an unrunnable lift, a `KeyError` from a
+    Class: the diverging equations of this file; each is expected to be red against the stored text, and a red is
+    the admissible state. NEW CAPABILITY: the plausible wrong test ends in an unrunnable lift, a `KeyError` from a
     variable name the lift's fixture does not carry, a `TypeError` or a `SystemExit`: a red that is not a
     divergence; or in a reference that equals what the legacy text returns: a green, so a recorded divergence is
     lost. Both are red here, the second because nothing is raised.
@@ -792,6 +790,16 @@ def test_an_equation_test_is_red_with_a_conformance_divergence_on_the_stored_leg
         _call(_function_for(equation_id), tmp_path)
     assert refused.value.failure.equation_id == equation_id
     assert refused.value.failure.diverged is True
+
+
+def test_e18_passes_on_the_stored_legacy_text(tmp_path: Path) -> None:
+    """Property: run unpatched, against the stored preamble and bootstrap cell, the E-18 test returns.
+
+    Why: the stored text over-simulates years and keeps the requested ones, which is what the manuscript asks for;
+    a red here is a defect of the test's own reduction.
+    Kills: comparing the over-simulated rows with the requested year count.
+    """
+    _call(_function_for("E-18"), tmp_path)
 
 
 # --- the structure the family relies on ----------------------------------------------------------------------
@@ -837,22 +845,30 @@ def _equation_function_nodes() -> list[ast.FunctionDef]:
 
 
 def test_no_equation_test_can_pass_by_skipping_or_by_swallowing_its_refusal() -> None:
-    """Property: neither function is marked `skip`, `skipif` or `xfail`; the module calls no `pytest.skip`,
+    """Property: no function is marked `skip` or `skipif`; each diverging equation, and no other, carries the strict
+    expected failure that admits only a `ConformanceDivergence`; the module calls no `pytest.skip`,
     `pytest.xfail` or `pytest.importorskip`; and no function contains an exception handler.
 
-    Class: the two marked functions and the module's calls. HELD: green.
-    Reachability: a divergence is a red by design; a skip or an expected failure or a handler around `check`
-    turns it into a result the family's census counts as green.
+    Class: the two marked functions and the module's calls.
+    Reachability: a divergence is a red by design; a skip, a non-strict or broader expected failure, or a handler
+    around `check` turns a different outcome into a result the family's census counts as green.
     Both-states anchor: a syntactic property of the source, true of any correct version of these tests.
-    Why: a diverging equation is a red that stays red; a hidden pass defeats the record that the code diverges.
-    Kills: adding `@pytest.mark.xfail`, or wrapping the final `check` in `try/except AssertionError`.
+    Why: a diverging equation must keep failing in the same way; anything wider defeats the record that the code diverges.
+    Kills: adding `@pytest.mark.skip`, dropping `strict` or `raises` from the expected failure, or wrapping the final
+    `check` in `try/except AssertionError`.
     Second correct implementation: a `try/finally` that restores state, which is not a handler and is admitted.
     """
-    for name, function in _equation_functions().items():
-        assert not [mark for mark in function.pytestmark if mark.name in {"skip", "skipif", "xfail"}], name
+    for function in _equation_functions().values():
+        unit = next(mark for mark in function.pytestmark if mark.name == "conformance").kwargs["unit"]
+        equation_check.assert_expected_failure(function, unit, diverges=unit in DIVERGING)
     forbidden = {"skip", "xfail", "importorskip"}
     for node in ast.walk(TREE):
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in forbidden:
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr in forbidden
+            and isinstance(node.func.value, ast.Name)
+        ):
             raise AssertionError(f"line {node.lineno}: a call to {node.func.attr}")
     for function in _equation_function_nodes():
         handlers = [node for node in ast.walk(function) if isinstance(node, ast.ExceptHandler)]

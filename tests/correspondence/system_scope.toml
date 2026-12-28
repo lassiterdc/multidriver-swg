@@ -163,13 +163,13 @@ slug = "workflow-orchestration"
 
 [[system.statement]]
 mark = "covers"
-text = "The execution graph from data to outputs, each step's place in it, the modes it runs in, and the reporting and plotting machinery that delivers results."
-id = "workflow-orchestration/553d1fa2"
+text = "The end-to-end execution graph, the body that connects each rule to its system's published computation, the agreement between the file one rule writes and the file another reads, the completion of a run from the first rule to the last, and the three execution modes, one-big-job, many-srun-tasks and local, plus the report and plotting layer the engine provides."
+id = "workflow-orchestration/5182d166"
 
 [[system.statement]]
 mark = "excludes"
-text = "The computation a step performs, and what a particular figure shows."
-id = "workflow-orchestration/caf9f620"
+text = "The computation a rule invokes, which stays with its compute system, the format of a file, which stays with the system that writes it, and what a particular figure shows."
+id = "workflow-orchestration/4a3ec8b6"
 
 [[system]]
 slug = "run-configuration-and-provenance"

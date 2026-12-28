@@ -8,9 +8,9 @@ THE COMPARISON. `compare_two_samples` follows the legacy comparison of two distr
 runs the battery of seven two-sample tests on the two full samples, which is the VERDICT OF RECORD, and on
 `n_bootstrap` resamples of both, whose p-values it keeps whole and in draw order. The legacy function's verdict text
 comes from the full samples and its resamples feed only the p-value plot, so resamples that disagree with each other
-change no verdict. The resamples are two INDEPENDENT streams: the caller's generator spawns two children and sample
-A's row picks come from the first, sample B's from the second, uniformly with replacement. Nothing here plots; the
-figures are drawn in `figures` from this module's results.
+change no verdict. The two samples' row picks are INDEPENDENT: both arrays are drawn in turn from the caller's
+generator, sample A's first and sample B's second, uniformly with replacement. Nothing here plots; the figures are drawn
+in `figures` from this module's results.
 
 THE DOCUMENT. `compose_licence` states four keys. `required_entries` lists `"{variable}.{pooling key}"` for every
 statistic at least one full-sample test of at least one product pair rejects. `tests` has one row per variable,
@@ -142,15 +142,14 @@ class TwoSampleComparison:
 def resample_picks(
     rng: SeedGenerator, rows_a: int, rows_b: int, n_bootstrap: int, n_per_sample: int
 ) -> tuple[np.ndarray, np.ndarray]:
-    """The row picks of every resample: two independent streams, each `(n_bootstrap, n_per_sample)` uniform picks with replacement.
+    """The row picks of every resample: two independent arrays, each `(n_bootstrap, n_per_sample)` uniform picks with replacement.
 
-    The caller's generator spawns two children and sample A's picks come from the first, sample B's from the second,
-    so a resample's two row sets are independent of each other and each is uniform over its own sample's rows.
+    Both arrays are drawn in turn from the caller's generator, sample A's first and sample B's second, so a resample's
+    two row sets are independent of each other and each is uniform over its own sample's rows.
     """
-    stream_a, stream_b = rng.spawn(2)
     return (
-        stream_a.integers(0, rows_a, size=(n_bootstrap, n_per_sample)),
-        stream_b.integers(0, rows_b, size=(n_bootstrap, n_per_sample)),
+        rng.integers(0, rows_a, size=(n_bootstrap, n_per_sample)),
+        rng.integers(0, rows_b, size=(n_bootstrap, n_per_sample)),
     )
 
 
@@ -186,7 +185,7 @@ def compare_two_samples(
     """Compare two samples by the battery of seven tests, on the full samples and on `n_bootstrap` resamples of each.
 
     The verdict of each test is that of the full samples at `alpha`. The resamples draw `n_per_sample` rows of each
-    sample with replacement from the two streams `resample_picks` describes, and their p-values are kept whole, in draw
+    sample with replacement as `resample_picks` describes, and their p-values are kept whole, in draw
     order, beside the verdict: a resample that disagrees with the full samples changes no verdict.
     """
     first = np.asarray(sample_a, dtype=float)

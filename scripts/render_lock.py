@@ -10,7 +10,7 @@ Each rendering is `uv pip compile` over the declaration in `pyproject.toml`. The
 the declaration alone, and the fixed inputs are what make it a fact about this project rather than a
 fact about the day it ran:
 
-- `--universal` with `--python-version 3.11`: one file covers every platform and every Python from
+- `--universal` with `--python-version 3.12`: one file covers every platform and every Python from
   the declaration's `requires-python` floor up. Without the explicit floor, a probe narrowed the
   lock's `requires-python` to the interpreter that rendered it.
 - `--exclude-newer {cutoff}`, where the cutoff is `[tool.uv.pip].exclude-newer` read from
@@ -85,7 +85,7 @@ RENDERED_DIRECTORY = "rendered"
 CUTOFF_PATH = ("tool", "uv", "pip", "exclude-newer")
 TEST_GROUP_PATH = ("dependency-groups", "test")
 UV = "uv"
-PYTHON_VERSION = "3.11"
+PYTHON_VERSION = "3.12"
 EXIT_USAGE = 2
 
 

@@ -5,8 +5,12 @@ Every pattern here is PUBLIC and every one is a SHAPE, never a value: a PEM priv
 a cloud access-key identifier, and an assignment whose identifier ENDS in `token`, `secret`,
 `password`, `passwd` or `api_key` -- `access_token`, `GITHUB_TOKEN`, `db_password` and
 `client_secret` are the shapes a repository actually holds -- carrying either a quoted literal or
-an unquoted one. That is what lets the clone-carried test load this module and run it in the
+an unquoted one -- except in a `.py` file, where only a quoted literal is a credential: an unquoted
+value there is a variable, a type or a call, never the secret itself. That is what lets the clone-carried test load this module and run it in the
 toolkit's own suite: it needs no private list, because the shapes are the contract.
+
+Every other file keeps both arms: an unquoted value is how a configuration or environment file
+spells a credential.
 
 The unquoted arm deliberately stops at a character that ends a value: a dotted expression such as
 a call to `re.compile` after a dictionary key is two characters, not a credential, and a rule that
@@ -36,6 +40,11 @@ NAME = "secret"
 
 SKIP_MARKER = None
 
+ASSIGNED_LABEL = "assigned credential"
+_ASSIGNMENT = r"(?i:\b\w*(?:api[_-]?key|passwd|password|secret|token)\s*[:=]\s*"
+_QUOTED_VALUE = r"[\"'][^\"'\s]{8,}[\"']"
+_QUOTED_ASSIGNMENT = re.compile(rf"{_ASSIGNMENT}{_QUOTED_VALUE})")
+
 PATTERNS = {
     "PEM private-key header": re.compile(
         r"-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED |PGP )?PRIVATE KEY(?: BLOCK)?-----"
@@ -43,10 +52,7 @@ PATTERNS = {
     "GitHub token": re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b"),
     "PyPI token": re.compile(r"\bpypi-[A-Za-z0-9_-]{40,}\b"),
     "cloud access-key id": re.compile(r"\b(?:AKIA|ASIA|AGPA|AIDA|AROA)[0-9A-Z]{16}\b"),
-    "assigned credential": re.compile(
-        r"(?i:\b\w*(?:api[_-]?key|passwd|password|secret|token)\s*[:=]\s*"
-        r"(?:[\"'][^\"'\s]{8,}[\"']|[A-Za-z0-9_+/=-]{8,}))"
-    ),
+    ASSIGNED_LABEL: re.compile(rf"{_ASSIGNMENT}(?:{_QUOTED_VALUE}|[A-Za-z0-9_+/=-]{{8,}}))"),
 }
 
 LABEL_SHAPES: tuple[str, ...] = tuple(PATTERNS)
@@ -57,6 +63,11 @@ def labels() -> tuple[core.Label, ...]:
     return tuple(core.Label(name, pattern) for name, pattern in PATTERNS.items())
 
 
+def unquoted_in_python(rel: str, lineno: int, line: str, label: core.Label) -> bool:
+    """Whether a finding is an assignment of an unquoted value in a `.py` file, which assigns no credential."""
+    return label.name == ASSIGNED_LABEL and rel.endswith(".py") and _QUOTED_ASSIGNMENT.search(line) is None
+
+
 def load() -> core.Matcher:
     """Return the secret class's matcher."""
     line_labels = labels()
@@ -64,5 +75,6 @@ def load() -> core.Matcher:
         name=NAME,
         labels=line_labels,
         predicate=core.line_predicate(line_labels),
+        accepts=unquoted_in_python,
         loaded="the public label shapes of this module",
     )

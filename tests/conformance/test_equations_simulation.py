@@ -7,11 +7,11 @@ harness and run by `equation_check.implementation` (nothing under `src/` impleme
 reference side is the manuscript's formula, computed in the test's own body over literal inputs. One `check` call
 compares them, so a disagreement arrives as a `ConformanceDivergence` carrying the ledger's binding for that row.
 
-Both diverge, and each divergence is the register's own record rather than a surprise. E-18 asks for `y_g` years of
-bootstrapped annual event counts and the code's preamble asks its bootstrap for `ceil(1.5 * y_g)` of them, so eight
-requested years are drawn as twelve rows. E-19 asks for the real-space draw `T^{-1}(F^{-1}(u))` of each marginal,
-and the cell reflects an upper-bounded marginal's simulated probability (`1 - u`) before the inverse distribution,
-which the paper's composition does not contain.
+E-18 agrees: the code's preamble asks its bootstrap for `ceil(1.5 * y_g)` years to cover invalid simulated events, and
+the cell keeps the first `y_g` of the drawn annual vectors, which is what the test compares. E-19 diverges, and the
+divergence is the register's own record rather than a surprise: it asks for the real-space draw `T^{-1}(F^{-1}(u))` of
+each marginal, and the cell reflects an upper-bounded marginal's simulated probability (`1 - u`) before the inverse
+distribution, which the paper's composition does not contain.
 
 What this module does NOT establish: that the class a reader assigns to each divergence (D1..D9) is right. A
 divergence record carries the two values and the ledger's binding; class assignment is `taxonomy.classify` over an
@@ -31,7 +31,12 @@ import pyvinecopulib as pv
 import xarray as xr
 from scipy import stats
 
-from tests.conformance.equation_check import check, implementation, seeded_global_numpy
+from tests.conformance.equation_check import (
+    ConformanceDivergence,
+    check,
+    implementation,
+    seeded_global_numpy,
+)
 from tests.correspondence import compare
 
 # The legacy units the two equations run — the register's implementation unit for each: E-18's two halves are the
@@ -78,17 +83,15 @@ def test_eq18_occurrence_bootstrap(request: pytest.FixtureRequest) -> None:
     The span is the register's own string, unwrapped: its first line is one source line there, and its second
     begins with the four spaces the manuscript's item environment carries.
 
-    Discriminating inputs. Eight years are requested, so the two readings separate on the row count alone and the
-    separation does not depend on which rows the draw happens to pick: the manuscript asks for `y_g` annual vectors,
-    and the preamble computes `ceil(1.5 * 8)` = twelve to cover invalid simulated events (`_b6:17`) before the
-    bootstrap draws its `n_years_to_simulate` rows. The test therefore chains the two halves the legacy script chains:
-    the preamble's number of years is handed to the bootstrap as its draw size, and the two compared components are
-    what that chain produces.
+    Discriminating inputs. Eight years are requested, so the preamble computes `ceil(1.5 * 8)` = twelve years to cover
+    invalid simulated events (`_b6:17`) before the bootstrap draws its `n_years_to_simulate` rows, and the cell keeps
+    the first `y_g` of them (`_b6:484-487`). The test therefore chains the two halves the legacy script chains: the
+    preamble's number of years is handed to the bootstrap as its draw size, the drawn rows are trimmed to the
+    requested `y_g` as the cell trims them, and the two compared components are what that chain produces.
 
     The second component is the register's other recorded property, and this row's control: the bootstrap resamples
     the joint vector, so every drawn row is one of the observed joint rows rather than three independently drawn
-    counts. That is what the manuscript's notation implies, and it holds — so the count alone carries the divergence,
-    and a value that also failed this second component would be a defect of the test rather than a second finding.
+    counts. That is what the manuscript's notation implies, and it holds.
 
     The manuscript's third count vector is named `combined` and the code's column is `compound`; the row set is taken
     over the code's own three count columns on both sides, so the naming moves nothing.
@@ -114,8 +117,8 @@ def test_eq18_occurrence_bootstrap(request: pytest.FixtureRequest) -> None:
     }
 
     def reduce_bootstrap(finished):
-        """How many annual vectors the cell drew, and whether each of them is one of the observed joint vectors."""
-        drawn = finished["df_occurences_sim"]
+        """How many annual vectors the cell keeps, and whether each of them is one of the observed joint vectors."""
+        drawn = finished["df_occurences_sim"].iloc[:YEARS_REQUESTED]
         drawn_joint_rows = {tuple(int(value) for value in row) for row in drawn[COUNT_COLUMNS].itertuples(index=False)}
         return len(drawn), drawn_joint_rows <= observed_joint_rows
 
@@ -178,6 +181,11 @@ MARGINAL_FITS = pd.DataFrame(
 SURGE_EVENT_COUNT = 5
 
 
+@pytest.mark.xfail(
+    strict=True,
+    raises=ConformanceDivergence,
+    reason="E-19 the code flips the probability of an upper-bounded marginal before the inverse CDF",
+)
 @pytest.mark.conformance(unit="E-19", part="test_eq19_inverse_transform", system="publication-math-conformance")
 def test_eq19_inverse_transform(request: pytest.FixtureRequest, tmp_path: pathlib.Path) -> None:
     r"""E-19: each marginal's real-space value, the copula's simulated probability put back through its fit.

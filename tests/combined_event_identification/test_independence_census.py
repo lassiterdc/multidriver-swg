@@ -203,13 +203,17 @@ def test_the_census_reads_every_module_the_package_holds():
         "commensurability.py",
         "configuration.py",
         "criterion.py",
+        "event_set.py",
         "independence.py",
         "missing_data.py",
         "pairing.py",
         "predicates.py",
         "rain_selection.py",
+        "rules.py",
+        "source_documents.py",
         "statistics.py",
         "surge_selection.py",
+        "threshold_sweep.py",
     }
     assert read == {path.name for path in PACKAGE_DIRECTORY.glob("*.py")}
 

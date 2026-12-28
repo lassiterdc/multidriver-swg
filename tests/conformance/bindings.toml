@@ -93,12 +93,12 @@ ground = '''**DIVERGENT and UNREACHABLE** — the paper names **six** tests; `_u
 [E-18]
 binding = "TEST"
 test = "test_eq18_occurrence_bootstrap"
-ground = '''Implemented `_b6:101-232` and `_b6:480`; the bootstrap resamples the **joint** vector, preserving inter-type correlation — a substantive choice the paper's notation implies but does not state. Code draws `$1.5y_g$` years (`_b6:17`), not `$y_g$`'''
+ground = '''Implemented `_b6:101-232` and `_b6:480`; the bootstrap resamples the **joint** vector, preserving inter-type correlation — a substantive choice the paper's notation implies but does not state. Code draws `$1.5y_g$` years (`_b6:17`) to cover invalid simulated events and keeps the first `$y_g$` of them as the annual counts (`_b6:484-487`)'''
 
 [E-19]
 binding = "TEST"
 test = "test_eq19_inverse_transform"
-ground = '''Implemented `_b6:529-547`. The `$1-u$` reflection at `_b6:535-538` for upper-bounded marginals is required by the fit and is **absent from the paper**'''
+ground = '''Implemented `_b6:529-547`. The `$1-u$` reflection at `_b6:535-538` for upper-bounded marginals is **absent from the paper** and is not required by the fit: the copula is fitted on the CDF values of the transformed data (`cdf_fit`, `_utils:410-420`), so `$T^{-1}(F^{-1}(u))$` already returns each draw to real space'''
 
 [E-20]
 binding = "TEST"

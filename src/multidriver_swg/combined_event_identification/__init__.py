@@ -169,11 +169,11 @@ from multidriver_swg.combined_event_identification.surge_selection import (
 # The distributions this system's modules import from outside the toolkit and the standard library, under the names
 # their installed metadata carries: `pandas`, which every module holding a frame imports, `numpy`, which the two
 # selections compute their kernels with, and `matplotlib`, which only the two chart modules import, and `scipy`, which the commensurability test's interval routes
-# compute with. A rule that
+# compute with, and `tomlkit`, which writes the configuration documents that must keep their layout. A rule that
 # persists its identity resolves this tuple into that identity's package versions, and a test holds it against the
 # import statements above, so a module importing a library this tuple omits is refused rather than recorded as a
 # version set of some other environment.
-THIRD_PARTY_PACKAGES: tuple[str, ...] = ("matplotlib", "numpy", "pandas", "scipy")
+THIRD_PARTY_PACKAGES: tuple[str, ...] = ("matplotlib", "numpy", "pandas", "scipy", "tomlkit")
 
 __all__ = [
     "ANY_UNMODELLED",

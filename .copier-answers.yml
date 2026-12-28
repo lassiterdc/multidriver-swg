@@ -11,4 +11,4 @@ github_username: lassiterdc
 package_name: multidriver_swg
 project_name: Multi-Driver Stochastic Weather Generator
 project_slug: multidriver-swg
-python_version: '3.11'
+python_version: '3.12'

@@ -34,7 +34,7 @@ PYTHON_STEP = "Set up Python"
 INSTALL_STEP = "Install the toolkit and the test runner"
 RUN_STEP = "Run the documentation corpus"
 RUN_COMMAND = "python -m pytest -p no:cacheprovider -ra -m docs_corpus"
-PYTHON_VERSION = "3.11"
+PYTHON_VERSION = "3.12"
 
 
 def _trigger_problems(triggers: object) -> list[str]:

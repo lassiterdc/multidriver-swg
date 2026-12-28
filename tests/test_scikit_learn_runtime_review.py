@@ -35,7 +35,9 @@ def test_pylock_carries_scikit_learn_with_its_transitives_and_matching_hashes():
         m = re.search(rf"^{re.escape(name)}==(\S+) \\\n((?:\s+--hash=\S+(?: \\)?\n?)+)", req, re.M)
         assert m, name
         assert m.group(1) == pkg["version"], name
-        assert set(re.findall(r"sha256:(\w+)", m.group(2))) == hashes, name
+        # `pylock.toml` drops the wheels of interpreters below its `requires-python` floor, while the requirement
+        # list keeps every file's hash, so the lock's hashes are held to be among the list's.
+        assert hashes and hashes <= set(re.findall(r"sha256:(\w+)", m.group(2))), name
 
 
 def test_environment_yaml_lists_scikit_learn():

@@ -50,16 +50,15 @@ def _line_imports(package: Path) -> set[str]:
 
 
 def test_the_shipped_declaration_is_the_set_its_own_import_lines_name() -> None:
-    """The declaration the package ships equals the third-party names its import lines carry, and no `numpy`.
+    """The declaration the package ships equals the third-party names its import lines carry.
 
     Read with a line pattern, so a defect in the syntax-tree scan of the declaration test cannot be shared here.
 
-    Killed by: a declaration that omits `matplotlib` or `pandas`, one that adds a name no module imports, and one
-    that adds `numpy` for a package no module of which calls the drawing function.
+    Killed by: a declaration that omits an imported distribution, or one that adds a name no module imports.
     """
     package = PACKAGE_ROOT / "observed_record_assembly"
     third_party = _line_imports(package) - set(sys.stdlib_module_names) - {"__future__", "multidriver_swg"}
-    assert third_party == {"matplotlib", "pandas"}, sorted(third_party)
+    assert third_party == {"matplotlib", "numpy", "pandas", "scipy"}, sorted(third_party)
     assert set(assembly.THIRD_PARTY_PACKAGES) == third_party
     assert len(assembly.THIRD_PARTY_PACKAGES) == len(set(assembly.THIRD_PARTY_PACKAGES))
     assert not re.search(r"seeded_generator\s*\(", "\n".join(p.read_text() for p in package.rglob("*.py")))

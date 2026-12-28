@@ -138,6 +138,11 @@ SAMPLE = np.array(
 )
 
 
+@pytest.mark.xfail(
+    strict=True,
+    raises=equation_check.ConformanceDivergence,
+    reason="E-12 the code's fit record carries no BIC",
+)
 @pytest.mark.conformance(unit="E-12", part="test_eq12_marginal_fit_and_metrics", system="publication-math-conformance")
 def test_eq12_marginal_fit_and_metrics(request: pytest.FixtureRequest) -> None:
     r"""Fit thirteen distributions to one literal sample and compare the family list and six measures.

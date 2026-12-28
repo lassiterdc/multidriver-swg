@@ -210,7 +210,7 @@
     ],
     "verbatim_span": "\\{T_{1}^{-1}(F_{1}^{-1}(u_{1})),\\dots,\\{T_{d}^{-1}(F_{d}^{-1}(u_{d}))\\}",
     "defect_list": [
-      "The 1-u reflection at `_b6:535-538` for upper-bounded marginals is required by the fit and is absent from the paper"
+      "The 1-u reflection at `_b6:535-538` for upper-bounded marginals is absent from the paper and is not required by the fit"
     ]
   },
   "E-20": {

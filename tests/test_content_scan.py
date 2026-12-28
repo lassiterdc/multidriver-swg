@@ -984,6 +984,22 @@ def test_the_assigned_credential_shape_covers_a_suffixed_identifier_and_an_unquo
     assert matcher.predicate("the token is refreshed") == ()
 
 
+def test_an_unquoted_value_assigns_a_credential_everywhere_but_in_a_python_file(tmp_path: Path) -> None:
+    """In a `.py` file only a quoted literal is a credential; in every other file an unquoted value is one too.
+
+    Class: one unquoted and one quoted assignment, each planted in a `.py` file and in a `.env` file.
+    Required because a Python annotation, variable or call on the right of `token =` is ordinary code,
+    while a configuration file spells the secret itself without quotes. Killed by dropping the unquoted
+    arm for every file, and by dropping the quoted arm with it in `.py` files.
+    """
+    unquoted = "api_" + "token = load_the_token_value\n"
+    quoted = "pass" + 'word = "' + "hunter2hunter2" + '"\n'
+    root = _init_repo(tmp_path, {"a.py": unquoted, "b.py": quoted, "c.env": unquoted, "d.env": quoted})
+
+    found = _classes(core.scan(root, [secret.load()]))["secret"].findings
+    assert [hit.path for hit in found] == ["b.py", "c.env", "d.env"]
+
+
 def test_the_private_key_shape_covers_the_pgp_algorithm_word() -> None:
     """A PGP private-key header is a private-key header, and the PEM forms stay covered.
 

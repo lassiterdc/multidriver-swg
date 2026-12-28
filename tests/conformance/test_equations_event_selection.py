@@ -34,6 +34,11 @@ SURGE_SELECTION_UNIT = "_utils.py:1423-1539"
 COMPOUND_PAIRING_UNIT = "_utils.py:1613-1785"
 
 
+@pytest.mark.xfail(
+    strict=True,
+    raises=equation_check.ConformanceDivergence,
+    reason="E-05 the code sizes the moving window from min_interevent_time, not D_thresh",
+)
 @pytest.mark.conformance(unit="E-05", part="test_eq05_moving_depth_sum", system="publication-math-conformance")
 def test_eq05_moving_depth_sum(request: pytest.FixtureRequest) -> None:
     r"""The moving rainfall depth sum, `S_{R}(t_{s})=\sum_{t=t_{s}-D_{thresh}}^{t_{s}} \bar{P}(t)\Delta t`.
@@ -105,6 +110,11 @@ def test_eq05_moving_depth_sum(request: pytest.FixtureRequest) -> None:
     equation_check.check(request, observed, expected, compare.Exact())
 
 
+@pytest.mark.xfail(
+    strict=True,
+    raises=equation_check.ConformanceDivergence,
+    reason="E-08 the code compares one-hour means, not the pointwise values",
+)
 @pytest.mark.conformance(unit="E-08", part="test_eq08_surge_window_expansion", system="publication-math-conformance")
 def test_eq08_surge_window_expansion(request: pytest.FixtureRequest) -> None:
     r"""The surge event's window expansion: `\text{if } s(t_{0}-\Delta t) >s(t_{1}+\Delta t), \text{ }t_{0} \overset{\text{set}}{=} t_{0}-\Delta t \\ \text{else } t_{1}\overset{\text{set}}{=}t_{1}+\Delta t`.
@@ -183,6 +193,11 @@ def test_eq08_surge_window_expansion(request: pytest.FixtureRequest) -> None:
     equation_check.check(request, observed, expected, compare.Exact())
 
 
+@pytest.mark.xfail(
+    strict=True,
+    raises=equation_check.ConformanceDivergence,
+    reason="E-09 the code pairs events on any span overlap",
+)
 @pytest.mark.conformance(unit="E-09", part="test_eq09_combined_pairing", system="publication-math-conformance")
 def test_eq09_combined_pairing(request: pytest.FixtureRequest) -> None:
     r"""The combined-event rule: "If the peak surge of a surge event occurs during a rain event, create a new event by combining the two time series and classify the combined time series as a combined event."

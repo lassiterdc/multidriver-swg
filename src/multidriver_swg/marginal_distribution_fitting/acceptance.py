@@ -130,7 +130,7 @@ LEGACY_WARNING = (
     "Non-modeled variables: {unmodelled}\nModeled variables: {modelled}"
 )
 
-UNCOVERED = "uncovered"
+UNSELECTED = "uncovered"
 DOUBLY_COVERED = "doubly-covered"
 UNKNOWN = "unknown"
 FAILED_FIT = "failed-fit"
@@ -288,7 +288,7 @@ def coverage_refusals(event_class: str, statistics: Sequence[str], fits: Sequenc
         matched = match_selection(fits, event_class, statistic)
         if not matched:
             refusals.append(
-                Refusal(UNCOVERED, event_class, statistic, None, "no selected fit names this modelled statistic")
+                Refusal(UNSELECTED, event_class, statistic, None, "no selected fit names this modelled statistic")
             )
         elif len(matched) > 1:
             refusals.append(

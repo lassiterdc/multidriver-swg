@@ -21,9 +21,9 @@ Import the package and print the public surface it declares:
 ```python
 import multidriver_swg
 
-# the fifteen modules and subpackages the package publishes
+# the twenty modules and subpackages the package publishes
 print(multidriver_swg.__all__)
-# ['combined_event_identification', 'conformance', 'dependence_modelling', 'dispatch', 'divergence_ledger', 'divergence_report', 'event_occurrence_modelling', 'generator_validation', 'method_attribution', 'observed_record_assembly', 'pairs', 'run_configuration', 'side_record', 'timeseries_synthesis', 'workflow']
+# ['boundary_condition_output', 'combined_event_identification', 'conformance', 'dependence_modelling', 'dispatch', 'divergence_ledger', 'divergence_report', 'event_frequency_assessment', 'event_occurrence_modelling', 'generator_validation', 'interactive_decision_support', 'marginal_distribution_fitting', 'method_attribution', 'monte_carlo_design_storms', 'observed_record_assembly', 'pairs', 'run_configuration', 'side_record', 'timeseries_synthesis', 'workflow']
 ```
 
 ## Exit status

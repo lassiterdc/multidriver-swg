@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import ast
 import dataclasses
+import inspect
 import re
 from pathlib import Path
 
@@ -314,7 +315,7 @@ def test_the_static_loader_reads_the_same_descriptions_for_every_declared_field(
         for key in keys:
             attribute = module[class_name][key]
             assert attribute.docstring is not None, f"{class_name}.{key}"
-            assert attribute.docstring.value.strip() == _doc(class_name, key).strip()
+            assert inspect.cleandoc(attribute.docstring.value) == inspect.cleandoc(_doc(class_name, key))
             count += 1
     assert count == _declared_field_count()
 
