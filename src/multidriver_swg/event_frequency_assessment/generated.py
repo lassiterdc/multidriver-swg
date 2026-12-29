@@ -22,14 +22,12 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
-from typing import Any
 
 import numpy as np
 import pandas as pd
 
 from multidriver_swg.combined_event_identification.independence import Event
-from multidriver_swg.timeseries_synthesis.candidate_table import ASSIGNED, CandidateTableError
-from multidriver_swg.timeseries_synthesis.candidate_table import read_table as parse_statistics_rows
+from multidriver_swg.timeseries_synthesis.candidate_table import ASSIGNED
 from multidriver_swg.timeseries_synthesis.output_files import (
     SynthesisFileError,
     read_series,
@@ -101,8 +99,8 @@ def _protect(path: Path) -> str:
         return repr(path)
 
 
-def _read_assigned_rows(path: Path) -> list[Any]:
-    """The assigned rows of the statistics table at `path`, through its one reader; a zero-byte file reads as none."""
+def _read_assigned_rows(path: Path) -> list[str]:
+    """The assigned rows' emission identities at `path` from its validated frame; a zero-byte file reads as none."""
     try:
         size = path.stat().st_size
     except OSError as error:
@@ -115,13 +113,8 @@ def _read_assigned_rows(path: Path) -> list[Any]:
         raise GeneratedEventsError(
             f"the statistics file {_protect(path)!r} cannot be read as its statistics table: {error}"
         ) from error
-    try:
-        rows = parse_statistics_rows(table.frame)
-    except CandidateTableError as error:
-        raise GeneratedEventsError(
-            f"the statistics file {_protect(path)!r} holds an unreadable statistics table: {error}"
-        ) from error
-    return [row for row in rows if row.candidate_outcome == ASSIGNED]
+    frame = table.frame
+    return [str(identity) for identity in frame.loc[frame["candidate_outcome"] == ASSIGNED, "emission_identity"]]
 
 
 def _slot_parts(identity: str, statistics_path: Path) -> tuple[str, int]:
@@ -175,17 +168,11 @@ def assigned_events(statistics_path: Path | str, forcing_path: Path | str) -> tu
     """
     statistics = Path(statistics_path)
     forcing = Path(forcing_path)
-    rows = _read_assigned_rows(statistics)
+    identities = _read_assigned_rows(statistics)
     series_by_key = _read_series(forcing)
     row_keys: list[str] = []
     parts_by_key: dict[str, tuple[str, int]] = {}
-    for row in rows:
-        identity = row.emission_identity
-        if not isinstance(identity, str):
-            raise GeneratedEventsError(
-                f"the statistics file {_protect(statistics)!r} states an assigned row with no emission_identity in "
-                "field 'emission_identity'"
-            )
+    for identity in identities:
         if identity in parts_by_key:
             raise GeneratedEventsError(
                 f"the statistics file {_protect(statistics)!r} repeats emission_identity {identity!r} in field "

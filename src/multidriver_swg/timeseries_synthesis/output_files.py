@@ -29,6 +29,7 @@ anything.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -85,6 +86,13 @@ _STATISTIC_SUFFIXES = ("__target", "__realized", "__residual")
 _PASSED_COLUMN = "passed"
 
 
+def _is_missing_scalar(value: object) -> bool:
+    """Whether one column value is the missing marker: `None`, `pandas.NA` or NaN."""
+    if value is None or value is pandas.NA:
+        return True
+    return isinstance(value, float | numpy.floating) and numpy.isnan(value)
+
+
 class SynthesisFileError(ValueError):
     """A synthesis series, statistics or diagnostic value the writer refuses, or a file the reader refuses."""
 
@@ -130,13 +138,12 @@ def _elapsed(dataset: xarray.Dataset, dimension: str, raw_name: str, where: str)
             f"'time__K'"
         )
     values = dataset.coords[dimension].to_numpy()
-    try:
-        return pandas.TimedeltaIndex(pandas.to_timedelta(values))
-    except (TypeError, ValueError) as error:
+    if values.dtype.kind != "m":
         raise SynthesisFileError(
-            f"{where} carries the coordinate {dimension!r} of {raw_name!r} as an elapsed time it cannot be read as: "
-            f"{error}"
-        ) from error
+            f"{where} carries the coordinate {dimension!r} of {raw_name!r} with dtype {values.dtype} in field "
+            "'time__K': an elapsed-time coordinate (timedelta64)"
+        )
+    return pandas.TimedeltaIndex(values)
 
 
 def _uniform_step(elapsed: pandas.TimedeltaIndex, dimension: str, key: str, where: str) -> None:
@@ -207,9 +214,60 @@ def _write_publication(publication: Publication, path: Path | str) -> None:
     write_file(publication, Path(path), NetCDF4Container())
 
 
-def _text_columns(frame: pandas.DataFrame) -> list[str]:
-    """The text columns of `frame`, the ones a missing value may appear in."""
-    return [str(column) for column in frame.columns if frame[column].dtype == object]
+def _statistics_text_columns(frame: pandas.DataFrame) -> list[str]:
+    """The text columns of a statistics frame: neither an integer column nor a statistic column."""
+    return [
+        str(column)
+        for column in frame.columns
+        if column not in STATISTICS_INTEGER_COLUMNS and not str(column).endswith(_STATISTIC_SUFFIXES)
+    ]
+
+
+def _diagnostic_text_columns(frame: pandas.DataFrame) -> list[str]:
+    """The text columns of a diagnostic frame: not an integer, number or boolean column."""
+    non_text = {*DIAGNOSTIC_INTEGER_COLUMNS, *DIAGNOSTIC_FLOATS, _PASSED_COLUMN}
+    return [str(column) for column in frame.columns if column not in non_text]
+
+
+def _table_frame(frame: object, role: str) -> pandas.DataFrame:
+    """`frame` as a table group stores it, refusing a non-frame, a reset-less row index or a non-text column name."""
+    if not isinstance(frame, pandas.DataFrame):
+        raise SynthesisFileError(f"{role} is a DataFrame, not {type(frame).__name__}")
+    if not (isinstance(frame.index, pandas.RangeIndex) and frame.index.start == 0 and frame.index.step == 1):
+        raise SynthesisFileError(f"{role} must have the default row index 0..n-1; reset its index before writing")
+    non_text = [column for column in frame.columns if not isinstance(column, str)]
+    if non_text:
+        raise SynthesisFileError(f"{role} holds the non-text column(s) {non_text!r}; column names are text")
+    return frame
+
+
+def _checked_statistics_table(table: object) -> tuple[pandas.DataFrame, Mapping[str, Mapping[str, Any]]]:
+    """The validated frame and column attributes of the statistics `table`, refused before anything is written."""
+    if not isinstance(table, StatisticsTable):
+        raise SynthesisFileError(f"the statistics table is a StatisticsTable, not {type(table).__name__}")
+    role = "the statistics table"
+    frame = _table_frame(table.frame, role)
+    unknown = sorted(set(table.column_attrs) - set(frame.columns))
+    if unknown:
+        raise SynthesisFileError(f"{role} carries attributes for the column(s) {unknown}, which its frame lacks")
+    for column, column_attrs in table.column_attrs.items():
+        if not isinstance(column_attrs, Mapping):
+            raise SynthesisFileError(
+                f"{role} carries attributes of column {column!r} that are no mapping: {type(column_attrs).__name__}"
+            )
+    for column in frame.columns:
+        raw = frame[column].to_numpy()
+        if column in STATISTICS_INTEGER_COLUMNS:
+            _integral_values(raw, column, role)
+        elif column.endswith(_STATISTIC_SUFFIXES):
+            _float_values(raw, column, role)
+        else:
+            _text_values(raw, column, role)
+    try:
+        candidate_table.read_table(frame)
+    except CandidateTableError as error:
+        raise SynthesisFileError(f"{role} is refused before writing: {error}") from error
+    return frame, table.column_attrs
 
 
 def write_series(series: xarray.Dataset, path: Path | str) -> None:
@@ -234,25 +292,30 @@ def read_series(path: Path | str) -> xarray.Dataset:
     return dataset
 
 
-def write_statistics(table: StatisticsTable, path: Path | str) -> None:
-    """Write the statistics `table` (its frame and per-column attributes) to the NetCDF-4 statistics file `path`."""
-    if not isinstance(table, StatisticsTable):
-        raise SynthesisFileError(f"the statistics table is a StatisticsTable, not {type(table).__name__}")
-    try:
-        candidate_table.read_table(table.frame)
-    except CandidateTableError as error:
-        raise SynthesisFileError(f"the statistics table is refused before writing: {error}") from error
-    frame = table.frame
+def _write_statistics_publication(
+    frame: pandas.DataFrame, column_attrs: Mapping[str, Mapping[str, Any]], path: Path | str
+) -> None:
     _write_publication(
         Publication(
             xarray.Dataset(),
-            {STATISTICS_TABLE: Table(frame, table.column_attrs)},
-            _text_columns(frame),
+            {STATISTICS_TABLE: Table(frame, column_attrs)},
+            _statistics_text_columns(frame),
             kind=_TABLE_KIND,
             inputs=_ROW_INPUTS,
         ),
         path,
     )
+
+
+def write_statistics(table: StatisticsTable, path: Path | str) -> None:
+    """Write the statistics `table` (its frame and per-column attributes) to the NetCDF-4 statistics file `path`.
+
+    The table is refused with a `SynthesisFileError` before anything is written when its row index is not the default
+    one, its column attributes name no column of its frame, a column holds a value its contract rejects, or
+    `candidate_table.read_table` refuses it.
+    """
+    frame, column_attrs = _checked_statistics_table(table)
+    _write_statistics_publication(frame, column_attrs, path)
 
 
 def _read_group(path: Path, name: str, role: str) -> tuple[dict[str, numpy.ndarray], dict[str, dict[str, Any]]]:
@@ -291,7 +354,7 @@ def _text_values(raw: numpy.ndarray, column: str, where: str) -> numpy.ndarray:
     """The text column `column` as an object array of text with `None` for missing, refusing another stored kind."""
     texts = numpy.empty(len(raw), dtype=object)
     for position, value in enumerate(raw.tolist()):
-        if value is None:
+        if _is_missing_scalar(value):
             texts[position] = None
         elif isinstance(value, str):
             texts[position] = None if value == "" else value
@@ -306,7 +369,7 @@ def _integral_values(raw: numpy.ndarray, column: str, where: str) -> numpy.ndarr
     """The integer column `column` as a nullable `Int64` array, refusing a non-integral or non-finite stored value."""
     numbers: list[int | None] = []
     for position, value in enumerate(raw.tolist()):
-        if value is None or (isinstance(value, float) and numpy.isnan(value)):
+        if _is_missing_scalar(value):
             numbers.append(None)
             continue
         if isinstance(value, bool | numpy.bool_) or not isinstance(value, int | float | numpy.integer | numpy.floating):
@@ -331,10 +394,10 @@ def _float_values(raw: numpy.ndarray, column: str, where: str) -> numpy.ndarray:
 
 
 def _boolean_values(raw: numpy.ndarray, column: str, where: str) -> numpy.ndarray:
-    """The nullable boolean column `column` stored as 1.0, 0.0 and NaN, refusing any other stored value."""
+    """The nullable boolean column `column` as a boolean array, refusing any value that is not true, false or missing."""
     values: list[bool | None] = []
     for position, value in enumerate(raw.tolist()):
-        if value is None or (isinstance(value, float) and numpy.isnan(value)):
+        if _is_missing_scalar(value):
             values.append(None)
         elif (
             isinstance(value, bool | numpy.bool_)
@@ -344,7 +407,7 @@ def _boolean_values(raw: numpy.ndarray, column: str, where: str) -> numpy.ndarra
             values.append(bool(value))
         else:
             raise SynthesisFileError(
-                f"{where} holds {value!r} in boolean column {column!r} at row {position}: 1, 0 or missing"
+                f"{where} holds {value!r} in boolean column {column!r} at row {position}: a boolean or missing"
             )
     return pandas.array(values, dtype="boolean")
 
@@ -392,23 +455,44 @@ def _diagnostic_frame(frame: object) -> pandas.DataFrame:
     return frame
 
 
+def _checked_diagnostic_frame(frame: object) -> pandas.DataFrame:
+    """The diagnostic `frame`, refused unless its columns, row index and values are what the file stores."""
+    record = _table_frame(_diagnostic_frame(frame), "the diagnostic record")
+    role = "the diagnostic record"
+    for column in record.columns:
+        raw = record[column].to_numpy()
+        if column in DIAGNOSTIC_INTEGER_COLUMNS:
+            _integral_values(raw, column, role)
+        elif column in DIAGNOSTIC_FLOATS:
+            _float_values(raw, column, role)
+        elif column == _PASSED_COLUMN:
+            _boolean_values(raw, column, role)
+        else:
+            _text_values(raw, column, role)
+    return record
+
+
 def _diagnostic_stored(frame: pandas.DataFrame) -> pandas.DataFrame:
     """`frame` as the diagnostic file stores it: the nullable boolean `passed` as 1.0, 0.0 and NaN."""
     stored = frame.copy()
-    passed = stored[_PASSED_COLUMN]
-    stored[_PASSED_COLUMN] = passed.astype("float64") if str(passed.dtype) in ("boolean", "bool") else passed
+    passed = _boolean_values(stored[_PASSED_COLUMN].to_numpy(), _PASSED_COLUMN, "the diagnostic record")
+    stored[_PASSED_COLUMN] = pandas.Series(passed).astype("float64")
     return stored
 
 
 def write_diagnostic(frame: pandas.DataFrame, path: Path | str) -> None:
-    """Write the diagnostic record `frame` to the NetCDF-4 file `path` as group `tables/diagnostic`."""
-    record = _diagnostic_frame(frame)
+    """Write the diagnostic record `frame` to the NetCDF-4 file `path` as group `tables/diagnostic`.
+
+    The record is refused with a `SynthesisFileError` before anything is written when its columns, row index or a
+    column's value is not what `publisher.build_diagnostic` states.
+    """
+    record = _checked_diagnostic_frame(frame)
     stored = _diagnostic_stored(record)
     _write_publication(
         Publication(
             xarray.Dataset(),
             {DIAGNOSTIC_TABLE: Table(stored)},
-            _text_columns(stored),
+            _diagnostic_text_columns(stored),
             kind=_TABLE_KIND,
             inputs=_ROW_INPUTS,
         ),
