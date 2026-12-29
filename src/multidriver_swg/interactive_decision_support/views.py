@@ -619,6 +619,7 @@ def _split_inputs(judgement: Judgement, inputs: Sequence[Path]) -> tuple[list[Pa
 
 _CONFIGURATION_TABLE = "combined_event_identification"
 _EXCLUSIONS_TABLE = "exclusions"
+_DEPENDENCE_SYSTEM = "dependence-modelling"
 _THRESHOLD_VARIABLES = ("rain", "surge")
 _SELECTION_KEYS = (
     "selection",
@@ -756,15 +757,49 @@ def _procedure_writer(selection: Mapping[str, Any] | None) -> str:
         stamp = selection.get("stamp")
         identities = stamp.get("identities") if isinstance(stamp, Mapping) else None
         if isinstance(identities, Mapping):
-            for system, entry in identities.items():
-                if (
-                    isinstance(entry, Mapping)
-                    and entry.get("system") == system
-                    and isinstance(entry.get("implementation"), str)
-                    and entry["implementation"]
-                ):
-                    return str(entry["implementation"])
+            entry = identities.get(_DEPENDENCE_SYSTEM)
+            if (
+                isinstance(entry, Mapping)
+                and entry.get("system") == _DEPENDENCE_SYSTEM
+                and isinstance(entry.get("implementation"), str)
+                and entry["implementation"]
+            ):
+                return entry["implementation"]
     return "automatic procedure"
+
+
+def _method_token(text: object) -> str:
+    return str(text).replace("-", "").replace("_", "").lower()
+
+
+def _frequency_identifier(
+    statistic: str,
+    duration: str,
+    family: str,
+    method: object,
+    candidates: Sequence[Candidate],
+) -> str:
+    """The candidate identifier the row offers for the in-force family and method, or the selection's spelling."""
+    wanted = tuple(str(part) for part in (statistic, duration))
+    wanted_method = _method_token(method) if isinstance(method, str) and method else ""
+    for candidate in candidates:
+        key = _value(candidate, "key", ())
+        parts = (
+            tuple(str(part) for part in key)
+            if isinstance(key, Sequence) and not isinstance(key, str | bytes)
+            else (str(key),)
+        )
+        if parts != wanted:
+            continue
+        identifier = str(_value(candidate, "identifier", ""))
+        if identifier == family:
+            return identifier
+        prefix, separator, joined_family = identifier.partition(":")
+        if separator and joined_family == family and (not wanted_method or _method_token(prefix) == wanted_method):
+            return identifier
+    if isinstance(method, str) and method:
+        return f"{method}:{family}"
+    return family
 
 
 def _in_force_entry(
@@ -793,6 +828,7 @@ def _choice_in_force(
     configuration: Mapping[str, Any] | None,
     page_evidence: Sequence[Mapping[str, str]],
     outcome: str,
+    candidates: Sequence[Candidate] = (),
 ) -> list[dict[str, object]]:
     """The recorded choice of every choice key in force in the run's documents, with its writer and confirmation."""
     entries: list[dict[str, object]] = []
@@ -987,7 +1023,7 @@ def _choice_in_force(
                     if not isinstance(family, str) or not family:
                         continue
                     method = entry.get("method")
-                    identifier = f"{method}:{family}" if isinstance(method, str) and method else family
+                    identifier = _frequency_identifier(str(statistic), str(duration), family, method, candidates)
                     address = f"frequency.{statistic}.{duration}"
                     recorded = _recorded_evidence(selection, [address])
                     writer = _justification_writer(selection, [address], _canonical(dict(entry)))
@@ -1259,7 +1295,9 @@ def run_view(context: RuleContext) -> None:
     display = _display_from_context(context, judgement, evidence, display_inputs)
     configuration_document, selection_document = _run_documents(output, display_inputs)
     outcome = _context_outcome(context, judgement)
-    choice_in_force = _choice_in_force(judgement, selection_document, configuration_document, evidence, outcome)
+    choice_in_force = _choice_in_force(
+        judgement, selection_document, configuration_document, evidence, outcome, candidates
+    )
     write_view(
         output,
         judgement,
