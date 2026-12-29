@@ -21,7 +21,7 @@ from tests.equivalence import _support
 
 @pytest.mark.equivalence(unit="_b3_event_analysis.py:24-41", system="combined-event-identification")
 def test_the_combined_event_tables_are_read_back_and_labelled_the_same(new_side, request):
-    """Equivalence of the six combined-event tables the analysis reads back, the summaries labelled compound, surge or rain."""
+    """Equivalence of the six combined-event tables the analysis reads back, the summaries labelled combined, surge or rain."""
     _support.check(request, new_side, compare.Tolerance(rtol=1e-9, atol=0.0))
 
 

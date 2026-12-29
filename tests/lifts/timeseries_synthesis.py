@@ -12,7 +12,7 @@ from tests.correspondence.lift import declares_lift
     unit="_b7_generate_time_series_from_event_stats.py:88-380",
     form="adapted",
     fixtures=[
-        "tss_cdf_long_compound",
+        "tss_cdf_long_combined",
         "tss_obs_events",
         "tss_obs_series_surge",
         "tss_obs_series_mm",
@@ -22,7 +22,7 @@ from tests.correspondence.lift import declares_lift
     draws="unseeded",
 )
 def declare_storm_rescaling_cell(fixtures):
-    """Run the adapted storm-rescaling cell over the compound events and reduce to what does not depend on the draw.
+    """Run the adapted storm-rescaling cell over the combined events and reduce to what does not depend on the draw.
 
     The adapted copy differs from the stored text in one line: `lst_skip = []` in place of the three event types the
     legacy workflow listed to skip the types whose outputs were already on disk. The rest of the text runs unchanged.
@@ -30,7 +30,7 @@ def declare_storm_rescaling_cell(fixtures):
     rain-neighbour selection for every type, so the type must model both a surge statistic and a rain statistic; a type
     that models only one of them reaches `_utils.py:172-212` with an empty feature set and fails there before the cell's
     body. Measured: the rain-only type raised `ValueError: at least one array or dtype is required` at sklearn's
-    standardisation inside that function, and the compound type runs the body. The type's two simulated events ask for
+    standardisation inside that function, and the combined type runs the body. The type's two simulated events ask for
     the same intensity and depth as the observed storms (the rescaling branch) and for a depth one step at that
     intensity would exceed (the zero-rainfall branch).
 
@@ -65,9 +65,9 @@ def declare_storm_rescaling_cell(fixtures):
             return getattr(pandas, name)
 
         def read_csv(self, path, **kwargs):
-            """The modelled-statistics table for the compound events; any other file is an error."""
+            """The modelled-statistics table for the combined events; any other file is an error."""
             if str(path).endswith("compound_events_empirical_vs_fitted.csv"):
-                return fixtures["tss_cdf_long_compound"].copy()
+                return fixtures["tss_cdf_long_combined"].copy()
             raise FileNotFoundError(f"the lift reads no csv named {path}")
 
     unit_texts = [
@@ -225,7 +225,7 @@ def declare_storm_rescaling_cell(fixtures):
 @declares_lift(
     unit="_b7_generate_time_series_from_event_stats.py:381-890",
     fixtures=[
-        "tss_cdf_long_compound",
+        "tss_cdf_long_combined",
         "tss_obs_summaries",
         "tss_wlevels",
         "tss_event_counts",
@@ -235,7 +235,7 @@ def declare_storm_rescaling_cell(fixtures):
     draws="unseeded",
 )
 def declare_finalised_time_series_cell(fixtures):
-    """Run the cell that finalises the simulated time series over one compound event; reduce to what the tide draw cannot change.
+    """Run the cell that finalises the simulated time series over one combined event; reduce to what the tide draw cannot change.
 
     The text runs unchanged. It reads the rescaling cell's outputs through `pd.read_csv` and `xr.open_dataset` bindings
     that return the committed fixtures, and the observed water-level record through the same `open_dataset`. The five
@@ -284,7 +284,7 @@ def declare_finalised_time_series_cell(fixtures):
             if name == counts_name:
                 return fixtures["tss_event_counts"].copy()
             if name.endswith(cdf_suffix):
-                return fixtures["tss_cdf_long_compound"].copy()
+                return fixtures["tss_cdf_long_combined"].copy()
             raise FileNotFoundError(f"the lift reads no csv named {path}")
 
     class XrBinding:

@@ -9,7 +9,7 @@ texts, counts) exact.
 Four units ran, so four tests; the all-events-together cell of lines 250-267 is discarded by ruling Q2 and has no test.
 The units are the plotting cells of the legacy marginal selection: the first refits and draws every candidate fit the
 performance table admits, for each event type (23 figures); the other three redraw the hand-picked fits of the
-surge-only (9 figures), rain-only (4) and compound (10) events by the file names the fits generate, and check that
+surge-only (9 figures), rain-only (4) and combined (10) events by the file names the fits generate, and check that
 every statistic is covered. Each reaches the fitting function `fit_dist` through the functions it calls, with no fixed
 location asked of a gamma or lognormal fit (the installed scipy refuses it; the fixtures avoid it), draws nothing at
 random and holds no stop marker.
@@ -69,6 +69,6 @@ def test_the_coarse_rain_fit_selection_redraws_the_same_figures(new_side, reques
 
 
 @pytest.mark.equivalence(unit="_b4_selecting_marginals.py:222-249", system="interactive-decision-support")
-def test_the_coarse_compound_fit_selection_redraws_the_same_figures(new_side, request):
-    """Equivalence of the 10 figures redrawn for the hand-picked compound fits and of the statistics accounted for; the score lines are dropped by name."""
+def test_the_coarse_combined_fit_selection_redraws_the_same_figures(new_side, request):
+    """Equivalence of the 10 figures redrawn for the hand-picked combined fits and of the statistics accounted for; the score lines are dropped by name."""
     _support.check(request, new_side, _support.Rescoped(DEFAULT, _scores(10)))

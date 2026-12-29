@@ -37,6 +37,6 @@ scope = "boundary-condition-output/0cfac71f"
 [[row]]
 key = "_b7_generate_time_series_from_event_stats.py:915-969"
 disposition = "scope-in"
-reason = "Joins the rain, surge and compound events' statistics and series into one table and one compressed series file, converts every surge, tide and water-level value from feet to metres with matching names, and checks each event's rain depth and peak surge in the series against the table."
+reason = "Joins the rain, surge and combined events' statistics and series into one table and one compressed series file, converts every surge, tide and water-level value from feet to metres with matching names, and checks each event's rain depth and peak surge in the series against the table."
 commented_out_runs = []
 scope = "boundary-condition-output/0cfac71f"

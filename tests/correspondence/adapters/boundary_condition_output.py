@@ -11,20 +11,25 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from multidriver_swg.boundary_condition_output.output_sisters import LEGACY_EVENT_TYPE
+from multidriver_swg.combined_event_identification.pairing import EventType
+
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
     import pandas as pd
     import xarray as xr
 
-EVENT_TYPES = ("rain", "surge", "compound")  # the event types the fixtures hold, in the order the lifts list them
+# The fixtures are named by the current event word, in the order the lifts list them; the tables they hold carry the
+# legacy event-type labels the legacy cells read (DQ-1).
+EVENT_TYPES = tuple(member.value for member in EventType)
 
 
 def tables_by_event_type(inputs: Mapping[str, object]) -> dict[str, pd.DataFrame]:
-    """Each event type's statistics table, copied from the fixtures, keyed by event type."""
-    return {key: inputs[f"summaries_{key}"].copy() for key in EVENT_TYPES}
+    """Each event type's statistics table, copied from the fixtures, keyed by the legacy event-type name the cell reads."""
+    return {LEGACY_EVENT_TYPE.get(key, key): inputs[f"summaries_{key}"].copy() for key in EVENT_TYPES}
 
 
 def series_by_event_type(inputs: Mapping[str, object]) -> dict[str, xr.Dataset]:
-    """Each event type's series, copied from the fixtures, keyed by event type."""
-    return {key: inputs[f"series_{key}"].copy() for key in EVENT_TYPES}
+    """Each event type's series, copied from the fixtures, keyed by the legacy event-type name the cell reads."""
+    return {LEGACY_EVENT_TYPE.get(key, key): inputs[f"series_{key}"].copy() for key in EVENT_TYPES}

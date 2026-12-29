@@ -113,7 +113,7 @@ commented_out_runs = []
 [[row]]
 key = "_utils.py:467-573"
 disposition = "scope-in"
-reason = "Charts the simulated against the observed yearly event counts, for all events and for rain-only, surge-only and compound events, as side-by-side density histograms with optional sample sizes."
+reason = "Charts the simulated against the observed yearly event counts, for all events and for rain-only, surge-only and combined events, as side-by-side density histograms with optional sample sizes."
 commented_out_runs = []
 scope = "event-occurrence-modelling/0d0e65a8"
 
@@ -259,7 +259,7 @@ scope = "combined-event-identification/f3c7fb9a"
 [[row]]
 key = "_utils.py:1613-1785"
 disposition = "scope-in"
-reason = "Combines a rain event set and a surge event set into one table of event spans and compound, rain and surge flags, widening each overlapped rain event by the surge events peaking within it and the rain events they overlap, then merging overlapping events until none overlap."
+reason = "Combines a rain event set and a surge event set into one table of event spans and combined, rain and surge flags, widening each overlapped rain event by the surge events peaking within it and the rain events they overlap, then merging overlapping events until none overlap."
 commented_out_runs = [
   { lines = "1685-1687", treatment = "not ported" },
 ]
@@ -268,7 +268,7 @@ scope = "combined-event-identification/f3c7fb9a"
 [[row]]
 key = "_utils.py:1786-1989"
 disposition = "scope-in"
-reason = "Builds the combined rain, surge and compound event set for one rain and one water-level source: the event spans widened for significant rain or surge at their edges, each event's depth, peak intensity, peak surge, their times and the hours between them, the peak rolling statistics and their timing differences, and the relabelling as compound of single-type events that reach the other driver's smallest selected value."
+reason = "Builds the combined rain, surge and combined event set for one rain and one water-level source: the event spans widened for significant rain or surge at their edges, each event's depth, peak intensity, peak surge, their times and the hours between them, the peak rolling statistics and their timing differences, and the relabelling as combined of single-type events that reach the other driver's smallest selected value."
 commented_out_runs = []
 scope = "combined-event-identification/f3c7fb9a"
 
@@ -296,7 +296,7 @@ scope = "observed-record-assembly/c76709dc"
 [[row]]
 key = "_utils.py:2060-2071"
 disposition = "scope-in"
-reason = "Labels each event of a summary table compound, surge or rain from its compound, surge-event and rain-event flags, in that order of precedence."
+reason = "Labels each event of a summary table combined, surge or rain from its combined, surge-event and rain-event flags, in that order of precedence."
 commented_out_runs = []
 scope = "combined-event-identification/f3c7fb9a"
 

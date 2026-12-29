@@ -1199,7 +1199,7 @@ def declare_surge_histogram_plot_function(fixtures):
         "ov_rain_tseries",
     ],
 )
-def declare_compound_event_times_function(fixtures):
+def declare_combined_event_times_function(fixtures):
     """Run the legacy pairing function on the invented event tables; reduce to the combined-event tables it returns for two scenarios."""
     import pathlib
 
@@ -1394,7 +1394,7 @@ def declare_classify_events_function(fixtures):
     bindings = {}
 
     def reduce(finished):
-        """The summaries of two rainfall sources, each labelled compound, surge or rain by the function."""
+        """The summaries of two rainfall sources, each labelled combined, surge or rain by the function."""
         classify = finished["classify_events"]
         data = {}
         for source in ("mrms", "ncei"):
@@ -1414,7 +1414,7 @@ def declare_event_thresholds_and_labels(fixtures):
     """Run the adapted threshold and label ranges over three event types' real-space draws; reduce to the two thresholds and the three label columns of each type.
 
     The first range sets the surge and rain thresholds from the smallest observed peak and depth; the second labels
-    each draw as a surge, rain and compound event against them. Its adapted copy heads the per-type loop over
+    each draw as a surge, rain and combined event against them. Its adapted copy heads the per-type loop over
     `dic_realspace_draws`, the real-space draws of each type that the dependence-modelling ranges leave, which the
     fixture holds. The ranges hold no draw.
     """

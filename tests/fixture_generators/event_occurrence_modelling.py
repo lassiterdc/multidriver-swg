@@ -149,8 +149,8 @@ def sim_counts(rng: np.random.Generator) -> pd.DataFrame:
     """Annual event counts by type for four observed years, as the legacy function returns them (a `group` index)."""
     rain = rng.integers(0, 5, size=4)
     surge = rng.integers(0, 4, size=4)
-    compound = rng.integers(0, 3, size=4)
-    frame = pd.DataFrame({"rain": rain, "surge": surge, "compound": compound, "any": rain + surge + compound})
+    combined = rng.integers(0, 3, size=4)
+    frame = pd.DataFrame({"rain": rain, "surge": surge, "compound": combined, "any": rain + surge + combined})
     frame.index.name = "group"
     return frame
 
@@ -160,21 +160,21 @@ def sim_observed_occurrences(rng: np.random.Generator) -> pd.DataFrame:
     """Event counts for twelve observed 365-day windows: columns any, rain, surge and compound, whole numbers."""
     rain = rng.integers(0, 6, size=12)
     surge = rng.integers(0, 4, size=12)
-    compound = rng.integers(0, 3, size=12)
-    return pd.DataFrame({"any": rain + surge + compound, "rain": rain, "surge": surge, "compound": compound})
+    combined = rng.integers(0, 3, size=12)
+    return pd.DataFrame({"any": rain + surge + combined, "rain": rain, "surge": surge, "compound": combined})
 
 
 @generates_fixture(name="sim_occurrences", seed=3010)
 def sim_occurrences(rng: np.random.Generator) -> pd.DataFrame:
-    """Simulated event counts for six years, indexed by year: 7 surge-only, 14 rain-only and 5 compound events in all.
+    """Simulated event counts for six years, indexed by year: 7 surge-only, 14 rain-only and 5 combined events in all.
 
     The three simulated event tables below hold exactly those numbers of events, because the legacy cell assigns each
     simulated event to a year and a table with a spare row would leave a missing year.
     """
     rain = np.array([2, 3, 1, 2, 3, 3])
     surge = np.array([1, 2, 0, 1, 2, 1])
-    compound = np.array([1, 1, 0, 1, 1, 1])
-    frame = pd.DataFrame({"any": rain + surge + compound, "rain": rain, "surge": surge, "compound": compound})
+    combined = np.array([1, 1, 0, 1, 1, 1])
+    frame = pd.DataFrame({"any": rain + surge + combined, "rain": rain, "surge": surge, "compound": combined})
     frame.index.name = "year"
     return frame
 
@@ -246,9 +246,9 @@ def sim_obs_rain(rng: np.random.Generator) -> pd.DataFrame:
     return _observed_events("rain_events", rng, 10)
 
 
-@generates_fixture(name="sim_obs_compound", seed=3013)
-def sim_obs_compound(rng: np.random.Generator) -> pd.DataFrame:
-    """Eight observed compound events."""
+@generates_fixture(name="sim_obs_combined", seed=3013)
+def sim_obs_combined(rng: np.random.Generator) -> pd.DataFrame:
+    """Eight observed combined events."""
     return _observed_events("compound_events", rng, 8)
 
 
@@ -264,9 +264,9 @@ def sim_sim_rain(rng: np.random.Generator) -> pd.DataFrame:
     return _simulated_events("rain_events", rng, 14)
 
 
-@generates_fixture(name="sim_sim_compound", seed=3016)
-def sim_sim_compound(rng: np.random.Generator) -> pd.DataFrame:
-    """Five simulated compound events."""
+@generates_fixture(name="sim_sim_combined", seed=3016)
+def sim_sim_combined(rng: np.random.Generator) -> pd.DataFrame:
+    """Five simulated combined events."""
     return _simulated_events("compound_events", rng, 5)
 
 
@@ -282,9 +282,9 @@ def sim_cdf_rain(rng: np.random.Generator) -> pd.DataFrame:
     return _fitted_cdf("rain_events", rng, 10)
 
 
-@generates_fixture(name="sim_cdf_compound", seed=3019)
-def sim_cdf_compound(rng: np.random.Generator) -> pd.DataFrame:
-    """Fitted cdf values for the compound events."""
+@generates_fixture(name="sim_cdf_combined", seed=3019)
+def sim_cdf_combined(rng: np.random.Generator) -> pd.DataFrame:
+    """Fitted cdf values for the combined events."""
     return _fitted_cdf("compound_events", rng, 8)
 
 
@@ -301,7 +301,7 @@ B6_OCCURRENCES_SEED = 20262713
 
 
 def _b6_occurrences(rng):
-    """The simulated yearly event counts: surge-only, rain-only and compound events for ten years, and their total."""
+    """The simulated yearly event counts: surge-only, rain-only and combined events for ten years, and their total."""
     table = pd.DataFrame(
         {
             "surge": rng.integers(0, 3, size=10),
@@ -316,13 +316,13 @@ def _b6_occurrences(rng):
 
 @generates_fixture(name="b6_occurrences", seed=B6_OCCURRENCES_SEED)
 def b6_occurrences(rng):
-    """The simulated yearly event counts: surge-only, rain-only and compound events for ten years, and their total (a copy of dependence-modelling's fixture of the same name and seed)."""
+    """The simulated yearly event counts: surge-only, rain-only and combined events for ten years, and their total (a copy of dependence-modelling's fixture of the same name and seed)."""
     return _b6_occurrences(rng)
 
 
 @generates_fixture(name="b6_labelled_draws", seed=20262733)
 def b6_labelled_draws(rng):
-    """The per-type real-space draws after combined-event-identification's labelling, one table with an `event_type` column: twice each type's event count of rows of the type its filter keeps (surge-only, rain-only, compound), and two more rows with a missing depth, so the fraction invalid is not zero and the pool a kept sample is drawn from is twice its size."""
+    """The per-type real-space draws after combined-event-identification's labelling, one table with an `event_type` column: twice each type's event count of rows of the type its filter keeps (surge-only, rain-only, combined), and two more rows with a missing depth, so the fraction invalid is not zero and the pool a kept sample is drawn from is twice its size."""
     counts = _b6_occurrences(np.random.default_rng(B6_OCCURRENCES_SEED)).sum()
     parts = []
     for event_type, size in zip(B6_EVENT_TYPES, (counts["surge"], counts["rain"], counts["compound"]), strict=True):

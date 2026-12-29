@@ -39,7 +39,7 @@ commented_out_runs = []
 [[row]]
 key = "d0_computing_event_statistic_probabilities.py:263-372"
 disposition = "discard"
-reason = "Replaced in the accepted flood design by external realizations generated and simulated per target; subsetting a compound ensemble by event number is prohibited there; not ported."
+reason = "Replaced in the accepted flood design by external realizations generated and simulated per target; subsetting a combined ensemble by event number is prohibited there; not ported."
 commented_out_runs = []
 
 [[row]]

@@ -647,7 +647,7 @@ def legacy_storm_rescaling_cell(
     non_event_data_cols: Sequence[str],
     max_storm_length: pd.Timedelta,
     buffer_hours: int,
-    compound_window_multiplier: float,
+    combined_window_multiplier: float,
     wlevel_source: str,
     rain_source: str,
     resume: bool,
@@ -687,7 +687,7 @@ def legacy_storm_rescaling_cell(
         elif event_type_key == "compound_events":  # legacy event-table key (DQ-1)
             max_obs_strm_duration = (
                 df_obs_event_summaries["event_end"] - df_obs_event_summaries["event_start"]
-            ).max() * compound_window_multiplier
+            ).max() * combined_window_multiplier
         df_sim_smry = simulations[event_type_key].drop(columns=list(non_event_data_cols))
         df_sim_event_summaries_previous = store.previous_summaries(event_type_key) if resume else None
         if df_sim_event_summaries_previous is not None:

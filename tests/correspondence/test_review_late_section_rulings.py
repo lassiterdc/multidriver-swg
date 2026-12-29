@@ -65,7 +65,7 @@ EXPECTED = [
         "d0_computing_event_statistic_probabilities.py:263-372",
         "discard",
         "",
-        "Replaced in the accepted flood design by external realizations generated and simulated per target; subsetting a compound ensemble by event number is prohibited there; not ported.",
+        "Replaced in the accepted flood design by external realizations generated and simulated per target; subsetting a combined ensemble by event number is prohibited there; not ported.",
         [],
     ),
     (

@@ -117,9 +117,9 @@ def b6_vinecop_rain(rng):
     return np.array([_fitted_json(_b6_frame(rng, 0.9, rows=40))])
 
 
-@generates_fixture(name="b6_vinecop_compound", seed=20262723)
-def b6_vinecop_compound(rng):
-    """The compound type's fitted copula, as its json text in a one-element array: fitted to a table with dependence in every pair."""
+@generates_fixture(name="b6_vinecop_combined", seed=20262723)
+def b6_vinecop_combined(rng):
+    """The combined type's fitted copula, as its json text in a one-element array: fitted to a table with dependence in every pair."""
     return np.array([_fitted_json(_b6_frame(rng, 1.2, rows=40))])
 
 
@@ -194,7 +194,7 @@ def b6_rain_events(rng):
 
 @generates_fixture(name="b6_occurrences", seed=20262713)
 def b6_occurrences(rng):
-    """The simulated yearly event counts: surge-only, rain-only and compound events for ten years, and their total."""
+    """The simulated yearly event counts: surge-only, rain-only and combined events for ten years, and their total."""
     table = pd.DataFrame(
         {
             "surge": rng.integers(0, 3, size=10),
@@ -219,15 +219,15 @@ def b6_cdf_long_rain(rng):
     return _b6_cdf_table(rng, 0.9)
 
 
-@generates_fixture(name="b6_cdf_long_compound", seed=20262726)
-def b6_cdf_long_compound(rng):
-    """The compound type's table of fitted probabilities, in the same long form."""
+@generates_fixture(name="b6_cdf_long_combined", seed=20262726)
+def b6_cdf_long_combined(rng):
+    """The combined type's table of fitted probabilities, in the same long form."""
     return _b6_cdf_table(rng, 1.2)
 
 
-@generates_fixture(name="b6_marginals_compound", seed=20262715)
-def b6_marginals_compound(rng):
-    """Fitted marginals under which every simulated row is a valid compound event: the rain and surge fits lie above both thresholds; the surge fit is normalized and the duration fit shifted."""
+@generates_fixture(name="b6_marginals_combined", seed=20262715)
+def b6_marginals_combined(rng):
+    """Fitted marginals under which every simulated row is a valid combined event: the rain and surge fits lie above both thresholds; the surge fit is normalized and the duration fit shifted."""
     return _marginals(
         [
             ("precip_depth_mm", "gamma", 3, 2.0, 12.0, 5.0, _NAN, False, _NAN, 0.0, False, _NAN, _NAN, 0.0),
@@ -311,7 +311,7 @@ def gv_sim_realspace(rng: np.random.Generator) -> pd.DataFrame:
 
 @generates_fixture(name="gv_obs_summaries", seed=4302)
 def gv_obs_summaries(rng: np.random.Generator) -> pd.DataFrame:
-    """Observed event summaries of the three types in one table with an `event_type` column; the compound type misses one rain depth."""
+    """Observed event summaries of the three types in one table with an `event_type` column; the combined type misses one rain depth."""
     parts = []
     for event_type in GV_EVENT_TYPES:
         frame = _gv_draw(rng, GV_N_OBSERVED, GV_STATISTICS[event_type])

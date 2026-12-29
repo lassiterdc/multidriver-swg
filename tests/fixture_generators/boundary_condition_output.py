@@ -57,7 +57,7 @@ def _series(event_type: str, rng: np.random.Generator) -> xr.Dataset:
 def _summaries(event_type: str, series: xr.Dataset) -> pd.DataFrame:
     """The statistics table of one event type, one row per event, derived from its series so the two agree.
 
-    One exception, and it is the disagreement the join cell's final check exists to report: the last compound
+    One exception, and it is the disagreement the join cell's final check exists to report: the last combined
     event's rain depth is accumulated from the series rounded to a tenth of a millimetre per step, as a summary
     written through a rounded intermediate would be, so the depth that row states is not the integral of the time
     series it is joined with. Every other row's depth is that integral exactly, and the peak surges agree exactly.
@@ -102,9 +102,9 @@ def series_surge(rng):
     return _series("surge", rng)
 
 
-@generates_fixture(name="series_compound", seed=20261004)
-def series_compound(rng):
-    """The compound events' gridded series."""
+@generates_fixture(name="series_combined", seed=20261004)
+def series_combined(rng):
+    """The combined events' gridded series."""
     return _series("compound", rng)
 
 
@@ -120,7 +120,7 @@ def summaries_surge(rng):
     return _summaries("surge", _series("surge", rng))
 
 
-@generates_fixture(name="summaries_compound", seed=20261004)
-def summaries_compound(rng):
-    """The compound events' statistics, derived from the series generated with the same seed."""
+@generates_fixture(name="summaries_combined", seed=20261004)
+def summaries_combined(rng):
+    """The combined events' statistics, derived from the series generated with the same seed."""
     return _summaries("compound", _series("compound", rng))

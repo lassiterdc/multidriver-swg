@@ -136,7 +136,7 @@
     },
     {
       "id": "claim_f76a8d6997ed406b898673e69dee8f52",
-      "statement": "The pre-refactor simulated-type side derives thresholds from minimum observed rain depth and surge peak and labels a copied table inclusively, requiring both thresholds for compound events.",
+      "statement": "The pre-refactor simulated-type side derives thresholds from minimum observed rain depth and surge peak and labels a copied table inclusively, requiring both thresholds for combined events.",
       "evidence": [
         {
           "resource": "repo://src/multidriver_swg/combined_event_identification/predicates.py#L126-L180",

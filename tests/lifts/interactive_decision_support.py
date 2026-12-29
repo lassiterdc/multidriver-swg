@@ -1625,10 +1625,10 @@ def declare_rain_event_relationship_selection(fixtures):
 
 
 @declares_lift(unit="_b3_event_analysis.py:474-543", fixtures=["ids_combined_summaries"])
-def declare_compound_event_relationship_selection(fixtures):
-    """Run the cell that picks the strongest rain-surge relationships among the compound events; reduce to the selected table and the last listing it analysed.
+def declare_combined_event_relationship_selection(fixtures):
+    """Run the cell that picks the strongest rain-surge relationships among the combined events; reduce to the selected table and the last listing it analysed.
 
-    The cell reads the compound-event correlation table rebuilt as for the surge cell; the text itself runs unchanged.
+    The cell reads the combined-event correlation table rebuilt as for the surge cell; the text itself runs unchanged.
     """
     import hashlib
     import pathlib
@@ -2003,10 +2003,10 @@ def declare_event_statistic_relationship_plots(fixtures):
     fixtures=[
         "ids_marg_summary_surge",
         "ids_marg_summary_rain",
-        "ids_marg_summary_compound",
+        "ids_marg_summary_combined",
         "ids_marg_perf_surge",
         "ids_marg_perf_rain",
-        "ids_marg_perf_compound",
+        "ids_marg_perf_combined",
     ],
 )
 def declare_all_fits_plot(fixtures):
@@ -2137,7 +2137,7 @@ def declare_all_fits_plot(fixtures):
             for key, fixture in (
                 ("surge_events", "ids_marg_perf_surge"),
                 ("rain_events", "ids_marg_perf_rain"),
-                ("compound_events", "ids_marg_perf_compound"),
+                ("compound_events", "ids_marg_perf_combined"),
             ):
                 if name == key + ".csv":
                     return fixtures[fixture].copy()
@@ -2247,7 +2247,7 @@ def declare_all_fits_plot(fixtures):
         exec(compile("\n" * (first - 1) + data.decode("utf-8"), f"{stored}{stem}/{name}.txt", "exec"), namespace)
 
     summaries = {
-        "compound_events": fixtures["ids_marg_summary_compound"].copy(),
+        "compound_events": fixtures["ids_marg_summary_combined"].copy(),
         "rain_events": fixtures["ids_marg_summary_rain"].copy(),
         "surge_events": fixtures["ids_marg_summary_surge"].copy(),
     }
@@ -2294,10 +2294,10 @@ def declare_all_fits_plot(fixtures):
     fixtures=[
         "ids_marg_summary_surge",
         "ids_marg_summary_rain",
-        "ids_marg_summary_compound",
+        "ids_marg_summary_combined",
         "ids_marg_perf_surge",
         "ids_marg_perf_rain",
-        "ids_marg_perf_compound",
+        "ids_marg_perf_combined",
     ],
 )
 def declare_coarse_surge_fit_selection(fixtures):
@@ -2425,7 +2425,7 @@ def declare_coarse_surge_fit_selection(fixtures):
             for key, fixture in (
                 ("surge_events", "ids_marg_perf_surge"),
                 ("rain_events", "ids_marg_perf_rain"),
-                ("compound_events", "ids_marg_perf_compound"),
+                ("compound_events", "ids_marg_perf_combined"),
             ):
                 if name == key + ".csv":
                     return fixtures[fixture].copy()
@@ -2535,7 +2535,7 @@ def declare_coarse_surge_fit_selection(fixtures):
         exec(compile("\n" * (first - 1) + data.decode("utf-8"), f"{stored}{stem}/{name}.txt", "exec"), namespace)
 
     summaries = {
-        "compound_events": fixtures["ids_marg_summary_compound"].copy(),
+        "compound_events": fixtures["ids_marg_summary_combined"].copy(),
         "rain_events": fixtures["ids_marg_summary_rain"].copy(),
         "surge_events": fixtures["ids_marg_summary_surge"].copy(),
     }
@@ -2588,10 +2588,10 @@ def declare_coarse_surge_fit_selection(fixtures):
     fixtures=[
         "ids_marg_summary_surge",
         "ids_marg_summary_rain",
-        "ids_marg_summary_compound",
+        "ids_marg_summary_combined",
         "ids_marg_perf_surge",
         "ids_marg_perf_rain",
-        "ids_marg_perf_compound",
+        "ids_marg_perf_combined",
     ],
 )
 def declare_coarse_rain_fit_selection(fixtures):
@@ -2717,7 +2717,7 @@ def declare_coarse_rain_fit_selection(fixtures):
             for key, fixture in (
                 ("surge_events", "ids_marg_perf_surge"),
                 ("rain_events", "ids_marg_perf_rain"),
-                ("compound_events", "ids_marg_perf_compound"),
+                ("compound_events", "ids_marg_perf_combined"),
             ):
                 if name == key + ".csv":
                     return fixtures[fixture].copy()
@@ -2827,7 +2827,7 @@ def declare_coarse_rain_fit_selection(fixtures):
         exec(compile("\n" * (first - 1) + data.decode("utf-8"), f"{stored}{stem}/{name}.txt", "exec"), namespace)
 
     summaries = {
-        "compound_events": fixtures["ids_marg_summary_compound"].copy(),
+        "compound_events": fixtures["ids_marg_summary_combined"].copy(),
         "rain_events": fixtures["ids_marg_summary_rain"].copy(),
         "surge_events": fixtures["ids_marg_summary_surge"].copy(),
     }
@@ -2880,16 +2880,16 @@ def declare_coarse_rain_fit_selection(fixtures):
     fixtures=[
         "ids_marg_summary_surge",
         "ids_marg_summary_rain",
-        "ids_marg_summary_compound",
+        "ids_marg_summary_combined",
         "ids_marg_perf_surge",
         "ids_marg_perf_rain",
-        "ids_marg_perf_compound",
+        "ids_marg_perf_combined",
     ],
 )
-def declare_coarse_compound_fit_selection(fixtures):
-    """Run the cell that redraws the hand-picked compound-event fits by file name and checks every statistic is covered; reduce to the figures saved, the folders asked for and the statistics accounted for.
+def declare_coarse_combined_fit_selection(fixtures):
+    """Run the cell that redraws the hand-picked combined-event fits by file name and checks every statistic is covered; reduce to the figures saved, the folders asked for and the statistics accounted for.
 
-    As the surge cell, for the compound events.
+    As the surge cell, for the combined events.
     """
     import hashlib
     import pathlib
@@ -3009,7 +3009,7 @@ def declare_coarse_compound_fit_selection(fixtures):
             for key, fixture in (
                 ("surge_events", "ids_marg_perf_surge"),
                 ("rain_events", "ids_marg_perf_rain"),
-                ("compound_events", "ids_marg_perf_compound"),
+                ("compound_events", "ids_marg_perf_combined"),
             ):
                 if name == key + ".csv":
                     return fixtures[fixture].copy()
@@ -3119,7 +3119,7 @@ def declare_coarse_compound_fit_selection(fixtures):
         exec(compile("\n" * (first - 1) + data.decode("utf-8"), f"{stored}{stem}/{name}.txt", "exec"), namespace)
 
     summaries = {
-        "compound_events": fixtures["ids_marg_summary_compound"].copy(),
+        "compound_events": fixtures["ids_marg_summary_combined"].copy(),
         "rain_events": fixtures["ids_marg_summary_rain"].copy(),
         "surge_events": fixtures["ids_marg_summary_surge"].copy(),
     }
@@ -3232,7 +3232,7 @@ def declare_best_control_settings_selection(fixtures):
     fixtures=[
         "ids_cdf_long_surge",
         "ids_cdf_long_rain",
-        "ids_cdf_long_compound",
+        "ids_cdf_long_combined",
         "ids_vinecop_json",
         "ids_sensitivity_results",
         "seed",
@@ -3285,7 +3285,7 @@ def declare_short_listed_control_figures(fixtures):
     cdf_tables = {
         "surge_events": "ids_cdf_long_surge",
         "rain_events": "ids_cdf_long_rain",
-        "compound_events": "ids_cdf_long_compound",
+        "compound_events": "ids_cdf_long_combined",
     }
     fit_path = tmp_prefix + "selected_fit.json"
     pathlib.Path(fit_path).write_text(str(fixtures["ids_vinecop_json"][0]), encoding="utf-8")
@@ -3572,10 +3572,10 @@ def declare_short_listed_control_figures(fixtures):
     fixtures=[
         "ids_marg_summary_surge",
         "ids_marg_summary_rain",
-        "ids_marg_summary_compound",
+        "ids_marg_summary_combined",
         "ids_marg_perf_surge",
         "ids_marg_perf_rain",
-        "ids_marg_perf_compound",
+        "ids_marg_perf_combined",
     ],
 )
 def declare_subset_of_fits_plotter(fixtures):
@@ -3750,7 +3750,7 @@ def declare_subset_of_fits_plotter(fixtures):
             for key, fixture in (
                 ("surge_events", "ids_marg_perf_surge"),
                 ("rain_events", "ids_marg_perf_rain"),
-                ("compound_events", "ids_marg_perf_compound"),
+                ("compound_events", "ids_marg_perf_combined"),
             ):
                 if name == key + ".csv":
                     return fixtures[fixture].copy()
@@ -3851,7 +3851,7 @@ def declare_subset_of_fits_plotter(fixtures):
         # Blank lines first, so that the callee's line numbers are its legacy ones; compiled under its own stored path.
         exec(compile("\n" * (first - 1) + data.decode("utf-8"), f"{stored}{stem}/{name}.txt", "exec"), namespace)
     summaries = {
-        "compound_events": fixtures["ids_marg_summary_compound"].copy(),
+        "compound_events": fixtures["ids_marg_summary_combined"].copy(),
         "rain_events": fixtures["ids_marg_summary_rain"].copy(),
         "surge_events": fixtures["ids_marg_summary_surge"].copy(),
     }
@@ -3908,10 +3908,10 @@ def declare_subset_of_fits_plotter(fixtures):
     fixtures=[
         "ids_marg_summary_surge",
         "ids_marg_summary_rain",
-        "ids_marg_summary_compound",
+        "ids_marg_summary_combined",
         "ids_marg_perf_surge",
         "ids_marg_perf_rain",
-        "ids_marg_perf_compound",
+        "ids_marg_perf_combined",
     ],
 )
 def declare_selection_coverage_check(fixtures):
@@ -4086,7 +4086,7 @@ def declare_selection_coverage_check(fixtures):
             for key, fixture in (
                 ("surge_events", "ids_marg_perf_surge"),
                 ("rain_events", "ids_marg_perf_rain"),
-                ("compound_events", "ids_marg_perf_compound"),
+                ("compound_events", "ids_marg_perf_combined"),
             ):
                 if name == key + ".csv":
                     return fixtures[fixture].copy()
@@ -4192,7 +4192,7 @@ def declare_selection_coverage_check(fixtures):
         # Blank lines first, so that the callee's line numbers are its legacy ones; compiled under its own stored path.
         exec(compile("\n" * (first - 1) + data.decode("utf-8"), f"{stored}{stem}/{name}.txt", "exec"), namespace)
     summaries = {
-        "compound_events": fixtures["ids_marg_summary_compound"].copy(),
+        "compound_events": fixtures["ids_marg_summary_combined"].copy(),
         "rain_events": fixtures["ids_marg_summary_rain"].copy(),
         "surge_events": fixtures["ids_marg_summary_surge"].copy(),
     }
@@ -4330,7 +4330,7 @@ def declare_quantile_correlations_function(fixtures):
     drop = ["compound", "rain_event", "surge_event", "rain_data_source", "wlevel_data_source", "event_type"]
 
     def reduce(finished):
-        """The listing for the surge-only, rain-only and compound events, as named components."""
+        """The listing for the surge-only, rain-only and combined events, as named components."""
         calc = finished["calculate_quantile_correlations"]
         data = {}
         for kind in ("surge", "rain", "compound"):
@@ -4508,7 +4508,7 @@ def declare_relationship_plotter(fixtures):
             for key, fixture in (
                 ("surge_events", "ids_marg_perf_surge"),
                 ("rain_events", "ids_marg_perf_rain"),
-                ("compound_events", "ids_marg_perf_compound"),
+                ("compound_events", "ids_marg_perf_combined"),
             ):
                 if name == key + ".csv":
                     return fixtures[fixture].copy()

@@ -296,7 +296,7 @@ def test_the_legacy_cell_runs_no_event_type_that_is_skipped():
         non_event_data_cols=[],
         max_storm_length=LONGEST_STORM,
         buffer_hours=3,
-        compound_window_multiplier=1.5,
+        combined_window_multiplier=1.5,
         wlevel_source="surge",
         rain_source="mrms",
         resume=False,

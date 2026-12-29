@@ -13,6 +13,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from multidriver_swg.boundary_condition_output.output_sisters import LEGACY_EVENT_TYPE
 from multidriver_swg.timeseries_synthesis.event_statistics import event_peak_surge, event_rain_depth
 from tests.correspondence.fixtures import load
 
@@ -47,11 +48,12 @@ def _timed(values: list[float]) -> pd.Series:
 
 def _cells(event_type: str):
     """The occupied cells of a fixture event type as (key, intensity series, surge series, summary row)."""
+    label = LEGACY_EVENT_TYPE.get(event_type, event_type)  # the fixture data keeps the legacy event-type label
     series = load(SYSTEM, f"series_{event_type}")
     summaries = load(SYSTEM, f"summaries_{event_type}")
     for key, row in summaries.iterrows():
         _, year, event_id = key
-        cell = series.sel(event_type=event_type, year=year, event_id=event_id)
+        cell = series.sel(event_type=label, year=year, event_id=event_id)
         yield key, pd.Series(cell["mm_per_hr"].to_numpy()), pd.Series(cell["surge_ft"].to_numpy()), row
 
 
@@ -66,8 +68,8 @@ def test_fixture_events_reproduce_their_table_rows(event_type):
 
 
 def test_a_series_that_is_not_the_one_the_row_describes_disagrees():
-    """The last compound fixture row states a depth accumulated from rounded steps; the recomputation does not repeat it."""
-    *_, (_, intensity, surge, row) = _cells("compound")
+    """The last combined fixture row states a depth accumulated from rounded steps; the recomputation does not repeat it."""
+    *_, (_, intensity, surge, row) = _cells("combined")
     assert event_peak_surge(surge) == row["surge_peak_ft"]
     assert event_rain_depth(intensity, STEP_HOURS) != pytest.approx(row["precip_depth_mm"], rel=1e-9)
 

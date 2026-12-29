@@ -287,10 +287,10 @@ def input_folder(tmp_path):
 def test_the_original_input_is_the_pivot_the_legacy_reader_builds_columns_and_rows_in_ascending_order(input_folder):
     inputs = read_original_copula_input(KEY, *_bindings(input_folder))
     assert tuple(inputs) == STORED_MODEL_TYPES
-    compound = inputs["compound_events"]
-    assert compound.statistics == ("a", "b")
-    assert compound.table.tolist() == [[0.4, 0.1], [0.3, 0.2], [0.8, 0.9]]  # observations 1, 2, 10: numbers, not text
-    assert not compound.table.flags.writeable
+    combined = inputs["compound_events"]
+    assert combined.statistics == ("a", "b")
+    assert combined.table.tolist() == [[0.4, 0.1], [0.3, 0.2], [0.8, 0.9]]  # observations 1, 2, 10: numbers, not text
+    assert not combined.table.flags.writeable
 
 
 def test_a_row_with_a_value_missing_is_dropped_whether_the_cell_is_absent_or_empty(input_folder):

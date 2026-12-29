@@ -526,14 +526,15 @@ def inverse_transform_of_the_draw(part, inputs):
     occurrences = inputs["b6_occurrences"]
     data = {}
     for event_type, short in EVENT_TYPES_OF_THE_DRAW.items():
-        tables = _Pandas({"_empirical_vs_fitted.csv": inputs[f"b6_cdf_long_{short}"]})
+        suffix = {"surge": "surge", "rain": "rain", "compound": "combined"}[short]
+        tables = _Pandas({"_empirical_vs_fitted.csv": inputs[f"b6_cdf_long_{suffix}"]})
         with mock.patch.object(legacy_fit_tests, "pd", tables):
             observed = legacy_fit_tests.format_fitted_cdf_values_for_fitting_copula(event_type_key=event_type)
         frame = real_space_over_simulation(
             event_type,
-            pyvinecopulib.Vinecop.from_json(str(inputs[f"b6_vinecop_{short}"][0])),
+            pyvinecopulib.Vinecop.from_json(str(inputs[f"b6_vinecop_{suffix}"][0])),
             int(occurrences[short].sum()),
-            inputs[f"b6_marginals_{short}"].copy(),
+            inputs[f"b6_marginals_{suffix}"].copy(),
             observed,
             seeds=seed,
         )

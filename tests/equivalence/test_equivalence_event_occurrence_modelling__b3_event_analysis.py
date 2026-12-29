@@ -5,7 +5,7 @@ owning system's registered callable for the same output, and compares the two. N
 test fails at its comparison against a placeholder lying outside its licence. The licence is a literal: floating-point
 data compares at a relative tolerance of one part in a billion, with everything else (labels, texts, counts) exact.
 
-The unit counts the observed compound, surge-only and rain-only events for each rainfall source and saves the counts as
+The unit counts the observed combined, surge-only and rain-only events for each rainfall source and saves the counts as
 pie charts, so its test compares the data the three charts draw (wedge angles, labels, captions, the save's keyword
 arguments), the source column the cell adds to the gauge table, and the counts the cell leaves, packed as the named
 components of one dataset. The registered callable is called as `callable(part, inputs)` and returns the dataset. The

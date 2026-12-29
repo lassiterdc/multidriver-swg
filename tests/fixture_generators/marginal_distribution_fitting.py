@@ -69,9 +69,9 @@ def msel_rain_events(rng):
     return _event_table(rng, "rain_events")
 
 
-@generates_fixture(name="msel_compound_events", seed=20262823)
-def msel_compound_events(rng):
-    """The statistics of 24 compound events."""
+@generates_fixture(name="msel_combo_events", seed=20262823)
+def msel_combo_events(rng):
+    """The statistics of 24 combined events."""
     return _event_table(rng, "compound_events")
 
 
@@ -91,9 +91,9 @@ def msel_combined_events(rng):
     return pd.concat(frames, ignore_index=True)
 
 
-@generates_fixture(name="msel_stats_compound", seed=20262825)
-def msel_stats_compound(rng):
-    """The pairs of statistics the correlation step kept for the compound events (two columns of names)."""
+@generates_fixture(name="msel_stats_combined", seed=20262825)
+def msel_stats_combined(rng):
+    """The pairs of statistics the correlation step kept for the combined events (two columns of names)."""
     return pd.DataFrame(
         {
             "var1": ["precip_depth_mm", "precip_depth_mm", "surge_peak_ft"],
@@ -181,9 +181,9 @@ def msel_perf_rain_events(rng):
     )
 
 
-@generates_fixture(name="msel_perf_compound_events", seed=20262833)
-def msel_perf_compound_events(rng):
-    """The compound events' fit performance: the four fits the final selection names."""
+@generates_fixture(name="msel_perf_combined_events", seed=20262833)
+def msel_perf_combined_events(rng):
+    """The combined events' fit performance: the four fits the final selection names."""
     s = LONG_STATISTICS["compound_events"]
     return _performance(
         [
