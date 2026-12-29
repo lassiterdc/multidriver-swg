@@ -13,7 +13,8 @@ cell's replicate samples and resamples, and `cell:{cell id}:test` is the test ge
 `ValidationRoutes` record; a cell's test rows carry the battery's method identity and evidence, while a descriptive
 reuse qualification strips p-values, levels and decisions from the record and keeps the statistic, the sample sizes
 and, for the tau test, the percentile. The simulation labels are read from the published label input and never
-assigned here.
+assigned here. An event the labels mark `none` belongs to no class's sample: `build_cells` builds a cell only for a
+class the modelled-statistic artifact holds, and `simulated_frame` returns an empty frame for any other class.
 """
 
 from __future__ import annotations
@@ -216,8 +217,14 @@ def observed_frame(inputs: ValidationInputs, event_class: str) -> pd.DataFrame:
 
 
 def simulated_frame(inputs: ValidationInputs, event_class: str) -> pd.DataFrame:
-    """The simulated events labelled `event_class`, over the class's modelled statistics."""
+    """The simulated events labelled `event_class`, over the class's modelled statistics.
+
+    A class the modelled-statistic artifact does not hold has no simulated sample, so an event the labels mark `none`
+    never reaches a frame and enters no type's sample.
+    """
     columns = _statistic_columns(inputs, event_class)
+    if event_class not in inputs.modelled_statistics:
+        return pd.DataFrame(columns=list(columns), dtype=float)
     rows = [
         [event.statistics.get(statistic) for statistic in columns]
         for event in inputs.simulated_events

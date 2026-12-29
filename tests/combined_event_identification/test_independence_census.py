@@ -210,6 +210,7 @@ def test_the_census_reads_every_module_the_package_holds():
         "predicates.py",
         "rain_selection.py",
         "rules.py",
+        "simulated_labels.py",
         "source_documents.py",
         "statistics.py",
         "surge_selection.py",

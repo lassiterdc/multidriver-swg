@@ -25,7 +25,10 @@ window, and `legacy_single_duration`, the legacy selection's own text — are wh
 types an event from its two per-variable flags with `event_type`. `predicates` types a simulated event: the pair `simulated-type` has the legacy thresholds the observed events state, the
 smallest surge peak and the smallest rain depth, as its pre-refactor side, and the resolved criteria the observed events
 were selected with, read through `simulated_typing`, as its current side.
-`commensurability` tests whether the observed typing and the simulated typing agree: `commensurability_test` publishes the
+`simulated_labels` is the one writer and one reader of the simulated-side labels (`simulated_labels.json`) and the
+commensurability evidence (`commensurability.json`): the agreement equals the one in `event_set.json` and the failure
+fraction is published beside it, apart from it, with `none` a stated label. `commensurability` tests whether the
+observed typing and the simulated typing agree: `commensurability_test` publishes the
 confusion matrix of observed classes against simulated-side types, an interval per class from a registered interval route,
 the criterion-failure fraction, the unmodelled-duration count from a registered count route and the undefined-entry count.
 `surge_selection` states which surge events a run keeps the same way: `select_surge_events` looks the run's method up in
@@ -143,6 +146,15 @@ from multidriver_swg.combined_event_identification.rain_selection import (
     select_rain_events,
     single_duration,
 )
+from multidriver_swg.combined_event_identification.simulated_labels import (
+    NONE,
+    SIMULATED_LABEL_WORDS,
+    SimulatedLabelsError,
+    read_commensurability,
+    read_simulated_labels,
+    write_commensurability,
+    write_simulated_labels,
+)
 from multidriver_swg.combined_event_identification.statistics import (
     DurationStepError,
     EventStatistics,
@@ -211,6 +223,7 @@ __all__ = [
     "MissingDataReport",
     "MissingMeasure",
     "MissingStepTreatment",
+    "NONE",
     "NoPreRefactorSideError",
     "ObservedEvent",
     "Pair",
@@ -221,10 +234,12 @@ __all__ = [
     "RateRecord",
     "ReturnPeriodParameters",
     "RuleParameters",
+    "SIMULATED_LABEL_WORDS",
     "SURGE_METHODS",
     "SURGE_PEAK_WITHIN",
     "Selection",
     "SelectionResult",
+    "SimulatedLabelsError",
     "SimulatedTyping",
     "SingleDurationParameters",
     "StatisticKey",
@@ -266,8 +281,10 @@ __all__ = [
     "legacy_single_duration",
     "missing_measure",
     "peak_kernel",
+    "read_commensurability",
     "read_configuration",
     "read_exclusion_identifier",
+    "read_simulated_labels",
     "register_method",
     "require_whole_steps",
     "select_rain_events",
@@ -281,4 +298,6 @@ __all__ = [
     "thin_sample",
     "threshold_address",
     "update_event_definition_table",
+    "write_commensurability",
+    "write_simulated_labels",
 ]
