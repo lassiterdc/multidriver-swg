@@ -1,9 +1,10 @@
 """The validation rule's inputs: the published artifacts the validation design names, read and refused by name.
 
 The rule opens only the files its caller hands it under the published input names and recomputes none of them. The
-observed record, event set and modelled statistics come from their published JSON documents; the observed and
-simulated occurrence records and the simulated-side labels, the commensurability evidence and the modelled-statistic
-artifact are read through the one readers `combined_event_identification.simulated_labels` and
+observed record's merged fields, the event set, the observed and simulated occurrence records, the simulated-side
+labels, the commensurability evidence and the modelled statistics are read through the one readers
+`combined_event_identification.source_documents`, `combined_event_identification.event_set`,
+`event_occurrence_modelling.occurrence_record`, `combined_event_identification.simulated_labels` and
 `marginal_distribution_fitting.modelled_statistics` hold, and nothing here parses those files; the slot table, the
 candidate pools and the rejected draws are read through the one readers `event_occurrence_modelling.slot_files` holds,
 and nothing here parses those three; and the synthesis statistics table and the synthetic forcing series are read
@@ -38,6 +39,7 @@ from multidriver_swg.combined_event_identification.pairing import EventType
 
 if TYPE_CHECKING:
     from multidriver_swg.combined_event_identification.simulated_labels import CommensurabilityResult
+    from multidriver_swg.combined_event_identification.source_documents import ObservedRecordMerged
     from multidriver_swg.event_occurrence_modelling.candidate_supply import CandidatePool
     from multidriver_swg.event_occurrence_modelling.slot_files import RejectedDraws
 
@@ -132,7 +134,7 @@ class ValidationInputs:
     """Every input the validation rule reads, loaded and checked, and the paths they were read from."""
 
     paths: Mapping[str, Path]
-    observed_record: Mapping[str, object]
+    observed_record: ObservedRecordMerged
     observed_events: tuple[ObservedEvent, ...]
     observed_occurrence: OccurrenceCounts
     simulated_occurrence: OccurrenceCounts
@@ -264,14 +266,21 @@ def _nonempty_text(value: object, name: str, field: str) -> str:
     return value
 
 
-def _read_observed_record(inputs: Mapping[str, Path]) -> Mapping[str, object]:
-    document = _mapping(_read_json(inputs, OBSERVED_RECORD), OBSERVED_RECORD, "the observed record")
-    if not isinstance(document.get("assembled_candidates"), Mapping):
-        raise InputError(
-            f"input {OBSERVED_RECORD!r} holds no 'assembled_candidates' object: the observed record's candidate "
-            "events are read from that field"
-        )
-    return MappingProxyType(dict(document))
+def _read_observed_record(inputs: Mapping[str, Path]) -> ObservedRecordMerged:
+    """The observed record's merged fields through its one reader, refused by name when the reader refuses the file."""
+    from multidriver_swg.combined_event_identification.source_documents import (
+        SourceDocumentError,
+        read_observed_record_merged,
+    )
+
+    path = inputs[OBSERVED_RECORD]
+    try:
+        return read_observed_record_merged(path)
+    except UnicodeDecodeError as error:
+        raise InputError(f"input {OBSERVED_RECORD!r} at {str(path)!r} cannot be read: {error}") from error
+    except SourceDocumentError as error:
+        reason = "is not JSON" if "as JSON" in str(error) else "is malformed"
+        raise InputError(f"input {OBSERVED_RECORD!r} at {str(path)!r} {reason}: {error}") from error
 
 
 def _read_event_set(inputs: Mapping[str, Path]) -> tuple[ObservedEvent, ...]:
