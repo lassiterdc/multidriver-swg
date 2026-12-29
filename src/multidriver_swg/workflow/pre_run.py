@@ -117,6 +117,7 @@ from multidriver_swg.workflow.graph import (
     downstream_of,
     rule_named,
 )
+from multidriver_swg.workflow.requests import RequestError, resolve_requests
 from multidriver_swg.workflow.run_graph import graph_for_tables
 from multidriver_swg.workflow.run_start import RUN_START_FILE, RunStart
 
@@ -317,6 +318,10 @@ def prepare_run(configuration: MainConfiguration, configuration_path: str | Path
     revision gate refusal; a selection artifact the artifact's own reader refuses; a configuration whose
     `judgement.automatic_selection` names a route the registry does not hold, or a procedure whose preconditions are
     unmet (a document with no marginal selection, an empty diagnostic record, a selection the procedure cannot make);
+    a `[slurm]` request table the run's rule table cannot satisfy — a row name the graph does not hold,
+    several CPUs for a row that cannot use them, or a request the one-allocation job leaves no room
+    for after the engine's share — which `requests.resolve_requests` refuses and this step re-raises
+    under its own class so the command reports one band;
     a configuration whose `[event_occurrence_modelling].count_route` names a count route the occurrence system's
     registry does not hold, and an `[event_frequency_assessment]` multivariate selector that names no entry of the
     event-frequency-assessment system's own registry, naming the field, the value and the registered names;
@@ -398,6 +403,11 @@ def prepare_run(configuration: MainConfiguration, configuration_path: str | Path
         raise PreRunError(
             f"the configuration's [monte_carlo_design_storms] table does not give a graph: {error}"
         ) from error
+
+    try:
+        resolve_requests(configuration, graph)
+    except RequestError as error:
+        raise PreRunError(str(error)) from error
 
     for name in configuration.version_stacking.rerun_rules:
         try:

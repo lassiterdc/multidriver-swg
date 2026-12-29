@@ -30,6 +30,11 @@ a value no identity file can carry must not reach the writer. `seed_origin` is p
 persisted form takes it as a required keyword with no default, so a body that stopped drawing cannot go on
 recording the stream it used to draw.
 
+Beside the two records every job writes `{rule}/granted.json`: the CPU, memory and time the engine granted
+the row, from the grant its job scope carries (and one CPU with no memory or time when a caller invokes the
+runner outside a job). In the one-allocation mode the runner also starts the watcher that ends the row and
+its workers when the row's time passes, and stops it once the body returns or raises.
+
 Not established: that `rule_name` is a row of the graph, that `outputs` are that row's declared outputs, or
 that `inputs` are files another row produced. The renderer binds all three from the row it renders, and a
 hand-called runner is the caller's to get right.
@@ -46,6 +51,14 @@ from multidriver_swg.run_configuration.provenance import ImplementationIdentity,
 from multidriver_swg.run_configuration.revision_gate import running_revision
 from multidriver_swg.run_configuration.seed_propagation import SeedOrigin
 from multidriver_swg.workflow.graph import ENTRY_FILE, IDENTITY_FILE
+from multidriver_swg.workflow.requests import (
+    ALLOCATION_MODE,
+    GrantedResources,
+    current_grant,
+    start_time_watch,
+    stop_time_watch,
+    write_granted,
+)
 from multidriver_swg.workflow.rule_bodies import RuleContext, body_for
 
 
@@ -75,6 +88,14 @@ def run_rule(
     )
     directory = Path(rule_name)
     directory.mkdir(parents=True, exist_ok=True)
+    grant = current_grant()
+    granted = GrantedResources(cpus=1) if grant is None else grant.resources
+    write_granted(directory, granted)
+    watcher = (
+        start_time_watch(granted.time_minutes)
+        if grant is not None and grant.mode == ALLOCATION_MODE and granted.time_minutes is not None
+        else None
+    )
     context = RuleContext(
         rule_name=rule_name,
         system=system,
@@ -83,8 +104,12 @@ def run_rule(
         identity=identity,
         display={} if display is None else dict(display),
     )
-    with recording_scope() as scope:
-        origin = body.run(context)
+    try:
+        with recording_scope() as scope:
+            origin = body.run(context)
+    finally:
+        if watcher is not None:
+            stop_time_watch(watcher)
     if origin is not None and not isinstance(origin, SeedOrigin):
         raise TypeError(
             f"{rule_name}: its body returned {origin!r}, and a body returns the SeedOrigin its stream was "

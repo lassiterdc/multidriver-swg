@@ -175,7 +175,12 @@ def _estate(tmp_path: Path, toolkit: ToolkitCopy, *, mode: str = "local") -> _Es
     section = (
         "[local]\ncores = 1\n"
         if mode == "local"
-        else '[slurm]\npartition = "standard"\naccount = "allocation"\ntime_minutes = 30\ncpus_per_task = 1\n'
+        else (
+            '[slurm]\npartition = "standard"\naccount = "allocation"\n\n'
+            "[slurm.default]\ncpus = 1\nmemory_mb = 1000\ntime_minutes = 30\n\n"
+            "[slurm.allocation]\ncpus = 2\nmemory_mb = 4000\ntime_minutes = 30\n"
+            "engine_cpus = 1\nengine_memory_mb = 1000\n"
+        )
     )
     configuration = root / "config" / "run.toml"
     configuration.write_text(
@@ -371,7 +376,12 @@ def test_the_launchers_argument_list_is_the_commands_apart_from_the_workflow_fil
     probe = tmp_path / "probe.smk"
     for mode, section in (
         ("local", "[local]\ncores = 2\n"),
-        ("batch_job", '[slurm]\npartition = "standard"\naccount = "allocation"\ntime_minutes = 30\njobs = 4\n'),
+        (
+            "batch_job",
+            '[slurm]\npartition = "standard"\naccount = "allocation"\njobs = 4\n\n'
+            "[slurm.default]\ncpus = 1\nmemory_mb = 1000\ntime_minutes = 30\n\n"
+            "[slurm.engine]\ncpus = 1\nmemory_mb = 1000\ntime_minutes = 30\n",
+        ),
     ):
         configuration_path = tmp_path / f"{mode}.toml"
         configuration_path.write_text(

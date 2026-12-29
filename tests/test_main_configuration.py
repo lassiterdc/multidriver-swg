@@ -21,7 +21,6 @@ import dataclasses
 import json
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
 
 import pytest
 
@@ -41,7 +40,6 @@ from multidriver_swg.run_configuration.main_configuration import (
     MainConfiguration,
     MainConfigurationError,
     MarginalDistributionFittingConfiguration,
-    SlurmConfiguration,
     TimeseriesSynthesisConfiguration,
     TimeseriesSynthesisDecisionConfiguration,
     VersionStackingConfiguration,
@@ -120,13 +118,26 @@ def _document(*, mode: str = "local", **overrides: object) -> dict[str, object]:
 
 
 def _hpc_document(mode: str, **slurm_overrides: object) -> dict[str, object]:
-    """A conforming document in one HPC mode, carrying the limit that mode reads, with `slurm_overrides` applied.
+    """A conforming document in one HPC mode, carrying the tables that mode reads, with `slurm_overrides` applied.
 
     An override value of `_ABSENT` removes the key, so a test can assert the refusal for a table that
     omits the very limit its mode reads.
     """
-    slurm: dict[str, object] = {"partition": "compute", "account": "allocation", "time_minutes": 60}
-    slurm["jobs" if mode == "batch_job" else "cpus_per_task"] = 8
+    slurm: dict[str, object] = {
+        "partition": "compute",
+        "account": "allocation",
+        "default": {"cpus": 2, "memory_mb": 2000, "time_minutes": 60},
+        "engine": {"cpus": 1, "memory_mb": 1000, "time_minutes": 30},
+        "allocation": {
+            "cpus": 8,
+            "memory_mb": 8000,
+            "time_minutes": 120,
+            "engine_cpus": 1,
+            "engine_memory_mb": 1000,
+        },
+    }
+    if mode == "batch_job":
+        slurm["jobs"] = 8
     for key, value in slurm_overrides.items():
         if value is _ABSENT:
             slurm.pop(key, None)
@@ -150,28 +161,27 @@ def _toml_scalar(value: object) -> str:
 
 
 def _toml(document: Mapping[str, object]) -> str:
-    """Render `document` as the one-level TOML this form uses, scalars before tables."""
+    """Render `document` as the TOML this form uses, scalars before tables and nested tables recursively."""
     lines: list[str] = []
-    tables: list[tuple[str, Mapping[str, Any]]] = []
-    for key, value in document.items():
-        if isinstance(value, dict):
-            tables.append((key, value))
-        else:
-            lines.append(f"{key} = {_toml_scalar(value)}")
-    for key, table in tables:
-        lines.append("")
-        lines.append(f"[{key}]")
-        for inner_key, inner_value in table.items():
-            if isinstance(inner_value, list) and inner_value and all(isinstance(item, dict) for item in inner_value):
-                continue
-            lines.append(f"{inner_key} = {_toml_scalar(inner_value)}")
-        for inner_key, inner_value in table.items():
-            if isinstance(inner_value, list) and inner_value and all(isinstance(item, dict) for item in inner_value):
-                for item in inner_value:
+
+    def render(table: Mapping[str, object], prefix: str) -> None:
+        for key, value in table.items():
+            if not isinstance(value, dict) and not (
+                isinstance(value, list) and value and all(isinstance(item, dict) for item in value)
+            ):
+                lines.append(f"{key} = {_toml_scalar(value)}")
+        for key, value in table.items():
+            if isinstance(value, dict):
+                lines.append("")
+                lines.append(f"[{prefix}{key}]")
+                render(value, f"{prefix}{key}.")
+            elif isinstance(value, list) and value and all(isinstance(item, dict) for item in value):
+                for item in value:
                     lines.append("")
-                    lines.append(f"[[{key}.{inner_key}]]")
-                    for item_key, item_value in item.items():
-                        lines.append(f"{item_key} = {_toml_scalar(item_value)}")
+                    lines.append(f"[[{prefix}{key}]]")
+                    render(item, f"{prefix}{key}.")
+
+    render(document, "")
     return "\n".join(lines) + "\n"
 
 
@@ -225,11 +235,12 @@ def test_every_mode_the_form_names_loads_from_its_own_required_fields(tmp_path: 
     """Property: each of the three modes loads from a document carrying exactly the fields that mode reads.
 
     Class: one conforming document per mode — `local` with `[local] cores`, `batch_job` with `[slurm]`
-    connection and `jobs`, `1_job_many_srun_tasks` with `[slurm]` connection and `cpus_per_task`.
+    connection, `[slurm.default]`, `[slurm.engine]` and `jobs`, `1_job_many_srun_tasks` with `[slurm]`
+    connection, `[slurm.default]` and `[slurm.allocation]`.
     Why it is required: the conditional table is the one place a mode's requirements live, so a mode
     whose own document were refused would be unlaunchable.
-    What kills it: requiring `jobs` in the single-allocation mode, requiring `cpus_per_task` in the batch
-    mode, or demanding both in each.
+    What kills it: requiring `jobs` or `[slurm.engine]` in the single-allocation mode, requiring
+    `[slurm.allocation]` in the batch mode, or demanding both modes' tables in each.
     Second correct implementation: requirements checked per mode in a dispatch table rather than in
     branches; the same three documents load.
     """
@@ -368,16 +379,15 @@ def test_mode_is_refused_unless_the_form_names_it(tmp_path: Path, mode: object) 
 def test_an_hpc_mode_requires_the_slurm_table_and_its_connection_fields(tmp_path: Path, mode: str) -> None:
     """Property: each HPC mode refuses a document with no `[slurm]` table, and one whose table omits a connection field.
 
-    Class: the two HPC modes crossed with four omissions — the table, `partition`, `account` and
-    `time_minutes`.
+    Class: the two HPC modes crossed with three omissions — the table, `partition` and `account`.
     Why it is required: every HPC launch reads the connection, so a configuration omitting it would start
     no work, and the refusal must name the field the mode reads rather than the table alone.
     What kills it: requiring the connection only in `batch_job`, or defaulting a missing partition.
-    Second correct implementation: a per-mode required-field list checked in one loop; the same eight
+    Second correct implementation: a per-mode required-field list checked in one loop; the same six
     cases are refused.
     """
     omissions: list[tuple[str, object]] = [("slurm", _ABSENT)]
-    omissions += [(field, _ABSENT) for field in ("partition", "account", "time_minutes")]
+    omissions += [(field, _ABSENT) for field in ("partition", "account")]
 
     for field, value in omissions:
         document = _document(mode=mode, local=_ABSENT) if field == "slurm" else _hpc_document(mode, **{field: value})
@@ -389,19 +399,20 @@ def test_an_hpc_mode_requires_the_slurm_table_and_its_connection_fields(tmp_path
     ("mode", "omitted", "field"),
     [
         pytest.param("batch_job", "jobs", "slurm.jobs", id="batch-job-without-jobs"),
-        pytest.param(
-            "1_job_many_srun_tasks", "cpus_per_task", "slurm.cpus_per_task", id="one-allocation-without-tasks"
-        ),
+        pytest.param("batch_job", "engine", "slurm.engine", id="batch-job-without-engine"),
+        pytest.param("1_job_many_srun_tasks", "allocation", "slurm.allocation", id="one-allocation-without-allocation"),
+        pytest.param("batch_job", "default", "slurm.default", id="batch-job-without-default"),
+        pytest.param("1_job_many_srun_tasks", "default", "slurm.default", id="one-allocation-without-default"),
     ],
 )
-def test_each_hpc_mode_requires_the_one_limit_it_reads(tmp_path: Path, mode: str, omitted: str, field: str) -> None:
-    """Property: `batch_job` requires `jobs` and `1_job_many_srun_tasks` requires `cpus_per_task`, each refusal naming the field.
+def test_each_hpc_mode_requires_the_tables_it_reads(tmp_path: Path, mode: str, omitted: str, field: str) -> None:
+    """Property: `batch_job` requires `jobs` and `[slurm.engine]`, `1_job_many_srun_tasks` requires `[slurm.allocation]`, and both require `[slurm.default]`, each refusal naming the field.
 
-    Class: each HPC mode with the limit it reads removed from an otherwise conforming document.
-    Why it is required: the two limits are optional fields of the table, so only the mode can require
-    one, and a run started without it would either invent a job count or over-subscribe one node.
-    What kills it: requiring both limits in both modes, or requiring neither.
-    Second correct implementation: one mode-to-field mapping consulted once; both documents are refused
+    Class: each HPC mode with the table it reads removed from an otherwise conforming document.
+    Why it is required: the request tables are optional fields of the table, so only the mode can require
+    one, and a run started without it would invent a request or an allocation.
+    What kills it: requiring the allocation in the batch mode, or requiring neither table.
+    Second correct implementation: one mode-to-field mapping consulted once; the same documents are refused
     with the same field names.
     """
     message = _refused(tmp_path, _hpc_document(mode, **{omitted: _ABSENT}))
@@ -416,9 +427,41 @@ def test_each_hpc_mode_requires_the_one_limit_it_reads(tmp_path: Path, mode: str
         pytest.param(_document(local={"cores": -2}), "local.cores", id="cores-negative"),
         pytest.param(_document(local={"cores": True}), "local.cores", id="cores-boolean"),
         pytest.param(_document(local={"cores": "4"}), "local.cores", id="cores-text"),
-        pytest.param(_hpc_document("batch_job", time_minutes=0), "slurm.time_minutes", id="time-zero"),
         pytest.param(_hpc_document("batch_job", jobs=False), "slurm.jobs", id="jobs-boolean"),
-        pytest.param(_hpc_document("1_job_many_srun_tasks", cpus_per_task=0), "slurm.cpus_per_task", id="tasks-zero"),
+        pytest.param(
+            _hpc_document("batch_job", default={"cpus": 0, "memory_mb": 2000, "time_minutes": 60}),
+            "slurm.default.cpus",
+            id="default-cpus-zero",
+        ),
+        pytest.param(
+            _hpc_document("batch_job", default={"cpus": 2, "memory_mb": True, "time_minutes": 60}),
+            "slurm.default.memory_mb",
+            id="default-memory-boolean",
+        ),
+        pytest.param(
+            _hpc_document("1_job_many_srun_tasks", rows={"event_frequency_fit": {"time_minutes": -1}}),
+            "slurm.rows.event_frequency_fit.time_minutes",
+            id="row-override-negative",
+        ),
+        pytest.param(
+            _hpc_document(
+                "1_job_many_srun_tasks",
+                allocation={
+                    "cpus": 8,
+                    "memory_mb": 8000,
+                    "time_minutes": 120,
+                    "engine_cpus": 0,
+                    "engine_memory_mb": 1000,
+                },
+            ),
+            "slurm.allocation.engine_cpus",
+            id="allocation-share-zero",
+        ),
+        pytest.param(
+            _hpc_document("batch_job", engine={"cpus": 1, "memory_mb": 1000, "time_minutes": "30"}),
+            "slurm.engine.time_minutes",
+            id="engine-time-text",
+        ),
     ],
 )
 def test_a_limit_is_refused_unless_it_is_a_positive_integer(
@@ -426,16 +469,62 @@ def test_a_limit_is_refused_unless_it_is_a_positive_integer(
 ) -> None:
     """Property: every numeric limit is refused unless it is a positive integer, a boolean included, naming the field.
 
-    Class: zero, a negative value, a boolean and a text spelling, over the four limits the form carries.
+    Class: zero, a negative value, a boolean and a text spelling, over the limits the form carries from the
+    top table through each nested request table.
     Why it is required: `bool` is an `int` subclass, so an integer check alone admits `cores = true` as
     one core, and a scheduler cannot honour zero, a negative count or text as a limit.
     What kills it: `isinstance(value, int)` without the boolean exclusion, or a `>= 0` bound.
     Second correct implementation: comparing a converted value against `1` and the type separately; the
-    same seven documents are refused.
+    same documents are refused.
     """
     message = _refused(tmp_path, document)
 
     assert repr(field) in message
+
+
+def test_the_old_top_level_time_and_cpu_keys_leave_with_no_alias(tmp_path: Path) -> None:
+    """Property: `slurm.time_minutes` and `slurm.cpus_per_task` are refused as unnamed keys and are not read as aliases.
+
+    Class: a conforming HPC document carrying either old key at the top of `[slurm]`.
+    Why it is required: the request tables replace both keys; an alias would make a stale machine file read
+    one row's time as every row's, hiding which spelling the run used.
+    What kills it: keeping either key in the closed table set, or reading it as a default.
+    Second correct implementation: any closed set that omits both; each document is refused naming the key.
+    """
+    for key, value in (("time_minutes", 60), ("cpus_per_task", 4)):
+        message = _refused(tmp_path, _hpc_document("batch_job", **{key: value}))
+
+        assert repr(key) in message
+
+
+@pytest.mark.parametrize(
+    ("table", "key"),
+    [
+        pytest.param("default", "threads", id="default-table"),
+        pytest.param("engine", "threads", id="engine-table"),
+        pytest.param("allocation", "threads", id="allocation-table"),
+    ],
+)
+def test_an_unnamed_key_inside_a_slurm_request_table_is_refused(tmp_path: Path, table: str, key: str) -> None:
+    """Property: a key the form does not name inside a `[slurm]` request table is refused, naming the table and the key.
+
+    Class: one extra key in each nested request table.
+    Why it is required: the closed set of the outer table does not reach inside its tables, and an unnamed
+    key is a setting its writer believes is live while nothing reads it.
+    What kills it: validating the outer table's keys only.
+    Second correct implementation: one closed-set check applied to each nested table; each document is refused.
+    """
+    document = _hpc_document("1_job_many_srun_tasks")
+    slurm = dict(document["slurm"])  # type: ignore[arg-type]
+    nested = dict(slurm[table])  # type: ignore[arg-type]
+    nested[key] = 1
+    slurm[table] = nested
+    document["slurm"] = slurm
+
+    message = _refused(tmp_path, document)
+
+    assert key in message
+    assert f"slurm.{table}" in message
 
 
 def test_an_unnamed_top_level_key_is_refused(tmp_path: Path) -> None:
@@ -687,49 +776,53 @@ def test_the_form_names_exactly_the_modes_and_path_key_kinds_the_documentation_l
     assert len(set(PATH_KEY_KINDS)) == len(PATH_KEY_KINDS)
 
 
-def test_an_hpc_document_with_an_optional_limit_present_is_admitted(tmp_path: Path) -> None:
-    """Property: a limit the mode does not read is admitted and validated when it is present.
+def test_an_hpc_document_with_an_optional_request_table_present_is_admitted(tmp_path: Path) -> None:
+    """Property: a request table the mode does not require is admitted and validated when it is present.
 
-    Class: `batch_job` carrying `cpus_per_task` as well as `jobs`, and `1_job_many_srun_tasks` carrying
-    `jobs` as well as `cpus_per_task`.
-    Why it is required: the two limits are named fields of the table, so a configuration that states both
-    is not outside the form; requiring a writer to delete a field because their mode does not read it
-    would be a refusal this form does not state.
-    What kills it: refusing an unnamed-for-this-mode limit, or accepting it unvalidated while refusing a
+    Class: `batch_job` carrying `[slurm.allocation]` as well as `[slurm.engine]`, and
+    `1_job_many_srun_tasks` carrying `jobs` as well as `[slurm.allocation]`.
+    Why it is required: each request table is named by the outer form, so a configuration that states both
+    is not outside it; requiring a writer to delete a table because their mode does not read it would be a
+    refusal this form does not state.
+    What kills it: refusing an unnamed-for-this-mode table, or accepting it unvalidated while refusing a
     required one.
-    Second correct implementation: validating every present limit and requiring only the mode's own; both
+    Second correct implementation: validating every present table and requiring only the mode's own; both
     documents load.
     """
-    batch = MainConfiguration.load(_written(tmp_path, _hpc_document("batch_job", cpus_per_task=4)))
+    batch = MainConfiguration.load(_written(tmp_path, _hpc_document("batch_job")))
     single = MainConfiguration.load(_written(tmp_path, _hpc_document("1_job_many_srun_tasks", jobs=4)))
 
-    assert batch.slurm is not None and batch.slurm.cpus_per_task == 4
+    assert batch.slurm is not None and batch.slurm.allocation is not None
     assert single.slurm is not None and single.slurm.jobs == 4
 
 
 def test_a_local_document_carrying_a_complete_slurm_table_is_admitted(tmp_path: Path) -> None:
     """Property: a local run may carry a complete `[slurm]` table, which is read without being required.
 
-    Class: the conforming local document plus a `[slurm]` table holding all three connection fields.
+    Class: the conforming local document plus a `[slurm]` table holding the connection, the default
+    request and the other request tables.
     Why it is required: the table is a named field, so a local configuration that also states a cluster
     connection is not outside the form; the mode decides what is REQUIRED, not what may be present.
     What kills it: refusing `[slurm]` whenever the mode is local.
     Second correct implementation: none beyond admitting the named table; the document loads with both
     tables populated.
     """
+    default = {"cpus": 2, "memory_mb": 2000, "time_minutes": 60}
     configuration = MainConfiguration.load(
-        _written(tmp_path, _document(slurm={"partition": "compute", "account": "allocation", "time_minutes": 60}))
+        _written(tmp_path, _document(slurm={"partition": "compute", "account": "allocation", "default": default}))
     )
 
     assert configuration.local == LocalConfiguration(cores=4)
-    assert configuration.slurm == SlurmConfiguration(partition="compute", account="allocation", time_minutes=60)
+    assert configuration.slurm is not None
+    assert configuration.slurm.default is not None
+    assert (configuration.slurm.default.cpus, configuration.slurm.default.memory_mb) == (2, 2000)
 
 
 def test_a_slurm_table_missing_a_connection_field_is_refused_in_a_local_run_too(tmp_path: Path) -> None:
-    """Property: a `[slurm]` table present at all must carry all three connection fields, whatever the mode.
+    """Property: a `[slurm]` table present at all must carry both connection fields, whatever the mode.
 
     Class: the conforming local document plus a `[slurm]` table omitting `account`.
-    Why it is required: the table's own form names the three fields, so a partial table is a writer's
+    Why it is required: the table's own form names the two fields, so a partial table is a writer's
     belief that a setting is live; if a local run could carry part of it, the same document copied to an
     HPC mode would be read differently from how it looked.
     What kills it: requiring the connection only when the mode is an HPC mode, which admits the partial
@@ -737,7 +830,7 @@ def test_a_slurm_table_missing_a_connection_field_is_refused_in_a_local_run_too(
     Second correct implementation: validating the table's own fields at construction; the same document is
     refused.
     """
-    message = _refused(tmp_path, _document(slurm={"partition": "compute", "time_minutes": 60}))
+    message = _refused(tmp_path, _document(slurm={"partition": "compute"}))
 
     assert "'slurm.account'" in message
 

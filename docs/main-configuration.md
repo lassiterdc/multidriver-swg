@@ -84,9 +84,11 @@ table the form does not name is refused rather than ignored.
       members:
         - partition
         - account
-        - time_minutes
         - jobs
-        - cpus_per_task
+        - default
+        - rows
+        - allocation
+        - engine
 
 ::: multidriver_swg.run_configuration.main_configuration.VersionStackingConfiguration
     options:
@@ -101,15 +103,29 @@ table the form does not name is refused rather than ignored.
 
 Two properties of that table are worth stating rather than leaving to be inferred.
 
-**A table, once present, carries its own connection fields.** `[slurm]` names `partition`, `account`
-and `time_minutes` as the scheduler connection, so a `[slurm]` table that is present at all must
-carry all three, whatever the mode. A local run that does not read them omits the table instead of
+**A table, once present, carries its own connection fields and a default request.** `[slurm]` names
+`partition` and `account` as the scheduler connection, and `[slurm.default]` names the `cpus`,
+`memory_mb` and `time_minutes` request every row takes, so a `[slurm]` table that is present at all
+must carry both, whatever the mode. A local run that does not read them omits the table instead of
 writing part of it.
 
-**Each HPC mode names the one limit it reads.** `jobs` is required only by `batch_job`, which lets
-the engine submit one job per rule, and `cpus_per_task` only by `1_job_many_srun_tasks`, which runs
-the engine inside a single allocation. The other limit may be present and is validated when it is;
-it is simply not required.
+**Each HPC mode names the tables it reads.** `[slurm.engine]` is the engine job's own request
+(`cpus`, `memory_mb`, `time_minutes`) and `jobs` is its job limit; both are required by `batch_job`,
+which submits one job per rule. `[slurm.allocation]` states the size of the one-allocation job
+(`cpus`, `memory_mb`, `time_minutes`) and the share kept for the engine (`engine_cpus`,
+`engine_memory_mb`), and is required by `1_job_many_srun_tasks`. Both request tables may be present
+in either HPC mode and are validated when they are.
+
+`[slurm.rows.{row}]` states any of `cpus`, `memory_mb` and `time_minutes` again for a named row, and
+the named value wins field by field over `[slurm.default]`. The graph states only whether a row can
+use several CPUs: a row that cannot takes one CPU under the default, a named request of several CPUs
+for it is refused before the start, and a row name the graph does not hold is refused before the
+start. In the one-allocation mode a request larger than the allocation less the engine's share is
+refused before the start. The request becomes each row's `threads`, `mem_mb` and `runtime`; in the
+one-allocation mode the engine runs with `--cores` and `--resources mem_mb` of the allocation less
+its share, a row that passes its time is ended with its workers, and the row runner writes what the
+engine granted into `{row}/granted.json` in every mode. Changing a request rebuilds nothing, because
+no request is among the settings a row reads.
 
 A positive integer is at least `1`, and a TOML boolean is not one: `cores = true` is refused, not
 read as `1`. Text fields are refused when empty.
@@ -231,7 +247,8 @@ A mode selects **how the run is launched**; it changes no computation.
 - `batch_job` — the engine runs on the host the command runs on and submits one scheduler job per
   rule, bounded by `jobs`.
 - `1_job_many_srun_tasks` — the command writes a batch script and submits it, and the engine runs
-  every job inside that one allocation, using `cpus_per_task` workers.
+  every job inside that one allocation, over the allocation's CPUs and memory less the engine's
+  share.
 
 Every per-machine value a mode reads comes from this file. A mode reads none from the environment,
 the hostname or the allocation it happens to run in.
@@ -389,8 +406,8 @@ A second machine repeats steps 2 to 5 with its own values and edits no other mac
 
 ## A skeleton
 
-Every value is a placeholder. The `[slurm]` table and one of its two limits are shown; a `local`
-run writes `[local]` instead, and an HPC run writes the limit its own mode reads.
+Every value is a placeholder. The `[slurm]` table and the tables its HPC modes require are shown; a
+`local` run writes `[local]` instead, and an HPC run writes the request tables its own mode reads.
 
 ```toml
 rule = "main-configuration:1"
@@ -425,9 +442,29 @@ cores = {a positive integer, for mode = "local"}
 [slurm]
 partition = "{the partition name}"
 account = "{the account the jobs bill to}"
-time_minutes = {a positive integer}
 jobs = {a positive integer, for mode = "batch_job"}
-cpus_per_task = {a positive integer, for mode = "1_job_many_srun_tasks"}
+
+[slurm.default]
+cpus = {a positive integer}
+memory_mb = {a positive integer, megabytes}
+time_minutes = {a positive integer, minutes}
+
+[slurm.rows.{a graph row name}]
+cpus = {a positive integer, only for a row that can use several CPUs}
+memory_mb = {a positive integer, megabytes}
+time_minutes = {a positive integer, minutes}
+
+[slurm.allocation]
+cpus = {a positive integer, the allocation's CPUs}
+memory_mb = {a positive integer, the allocation's megabytes}
+time_minutes = {a positive integer, the allocation's minutes}
+engine_cpus = {a positive integer less than cpus, kept for the engine}
+engine_memory_mb = {a positive integer less than memory_mb, kept for the engine}
+
+[slurm.engine]
+cpus = {a positive integer}
+memory_mb = {a positive integer, megabytes}
+time_minutes = {a positive integer, minutes}
 
 [pre_refactor_pairs]
 "{a registered pair identifier}" = "{pre_refactor | current}"

@@ -22,6 +22,7 @@ import pytest
 
 import multidriver_swg.workflow.cli as cli
 import multidriver_swg.workflow.modes as modes
+from multidriver_swg.run_configuration.main_configuration import AllocationConfiguration
 from tests.workflow.conftest import ToolkitCopy, assembly_binding_lines, configuration_text
 from tests.workflow.test_ruling_stop import stubbed_bodies
 
@@ -54,10 +55,12 @@ def _tree() -> ast.Module:
 def _configuration(mode: str, **slurm):
     """A validated configuration in `mode`, built directly so the checks need no file."""
     from multidriver_swg.run_configuration.main_configuration import (
+        AllocationConfiguration,
         EventOccurrenceModellingConfiguration,
         LocalConfiguration,
         MainConfiguration,
         MarginalDistributionFittingConfiguration,
+        ResourceRequest,
         SlurmConfiguration,
     )
 
@@ -86,11 +89,17 @@ def _configuration(mode: str, **slurm):
             event_occurrence_modelling=eom_table,
             local=LocalConfiguration(cores=1),
         )
-    values = {"partition": "standard", "account": "allocation", "time_minutes": 30}
+    values = {
+        "partition": "standard",
+        "account": "allocation",
+        "default": ResourceRequest(cpus=1, memory_mb=2000, time_minutes=60),
+        "engine": ResourceRequest(cpus=1, memory_mb=1000, time_minutes=30),
+        "allocation": AllocationConfiguration(
+            cpus=4, memory_mb=4000, time_minutes=120, engine_cpus=1, engine_memory_mb=1000
+        ),
+    }
     values.update(slurm)
-    if mode == "1_job_many_srun_tasks":
-        values.setdefault("cpus_per_task", 4)
-    else:
+    if mode == "batch_job":
         values.setdefault("jobs", 4)
     return MainConfiguration(
         rule="main-configuration:1",
@@ -148,7 +157,12 @@ def test_each_generated_script_takes_its_values_from_the_configuration_it_is_giv
     Second correct implementation: any template reading the fields; the per-line comparison decides.
     """
     first = modes.engine_batch_script(
-        _configuration("1_job_many_srun_tasks", cpus_per_task=2, time_minutes=10),
+        _configuration(
+            "1_job_many_srun_tasks",
+            allocation=AllocationConfiguration(
+                cpus=2, memory_mb=4000, time_minutes=10, engine_cpus=1, engine_memory_mb=1000
+            ),
+        ),
         snakefile="/checkout/Snakefile",
         run_output="/runs/one",
     )
@@ -157,8 +171,9 @@ def test_each_generated_script_takes_its_values_from_the_configuration_it_is_giv
             "1_job_many_srun_tasks",
             partition="other",
             account="other-account",
-            time_minutes=45,
-            cpus_per_task=8,
+            allocation=AllocationConfiguration(
+                cpus=8, memory_mb=4000, time_minutes=45, engine_cpus=1, engine_memory_mb=1000
+            ),
         ),
         snakefile="/checkout/Snakefile",
         run_output="/runs/one",
@@ -172,8 +187,8 @@ def test_each_generated_script_takes_its_values_from_the_configuration_it_is_giv
         "#SBATCH --time",
         "#SBATCH --cpus-per-task",
     }
-    assert any("--cores 2" in line for line in first.splitlines())
-    assert any("--cores 8" in line for line in second.splitlines())
+    assert any("--cores 1 " in line for line in first.splitlines())
+    assert any("--cores 7 " in line for line in second.splitlines())
 
 
 def test_the_script_writer_targets_the_run_output_and_the_module_writes_nothing_beside_itself() -> None:
@@ -337,7 +352,10 @@ def _allocation_cli_environment(tmp_path, toolkit_copy, estate):
             overlay={
                 "local": None,
                 "slurm": (
-                    '[slurm]\npartition = "standard"\naccount = "allocation"\ntime_minutes = 10\ncpus_per_task = 1\n'
+                    '[slurm]\npartition = "standard"\naccount = "allocation"\n\n'
+                    "[slurm.default]\ncpus = 1\nmemory_mb = 1000\ntime_minutes = 10\n\n"
+                    "[slurm.allocation]\ncpus = 2\nmemory_mb = 4000\ntime_minutes = 10\n"
+                    "engine_cpus = 1\nengine_memory_mb = 1000\n"
                 ),
             },
         ),

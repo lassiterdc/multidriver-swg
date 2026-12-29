@@ -215,14 +215,12 @@ def test_every_refusal_names_the_field_it_refuses_and_the_file_it_read(tmp_path:
         (
             "slurm_account.toml",
             "slurm.account",
-            base + 'mode = "batch_job"\n[slurm]\npartition = "compute"\ntime_minutes = 60\njobs = 4\n' + table,
+            base + 'mode = "batch_job"\n[slurm]\npartition = "compute"\n' + table,
         ),
         (
             "slurm_jobs.toml",
             "slurm.jobs",
-            base
-            + 'mode = "batch_job"\n[slurm]\npartition = "compute"\naccount = "allocation"\ntime_minutes = 60\n'
-            + table,
+            base + 'mode = "batch_job"\n[slurm]\npartition = "compute"\naccount = "allocation"\n' + table,
         ),
     ]
 

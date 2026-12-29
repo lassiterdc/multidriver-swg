@@ -365,9 +365,18 @@ def _write_mode(estate: Estate, mode: str) -> MainConfiguration:
     if mode == "local":
         table = "\n[local]\ncores = 1\n"
     elif mode == "batch_job":
-        table = f'\n[slurm]\npartition = "compute"\naccount = "{SHIM_ACCOUNT}"\ntime_minutes = 60\njobs = 2\n'
+        table = (
+            f'\n[slurm]\npartition = "compute"\naccount = "{SHIM_ACCOUNT}"\njobs = 2\n\n'
+            "[slurm.default]\ncpus = 1\nmemory_mb = 1000\ntime_minutes = 60\n\n"
+            "[slurm.engine]\ncpus = 1\nmemory_mb = 1000\ntime_minutes = 60\n"
+        )
     else:
-        table = f'\n[slurm]\npartition = "compute"\naccount = "{SHIM_ACCOUNT}"\ntime_minutes = 60\ncpus_per_task = 2\n'
+        table = (
+            f'\n[slurm]\npartition = "compute"\naccount = "{SHIM_ACCOUNT}"\n\n'
+            "[slurm.default]\ncpus = 1\nmemory_mb = 1000\ntime_minutes = 60\n\n"
+            "[slurm.allocation]\ncpus = 2\nmemory_mb = 4000\ntime_minutes = 60\n"
+            "engine_cpus = 1\nengine_memory_mb = 1000\n"
+        )
     estate.configuration.write_text(head.rstrip("\n") + "\n" + table, encoding="utf-8")
     return MainConfiguration.load(estate.configuration)
 
