@@ -18,6 +18,7 @@ from multidriver_swg.run_configuration.main_configuration import populate_pair_r
 from multidriver_swg.workflow.end_of_run import DIVERGENCE_TEXT, END_OF_RUN_RECORD, run_side_record
 from multidriver_swg.workflow.run_start import RUN_START_FILE, RunStart, read_run_start
 from tests.workflow.conftest import PROJECT, Estate, ToolkitCopy
+from tests.workflow.test_ruling_stop import stubbed_merge_row
 from tests.workflow.test_run_values_end_to_end import (
     _COMPUTE_SYSTEM_TABLES,
     DRAWING_RULE,
@@ -30,6 +31,13 @@ from tests.workflow.test_run_values_end_to_end import (
     _provenance,
     _use_current_routes,
 )
+
+
+@pytest.fixture
+def toolkit_copy(toolkit_copy: ToolkitCopy) -> ToolkitCopy:
+    """The committed copy with the merge row's registered body removed, so the fit samples the shared stub record's candidates."""
+    return stubbed_merge_row(toolkit_copy)
+
 
 # A seed neither the record's in-memory default nor the estate's configuration holds.
 DISTINCT_SEED = 424242

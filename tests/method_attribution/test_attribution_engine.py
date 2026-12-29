@@ -41,10 +41,12 @@ from tests.workflow.conftest import (
     Estate,
     ToolkitCopy,
     commit_all,
+    commit_stub_documents,
     committed_copy,
     run_engine,
     write_record,
 )
+from tests.workflow.test_ruling_stop import stubbed_bodies
 
 # The rule the fixture body replaces. It is the first row after both checkpoints and one target of the full
 # target list, so a forced rerun of it reaches the attribution row, which attributes its artifact.
@@ -200,8 +202,12 @@ def _estate(tmp_path: Path, toolkit: ToolkitCopy) -> Estate:
 
 
 def _fixture_copy(destination: Path) -> ToolkitCopy:
-    """A committed copy of the toolkit carrying the fixture's pairs, register and body."""
-    toolkit = committed_copy(destination)
+    """A committed copy of the toolkit carrying the fixture's pairs, register and body.
+
+    The rows other than the fixture rule and the attribution row run stubs over the shared eight-year
+    record, so the graph runs to its end without a real body reading the fixture rule's empty outputs.
+    """
+    toolkit = commit_stub_documents(stubbed_bodies(committed_copy(destination)), {}, {})
     (toolkit.package / "fixture_pairs.py").write_text(FIXTURE_PAIRS, encoding="utf-8")
 
     register = toolkit.package / "method_attribution" / "method_register.toml"

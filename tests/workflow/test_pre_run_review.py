@@ -25,6 +25,14 @@ from multidriver_swg.workflow.end_of_run import END_OF_RUN_RECORD
 from multidriver_swg.workflow.graph import IDENTITY_FILE
 from multidriver_swg.workflow.pre_run import PreRunError, prepare_run
 from tests.workflow.conftest import Estate, ToolkitCopy, assembly_binding_lines, run_engine
+from tests.workflow.test_ruling_stop import stubbed_merge_row
+
+
+@pytest.fixture
+def toolkit_copy(toolkit_copy: ToolkitCopy) -> ToolkitCopy:
+    """The committed copy with the merge row's registered body removed, so the fit samples the shared stub record's candidates."""
+    return stubbed_merge_row(toolkit_copy)
+
 
 SOURCE = Path(pre_run.__file__).resolve()
 
@@ -247,10 +255,9 @@ def test_the_record_the_step_writes_for_an_absent_selection_is_accepted_at_parse
 
     assert completed.returncode == 0, completed.stderr
     built = {path.name for path in estate.run_output.iterdir() if path.is_dir() and (path / IDENTITY_FILE).is_file()}
-    # The fit row is the second checkpoint and an absent selection holds no frequency ruling, so the engine stops
-    # the one row that reads the fits' artifact: `ids_frequency`. Every other compute target is built.
-    stopped_after_the_fit_checkpoint = {"ids_frequency"}
+    # The fit row is the second checkpoint and an absent selection holds no frequency ruling, so the engine
+    # stops the rows downstream of it; the decision view that reads only the fits it has already written,
+    # `ids_frequency`, is retained under the retained-row contract and built with every other target.
     expected = {target.split("/", 1)[0] for target in record.targets if target != END_OF_RUN_RECORD}
-    assert stopped_after_the_fit_checkpoint <= expected
-    assert built == expected - stopped_after_the_fit_checkpoint
+    assert built == expected
     assert (estate.run_output / END_OF_RUN_RECORD).is_dir()
