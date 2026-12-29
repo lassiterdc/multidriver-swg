@@ -213,6 +213,8 @@ def _read_json(inputs: Mapping[str, Path], name: str) -> object:
     path = inputs[name]
     try:
         text = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError as error:
+        raise InputError(f"input {name!r} at {str(path)!r} cannot be read as UTF-8 text: {error}") from error
     except OSError as error:
         raise InputError(f"input {name!r} at {str(path)!r} cannot be read: {error}") from error
     try:

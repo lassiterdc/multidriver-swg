@@ -283,6 +283,16 @@ def test_a_json_input_that_is_not_json_is_refused_naming_it(run: Path, name: str
         read_inputs(run)
 
 
+@pytest.mark.parametrize(
+    "name", [name for name in REQUIRED_INPUTS if name not in (SYNTHESIS_STATISTICS, SYNTHETIC_FORCING)]
+)
+def test_a_json_input_that_is_not_utf8_is_refused_naming_it(run: Path, name: str) -> None:
+    """Bytes that are not UTF-8 text are refused naming the input, never a bare decoding error."""
+    (run / name).write_bytes(b"\xff\xfe\x00")
+    with pytest.raises(InputError, match=_named(name) + ".*cannot be read"):
+        read_inputs(run)
+
+
 @pytest.mark.parametrize("name", [SYNTHESIS_STATISTICS, SYNTHETIC_FORCING])
 def test_an_empty_or_unreadable_netcdf_input_is_refused_naming_it(run: Path, name: str) -> None:
     (run / name).write_bytes(b"")

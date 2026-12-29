@@ -6,7 +6,8 @@ carry each type's kept pool `candidate_pools.json`: a JSON object under `pools` 
 the counts of vectors `drawn`, `invalid` and given another type (`other_type`), the statistic names (`statistics`, when
 the pool holds columns) and the kept `vectors` in draw order. `write_rejected_draws` and `read_rejected_draws` carry
 `rejected_draws.json`: a JSON object under `rejected` holding, per type, the numbers drawn, invalid and of another type
-and the vectors rejected.
+and the vectors rejected. A rejected vector's coordinate may be null, an invalid draw the joint model's sampler
+leaves NaN; a candidate pool's vectors hold finite numbers only.
 
 Each writer refuses a value outside the form and each reader refuses a malformed file, naming the field or key at fault
 with `SlotFileError`. A reader returns the table or mapping the writer took, so a file read back equals what was
@@ -47,7 +48,8 @@ class SlotFileError(ValueError):
 class RejectedDraws:
     """One type's rejected draws: the counts of vectors drawn, invalid and of another type, and the vectors rejected.
 
-    `vectors` has one row per rejected vector and one column per statistic of the type's joint model.
+    `vectors` has one row per rejected vector and one column per statistic of the type's joint model; a coordinate the
+    draw left invalid is NaN.
     """
 
     event_type: str
@@ -81,6 +83,32 @@ def _finite(value: object, where: str) -> float:
     return number
 
 
+def _rejected_writer_coordinate(value: object, where: str) -> float | None:
+    """One rejected coordinate for JSON: None for a missing (NaN) value, else the finite number `value`."""
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int | float | np.integer | np.floating):
+        raise SlotFileError(f"field {where} is {value!r}: a finite number or null")
+    number = float(value)
+    if math.isnan(number):
+        return None
+    if not math.isfinite(number):
+        raise SlotFileError(f"field {where} is {value!r}: a finite number or null")
+    return number
+
+
+def _rejected_reader_coordinate(value: object, where: str) -> float:
+    """One rejected coordinate read from JSON: NaN for null, else the finite number `value`."""
+    if value is None:
+        return math.nan
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        raise SlotFileError(f"field {where} is {value!r}: a finite number or null")
+    number = float(value)
+    if math.isinf(number):
+        raise SlotFileError(f"field {where} is {value!r}: a finite number or null")
+    return number
+
+
 def _statistic_names(raw: object, where: str) -> tuple[str, ...]:
     """The non-empty list of unique statistic names `raw`, refused by name otherwise."""
     if not isinstance(raw, list) or not raw or not all(isinstance(name, str) and name.strip() for name in raw):
@@ -103,18 +131,22 @@ def _vector_columns(vectors: object, where: str) -> tuple[str, ...]:
     return tuple(columns)
 
 
-def _vector_rows(vectors: pd.DataFrame, columns: tuple[str, ...], where: str) -> list[dict[str, float]]:
-    """One JSON object per row of `vectors`, holding the finite value of every statistic in `columns`."""
-    rows: list[dict[str, float]] = []
+def _vector_rows(
+    vectors: pd.DataFrame, columns: tuple[str, ...], where: str, *, rejected: bool = False
+) -> list[dict[str, float | None]]:
+    """One JSON object per row of `vectors`, holding each statistic's value (null for a missing rejected coordinate)."""
+    convert = _rejected_writer_coordinate if rejected else _finite
+    rows: list[dict[str, float | None]] = []
     for position, (_, row) in enumerate(vectors.iterrows()):
-        rows.append({name: _finite(row[name], f"{where}[{position}].{name}") for name in columns})
+        rows.append({name: convert(row[name], f"{where}[{position}].{name}") for name in columns})
     return rows
 
 
-def _vectors(raw: object, columns: tuple[str, ...] | None, where: str) -> pd.DataFrame:
+def _vectors(raw: object, columns: tuple[str, ...] | None, where: str, *, rejected: bool = False) -> pd.DataFrame:
     """The vector table a JSON list of vector objects describes, named `columns` or the first object's keys."""
     if not isinstance(raw, list):
         raise SlotFileError(f"field {where} is {type(raw).__name__}: a list of vector objects")
+    convert = _rejected_reader_coordinate if rejected else _finite
     rows: list[dict[str, float]] = []
     expected = columns
     for position, item in enumerate(raw):
@@ -131,7 +163,7 @@ def _vectors(raw: object, columns: tuple[str, ...] | None, where: str) -> pd.Dat
             if extra:
                 faults.append("holds unexpected " + ", ".join(repr(name) for name in extra))
             raise SlotFileError(f"field {where}[{position}] " + " and ".join(faults))
-        rows.append({name: _finite(item[name], f"{where}[{position}].{name}") for name in expected})
+        rows.append({name: convert(item[name], f"{where}[{position}].{name}") for name in expected})
     return pd.DataFrame(rows, columns=list(expected or ()), dtype=float)
 
 
@@ -151,9 +183,11 @@ def _write(path: Path | str, document: object) -> None:
 
 
 def _load(path: Path | str) -> object:
-    """The JSON document a file holds, refusing an unreadable file, one that is not JSON, or a repeated object key."""
+    """The JSON document a file holds, refusing an unreadable or non-UTF-8 file, non-JSON text or a repeated object key."""
     try:
         text = Path(path).read_text(encoding="utf-8")
+    except UnicodeDecodeError as error:
+        raise SlotFileError(f"{path} cannot be read as UTF-8 text: {error}") from None
     except OSError as error:
         raise SlotFileError(f"{path} cannot be read: {error}") from None
     try:
@@ -281,7 +315,7 @@ def write_rejected_draws(rejected: Mapping[str, RejectedDraws], path: Path | str
             DRAWN: _whole(draws.drawn, f"{where}.{DRAWN}"),
             INVALID: _whole(draws.invalid, f"{where}.{INVALID}"),
             OTHER_TYPE: _whole(draws.other_type, f"{where}.{OTHER_TYPE}"),
-            VECTORS: _vector_rows(draws.vectors, columns, f"{where}.{VECTORS}"),
+            VECTORS: _vector_rows(draws.vectors, columns, f"{where}.{VECTORS}", rejected=True),
         }
         if columns:
             entry[STATISTICS] = list(columns)
@@ -306,7 +340,7 @@ def read_rejected_draws(path: Path | str) -> dict[str, RejectedDraws]:
         columns = _statistic_names(item[STATISTICS], f"{where}.{STATISTICS}") if STATISTICS in item else None
         if VECTORS not in item:
             raise SlotFileError(f"field {where}.{VECTORS} is absent")
-        vectors = _vectors(item[VECTORS], columns, f"{where}.{VECTORS}")
+        vectors = _vectors(item[VECTORS], columns, f"{where}.{VECTORS}", rejected=True)
         rejected[event_type] = RejectedDraws(
             event_type,
             _whole(item.get(DRAWN), f"{where}.{DRAWN}"),
