@@ -3673,8 +3673,32 @@ ground = "legacy-name"
 
 [[use]]
 path = "tests/registrations/event_occurrence_modelling.py"
-line_sha256 = "b509f36bbb68a42a39595b28ad0671d7a24e03a05ee56a7523b0ffdc02ec2473"
-position = 86
+line_sha256 = "a1a7d4dc7de5c02b00931a5285016adbe279ad84742e3a45ea1e42470b116e33"
+position = 74
+ground = "legacy-name"
+
+[[use]]
+path = "tests/registrations/event_occurrence_modelling.py"
+line_sha256 = "ad39c13043d587744d23e459164ee3ff27cac8713b5df9edf3bbcfbc53c5134f"
+position = 72
+ground = "legacy-name"
+
+[[use]]
+path = "tests/registrations/event_occurrence_modelling.py"
+line_sha256 = "43feb900e59e20250c429d7ef61a06207133dcee7352c89f12c4dd9bbeb65bd4"
+position = 26
+ground = "legacy-name"
+
+[[use]]
+path = "tests/registrations/event_occurrence_modelling.py"
+line_sha256 = "58df74af06adefa85ae809fdbc983ca60679b3830cc71e3a50d83106bba3e60a"
+position = 31
+ground = "legacy-name"
+
+[[use]]
+path = "tests/registrations/event_occurrence_modelling.py"
+line_sha256 = "cefcbd406d87b4b8d6510b8affa834088a9d6598ebe16d94d8b5fb9bc7d0d590"
+position = 56
 ground = "legacy-name"
 
 [[use]]
@@ -3685,20 +3709,50 @@ ground = "legacy-name"
 
 [[use]]
 path = "tests/registrations/event_occurrence_modelling.py"
-line_sha256 = "132894b8c84c78ac419d6bebd006f61ee8baf6c695d19692ac62c0af120df4c8"
-position = 55
+line_sha256 = "ff7fd191435d79fd251ae9752a79de19101d3f3b212215b6b872b761755c6872"
+position = 84
 ground = "legacy-name"
 
 [[use]]
 path = "tests/registrations/event_occurrence_modelling.py"
-line_sha256 = "710d7ac664c9a706e23d03444673e2fcce0423f0cfc88f76c1c6aa5f66e25352"
+line_sha256 = "7e9993224336547a98e25e537720330f1e39fa84d3be68da584bf1379f5e9118"
+position = 38
+ground = "legacy-name"
+
+[[use]]
+path = "tests/registrations/event_occurrence_modelling.py"
+line_sha256 = "70ecfb8964a775a9c2966804c8030b69cd9d4a3b9efb5fd398a0d632e8e2b9cc"
+position = 58
+ground = "legacy-name"
+
+[[use]]
+path = "tests/registrations/event_occurrence_modelling.py"
+line_sha256 = "d01f11321b1a043a99b30b3aee117d15962b60bf58886de28fe642cd3706d1f1"
+position = 51
+ground = "legacy-name"
+
+[[use]]
+path = "tests/registrations/event_occurrence_modelling.py"
+line_sha256 = "259ba36099230eaf3f34ecbb1103b8a6bf948c29764449970f94d392b75a9c90"
+position = 60
+ground = "legacy-name"
+
+[[use]]
+path = "tests/registrations/event_occurrence_modelling.py"
+line_sha256 = "70ecfb8964a775a9c2966804c8030b69cd9d4a3b9efb5fd398a0d632e8e2b9cc"
+position = 58
+ground = "legacy-name"
+
+[[use]]
+path = "tests/registrations/event_occurrence_modelling.py"
+line_sha256 = "37cc094f445e1b287c542ed15feb22d8688d02882d3a2ba78f649c5105b086e9"
 position = 13
 ground = "legacy-name"
 
 [[use]]
 path = "tests/registrations/event_occurrence_modelling.py"
-line_sha256 = "710d7ac664c9a706e23d03444673e2fcce0423f0cfc88f76c1c6aa5f66e25352"
-position = 32
+line_sha256 = "4daba6327ef9c83dff0e5be7114ac2d4ff20912bdea314dcdbd9da020505f88e"
+position = 96
 ground = "legacy-name"
 
 [[use]]
@@ -3721,14 +3775,26 @@ ground = "legacy-name"
 
 [[use]]
 path = "tests/registrations/event_occurrence_modelling.py"
+line_sha256 = "4daba6327ef9c83dff0e5be7114ac2d4ff20912bdea314dcdbd9da020505f88e"
+position = 96
+ground = "legacy-name"
+
+[[use]]
+path = "tests/registrations/event_occurrence_modelling.py"
 line_sha256 = "cab771a5104e4d6049e0b3d58a7d55ea86dbd961963f8531a4e78a6f4a8916e7"
 position = 41
 ground = "legacy-name"
 
 [[use]]
 path = "tests/registrations/event_occurrence_modelling.py"
-line_sha256 = "2fa774e0fca6899828c0a72012a76478ae27eaa83cde86c5fa628c469ed16004"
-position = 51
+line_sha256 = "0df57b4a533243d66b3be510403d408850e4ae8d645ad7b6448c820b0c1b19e4"
+position = 54
+ground = "legacy-name"
+
+[[use]]
+path = "tests/registrations/event_occurrence_modelling.py"
+line_sha256 = "e31cbf02af47ff4441a14f2d8a4bb0797599a1cf5daf994dfaff8f439cd1bc67"
+position = 42
 ground = "legacy-name"
 
 [[use]]
@@ -3745,20 +3811,14 @@ ground = "legacy-name"
 
 [[use]]
 path = "tests/registrations/event_occurrence_modelling.py"
-line_sha256 = "2ebdbee9420d05b03793d4b92e0f3c14e0582b430db13cf540ae3f367e63da4c"
+line_sha256 = "4b8c289078163de28540e7fe51e7668f84e6b89cc35fd896f6414a8b51ac1ce3"
 position = 41
 ground = "legacy-name"
 
 [[use]]
 path = "tests/registrations/event_occurrence_modelling.py"
-line_sha256 = "2ebdbee9420d05b03793d4b92e0f3c14e0582b430db13cf540ae3f367e63da4c"
+line_sha256 = "4b8c289078163de28540e7fe51e7668f84e6b89cc35fd896f6414a8b51ac1ce3"
 position = 81
-ground = "legacy-name"
-
-[[use]]
-path = "tests/registrations/event_occurrence_modelling.py"
-line_sha256 = "2ebdbee9420d05b03793d4b92e0f3c14e0582b430db13cf540ae3f367e63da4c"
-position = 101
 ground = "legacy-name"
 
 [[use]]
@@ -3777,6 +3837,12 @@ ground = "legacy-name"
 path = "tests/registrations/event_occurrence_modelling.py"
 line_sha256 = "3a9da81c6b70ff8a42209aa99b13c6d6986e4c8e33d317ac417f17a614790627"
 position = 48
+ground = "legacy-name"
+
+[[use]]
+path = "tests/registrations/event_occurrence_modelling.py"
+line_sha256 = "db18c85be5bc60585295953d11c9926eb13524eb7ed6fe40b04cbd2fdd9f1995"
+position = 68
 ground = "legacy-name"
 
 [[use]]
