@@ -302,6 +302,7 @@ def test_no_computing_module_of_the_subpackage_imports_dispatch_or_a_star():
 
 def test_the_runtime_declaration_names_the_expected_runtime_distributions():
     expected = [
+        "joblib",
         "jsonschema",
         "lmoments3",
         "matplotlib",
@@ -312,6 +313,7 @@ def test_the_runtime_declaration_names_the_expected_runtime_distributions():
         "scikit-learn",
         "scipy",
         "snakemake",
+        "threadpoolctl",
         "tomlkit",
         "xarray",
         "zarr",

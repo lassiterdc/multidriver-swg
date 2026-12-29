@@ -12,7 +12,13 @@ them rather than against a paraphrase:
     computes.
 
     Worker processes hold their numerical libraries to one library thread each, so a row granted four
-    CPUs runs four single-threaded workers rather than four workers each spreading over the host.
+    CPUs runs four single-threaded workers rather than four workers each spreading over the host. The
+    one-CPU path holds the row's own process to one library thread while it runs the same way, so a
+    threaded BLAS reduction in the row process cannot return a value with different last bits than the
+    one-thread worker of the same unit.
+
+    A unit's arrays are passed to its worker as they are, never as the read-only memory map `joblib`
+    would substitute for a large array, so a unit that writes its own array succeeds whatever the grant.
 
     The first worker error ends the row: `joblib` propagates that worker's exception to this call, and a
     body that writes its files after this call returns writes none when it raises.
@@ -31,21 +37,24 @@ from collections.abc import Callable, Iterable
 from typing import cast
 
 from joblib import Parallel, delayed, parallel_config
+from threadpoolctl import threadpool_limits
 
 
 def map_units[T, R](function: Callable[[T], R], units: Iterable[T], cpus: int) -> list[R]:
     """Return `function(unit)` for every unit in `units`, in the order of `units`.
 
-    With one CPU the function runs in the row's own process, one unit after another. With several CPUs it
-    runs in `joblib` process workers, one library thread each, and the results are returned in the order
-    the units were given whatever order the workers finished in. The first worker error is raised here and
-    ends the row.
+    With one CPU the function runs in the row's own process, one unit after another, with the process's
+    numerical libraries held to one thread. With several CPUs it runs in `joblib` process workers, one
+    library thread each, handing each worker its unit's arrays as they are rather than as a read-only
+    memory map. The results are returned in the order the units were given whatever order the workers
+    finished in. The first worker error is raised here and ends the row.
     """
     if isinstance(cpus, bool) or not isinstance(cpus, int) or cpus < 1:
         raise ValueError(f"cpus is {cpus!r}: the CPUs of a row are a positive integer")
     ordered = list(units)
     if cpus == 1:
-        return [function(unit) for unit in ordered]
+        with threadpool_limits(limits=1):
+            return [function(unit) for unit in ordered]
     with parallel_config(backend="loky", inner_max_num_threads=1):
-        results = Parallel(n_jobs=cpus)(delayed(function)(unit) for unit in ordered)
+        results = Parallel(n_jobs=cpus, max_nbytes=None)(delayed(function)(unit) for unit in ordered)
     return cast("list[R]", list(results))

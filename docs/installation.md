@@ -24,8 +24,9 @@ source .venv/bin/activate
 python -m pip install "multidriver-swg=={toolkit_version}"
 ```
 
-The package's runtime dependencies — `numpy`, `pandas`, `matplotlib`, `scipy`, `scikit-learn`, `pyvinecopulib`, `snakemake`, `lmoments3`, `xarray`, `netCDF4`, `zarr`, `tomlkit` and `jsonschema` — install beside it.
+The package's runtime dependencies — `numpy`, `pandas`, `matplotlib`, `scipy`, `scikit-learn`, `pyvinecopulib`, `snakemake`, `lmoments3`, `xarray`, `netCDF4`, `zarr`, `tomlkit`, `jsonschema`, `joblib` and `threadpoolctl` — install beside it.
 `tomlkit` edits a main configuration file in place for the `apply` command and keeps the file's comments and layout.
+`joblib` runs the split rows' units in worker processes, and `threadpoolctl` holds the row's own process and each worker to one numerical-library thread.
 `lmoments3` supplies the L-moment estimates of the `lmoments` estimator option and is licensed GPL-3.0, which is compatible with this project's AGPL-3.0-or-later license.
 The environment then holds the package and the `multidriver-swg` command, which starts a run from one main
 configuration file. The activation line is the POSIX shell's; in PowerShell it is

@@ -22,5 +22,6 @@ __all__ = [
     "run_configuration",
     "side_record",
     "timeseries_synthesis",
+    "workers",
     "workflow",
 ]

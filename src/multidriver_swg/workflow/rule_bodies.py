@@ -172,7 +172,7 @@ STATISTIC_EVIDENCE_RULE = "ids_statistic_evidence"
 DEPENDENCE_DIAGNOSTICS_RULE = "dependence_diagnostics"
 
 
-@dataclass(frozen=True, init=False)
+@dataclass(frozen=True)
 class RuleContext:
     """What a rule's body is given: the rule, its owner, the paths it reads and writes, the identity it will record, the row's display outcomes and the CPUs the row was given.
 
@@ -181,8 +181,7 @@ class RuleContext:
     implementation the runner built for it, so a body that needs to name its own producer does not derive
     one a second way; `display` maps each decision the row's display inputs name to its procedure outcome,
     empty when the row declares no display input; `cpus` is the number of CPUs the row was given (DR-18),
-    which a split body hands to `map_units`. The six fields are the record contract a body reads, and
-    `cpus` rides beside them as a read-only attribute so the record contract keeps its exact field set.
+    which a split body hands to `map_units`, and one when the caller states none.
     """
 
     rule_name: str
@@ -191,29 +190,7 @@ class RuleContext:
     outputs: tuple[Path, ...]
     identity: ImplementationIdentity
     display: Mapping[str, str] = field(default_factory=dict)
-
-    def __init__(
-        self,
-        rule_name: str,
-        system: str,
-        inputs: tuple[Path, ...],
-        outputs: tuple[Path, ...],
-        identity: ImplementationIdentity,
-        display: Mapping[str, str] | None = None,
-        cpus: int = 1,
-    ) -> None:
-        object.__setattr__(self, "rule_name", rule_name)
-        object.__setattr__(self, "system", system)
-        object.__setattr__(self, "inputs", inputs)
-        object.__setattr__(self, "outputs", outputs)
-        object.__setattr__(self, "identity", identity)
-        object.__setattr__(self, "display", {} if display is None else display)
-        object.__setattr__(self, "_cpus", cpus)
-
-    @property
-    def cpus(self) -> int:
-        """Return the CPUs the row was given, as the row runner read them from the engine's grant."""
-        return int(self.__dict__["_cpus"])
+    cpus: int = 1
 
 
 @dataclass(frozen=True)

@@ -474,7 +474,7 @@ def test_an_unrecognized_resolution_is_a_usage_error(tmp_path):
 
 
 def test_the_runtime_declaration_names_the_imports_and_the_test_group_pins_the_versions_they_run_under():
-    """The declaration names `lmoments3`, `matplotlib`, `netCDF4`, `numpy`, `pandas`, `pyvinecopulib`, `scikit-learn`, `scipy`, `snakemake`, `tomlkit`, `xarray` and `zarr`, and the test group pins each floor's version.
+    """The declaration names `joblib`, `jsonschema`, `lmoments3`, `matplotlib`, `netCDF4`, `numpy`, `pandas`, `pyvinecopulib`, `scikit-learn`, `scipy`, `snakemake`, `threadpoolctl`, `tomlkit`, `xarray` and `zarr`, and the test group pins each floor's version.
 
     Class: REGRESSION -- red on the tree the observed-record assembly's first module starts from, whose
     declaration is `["numpy>=2,<3", "snakemake==9.15.0"]` and whose pandas and matplotlib imports it forbids.
@@ -487,6 +487,7 @@ def test_the_runtime_declaration_names_the_imports_and_the_test_group_pins_the_v
     project = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))
 
     assert project["project"]["dependencies"] == [
+        "joblib>=1.6,<2",
         "jsonschema>=4.26,<5",
         "lmoments3>=1.0.8,<2",
         "matplotlib>=3.11.2,<4",
@@ -497,6 +498,7 @@ def test_the_runtime_declaration_names_the_imports_and_the_test_group_pins_the_v
         "scikit-learn==1.9.1",
         "scipy==1.17.1",
         "snakemake==9.15.0",
+        "threadpoolctl>=3.8,<4",
         "tomlkit>=0.13,<1",
         "xarray>=2026.9.0,<2027",
         "zarr>=3.1.5,<4",

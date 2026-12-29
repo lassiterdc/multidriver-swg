@@ -151,7 +151,7 @@ def test_run_rule_hands_the_rows_display_outcomes_to_the_context(tmp_path: Path,
 
 
 def test_the_context_and_the_body_record_are_frozen_with_the_designs_fields():
-    """Property: `RuleContext` and `RuleBody` are frozen dataclasses with exactly the fields DR-10 and DR-7 name."""
+    """Property: `RuleContext` and `RuleBody` are frozen dataclasses with exactly the fields DR-10, DR-7 and DR-18 name."""
     assert [f.name for f in dataclasses.fields(RuleContext)] == [
         "rule_name",
         "system",
@@ -159,6 +159,7 @@ def test_the_context_and_the_body_record_are_frozen_with_the_designs_fields():
         "outputs",
         "identity",
         "display",
+        "cpus",
     ]
     assert [f.name for f in dataclasses.fields(RuleBody)] == ["implementation", "run"]
     assert RuleContext.__dataclass_params__.frozen and RuleBody.__dataclass_params__.frozen  # type: ignore[attr-defined]
