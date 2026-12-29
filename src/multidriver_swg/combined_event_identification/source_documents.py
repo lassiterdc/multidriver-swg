@@ -466,6 +466,20 @@ def read_observed_record_merged(path: str | Path) -> ObservedRecordMerged:
     )
 
 
+def _reject_duplicate_keys(kind: str, location: str):
+    """Return a `json` object-pairs hook that refuses a repeated object key, naming the file and the key."""
+
+    def hook(pairs: list[tuple[str, object]]) -> dict[str, object]:
+        result: dict[str, object] = {}
+        for key, value in pairs:
+            if key in result:
+                raise SourceDocumentError(f"{kind} {location!r} repeats the JSON object key {key!r}")
+            result[key] = value
+        return result
+
+    return hook
+
+
 def _read_json(path: str | Path, kind: str) -> Mapping[str, object]:
     """Read `path` as one JSON object, refusing an unreadable, empty or non-object file by its kind and path."""
     location = str(path)
@@ -474,7 +488,7 @@ def _read_json(path: str | Path, kind: str) -> Mapping[str, object]:
     except OSError as error:
         raise SourceDocumentError(f"{kind} {location!r} cannot be read: {error}") from error
     try:
-        document = json.loads(text)
+        document = json.loads(text, object_pairs_hook=_reject_duplicate_keys(kind, location))
     except json.JSONDecodeError as error:
         raise SourceDocumentError(f"{kind} {location!r} cannot be read as JSON: {error}") from error
     if not isinstance(document, Mapping):
