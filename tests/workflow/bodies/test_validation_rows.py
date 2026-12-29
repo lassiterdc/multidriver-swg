@@ -19,9 +19,17 @@ from typing import Any
 import pandas as pd
 import pytest
 
-from multidriver_swg.combined_event_identification.configuration import RAIN, SURGE
+from multidriver_swg.combined_event_identification.commensurability import (
+    CommensurabilityResult,
+    DurationCriteria,
+    EventVectors,
+    ObservedEvent,
+    commensurability_test,
+)
+from multidriver_swg.combined_event_identification.configuration import RAIN, SURGE, EventDefinitionConfiguration
 from multidriver_swg.combined_event_identification.criterion import Pair, write_criterion
 from multidriver_swg.combined_event_identification.event_set import EventSetDocument, EventSetEvent, write_event_set
+from multidriver_swg.combined_event_identification.pairing import EventType
 from multidriver_swg.combined_event_identification.simulated_labels import (
     NONE,
     read_commensurability,
@@ -35,6 +43,7 @@ from multidriver_swg.combined_event_identification.source_documents import (
 )
 from multidriver_swg.combined_event_identification.statistics import PEAK, WINDOW_DEPTH, StatisticKey
 from multidriver_swg.dispatch import SideSelection
+from multidriver_swg.event_frequency_assessment.checkpoint import read_event_definitions
 from multidriver_swg.event_occurrence_modelling.candidate_supply import CandidatePool
 from multidriver_swg.event_occurrence_modelling.slot_files import (
     RejectedDraws,
@@ -201,7 +210,7 @@ def _slot_key(event_type: str, year: int, number: int) -> str:
     return f"{event_type}_{year}_{number}"
 
 
-def _event_set_document() -> EventSetDocument:
+def _events() -> tuple[EventSetEvent, ...]:
     events: list[EventSetEvent] = []
     for event_class, by_statistic in _OBSERVED.items():
         sample_size = len(next(iter(by_statistic.values())))
@@ -217,9 +226,76 @@ def _event_set_document() -> EventSetDocument:
                     product="radar" if event_class == "rain" else "water_level",
                 )
             )
+    return tuple(events)
+
+
+def _observed_population(events: tuple[EventSetEvent, ...]) -> tuple[ObservedEvent, ...]:
+    """The observed events with both variables' vectors, the other variable's value below its threshold."""
+    quiet_rain = {StatisticKey(WINDOW_DEPTH, "24h"): 1.0}
+    quiet_surge = {StatisticKey(PEAK): 1.0}
+    population: list[ObservedEvent] = []
+    for event in events:
+        if event.event_class == "rain":
+            rain = {StatisticKey(WINDOW_DEPTH, "24h"): event.statistics["window_depth_24h"]}
+            surge = quiet_surge
+        elif event.event_class == "surge":
+            rain = quiet_rain
+            surge = {StatisticKey(PEAK): event.statistics["peak"]}
+        else:
+            rain = {StatisticKey(WINDOW_DEPTH, "24h"): event.statistics["rain_window_depth_24h"]}
+            surge = {StatisticKey(PEAK): event.statistics["surge_peak"]}
+        population.append(ObservedEvent(event.identifier, EventType(event.event_class), EventVectors(rain, surge)))
+    return tuple(population)
+
+
+def _evidence_section(result: CommensurabilityResult) -> dict[str, object]:
+    """The `commensurability` section of the event set: the composition's observed agreement and its counts."""
+    matrix = result.matrix
+    intervals: dict[str, object] = {}
+    for member, interval in result.intervals.items():
+        intervals[member.value] = (
+            None
+            if interval is None
+            else {
+                "successes": int(interval.successes),
+                "trials": int(interval.trials),
+                "proportion": float(interval.proportion),
+                "lower": float(interval.lower),
+                "upper": float(interval.upper),
+            }
+        )
+    return {
+        "matrix": {
+            str(row): {str(column): int(matrix.loc[row, column]) for column in matrix.columns} for row in matrix.index
+        },
+        "intervals": intervals,
+        "criterion_failure_fraction": result.criterion_failure_fraction,
+        "criterion_failure_reason": None,
+        "unmodelled_duration_count": int(result.unmodelled_duration_count),
+        "undefined_entry_count": int(result.undefined_entry_count),
+        "interval_route": result.interval_route,
+        "confidence_level": float(result.confidence_level),
+        "unmodelled_count_route": result.unmodelled_count_route,
+    }
+
+
+def _event_set_document(configuration: EventDefinitionConfiguration) -> EventSetDocument:
+    events = _events()
+    result = commensurability_test(
+        _observed_population(events),
+        (),
+        rain_criterion=RAIN_CRITERION,
+        surge_criterion=SURGE_CRITERION,
+        unmodelled={
+            RAIN: DurationCriteria(RAIN_CRITERION),
+            SURGE: DurationCriteria(SURGE_CRITERION),
+        },
+        configuration=configuration,
+    )
     return EventSetDocument(
-        events=tuple(events),
+        events=events,
         criterion={RAIN: write_criterion(RAIN_CRITERION), SURGE: write_criterion(SURGE_CRITERION)},
+        commensurability=_evidence_section(result),
     )
 
 
@@ -360,11 +436,15 @@ def _selection_text(fit_identifiers: list[str]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _run_start(root: Path, selection: Path) -> None:
+def _tables() -> ComputeSystemTables:
+    """The run's compute-system tables: the baseline tables with this run's fit table and validation routes."""
     document = baseline_compute_system_tables()
     document["marginal_distribution_fitting"] = FIT_TABLE.to_document()
     document["generator_validation"] = {"tau_statistic": "kendall_tau_b"}
-    tables = ComputeSystemTables.from_document(document, "validation rows fixture")
+    return ComputeSystemTables.from_document(document, "validation rows fixture")
+
+
+def _run_start(root: Path, selection: Path, tables: ComputeSystemTables) -> None:
     RunStart(
         main_configuration=str(root / "run.toml"),
         targets=("generator_validation/validation_results.json",),
@@ -401,7 +481,10 @@ def _publish_inputs(root: Path) -> Path:
     inputs = root / "inputs"
     inputs.mkdir(parents=True, exist_ok=True)
     event_set_path = inputs / "event_set.json"
-    write_event_set(event_set_path, _event_set_document())
+    tables = _tables()
+    configuration = read_event_definitions(tables)
+    assert configuration is not None
+    write_event_set(event_set_path, _event_set_document(configuration))
     write_per_source_event_sets(inputs / "per_source_event_sets.json", _per_source_document())
     write_slot_table(
         pd.DataFrame([{"event_type": e, "year": y, "event_number": n} for e, y, n in _SLOTS]),
@@ -466,7 +549,7 @@ def _publish_inputs(root: Path) -> Path:
     selection = root / "selection.toml"
     selection.write_text(_selection_text(fit_identifiers), encoding="utf-8")
     (root / "run.toml").write_text("# validation rows fixture\n", encoding="utf-8")
-    _run_start(root, selection)
+    _run_start(root, selection, tables)
 
     return inputs
 
@@ -557,6 +640,7 @@ def test_the_three_rows_write_a_record_the_schema_accepts(run_dir: Path) -> None
 
     evidence = read_commensurability(evidence_path)
     assert evidence.criterion_failure_fraction == pytest.approx(1 / len(_SLOTS))
+    assert evidence.undefined_entry_count == 0
     diagonal = int(evidence.matrix.loc["rain", "rain"]) + int(evidence.matrix.loc["surge", "surge"])
     assert diagonal > 0
     observed_matrix_total = int(evidence.matrix.to_numpy().sum())
@@ -607,6 +691,18 @@ def test_a_slot_with_no_label_is_refused_by_its_key(run_dir: Path) -> None:
 
     with pytest.raises(ValueError, match=re.escape(key)):
         _run_validation(tmp_path)
+
+
+def test_an_event_set_with_no_commensurability_section_is_refused(run_dir: Path) -> None:
+    """DR-7: the observed agreement is the event set's own; an event set that states none is refused naming the section."""
+    tmp_path = run_dir
+    path = tmp_path / "inputs" / "event_set.json"
+    document = json.loads(path.read_text(encoding="utf-8"))
+    del document["commensurability"]
+    path.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
+
+    with pytest.raises(SimulatedTypingRowError, match="commensurability"):
+        _run_typing(tmp_path)
 
 
 def test_a_pre_refactor_side_selection_is_refused_naming_the_pair_and_reason(run_dir: Path) -> None:

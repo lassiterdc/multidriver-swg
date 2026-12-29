@@ -33,14 +33,18 @@ legacy `precip_depth_mm` and `surge_peak_ft` columns against thresholds read off
 simulated event carries the modelled statistic names of its class, so a run selecting that side is refused naming the
 pair and the reason.
 
-THE COMMENSURABILITY EVIDENCE. The observed population is the event set's events, each typed with the observed label
-the event set gives it and its statistic vectors under the same two criteria; the simulated population is the assigned
-events' vectors. `commensurability_test` computes the agreement over the observed events, the intervals, and apart
-from them the simulated criterion-failure fraction, and the row writes the result through
-`simulated_labels.write_commensurability`. The test reads its interval route, confidence level and unmodelled-count
-route from the run's event definition, which the owning system reads through its one reader
-`event_frequency_assessment.checkpoint.read_event_definitions` (the same configuration the pre-run check and the
-event rows read); the run-start record carries it beside the row's own declared settings.
+THE COMMENSURABILITY EVIDENCE. `event_set.json`'s `commensurability` section holds the agreement over the observed
+events: the event set's own composition ran `commensurability_test` over them with both variables' vectors, which are
+the vectors the observed labelling evaluated both criteria over, and it publishes the matrix, the intervals and the two
+counts. A rain or surge event's published statistics hold only its own variable's statistics, so the observed side
+cannot be rebuilt from the events. The row therefore calls `commensurability_test` with an EMPTY observed population
+over the assigned simulated events' vectors, which yields the simulated criterion-failure fraction apart from the
+agreement, and puts the event set's matrix, intervals, unmodelled-duration count and undefined-entry count beside it;
+an event set with no `commensurability` section, or a section whose fields are not the published form, is refused
+naming it. The evidence is written through `simulated_labels.write_commensurability`. The test reads its interval
+route, confidence level and unmodelled-count route from the run's event definition, which the owning system reads
+through its one reader `event_frequency_assessment.checkpoint.read_event_definitions` (the same configuration the
+pre-run check and the event rows read); the run-start record carries it beside the row's own declared settings.
 
 An upstream stub writes a zero-byte input file. The body treats a zero-byte declared input as an upstream row that
 computed nothing, writes its declared outputs empty and returns no `SeedOrigin`, so a stub-graph run does not stop at
@@ -51,16 +55,22 @@ returns no `SeedOrigin`.
 from __future__ import annotations
 
 import json
+import math
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from pathlib import Path
+from types import MappingProxyType
 from typing import TYPE_CHECKING, cast
 
 import pandas as pd
 
 from multidriver_swg.combined_event_identification.commensurability import (
+    OBSERVED_CLASSES,
+    SIMULATED_COLUMNS,
+    ClassInterval,
+    CommensurabilityResult,
     DurationCriteria,
     EventVectors,
-    ObservedEvent,
     commensurability_test,
 )
 from multidriver_swg.combined_event_identification.configuration import RAIN, SURGE
@@ -285,22 +295,122 @@ def _observed_criteria(document: EventSetDocument, per_source: PerSourceEventSet
     return chosen[RAIN], chosen[SURGE]
 
 
-def _observed_population(document: EventSetDocument) -> tuple[ObservedEvent, ...]:
-    """The event set's observed events, each with its observed label and its two statistic vectors."""
-    population: list[ObservedEvent] = []
-    for event in document.events:
-        try:
-            label = EventType(event.event_class)
-        except ValueError as error:
-            raise SimulatedTypingRowError(
-                f"event_set.json event {event.identifier!r} states class {event.event_class!r}: an observed event is "
-                f"one of {', '.join(member.value for member in EventType)}"
-            ) from error
-        rain, surge = _vectors(event.statistics, event.event_class)
-        population.append(
-            ObservedEvent(identifier=event.identifier, label=label, vectors=EventVectors(rain=rain, surge=surge))
+def _whole(value: object, where: str) -> int:
+    """The whole number of at least 0 `value`, refused naming `where` otherwise."""
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise SimulatedTypingRowError(f"event_set.json {where} is {value!r}: a whole number of at least 0")
+    return value
+
+
+def _share(value: object, where: str) -> float:
+    """The finite number between 0 and 1 `value`, refused naming `where` otherwise."""
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        raise SimulatedTypingRowError(f"event_set.json {where} is {value!r}: a finite number between 0 and 1")
+    number = float(value)
+    if not math.isfinite(number) or not 0.0 <= number <= 1.0:
+        raise SimulatedTypingRowError(f"event_set.json {where} is {value!r}: a finite number between 0 and 1")
+    return number
+
+
+def _agreement_matrix(raw: object, where: str) -> pd.DataFrame:
+    """The observed agreement matrix `raw` states: the three observed classes by the three types and `none`."""
+    rows = [member.value for member in OBSERVED_CLASSES]
+    columns = list(SIMULATED_COLUMNS)
+    if not isinstance(raw, Mapping):
+        raise SimulatedTypingRowError(f"event_set.json {where} is {type(raw).__name__}: one object per observed class")
+    if sorted(map(str, raw)) != sorted(rows):
+        raise SimulatedTypingRowError(
+            f"event_set.json {where} states rows {sorted(map(str, raw))}: it states the classes {rows}"
         )
-    return tuple(population)
+    counts: list[list[int]] = []
+    for word in rows:
+        row = raw[word]
+        if not isinstance(row, Mapping):
+            raise SimulatedTypingRowError(
+                f"event_set.json {where}.{word} is {type(row).__name__}: one object per simulated column"
+            )
+        if sorted(map(str, row)) != sorted(columns):
+            raise SimulatedTypingRowError(
+                f"event_set.json {where}.{word} states columns {sorted(map(str, row))}: it states {columns}"
+            )
+        counts.append([_whole(row[column], f"{where}.{word}.{column}") for column in columns])
+    frame = pd.DataFrame(counts, index=rows, columns=columns, dtype=int)
+    frame.index.name = "observed"
+    frame.columns.name = "simulated"
+    return frame
+
+
+def _agreement_intervals(raw: object, where: str, matrix: pd.DataFrame) -> dict[EventType, ClassInterval | None]:
+    """The diagonal interval per observed class `raw` states, checked against the class's row of `matrix`."""
+    rows = [member.value for member in OBSERVED_CLASSES]
+    if not isinstance(raw, Mapping):
+        raise SimulatedTypingRowError(f"event_set.json {where} is {type(raw).__name__}: one entry per observed class")
+    if sorted(map(str, raw)) != sorted(rows):
+        raise SimulatedTypingRowError(
+            f"event_set.json {where} states entries {sorted(map(str, raw))}: it states the classes {rows}"
+        )
+    fields = ("successes", "trials", "proportion", "lower", "upper")
+    intervals: dict[EventType, ClassInterval | None] = {}
+    for member in OBSERVED_CLASSES:
+        place = f"{where}.{member.value}"
+        entry = raw[member.value]
+        row = matrix.loc[member.value]
+        trials = int(row.sum())
+        diagonal = int(row[member.value])
+        if entry is None:
+            if trials != 0:
+                raise SimulatedTypingRowError(
+                    f"event_set.json {place} is null while the matrix row of {member.value!r} holds {trials} event(s)"
+                )
+            intervals[member] = None
+            continue
+        if not isinstance(entry, Mapping):
+            raise SimulatedTypingRowError(f"event_set.json {place} is {type(entry).__name__}: one interval object")
+        if sorted(map(str, entry)) != sorted(fields):
+            raise SimulatedTypingRowError(
+                f"event_set.json {place} states fields {sorted(map(str, entry))}: it states {list(fields)}"
+            )
+        successes = _whole(entry["successes"], f"{place}.successes")
+        stated = _whole(entry["trials"], f"{place}.trials")
+        proportion = _share(entry["proportion"], f"{place}.proportion")
+        lower = _share(entry["lower"], f"{place}.lower")
+        upper = _share(entry["upper"], f"{place}.upper")
+        if successes != diagonal or stated != trials:
+            raise SimulatedTypingRowError(
+                f"event_set.json {place} states {successes} of {stated}, while the matrix row of {member.value!r} "
+                f"holds {diagonal} of {trials}"
+            )
+        if lower > upper:
+            raise SimulatedTypingRowError(f"event_set.json {place} states lower {lower!r} above upper {upper!r}")
+        intervals[member] = ClassInterval(successes, trials, proportion, lower, upper)
+    return intervals
+
+
+def _event_set_evidence(section: Mapping[str, object], result: CommensurabilityResult) -> CommensurabilityResult:
+    """The event set's observed agreement beside the simulated population's criterion-failure fraction `result` states.
+
+    The event set's composition typed the observed events with both variables' vectors and published that agreement
+    in its `commensurability` section. A rain or surge event's published statistics hold only its own variable, so the
+    observed side cannot be rebuilt from the events and is taken from the section: `matrix`, `intervals`,
+    `unmodelled_duration_count` and `undefined_entry_count`. The criterion-failure fraction and the routes are
+    `result`'s, whose simulated population is the assigned simulated events.
+    """
+    if not section:
+        raise SimulatedTypingRowError(
+            "event_set.json holds no 'commensurability' section: the agreement over the observed events is the event "
+            "set composition's own result over both variables' vectors, and this row computes only the simulated side"
+        )
+    matrix = _agreement_matrix(section.get("matrix"), "commensurability.matrix")
+    intervals = _agreement_intervals(section.get("intervals"), "commensurability.intervals", matrix)
+    unmodelled = _whole(section.get("unmodelled_duration_count"), "commensurability.unmodelled_duration_count")
+    undefined = _whole(section.get("undefined_entry_count"), "commensurability.undefined_entry_count")
+    return replace(
+        result,
+        matrix=matrix,
+        intervals=MappingProxyType(intervals),
+        unmodelled_duration_count=unmodelled,
+        undefined_entry_count=undefined,
+    )
 
 
 def _slot_classes(path: Path) -> dict[str, str]:
@@ -505,7 +615,6 @@ def simulated_event_typing_body(context: RuleContext) -> SeedOrigin | None:
             )
         )
 
-    observed = _observed_population(event_set)
     simulated: list[EventVectors] = []
     for key, event_class in slots.items():
         statistics_of_slot = {name: assigned[key][name] for name in accepted[event_class]}
@@ -520,7 +629,7 @@ def simulated_event_typing_body(context: RuleContext) -> SeedOrigin | None:
             "its interval route, confidence level and unmodelled-count route from it"
         )
     result = commensurability_test(
-        observed,
+        (),
         simulated,
         rain_criterion=rain_criterion,
         surge_criterion=surge_criterion,
@@ -530,11 +639,12 @@ def simulated_event_typing_body(context: RuleContext) -> SeedOrigin | None:
         },
         configuration=configuration,
     )
+    evidence = _event_set_evidence(event_set.commensurability, result)
 
     for output in outputs.values():
         output.parent.mkdir(parents=True, exist_ok=True)
     write_simulated_labels(labels, outputs[SIMULATED_LABELS_FILE])
-    write_commensurability(result, outputs[COMMENSURABILITY_FILE])
+    write_commensurability(evidence, outputs[COMMENSURABILITY_FILE])
     return None
 
 
