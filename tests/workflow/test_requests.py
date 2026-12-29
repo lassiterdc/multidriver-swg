@@ -510,6 +510,7 @@ def _timing_stub():
             if all(_Path(f"{other}.start").exists() for other in _TIMING_PEERS[name]):
                 break
             _timing_time.sleep(0.05)
+        _timing_time.sleep(3)
         for output in context.outputs:
             _Path(output).parent.mkdir(parents=True, exist_ok=True)
             _Path(output).write_bytes(b"")
