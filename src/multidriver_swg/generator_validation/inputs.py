@@ -5,7 +5,7 @@ observed record, event set and modelled statistics come from their published JSO
 simulated occurrence records, the slot table, the candidate pools, the rejected draws, the simulated-side labels,
 the commensurability evidence and the modelled-statistic artifact are read from their published files; and the
 synthesis statistics table and the synthetic forcing series are read from the NetCDF-4 files `timeseries-synthesis`
-publishes under `synthesis_statistics.json` and `synthetic_forcing.json`. The simulated events' types are read from
+publishes under `synthesis_statistics.nc` and `synthetic_forcing.nc`. The simulated events' types are read from
 the published labels keyed by slot key and are never assigned here: a missing or malformed label refuses the run
 naming the label input.
 
@@ -36,8 +36,8 @@ SIMULATED_OCCURRENCE = "simulated_occurrence.json"
 EVENT_SLOTS = "event_slots.json"
 CANDIDATE_POOLS = "candidate_pools.json"
 REJECTED_DRAWS = "rejected_draws.json"
-SYNTHESIS_STATISTICS = "synthesis_statistics.json"
-SYNTHETIC_FORCING = "synthetic_forcing.json"
+SYNTHESIS_STATISTICS = "synthesis_statistics.nc"
+SYNTHETIC_FORCING = "synthetic_forcing.nc"
 SIMULATED_LABELS = "simulated_labels.json"
 COMMENSURABILITY = "commensurability.json"
 MODELLED_STATISTICS = "modelled_statistics.json"

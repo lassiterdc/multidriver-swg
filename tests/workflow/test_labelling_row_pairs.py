@@ -154,8 +154,8 @@ def _fixture(
         _published_event("rain_1_1", [2.0, 1.0, 4.0, 3.0]),
     ]
     _write_synthesis(
-        inputs["synthesis_statistics.json"],
-        inputs["synthetic_forcing.json"],
+        inputs["synthesis_statistics.nc"],
+        inputs["synthetic_forcing.nc"],
         rows,
         events,
     )
@@ -268,7 +268,7 @@ def test_a_pre_refactor_method_run_writes_empirical_rows_empirical_interval_and_
     context, inputs, outputs, _ = _fixture(
         tmp_path, table=table, side_selection=SideSelection(default_side=pairs.PRE_REFACTOR)
     )
-    generated = assigned_events(inputs["synthesis_statistics.json"], inputs["synthetic_forcing.json"])
+    generated = assigned_events(inputs["synthesis_statistics.nc"], inputs["synthetic_forcing.nc"])
     df_wlevel, df_rain, expected_quantiles, expected_picked = _legacy_assignment_and_bootstrap(tmp_path, generated)
     expected_rows = _expected_empirical_rows(df_wlevel, df_rain)
 
@@ -330,7 +330,7 @@ def test_assignment_current_with_interval_pre_refactor_keeps_fitted_labels_and_e
     table = _table(interval_forms=("target_return_level",))
     selection = SideSelection(default_side=pairs.CURRENT, per_pair={PAIR_TARGET: pairs.PRE_REFACTOR})
     context, inputs, outputs, _ = _fixture(tmp_path, table=table, side_selection=selection)
-    generated = assigned_events(inputs["synthesis_statistics.json"], inputs["synthetic_forcing.json"])
+    generated = assigned_events(inputs["synthesis_statistics.nc"], inputs["synthetic_forcing.nc"])
     _, _, expected_quantiles, expected_picked = _legacy_assignment_and_bootstrap(tmp_path, generated)
 
     origin = event_frequency_labelling_body(context)
@@ -353,7 +353,7 @@ def test_assignment_pre_refactor_with_interval_current_keeps_empirical_labels_an
     table = _table(interval_forms=("target_return_period", "target_return_level"))
     selection = SideSelection(default_side=pairs.CURRENT, per_pair={PAIR_ASSIGNMENT: pairs.PRE_REFACTOR})
     context, inputs, outputs, _ = _fixture(tmp_path, table=table, side_selection=selection)
-    generated = assigned_events(inputs["synthesis_statistics.json"], inputs["synthetic_forcing.json"])
+    generated = assigned_events(inputs["synthesis_statistics.nc"], inputs["synthetic_forcing.nc"])
     df_wlevel, df_rain, _, _ = _legacy_assignment_and_bootstrap(tmp_path, generated)
 
     event_frequency_labelling_body(context)
@@ -543,8 +543,8 @@ def test_the_draw_budget_refuses_before_any_exceedance_call(tmp_path: Path, monk
         {"id": f"obs-{index}", "class": "rain", "statistics": {"rain_trailing_mean@1h": 1.0}} for index in range(4_181)
     ]
     _write_event_set(inputs["event_set.json"], events)
-    inputs["synthesis_statistics.json"].write_bytes(b"")
-    inputs["synthetic_forcing.json"].write_bytes(b"")
+    inputs["synthesis_statistics.nc"].write_bytes(b"")
+    inputs["synthetic_forcing.nc"].write_bytes(b"")
     joint_path = inputs["joint_model.json"]
     joint_path.parent.mkdir(parents=True, exist_ok=True)
     joint_path.write_text(json.dumps({"rain": _mv_joint_model_content()}), encoding="utf-8")
@@ -577,8 +577,8 @@ def test_the_draw_budget_admits_4180_events_and_pre_refactor_sides_at_4181(
     ]
     _write_mv_inputs(inputs)
     _write_event_set(inputs["event_set.json"], events)
-    inputs["synthesis_statistics.json"].write_bytes(b"")
-    inputs["synthetic_forcing.json"].write_bytes(b"")
+    inputs["synthesis_statistics.nc"].write_bytes(b"")
+    inputs["synthetic_forcing.nc"].write_bytes(b"")
     calls = {"labels": 0}
 
     def fake_labels(*args: object, **kwargs: object) -> MultivariateLabelTable:
@@ -602,8 +602,8 @@ def test_the_draw_budget_admits_4180_events_and_pre_refactor_sides_at_4181(
         {"id": f"obs-{index}", "class": "rain", "statistics": {"rain_trailing_mean@1h": 1.0}} for index in range(4_181)
     ]
     _write_event_set(pre_inputs["event_set.json"], pre_events)
-    pre_inputs["synthesis_statistics.json"].write_bytes(b"")
-    pre_inputs["synthetic_forcing.json"].write_bytes(b"")
+    pre_inputs["synthesis_statistics.nc"].write_bytes(b"")
+    pre_inputs["synthetic_forcing.nc"].write_bytes(b"")
     pre_joint = pre_inputs["joint_model.json"]
     pre_joint.parent.mkdir(parents=True, exist_ok=True)
     pre_joint.write_text(json.dumps({"rain": _mv_joint_model_content()}), encoding="utf-8")

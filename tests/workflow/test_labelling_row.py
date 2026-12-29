@@ -351,8 +351,8 @@ def _active_fixture(
         ],
     )
     _write_synthesis(
-        inputs["synthesis_statistics.json"],
-        inputs["synthetic_forcing.json"],
+        inputs["synthesis_statistics.nc"],
+        inputs["synthetic_forcing.nc"],
         [_candidate_row(0), _candidate_row(1), _candidate_row(2, REJECTED)],
         [_published_event("rain_3_0", [1.0, 2.0, 3.0, 4.0]), _published_event("rain_3_1", [5.0])],
     )
@@ -366,7 +366,7 @@ def test_the_labelling_row_is_registered_under_its_own_implementation() -> None:
     assert rule_bodies.body_for(LABELLING_RULE).run is event_frequency_labelling_body
     row = rule_named(LABELLING_RULE)
     assert row.outputs == ("univariate_labels.nc", "multivariate_labels.nc", "univariate_target_intervals.json")
-    assert "synthesis_statistics.json" in row.reads
+    assert "synthesis_statistics.nc" in row.reads
 
 
 @pytest.mark.parametrize(
@@ -504,7 +504,7 @@ def test_a_label_table_that_drops_a_row_without_an_entry_is_refused_before_writi
 def test_the_published_row_matches_the_assigned_events_reader(tmp_path: Path) -> None:
     """T-20: the row's generated events are the assigned rows, read through the producer's builders."""
     _, inputs, _, _ = _active_fixture(tmp_path)
-    events = assigned_events(inputs["synthesis_statistics.json"], inputs["synthetic_forcing.json"])
+    events = assigned_events(inputs["synthesis_statistics.nc"], inputs["synthetic_forcing.nc"])
     assert [event.identity for event in events] == ["rain_3_0", "rain_3_1"]
     assert events[0].step == HOUR and events[1].step is None
 

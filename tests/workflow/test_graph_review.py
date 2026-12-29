@@ -36,6 +36,7 @@ EXPECTED_PUBLIC_NAMES = {
     "IDENTITY_FILE",
     "ReachedRead",
     "RuleSpec",
+    "SELECTION_PARTS",
     "SELECTION_STAGES",
     "downstream_of",
     "judgement_rules",
@@ -44,9 +45,9 @@ EXPECTED_PUBLIC_NAMES = {
     "rule_named",
 }
 
-# The public names the workflow file reads from the module itself and the package does not re-export: the two constants
+# The public names the workflow file reads from the module itself and the package does not re-export: the three constants
 # and the display-input record, which a row names on its own declaration rather than through the package surface.
-MODULE_ONLY_NAMES = {"DisplayInput", "IDENTITY_FILE", "ENTRY_FILE"}
+MODULE_ONLY_NAMES = {"DisplayInput", "IDENTITY_FILE", "ENTRY_FILE", "SELECTION_PARTS"}
 
 # The names a table module must never reach: file and stream access, a path library, and an output call.
 # The first three are how a table stops being data and starts being a step; the last is how it starts

@@ -37,8 +37,8 @@ def toolkit_copy(toolkit_copy: ToolkitCopy) -> ToolkitCopy:
 ALL_TARGETS = tuple(f"{rule.name}/{output}" for rule in GRAPH for output in rule.outputs)
 
 # The rules a run targeting only `generator_validation` must build, computed by hand from the table:
-# its own reads and everything they transitively read. The six rows NOT listed are downstream of it or
-# on a branch it does not need, and the check asserts they stayed unbuilt.
+# its own reads and everything they transitively read. The rows NOT listed are downstream of it, on a
+# branch it does not need, or its own downstream views, and the check asserts they stayed unbuilt.
 GENERATOR_VALIDATION_ANCESTORS = {
     "observed_record_pre_selection",
     "per_source_event_selection",
@@ -52,7 +52,7 @@ GENERATOR_VALIDATION_ANCESTORS = {
     "dependence_modelling",
     "event_occurrence_candidates",
     "timeseries_synthesis",
-    "boundary_condition_output",
+    "simulated_event_typing",
     "generator_validation",
 }
 
@@ -95,6 +95,9 @@ UNBUILT_BY_THAT_RUN = {
     "ids_dependence",
     "ids_frequency",
     "selection_summary",
+    "boundary_condition_output",
+    "timeseries_synthesis_design",
+    "boundary_condition_output_design",
 }
 
 
