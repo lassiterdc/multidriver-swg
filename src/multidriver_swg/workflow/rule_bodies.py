@@ -13,8 +13,10 @@ from the run's event definitions, the candidate-fitting row, whose body fits eve
 set and writes `candidate_marginals.json`, the acceptance row, whose body accepts one fit per modelled statistic
 of the run's selection and writes `accepted_marginals.json`, `copula_input.json` and `lag_supports.json`, and the
 dependence-diagnostics row, whose body fits every setting of the run's candidate grid to each class's accepted input
-and writes `dependence_diagnostics.json`, and the dependence-modelling row, whose body fits every modelled class's
-joint model through `workflow.bodies.dependence_modelling` and publishes a design's copulas. Every other row falls back to
+and writes `dependence_diagnostics.json`, the dependence-modelling row, whose body fits every modelled class's
+joint model through `workflow.bodies.dependence_modelling` and publishes a design's copulas, and the two
+event-occurrence rows, whose bodies through `workflow.bodies.event_occurrence` write the two occurrence records,
+the slot table and the candidate pools with their figures. Every other row falls back to
 `STUB_BODY` — except a row the GRAPH marks as a checkpoint, whose body writes its stub document too, because the
 reader it names is handed the file that body leaves. That rule is derived from the row rather than listed here, so a
 second checkpoint needs no second entry. A compute system's later plan replaces a stub by adding one entry here, and
@@ -152,6 +154,10 @@ from multidriver_swg.run_configuration.seed_propagation import SeedKeyring, Seed
 from multidriver_swg.run_configuration.selection_artifact import load_selection
 from multidriver_swg.timeseries_synthesis.candidate_table import ASSIGNED
 from multidriver_swg.workflow.bodies.dependence_modelling import dependence_modelling_body
+from multidriver_swg.workflow.bodies.event_occurrence import (
+    event_occurrence_candidates_body,
+    event_occurrence_counts_body,
+)
 from multidriver_swg.workflow.design_graph import DESIGN_SAMPLER_ROW
 from multidriver_swg.workflow.graph import ENTRY_FILE, GraphLookupError, rule_named
 from multidriver_swg.workflow.run_start import RUN_START_FILE, RunStart, read_run_start
@@ -173,6 +179,8 @@ SELECTION_SUMMARY_RULE = "selection_summary"
 STATISTIC_EVIDENCE_RULE = "ids_statistic_evidence"
 DEPENDENCE_DIAGNOSTICS_RULE = "dependence_diagnostics"
 DEPENDENCE_MODELLING_RULE = "dependence_modelling"
+EVENT_OCCURRENCE_COUNTS_RULE = "event_occurrence_counts"
+EVENT_OCCURRENCE_CANDIDATES_RULE = "event_occurrence_candidates"
 
 
 @dataclass(frozen=True)
@@ -1533,6 +1541,8 @@ RULE_BODIES: dict[str, RuleBody] = {
     ACCEPTANCE_RULE: RuleBody("marginal-fitting", marginal_acceptance_body),
     DEPENDENCE_DIAGNOSTICS_RULE: RuleBody("dependence-diagnostics", dependence_diagnostics_body),
     DEPENDENCE_MODELLING_RULE: RuleBody("dependence-diagnostics", dependence_modelling_body),
+    EVENT_OCCURRENCE_COUNTS_RULE: RuleBody("event-occurrence-modelling", event_occurrence_counts_body),
+    EVENT_OCCURRENCE_CANDIDATES_RULE: RuleBody("event-occurrence-modelling", event_occurrence_candidates_body),
     LABELLING_RULE: RuleBody("labelling", event_frequency_labelling_body),
     THRESHOLD_SWEEP_RULE: RuleBody("event-rules", threshold_sweep_body),
     SELECTION_SUMMARY_RULE: RuleBody("selection-summary", selection_summary_body),
