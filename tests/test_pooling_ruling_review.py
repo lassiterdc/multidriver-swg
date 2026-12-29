@@ -21,8 +21,8 @@ from multidriver_swg.workflow.ruling_stop import missing_entries
 from multidriver_swg.workflow.run_start import RUN_START_FILE, read_run_start
 from tests.workflow.conftest import PROJECT, Estate, ToolkitCopy, bind_three_keys, committed_copy, configuration_text
 
-FIT = "compound.rainfall_depth.gamma.identity"
-OTHER_FIT = "compound.surge_height.lognormal.identity"
+FIT = "combined.rainfall_depth.gamma.identity"
+OTHER_FIT = "combined.surge_height.lognormal.identity"
 IDENTITY = {"system": "swg", "implementation": "vine", "code_version": "0", "package_versions": {"numpy": "2.4.6"}}
 RULING = {"decision": "pool the events of one record", "writer": "user"}
 SEED = SeedOrigin(run_seed=1, spawn_key=(458101277, 1142124451), wildcards=(), bit_generator="PCG64")
@@ -47,7 +47,7 @@ def _with_selection(**overrides: object) -> dict[str, object]:
         selection=[FIT, OTHER_FIT],
         dependence=[
             {
-                "event_class": "compound",
+                "event_class": "combined",
                 "marginals": [FIT, OTHER_FIT],
                 "fit_setting": {
                     "selection_criterion": "aic",
@@ -207,8 +207,8 @@ def test_the_stop_is_met_by_a_ruling_alone_and_unmet_by_a_fit_alone() -> None:
     del fitted_only["pooling"]
     fitted = SelectionArtifact(fitted_only)
 
-    entries = ("compound.rainfall_depth", "rain_only.rainfall_depth", "compound.surge_height")
-    assert missing_entries(entries, ruled) == ("compound.surge_height",)
+    entries = ("combined.rainfall_depth", "rain_only.rainfall_depth", "combined.surge_height")
+    assert missing_entries(entries, ruled) == ("combined.surge_height",)
     assert missing_entries(entries, fitted) == entries
     assert missing_entries(entries, None) == entries
     assert missing_entries((), None) == ()
@@ -216,9 +216,9 @@ def test_the_stop_is_met_by_a_ruling_alone_and_unmet_by_a_fit_alone() -> None:
 
 def test_the_stop_reads_the_statistic_after_the_dot_and_never_the_event_class() -> None:
     """Property: a ruling keyed by an event class's name does not meet an entry whose statistic is another name."""
-    artifact = SelectionArtifact(_document(pooling={"compound": dict(RULING)}))
+    artifact = SelectionArtifact(_document(pooling={"combined": dict(RULING)}))
 
-    assert missing_entries(("compound.rainfall_depth",), artifact) == ("compound.rainfall_depth",)
+    assert missing_entries(("combined.rainfall_depth",), artifact) == ("combined.rainfall_depth",)
 
 
 def _estate(tmp_path: Path, toolkit: ToolkitCopy) -> Estate:

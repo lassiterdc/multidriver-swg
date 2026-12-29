@@ -83,7 +83,7 @@ _COMPUTE_SYSTEM_TABLES = ComputeSystemTables(
 
 # One drawing rule's origin, built by the module that builds a drawing rule's generator rather than by a
 # hand-written object, so the value a test persists is the value a rule persists.
-_SEED = seeded_generator(12345, "fit_marginals", {"event_class": "compound"})[1]
+_SEED = seeded_generator(12345, "fit_marginals", {"event_class": "combined"})[1]
 
 
 def _origin() -> SeedOrigin:
@@ -290,7 +290,7 @@ _ORIGIN_TOML = (
     "[stamp.seeds.fit_marginals]\n"
     f"run_seed = {_origin().run_seed}\n"
     f"spawn_key = [{_origin().spawn_key[0]}, {_origin().spawn_key[1]}]\n"
-    'wildcards = { event_class = "compound" }\n'
+    'wildcards = { event_class = "combined" }\n'
     f'bit_generator = "{_origin().bit_generator}"\n'
     "extensions = []\n"
 )
@@ -337,12 +337,12 @@ def _selection_document(seeds: str) -> str:
     """
     return (
         'rule = "modelled-selection:4"\n'
-        'selection = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]\n'
+        'selection = ["combined.rainfall_depth.gamma.identity", "combined.surge_height.lognormal.identity"]\n'
         "\n"
         '[copula_input]\ncopula_input_values = "rank"\n\n'
         "[[dependence]]\n"
-        'event_class = "compound"\n'
-        'marginals = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]\n'
+        'event_class = "combined"\n'
+        'marginals = ["combined.rainfall_depth.gamma.identity", "combined.surge_height.lognormal.identity"]\n'
         "\n"
         "[dependence.fit_setting]\n"
         'selection_criterion = "aic"\n'

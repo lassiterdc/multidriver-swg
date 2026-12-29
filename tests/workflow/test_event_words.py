@@ -28,14 +28,19 @@ EXPECTED_WORDS = ("rain", "surge", "combined")
 
 
 def _literal_event_type_collections(path: Path) -> list[ast.AST]:
-    """Every literal tuple, list or set in `path` whose string members include all three event words."""
+    """Every literal tuple, list or set, and every class body (an enum's), in `path` that states all three event words."""
     tree = ast.parse(path.read_text(encoding="utf-8"))
     found = []
     for node in ast.walk(tree):
-        if isinstance(node, ast.Tuple | ast.List | ast.Set):
+        if isinstance(node, ast.Tuple | ast.List | ast.Set | ast.ClassDef):
+            elements = (
+                [item.value for item in node.body if isinstance(item, ast.Assign)]
+                if isinstance(node, ast.ClassDef)
+                else node.elts
+            )
             members = {
                 element.value.lower()
-                for element in node.elts
+                for element in elements
                 if isinstance(element, ast.Constant) and isinstance(element.value, str)
             }
             if set(WORDS) <= members:
@@ -48,7 +53,7 @@ def test_one_list_exactly_one_src_module_states_the_event_type_literals():
     stating = sorted(
         path.relative_to(SRC).as_posix() for path in SRC.rglob("*.py") if _literal_event_type_collections(path)
     )
-    assert len(stating) == 1, stating
+    assert stating == ["combined_event_identification/pairing.py"], stating
     assert WORDS == EXPECTED_WORDS
     assert EVENT_TYPES == WORDS
     assert EVENT_CLASSES == WORDS

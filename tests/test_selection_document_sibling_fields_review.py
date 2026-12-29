@@ -19,7 +19,7 @@ from multidriver_swg.run_configuration import (
 from multidriver_swg.run_configuration.seed_propagation import seeded_generator
 from multidriver_swg.run_configuration.selection_artifact import SELECTION_RULE
 
-MARGINALS = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]
+MARGINALS = ["combined.rainfall_depth.gamma.identity", "combined.surge_height.lognormal.identity"]
 IDENTITY = {"system": "swg", "implementation": "vine", "code_version": "0", "package_versions": {}}
 
 
@@ -35,7 +35,7 @@ def _with_selection(copula_input: object = None, rule: str = "modelled-selection
     document["selection"] = list(MARGINALS)
     document["dependence"] = [
         {
-            "event_class": "compound",
+            "event_class": "combined",
             "marginals": list(MARGINALS),
             "fit_setting": {
                 "selection_criterion": "aic",

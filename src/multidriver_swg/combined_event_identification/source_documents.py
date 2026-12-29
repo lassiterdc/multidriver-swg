@@ -74,6 +74,7 @@ from multidriver_swg.combined_event_identification.criterion import (
     write_criterion,
 )
 from multidriver_swg.combined_event_identification.missing_data import MissingMeasure
+from multidriver_swg.combined_event_identification.pairing import EventType
 
 __all__ = [
     "CANDIDATE_PHASE",
@@ -113,8 +114,8 @@ CANDIDATE_PHASE = "candidates"
 SELECTED_PHASE = "selected"
 PHASES = (CANDIDATE_PHASE, SELECTED_PHASE)
 
-# The closed words an event's class takes, the values of pairing.EventType's `rain`, `surge` and `combined` members.
-EVENT_TYPES = ("rain", "surge", "combined")
+# The closed words an event's class takes.
+EVENT_TYPES = tuple(member.value for member in EventType)
 
 VARIABLES = (RAIN, SURGE)
 

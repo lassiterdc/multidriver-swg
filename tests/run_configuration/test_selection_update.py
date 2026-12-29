@@ -22,22 +22,22 @@ from multidriver_swg.run_configuration import (
     update_selection,
 )
 
-# A hand-written document of two event classes. Class C holds statistics x and y, each with a marginal, a lag-support
-# entry, stamp input records and a justification; class D holds one. The comments and spacing are the person's.
+# A hand-written document of two event classes. Class rain holds statistics x and y, each with a marginal, a lag-support
+# entry, stamp input records and a justification; class surge holds one. The comments and spacing are the person's.
 _DOCUMENT = """# the person's selection
 rule = "modelled-selection:4"
 selection = [
-  "C.x.gamma.identity",  # x of C
-  "C.y.gamma.identity",  # y of C
-  "D.z.gamma.identity",
+  "rain.x.gamma.identity",  # x of rain
+  "rain.y.gamma.identity",  # y of rain
+  "surge.z.gamma.identity",
 ]
 
 [copula_input]
 copula_input_values = "rank"   # kept
 
 [statistics]
-C = ["x", "y"]
-D = ["z"]
+rain = ["x", "y"]
+surge = ["z"]
 
 [pooling.rainfall]
 decision = "pool"
@@ -46,25 +46,25 @@ justification = "same gauge"
 
 [[lag_supports]]
 key = "kx"   # lag of x
-class = "C"
+class = "rain"
 statistic = "x"
 
 [[lag_supports]]
 key = "ky"
-class = "C"
+class = "rain"
 statistic = "y"
 
 [[lag_supports]]
 key = "kz"
-class = "D"
+class = "surge"
 statistic = "z"
 
 [stamp.inputs]
 source = "test"
-"selection.C.x" = [{ path = "marginals/x.json", sha256 = "aa" }]
-"selection.C.y" = [{ path = "marginals/y.json", sha256 = "bb" }]
-"lag_supports.C.y" = [{ path = "lags/y.json", sha256 = "cc" }]
-"selection.D.z" = [{ path = "marginals/z.json", sha256 = "dd" }]
+"selection.rain.x" = [{ path = "marginals/x.json", sha256 = "aa" }]
+"selection.rain.y" = [{ path = "marginals/y.json", sha256 = "bb" }]
+"lag_supports.rain.y" = [{ path = "lags/y.json", sha256 = "cc" }]
+"selection.surge.z" = [{ path = "marginals/z.json", sha256 = "dd" }]
 
 [stamp.seeds]
 
@@ -74,25 +74,25 @@ implementation = "vine"
 code_version = "0"
 package_versions = {}
 
-[justifications."selection.C.x"]
+[justifications."selection.rain.x"]
 writer = "interactive"
 text = "x is long"
-choice = "C.x.gamma.identity"
+choice = "rain.x.gamma.identity"
 
-[justifications."selection.C.y"]
+[justifications."selection.rain.y"]
 writer = "interactive"
 text = "y is short"
-choice = "C.y.gamma.identity"
+choice = "rain.y.gamma.identity"
 
-[justifications."lag_supports.C.y"]
+[justifications."lag_supports.rain.y"]
 writer = "interactive"
 text = "y lags"
 choice = "ky"
 
-[justifications."selection.D.z"]
+[justifications."selection.surge.z"]
 writer = "interactive"
 text = "z is alone"
-choice = "D.z.gamma.identity"
+choice = "surge.z.gamma.identity"
 """
 
 _EVIDENCE = [("statistic_evidence.json", "e" * 64)]
@@ -126,17 +126,17 @@ def _names(path: Path) -> list[str]:
 
 
 def test_a_statistics_update_removes_the_dropped_statistic_with_its_records_and_nothing_else(document):
-    """Property: applying `statistics.C = {x}` over `{x, y}` removes C's `y` marginal, lag-support entry, stamp input records and justifications, reports each removed address, and leaves every line of the affected-set-free part byte for byte.
+    """Property: applying `statistics.rain = {x}` over `{x, y}` removes rain's `y` marginal, lag-support entry, stamp input records and justifications, reports each removed address, and leaves every line of the affected-set-free part byte for byte.
 
     Class: the affected set of a statistics address with a dependent marginal, a dependent lag support, and records for each.
-    Why it is required: a record of `y` left behind would be shown beside a choice that no longer holds `y`, and a record of `x` or of class D removed would lose a decision nobody changed.
+    Why it is required: a record of `y` left behind would be shown beside a choice that no longer holds `y`, and a record of `x` or of class surge removed would lose a decision nobody changed.
     Killed by: leaving dependent entries, removing by class alone, merging field by field, or rewriting the document from a parsed copy (which drops the comments).
     """
     before = document.read_text(encoding="utf-8")
 
     removed = update_address(
         document,
-        address=("statistics", "C"),
+        address=("statistics", "rain"),
         entry=["x"],
         evidence=_EVIDENCE,
         writer="interactive",
@@ -145,40 +145,40 @@ def test_a_statistics_update_removes_the_dropped_statistic_with_its_records_and_
 
     after = document.read_text(encoding="utf-8")
     artifact = load_selection(document)
-    assert artifact.statistics("C") == ("x",) and artifact.statistics("D") == ("z",)
-    assert [str(fit) for fit in artifact.fits] == ["C.x.gamma.identity", "D.z.gamma.identity"]
+    assert artifact.statistics("rain") == ("x",) and artifact.statistics("surge") == ("z",)
+    assert [str(fit) for fit in artifact.fits] == ["rain.x.gamma.identity", "surge.z.gamma.identity"]
     assert sorted(removed) == sorted(
         [
-            ("selection", "C", "y"),
-            ("lag_supports", "C", "y"),
-            ("stamp", "inputs", "selection.C.y"),
-            ("stamp", "inputs", "lag_supports.C.y"),
-            ("justifications", "selection.C.y"),
-            ("justifications", "lag_supports.C.y"),
+            ("selection", "rain", "y"),
+            ("lag_supports", "rain", "y"),
+            ("stamp", "inputs", "selection.rain.y"),
+            ("stamp", "inputs", "lag_supports.rain.y"),
+            ("justifications", "selection.rain.y"),
+            ("justifications", "lag_supports.rain.y"),
         ]
     )
     read = tomllib.loads(after)
-    assert [item["class"] + item["statistic"] for item in read["lag_supports"]] == ["Cx", "Dz"]
-    assert "selection.C.y" not in read["stamp"]["inputs"] and "lag_supports.C.y" not in read["stamp"]["inputs"]
-    assert set(read["justifications"]) == {"selection.C.x", "selection.D.z", "statistics.C"}
-    assert read["justifications"]["statistics.C"] == {
+    assert [item["class"] + item["statistic"] for item in read["lag_supports"]] == ["rainx", "surgez"]
+    assert "selection.rain.y" not in read["stamp"]["inputs"] and "lag_supports.rain.y" not in read["stamp"]["inputs"]
+    assert set(read["justifications"]) == {"selection.rain.x", "selection.surge.z", "statistics.rain"}
+    assert read["justifications"]["statistics.rain"] == {
         "writer": "interactive",
         "text": "x alone",
         "choice": '["x"]',
     }
-    assert read["stamp"]["inputs"]["statistics.C"] == [{"path": "statistic_evidence.json", "sha256": "e" * 64}]
+    assert read["stamp"]["inputs"]["statistics.rain"] == [{"path": "statistic_evidence.json", "sha256": "e" * 64}]
     # Every line the update does not name survives as written, comments and spacing included.
     dropped = {
-        '  "C.y.gamma.identity",  # y of C',
-        'C = ["x", "y"]',
+        '  "rain.y.gamma.identity",  # y of rain',
+        'rain = ["x", "y"]',
         'key = "ky"',
         'statistic = "y"',
-        '"selection.C.y" = [{ path = "marginals/y.json", sha256 = "bb" }]',
-        '"lag_supports.C.y" = [{ path = "lags/y.json", sha256 = "cc" }]',
-        '[justifications."selection.C.y"]',
+        '"selection.rain.y" = [{ path = "marginals/y.json", sha256 = "bb" }]',
+        '"lag_supports.rain.y" = [{ path = "lags/y.json", sha256 = "cc" }]',
+        '[justifications."selection.rain.y"]',
         'text = "y is short"',
-        'choice = "C.y.gamma.identity"',
-        '[justifications."lag_supports.C.y"]',
+        'choice = "rain.y.gamma.identity"',
+        '[justifications."lag_supports.rain.y"]',
         'text = "y lags"',
         'choice = "ky"',
     }
@@ -188,7 +188,7 @@ def test_a_statistics_update_removes_the_dropped_statistic_with_its_records_and_
             assert line in after_lines, line
     for line in dropped:
         assert line not in after_lines, line
-    assert "# x of C" in after and "# lag of x" in after and "# kept" in after
+    assert "# x of rain" in after and "# lag of x" in after and "# kept" in after
     assert _names(document) == ["selection.toml"]
 
 
@@ -201,8 +201,8 @@ def test_a_marginals_update_replaces_one_identifier_in_place_and_records_its_evi
     """
     update_address(
         document,
-        address=("selection", "C", "x"),
-        entry="C.x.lognormal.identity",
+        address=("selection", "rain", "x"),
+        entry="rain.x.lognormal.identity",
         evidence=_EVIDENCE,
         writer="interactive",
         justification=None,
@@ -210,10 +210,10 @@ def test_a_marginals_update_replaces_one_identifier_in_place_and_records_its_evi
 
     text = document.read_text(encoding="utf-8")
     read = tomllib.loads(text)
-    assert read["selection"] == ["C.x.lognormal.identity", "C.y.gamma.identity", "D.z.gamma.identity"]
-    assert "# y of C" in text
-    assert read["stamp"]["inputs"]["selection.C.x"] == [{"path": "statistic_evidence.json", "sha256": "e" * 64}]
-    assert "selection.C.x" not in read["justifications"]
+    assert read["selection"] == ["rain.x.lognormal.identity", "rain.y.gamma.identity", "surge.z.gamma.identity"]
+    assert "# y of rain" in text
+    assert read["stamp"]["inputs"]["selection.rain.x"] == [{"path": "statistic_evidence.json", "sha256": "e" * 64}]
+    assert "selection.rain.x" not in read["justifications"]
     assert load_selection(document).fits[0].distribution_family == "lognormal"
 
 
@@ -229,8 +229,8 @@ def test_a_selection_address_on_a_document_with_no_copula_input_is_refused_and_t
     with pytest.raises(SelectionArtifactError, match="copula_input"):
         update_address(
             minimal,
-            address=("selection", "C", "x"),
-            entry="C.x.gamma.identity",
+            address=("selection", "rain", "x"),
+            entry="rain.x.gamma.identity",
             evidence=[],
             writer="interactive",
             justification=None,
@@ -264,7 +264,7 @@ def test_dropping_a_marginal_a_dependence_entry_still_names_is_refused_whole(doc
     Killed by: removing the marginal without validating the staged document.
     """
     text = document.read_text(encoding="utf-8") + (
-        '\n[[dependence]]\nevent_class = "C"\nmarginals = ["C.x.gamma.identity", "C.y.gamma.identity"]\n\n'
+        '\n[[dependence]]\nevent_class = "rain"\nmarginals = ["rain.x.gamma.identity", "rain.y.gamma.identity"]\n\n'
         '[dependence.fit_setting]\nselection_criterion = "aic"\nparametric_method = "mle"\n'
         'tree_criterion = "tau"\nselect_trunc_lvl = false\n'
     )
@@ -274,7 +274,7 @@ def test_dropping_a_marginal_a_dependence_entry_still_names_is_refused_whole(doc
     with pytest.raises(SelectionArtifactError):
         update_address(
             document,
-            address=("statistics", "C"),
+            address=("statistics", "rain"),
             entry=["x"],
             evidence=[],
             writer="interactive",
@@ -341,7 +341,7 @@ def test_an_address_of_another_target_writes_only_its_justification_and_no_text_
 
     assert load_selection(minimal).justification("thresholds.rain") is None
     assert "justifications" not in tomllib.loads(minimal.read_text(encoding="utf-8"))
-    assert canonical_choice("C.x.gamma.identity") == "C.x.gamma.identity"
+    assert canonical_choice("rain.x.gamma.identity") == "rain.x.gamma.identity"
     assert canonical_choice(17.125) == "17.125"
     assert canonical_choice(["b", "a"]) == '["b", "a"]'
 
@@ -358,7 +358,7 @@ def test_a_key_path_is_a_tuple_so_a_dotted_key_is_one_segment_and_none_deletes(d
         {
             ("justifications", "thresholds.rain"): {"writer": "w", "text": "t", "choice": "1"},
             ("stamp", "inputs", "extra"): {"path": "p", "sha256": "s"},
-            ("stamp", "inputs", "selection.D.z"): None,
+            ("stamp", "inputs", "selection.surge.z"): None,
             ("frequency", "rainfall", "1h"): {"family": "gev"},
             ("nothing", "here"): None,
         },
@@ -367,7 +367,7 @@ def test_a_key_path_is_a_tuple_so_a_dotted_key_is_one_segment_and_none_deletes(d
     read = tomllib.loads(document.read_text(encoding="utf-8"))
     assert read["justifications"]["thresholds.rain"] == {"writer": "w", "text": "t", "choice": "1"}
     assert read["stamp"]["inputs"]["extra"] == {"path": "p", "sha256": "s"}
-    assert "selection.D.z" not in read["stamp"]["inputs"] and "selection.C.x" in read["stamp"]["inputs"]
+    assert "selection.surge.z" not in read["stamp"]["inputs"] and "selection.rain.x" in read["stamp"]["inputs"]
     assert read["frequency"] == {"rainfall": {"1h": {"family": "gev"}}}
     assert "nothing" not in read
 
@@ -389,7 +389,7 @@ def test_staging_validates_without_touching_the_target_and_commit_or_discard_fin
 
     committed = stage_address(
         document,
-        address=("statistics", "D"),
+        address=("statistics", "surge"),
         entry=["z"],
         evidence=[],
         writer="interactive",
@@ -398,7 +398,7 @@ def test_staging_validates_without_touching_the_target_and_commit_or_discard_fin
     assert _digest(document) == before
     committed.commit()
     assert _names(document) == ["selection.toml"]
-    assert load_selection(document).justification("statistics.D") is not None
+    assert load_selection(document).justification("statistics.surge") is not None
 
 
 _HARD_STRINGS = [
@@ -475,7 +475,7 @@ def test_crlf_line_endings_are_kept(tmp_path):
     update_selection(path, {("justifications", "thresholds.rain"): {"writer": "w", "text": "t", "choice": "1"}})
 
     raw = path.read_bytes()
-    assert b"# x of C\r\n" in raw and b'key = "kx"   # lag of x\r\n' in raw
+    assert b"# x of rain\r\n" in raw and b'key = "kx"   # lag of x\r\n' in raw
 
 
 def test_an_address_of_another_target_records_its_evidence_with_its_note_and_drops_both_together(minimal):
