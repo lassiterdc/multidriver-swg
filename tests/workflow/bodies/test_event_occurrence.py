@@ -36,6 +36,7 @@ from multidriver_swg.dependence_modelling.fit import read_joint_models
 from multidriver_swg.dispatch import SideSelection
 from multidriver_swg.event_frequency_assessment.multivariate import marginal_maps
 from multidriver_swg.event_occurrence_modelling import (
+    CandidatePool,
     read_candidate_pools,
     read_occurrence_record,
     read_rejected_draws,
@@ -44,6 +45,7 @@ from multidriver_swg.event_occurrence_modelling import (
     supply_candidates,
     write_slot_table,
 )
+from multidriver_swg.event_occurrence_modelling.candidate_supply import event_statistics_comparison
 from multidriver_swg.run_configuration.main_configuration import (
     ComputeSystemTables,
     EventOccurrenceModellingConfiguration,
@@ -52,7 +54,12 @@ from multidriver_swg.run_configuration.main_configuration import (
 )
 from multidriver_swg.run_configuration.provenance import ImplementationIdentity
 from multidriver_swg.run_configuration.seed_propagation import seed_keyring
-from multidriver_swg.workflow.bodies.event_occurrence import OccurrenceRowError, _typing_predicate
+from multidriver_swg.workflow.bodies.event_occurrence import (
+    OccurrenceRowError,
+    _comparison_chart,
+    _comparison_figure,
+    _typing_predicate,
+)
 from multidriver_swg.workflow.graph import rule_named
 from multidriver_swg.workflow.rule_bodies import RuleContext, body_for
 from multidriver_swg.workflow.run_start import RUN_START_FILE, RunStart
@@ -474,6 +481,74 @@ def test_changing_one_types_reserve_leaves_the_others_pools_unchanged(tmp_path: 
     assert len(first["rain"].vectors) != len(second["rain"].vectors)
     assert first["surge"].vectors.equals(second["surge"].vectors)
     assert first["surge"].drawn == second["surge"].drawn
+
+
+def test_a_slot_type_the_joint_models_do_not_hold_is_refused_naming_the_type(tmp_path: Path) -> None:
+    """A slot type with no joint model gets no pool, so the candidates row refuses naming each such type.
+
+    Class: every slot of the slot table gets a pool. Killed by: drawing pools for the modelled classes alone and
+    returning success with the unmodelled type's slots dropped.
+    """
+    _record(tmp_path)
+    inputs = _candidates_inputs(tmp_path)
+    extra = pd.DataFrame({"event_type": ["surge"], "year": [3], "event_number": [1]})
+    write_slot_table(pd.concat([SLOTS, extra], ignore_index=True), inputs[0])
+    joint = inputs[1]
+    document = json.loads(joint.read_text(encoding="utf-8"))
+    classes = document.get("classes", document)
+    del classes["surge"]
+    joint.write_bytes(artifact_module.serialise(classes).encode("utf-8"))
+    context = _context(tmp_path, CANDIDATES_RULE, inputs)
+
+    with pytest.raises(OccurrenceRowError, match="surge"):
+        body_for(CANDIDATES_RULE).run(context)
+
+    for name in ("candidate_pools.json", "rejected_draws.json", "candidate_figures.html"):
+        assert not (tmp_path / CANDIDATES_RULE / name).exists(), name
+
+
+def test_the_comparison_figure_marks_the_event_threshold_and_not_the_test_p_values() -> None:
+    """A vertical line on a statistic's axis stands at the event threshold; a two-sample test is panel text.
+
+    Class: the comparison figure's marks. Killed by: drawing the chart's `test` rows, whose position is a p-value,
+    as vertical lines in place of the `threshold` row.
+    """
+    observed = pd.DataFrame({"surge_peak_ft": np.linspace(2.6, 6.0, 12)})
+    simulated = pd.DataFrame({"surge_peak_ft": np.linspace(2.7, 5.5, 25)})
+    chart = event_statistics_comparison("surge", observed, simulated, ["surge_peak_ft"], 2.5, 40.0)
+    assert (chart["element"] == "test").any()
+
+    figure = _comparison_figure(chart, ["surge_peak_ft"])
+
+    marked = [float(line.get_xdata()[0]) for line in figure.axes[0].lines if line.get_linestyle() == ":"]
+    assert marked == [2.5]
+
+
+def test_the_comparison_chart_marks_the_surge_threshold_of_a_models_surge_peak_column() -> None:
+    """A surge class's `peak` column is passed under `surge_peak_ft`, so the chart draws its surge threshold line.
+
+    Class: the comparison chart of a real joint model. Killed by: passing the joint model's own column names
+    unchanged, where the chart function produces no threshold row.
+    """
+    events = tuple(
+        EventSetEvent(
+            f"surge-{position}",
+            "surge",
+            {"peak": peak, "trailing_mean_24h": 0.2 + 0.1 * position},
+            start=f"2001-0{position + 1}-05T00:00:00",
+        )
+        for position, peak in enumerate((1.0, 1.3, 1.7))
+    )
+    document = EventSetDocument(events=events, predicates={"observed": {"surge_peak_ft": 2.5, "rain_depth_mm": 40.0}})
+    artifact = JointModelArtifact("surge", ("peak", "trailing_mean_24h"), {}, {}, 1, {})
+    vectors = pd.DataFrame({"peak": np.linspace(2.7, 5.5, 25), "trailing_mean_24h": np.linspace(0.1, 0.5, 25)})
+    pool = CandidatePool("surge", vectors, 25, 0, 0)
+
+    figure = _comparison_chart("surge", document, pool, artifact, (2.5, 40.0))
+
+    assert figure is not None
+    marked = [float(line.get_xdata()[0]) for line in figure.axes[0].lines if line.get_linestyle() == ":"]
+    assert marked == [2.5]
 
 
 @pytest.mark.parametrize("pair", [CANDIDATE_KEEP_PAIR, SIMULATED_TYPE_PAIR])

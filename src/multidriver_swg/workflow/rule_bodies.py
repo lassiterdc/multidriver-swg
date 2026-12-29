@@ -59,7 +59,6 @@ from multidriver_swg.boundary_condition_output.writer import GateInputs, Publica
 from multidriver_swg.combined_event_identification.configuration import (
     RAIN,
     SURGE,
-    ConfigurationError,
     EventDefinitionConfiguration,
     VariableDefinition,
 )
@@ -157,6 +156,7 @@ from multidriver_swg.workflow.bodies.dependence_modelling import dependence_mode
 from multidriver_swg.workflow.bodies.event_occurrence import (
     event_occurrence_candidates_body,
     event_occurrence_counts_body,
+    statistic_key_and_variable,
 )
 from multidriver_swg.workflow.design_graph import DESIGN_SAMPLER_ROW
 from multidriver_swg.workflow.graph import ENTRY_FILE, GraphLookupError, rule_named
@@ -1006,31 +1006,6 @@ def _events_placeable_for_refit(events: Iterable[Mapping[str, Any]], model: Any)
     return True
 
 
-def _statistic_key_and_variable(
-    name: str, event_class: str, event_type: str | None
-) -> tuple[str | None, StatisticKey | None]:
-    """The variable and `StatisticKey` a joint-model statistic name states, or `(None, None)` for another name."""
-    candidates: list[tuple[str, str | None]] = [(name, None)]
-    for variable in (RAIN, SURGE):
-        prefix = f"{variable}_"
-        if name.startswith(prefix):
-            candidates.append((name[len(prefix) :], variable))
-    for text, prefix_variable in candidates:
-        for parser in (StatisticKey.from_segment, StatisticKey.parse):
-            try:
-                key = parser(text)
-            except (ConfigurationError, ValueError):
-                continue
-            variable = prefix_variable
-            if variable is None:
-                if event_class in (RAIN, SURGE):
-                    variable = event_class
-                elif event_type in (RAIN, SURGE):
-                    variable = event_type
-            return variable, key
-    return None, None
-
-
 def _series_for_variable(series: Mapping[str, pd.Series], variable: str) -> pd.Series | None:
     """The published series of `variable` in a generated event's series mapping, or `None` when it carries none."""
     names = ("rain", "rainfall") if variable == RAIN else ("surge", "storm_tide", "boundary")
@@ -1052,7 +1027,7 @@ def _generated_event_statistics(
         if name in realized:
             values[name] = realized[name]
             continue
-        variable, key = _statistic_key_and_variable(name, event.event_type, event.event_type)
+        variable, key = statistic_key_and_variable(name, event.event_type)
         if key is not None and variable is not None:
             grouped.setdefault(variable, []).append((name, key))
     for variable, entries in grouped.items():

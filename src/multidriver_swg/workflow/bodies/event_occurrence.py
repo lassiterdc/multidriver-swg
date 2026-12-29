@@ -14,9 +14,12 @@ the observed events, and the observed rates table.
 class's marginal maps through `marginal_maps`, builds the simulated-side typing predicate from the selected side of
 `combined-event-identification.simulated-type` and the event set's resolved criteria, calls `supply_candidates` to
 draw and keep the class's pool, and writes the pools and the counts of the rejected draws through their DR-4
-writers. Its figure page carries each type's pool counts and, where the event set states both observed thresholds
-and every plotted statistic has a sample, the observed-versus-simulated comparison chart of
-`event_statistics_comparison`.
+writers. A slot type the joint models do not hold is refused with `OccurrenceRowError` naming each such type,
+before any output is written. Its figure page carries each type's pool counts and, where the event set states both
+observed thresholds and every plotted statistic has a sample, the observed-versus-simulated comparison chart of
+`event_statistics_comparison`: the type's surge-peak statistic is passed under the name the chart function marks
+the surge threshold on (`surge_peak_ft`), no rain statistic is the event's rain depth the rain threshold is measured
+on, and the chart draws the threshold row as a vertical line and each two-sample test's result as panel text.
 
 A pair whose selected side cannot run raises `OccurrenceRowError` naming the pair and the reason, before any output
 is written. The pre-refactor side of `event-occurrence-modelling.candidate-keep` cannot run through
@@ -53,7 +56,7 @@ from multidriver_swg.combined_event_identification.configuration import RAIN, SU
 from multidriver_swg.combined_event_identification.criterion import AllOf, AnyOf, Pair, read_criterion
 from multidriver_swg.combined_event_identification.event_set import EventSetDocument, read_event_set
 from multidriver_swg.combined_event_identification.predicates import TypingBasis
-from multidriver_swg.combined_event_identification.statistics import StatisticKey
+from multidriver_swg.combined_event_identification.statistics import PEAK, StatisticKey
 from multidriver_swg.dependence_modelling.artifact import JointModelArtifact
 from multidriver_swg.dependence_modelling.fit import read_joint_models
 from multidriver_swg.event_frequency_assessment.artifact import covered_day_calendar
@@ -72,11 +75,12 @@ from multidriver_swg.event_occurrence_modelling import (
     write_rejected_draws,
     write_slot_table,
 )
-from multidriver_swg.event_occurrence_modelling.candidate_supply import event_statistics_comparison
+from multidriver_swg.event_occurrence_modelling.candidate_supply import SURGE_STATISTIC, event_statistics_comparison
+from multidriver_swg.event_occurrence_modelling.event_slots import EVENT_TYPE
 from multidriver_swg.event_occurrence_modelling.occurrence_record import COUNT_COLUMNS, EVENT_TYPES
 from multidriver_swg.event_occurrence_modelling.record_years import CALENDAR_COLUMNS
 from multidriver_swg.interactive_decision_support.figures._svg import svg_text
-from multidriver_swg.pairs import CURRENT, PRE_REFACTOR, registered_pairs
+from multidriver_swg.pairs import CURRENT, PRE_REFACTOR
 from multidriver_swg.run_configuration.seed_propagation import SeedOrigin, seed_keyring
 from multidriver_swg.workflow.bodies.settings import DeclaredSettings, declared_settings
 from multidriver_swg.workflow.stubs import write_stub_outputs
@@ -164,23 +168,6 @@ def _ensure_output_directories(outputs: Mapping[str, Path]) -> None:
     """Create each declared output's parent directory, which the DR-4 writers do not create."""
     for output in outputs.values():
         output.parent.mkdir(parents=True, exist_ok=True)
-
-
-def _selected_side(settings: DeclaredSettings, pair: str) -> str:
-    """The side the run selects for the declared pair `pair`, read from the function `settings.function` returns.
-
-    `settings.function` is the declared-settings interface's one lookup: it refuses an undeclared pair and a
-    selected side with no registered function, naming the pair and the reason. The selected side is then the
-    registered side whose function is the one it returned.
-    """
-    chosen = settings.function(pair)
-    sides = registered_pairs().get(pair, {})
-    for side in (CURRENT, PRE_REFACTOR):
-        if sides.get(side) is chosen:
-            return side
-    raise OccurrenceRowError(
-        f"pair {pair!r}: the selected side's function {chosen!r} is neither registered side of the pair"
-    )
 
 
 def _covered_days(record_path: Path) -> pd.DataFrame:
@@ -358,7 +345,7 @@ def _plottable_statistics(observed: pd.DataFrame, simulated: pd.DataFrame, stati
 
 
 def _comparison_figure(chart: pd.DataFrame, statistics: Sequence[str]) -> Figure:
-    """One panel per statistic of the comparison chart: histogram bars, KDE curves and test lines."""
+    """One panel per statistic: histogram bars, KDE curves, the threshold line and the two-sample test results."""
     figure = Figure(figsize=(12.0, 4.0 * len(statistics)), dpi=100)
     axes = figure.subplots(len(statistics), 1, squeeze=False)[:, 0]
     for axes_for_statistic, statistic in zip(axes, statistics, strict=True):
@@ -378,13 +365,49 @@ def _comparison_figure(chart: pd.DataFrame, statistics: Sequence[str]) -> Figure
             curve = panel[(panel["element"] == "kde") & (panel["series"] == series)]
             if not curve.empty:
                 axes_for_statistic.plot(curve["position"], curve["height"], color=colour)
-        for _, row in panel[panel["element"] == "test"].iterrows():
+        for _, row in panel[panel["element"] == "threshold"].iterrows():
             axes_for_statistic.axvline(float(row["position"]), linestyle=":", color="grey")
+            axes_for_statistic.text(
+                float(row["position"]),
+                0.98,
+                str(row["text"]),
+                transform=axes_for_statistic.get_xaxis_transform(),
+                ha="center",
+                va="top",
+                fontsize=8,
+            )
+        tests = panel[panel["element"] == "test"]
+        for position, (_, row) in enumerate(tests.iterrows()):
+            axes_for_statistic.text(
+                0.02,
+                0.98 - 0.08 * position,
+                str(row["text"]).rstrip("\n"),
+                transform=axes_for_statistic.transAxes,
+                ha="left",
+                va="top",
+                fontsize=8,
+            )
         axes_for_statistic.set_title(statistic)
         axes_for_statistic.set_ylabel("density")
     axes[0].legend()
     figure.tight_layout()
     return figure
+
+
+def _threshold_column_names(event_class: str, statistics: Sequence[str]) -> dict[str, str]:
+    """Each surge-peak statistic column mapped to the name `event_statistics_comparison` marks the surge threshold on.
+
+    The chart function places its surge threshold row at `surge_peak_ft` (`SURGE_STATISTIC`). A type's surge-peak
+    column is named `peak` (the surge class) or `surge_peak` (a class naming both variables); no joint-model
+    statistic is the event's rain depth the rain threshold is measured on (`precip_depth_mm`), so no rain column is
+    renamed and the chart draws no rain threshold line.
+    """
+    names: dict[str, str] = {}
+    for name in statistics:
+        variable, key = statistic_key_and_variable(name, event_class)
+        if variable == SURGE and key == StatisticKey(PEAK):
+            names[name] = SURGE_STATISTIC
+    return names
 
 
 def _comparison_chart(
@@ -394,10 +417,16 @@ def _comparison_chart(
     artifact: JointModelArtifact,
     thresholds: tuple[float, float],
 ) -> Figure | None:
-    """The observed-versus-simulated comparison chart of one type, or `None` when no statistic is plottable."""
-    statistics = list(artifact.statistics)
-    observed = _observed_class_frame(document, event_type, statistics)
-    simulated = pool.vectors
+    """The observed-versus-simulated comparison chart of one type, or `None` when no statistic is plottable.
+
+    Both frames and the statistic list carry the surge-peak column under the name the chart function marks the surge
+    threshold on, so the threshold row is produced for a real model.
+    """
+    columns = list(artifact.statistics)
+    renamed = _threshold_column_names(event_type, columns)
+    statistics = [renamed.get(name, name) for name in columns]
+    observed = _observed_class_frame(document, event_type, columns).rename(columns=renamed)
+    simulated = pool.vectors.loc[:, columns].rename(columns=renamed)
     if observed.empty or simulated.empty:
         return None
     chosen = _plottable_statistics(observed, simulated, statistics)
@@ -443,8 +472,12 @@ def _criterion_keys(criterion: CRITERION) -> list[StatisticKey]:
     return found
 
 
-def _statistic_key_and_variable(name: str, event_class: str) -> tuple[str | None, StatisticKey | None]:
-    """The variable and `StatisticKey` a joint-model statistic name states, or `(None, None)` for another name."""
+def statistic_key_and_variable(name: str, event_class: str) -> tuple[str | None, StatisticKey | None]:
+    """The variable and `StatisticKey` a joint-model statistic name states, or `(None, None)` for another name.
+
+    A name prefixed with its variable (`rain_window_depth_24h`, `surge_peak`) states that variable; an unprefixed
+    name (`window_depth_24h`, `peak`) states `event_class`'s variable when that class is rain or surge.
+    """
     candidates: list[tuple[str, str | None]] = [(name, None)]
     for variable in (RAIN, SURGE):
         prefix = f"{variable}_"
@@ -478,7 +511,7 @@ def _typing_columns(
     rain_columns: dict[str, StatisticKey] = {}
     surge_columns: dict[str, StatisticKey] = {}
     for name in statistics:
-        variable, key = _statistic_key_and_variable(name, event_class)
+        variable, key = statistic_key_and_variable(name, event_class)
         if key is None or variable is None:
             continue
         (rain_columns if variable == RAIN else surge_columns)[name] = key
@@ -586,7 +619,10 @@ def event_occurrence_counts_body(context: RuleContext) -> SeedOrigin | None:
     simulate_counts_function = settings.function(SIMULATED_COUNTS_PAIR)
     event_numbering_function = settings.function(EVENT_NUMBERING_PAIR)
     event_rate_function = settings.function(EVENT_RATE_PAIR)
-    counts_side = _selected_side(settings, SIMULATED_COUNTS_PAIR)
+    # `tests/correspondence/pair_scan.py` reads any call written `pair_side(...)` as a decorator registration, so the
+    # declared-settings method is bound here before it is called.
+    selected_side = settings.pair_side
+    counts_side = selected_side(SIMULATED_COUNTS_PAIR)
 
     calendar = _covered_days(inputs[OBSERVED_RECORD_FILE])
     document = read_event_set(inputs[EVENT_SET_FILE])
@@ -633,13 +669,16 @@ def event_occurrence_candidates_body(context: RuleContext) -> SeedOrigin | None:
     reserve = _number_setting(settings, "event_occurrence_modelling.reserve")
     draw_limit = _whole_setting(settings, "event_occurrence_modelling.draw_limit")
 
-    if _selected_side(settings, CANDIDATE_KEEP_PAIR) != CURRENT:
+    # `tests/correspondence/pair_scan.py` reads any call written `pair_side(...)` as a decorator registration, so the
+    # declared-settings method is bound here before it is called.
+    selected_side = settings.pair_side
+    if selected_side(CANDIDATE_KEEP_PAIR) != CURRENT:
         raise OccurrenceRowError(
             f"pair {CANDIDATE_KEEP_PAIR!r}: the run selects its pre_refactor side, which cannot run here: "
             "candidate_supply.candidate_pool keeps draws through keep_by_predicate alone and takes no keep function"
         )
     typing_function = settings.function(SIMULATED_TYPE_PAIR)
-    if _selected_side(settings, SIMULATED_TYPE_PAIR) != CURRENT:
+    if selected_side(SIMULATED_TYPE_PAIR) != CURRENT:
         raise OccurrenceRowError(
             f"pair {SIMULATED_TYPE_PAIR!r}: the run selects its pre_refactor side, which cannot run here: the "
             "legacy side types a frame carrying the legacy 'precip_depth_mm' and 'surge_peak_ft' columns, and a "
@@ -648,6 +687,12 @@ def event_occurrence_candidates_body(context: RuleContext) -> SeedOrigin | None:
 
     slots = read_slot_table(inputs[EVENT_SLOTS_FILE])
     models = read_joint_models(inputs[JOINT_MODEL_FILE])
+    unmodelled = sorted(set(slots[EVENT_TYPE]) - set(models))
+    if unmodelled:
+        raise OccurrenceRowError(
+            f"the slot table holds slots of {', '.join(unmodelled)}, and the joint models hold no model for every "
+            f"slot type: the models hold {', '.join(sorted(models)) or 'none'}"
+        )
     accepted_document = _read_accepted_marginals(inputs[ACCEPTED_MARGINALS_FILE])
     event_document = read_event_set(inputs[EVENT_SET_FILE])
     rain_criterion, surge_criterion = _event_set_criteria(event_document)
