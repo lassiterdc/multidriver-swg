@@ -18,7 +18,7 @@ LICENCE_READER = "multidriver_swg.observed_record_assembly.pooling_licence:licen
 FIT_READER = "multidriver_swg.event_frequency_assessment.checkpoint:fit_checkpoint_reader"
 CHECKPOINT_ROWS = ("observed_record_licence", "event_frequency_fit")
 STUB_CHECKPOINT_ROWS = ("observed_record_licence",)
-ENTRY = "compound.rainfall_depth"
+ENTRY = "combined.rainfall_depth"
 
 
 def _context(rule_name: str, tmp_path: Path) -> RuleContext:

@@ -1,7 +1,7 @@
 """The occurrence record: the observed or the simulated count of events of each type in each year, and its rate.
 
 One value, `OccurrenceRecord`, holds either record: a frame of one row per year with the whole-number columns `rain`,
-`surge`, `compound` and their sum `any`, and the year count. An observed record also holds, for each row, the year's
+`surge`, `combined` and their sum `any`, and the year count. An observed record also holds, for each row, the year's
 first day and its three uncovered-day counts (computed by `record_years` and carried here by name); a simulated record
 holds, for each row, the observed year it was drawn from (`source_year`, missing under a route that draws no record
 year). `write_occurrence_record` and `read_occurrence_record` are the one writer and the one reader of the JSON file
@@ -21,6 +21,7 @@ from typing import Any
 
 import pandas as pd
 
+from multidriver_swg.combined_event_identification.pairing import EventType
 from multidriver_swg.event_frequency_assessment.conversions import registered
 from multidriver_swg.event_occurrence_modelling.record_years import (
     FIRST_DAY,
@@ -34,7 +35,7 @@ from multidriver_swg.pairs import pair_side
 OBSERVED = "observed"
 SIMULATED = "simulated"
 KINDS = (OBSERVED, SIMULATED)
-EVENT_TYPES = ("rain", "surge", "compound")
+EVENT_TYPES = tuple(member.value for member in EventType)
 COUNT_COLUMNS = (*EVENT_TYPES, "any")
 OBSERVED_COLUMNS = (FIRST_DAY, UNCOVERED_DAYS, UNCOVERED_RAINFALL_DAYS, UNCOVERED_WATER_LEVEL_DAYS)
 SOURCE_YEAR = "source_year"
@@ -49,7 +50,7 @@ class OccurrenceRecordError(ValueError):
 class OccurrenceRecord:
     """The counts of events of each type in each year, observed or simulated.
 
-    `counts` is a frame of one row per year with the whole-number columns `rain`, `surge`, `compound` and `any`
+    `counts` is a frame of one row per year with the whole-number columns `rain`, `surge`, `combined` and `any`
     (their sum); an observed record's frame also holds `first_day` and the three uncovered-day counts, a simulated
     record's holds `source_year`. `year_start` and `missing_day_limit` are the two values an observed record was built
     with and `covered_days` is the joint calendar's covered-day total; a simulated record leaves all three at None
@@ -156,7 +157,9 @@ class OccurrenceRecord:
             for column in COUNT_COLUMNS:
                 values[column] = _whole(row, column, where=f"rows[{position}].")
             if values["any"] != sum(values[column] for column in EVENT_TYPES):
-                raise OccurrenceRecordError(f"field rows[{position}].any is not the sum of rain, surge and compound")
+                raise OccurrenceRecordError(
+                    f"field rows[{position}].any is not the sum of {', '.join(EVENT_TYPES[:-1])} and {EVENT_TYPES[-1]}"
+                )
             if kind == OBSERVED:
                 values[FIRST_DAY] = _day(row, f"rows[{position}].")
                 for column in OBSERVED_COLUMNS[1:]:
@@ -269,7 +272,7 @@ def _total(record: OccurrenceRecord, event_type: str) -> int:
 def rate(record: OccurrenceRecord, event_type: str) -> float:
     """The events of `event_type` per year: that type's total in the record over the record's year count.
 
-    The type must be one of `rain`, `surge` and `compound`; no function returns one rate for all types. A record
+    The type must be one of `rain`, `surge` and `combined`; no function returns one rate for all types. A record
     holding no year has no rate and is refused.
     """
     total = _total(record, event_type)

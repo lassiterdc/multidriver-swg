@@ -5,7 +5,7 @@ the observed `OccurrenceRecord`. Three more functions return the frame a chart o
 chart is rendered here: `rolling_occurrence_counts` (the events and the covered days in each rolling window),
 `type_shares` (how many events of each type) and `monthly_occurrence` (events of each type in each calendar month).
 
-The event set is a frame with the columns `event_type` (`rain`, `surge` or `compound`) and `event_start`, the columns
+The event set is a frame with the columns `event_type` (`rain`, `surge` or `combined`) and `event_start`, the columns
 combined-event-identification's event set carries. The calendar is the one `record_years` takes.
 
 Not established: that an event set whose start times carry a time zone is read in that zone's days; the days are read
@@ -20,6 +20,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
+from multidriver_swg.combined_event_identification.pairing import EventType
 from multidriver_swg.event_frequency_assessment.conversions import POISSON_ANNUAL
 from multidriver_swg.event_occurrence_modelling.occurrence_record import (
     COUNT_COLUMNS,
@@ -44,7 +45,7 @@ ROLLING_WINDOW_DAYS = 365
 COUNT = "count"
 SHARE = "share"
 MONTH = "month"
-CHART_TYPES = ("compound", "surge", "rain")  # the order the monthly chart draws the types in
+CHART_TYPES = tuple(member.value for member in reversed(EventType))  # the order the monthly chart draws the types in
 
 
 def observed_record(
@@ -61,7 +62,7 @@ def observed_record(
     in it; an event starting in a year that is not a record year, outside the calendar's span, or on a day the
     calendar does not cover is not counted. The record carries `year_start` and `missing_day_limit` as given and the
     calendar's covered-day total. A calendar that leaves no record year gives a record with no row, which the writer
-    refuses. An event type other than `rain`, `surge` and `compound`, or a start time that is missing, is refused,
+    refuses. An event type other than `rain`, `surge` and `combined`, or a start time that is missing, is refused,
     naming it.
 
     The record declares `occurrence_model`, the name of a conversion registered in
@@ -151,7 +152,7 @@ def type_shares(events: pd.DataFrame) -> pd.DataFrame:
 def monthly_occurrence(events: pd.DataFrame) -> pd.DataFrame:
     """The events of each type starting in each calendar month, over the months in which the event set has any event.
 
-    The frame is indexed by `month` (ascending) with one whole-number column for each of `compound`, `surge` and
+    The frame is indexed by `month` (ascending) with one whole-number column for each of `combined`, `surge` and
     `rain`, in that order, holding zero for a month in which that type has no event.
     """
     months = pd.Series(events["event_start"].dt.month.unique()).sort_values().to_numpy()
@@ -368,7 +369,7 @@ def rate_refit(record: OccurrenceRecord, years: Sequence[Hashable], event_type: 
     """The event rate of the replicate input built from the year list `years`, as the record's counts give it.
 
     `years` holds record-year labels (`record_year_labels`). Each occurrence in the list adds that year's count of
-    `event_type` (`rain`, `surge`, `compound` or `any`) and one year of exposure, so a year listed twice counts its
+    `event_type` (`rain`, `surge`, `combined` or `any`) and one year of exposure, so a year listed twice counts its
     events twice, and a year without an event adds only its year. The list is never reduced to a membership filter.
     """
     if event_type not in COUNT_COLUMNS:

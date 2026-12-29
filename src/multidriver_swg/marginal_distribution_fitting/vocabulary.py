@@ -35,6 +35,7 @@ from dataclasses import dataclass
 from enum import Enum
 from types import MappingProxyType
 
+from multidriver_swg.combined_event_identification.pairing import EventType
 from multidriver_swg.run_configuration.selection_artifact import FitIdentifier
 
 
@@ -198,7 +199,11 @@ _LEGACY_STEP_MARKERS: Mapping[str, str] = MappingProxyType(
 # The event class of each list the legacy final selection holds (`_b4_selecting_marginals.py:272,284,296`), keyed by the
 # event-table key the legacy cell iterates, to the class names the toolkit's event set uses.
 LEGACY_EVENT_KEY_CLASS: Mapping[str, str] = MappingProxyType(
-    {"surge_events": "surge", "rain_events": "rain", "compound_events": "compound"}
+    {
+        "surge_events": EventType.SURGE.value,
+        "rain_events": EventType.RAIN.value,
+        "compound_events": EventType.COMBINED.value,  # legacy event-table key (DQ-1)
+    }
 )
 
 _LEGACY_NAME = re.compile(

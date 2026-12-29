@@ -41,7 +41,7 @@ def test_events_outside_the_calendar_span_are_not_counted():
         ("surge", "1990-01-01 00:00"),
     )
     record = observed_record(calendar, events, "01-01", 400)
-    assert record.counts[["rain", "surge", "compound", "any"]].values.tolist() == [[1, 0, 0, 1]]
+    assert record.counts[["rain", "surge", "combined", "any"]].values.tolist() == [[1, 0, 0, 1]]
 
     midyear = observed_record(
         _calendar("2001-03-01", "2002-06-30"), _events(("rain", "2001-02-28 12:00")), "07-01", 400
@@ -57,11 +57,11 @@ def test_an_event_in_a_year_dropped_for_its_missing_days_is_not_counted_while_ne
     calendar = _calendar("2001-01-01", "2003-12-31")
     calendar.loc["2002-03-01":"2002-03-20", ["covered", "rainfall"]] = False
     events = _events(
-        ("rain", "2001-05-05"), ("surge", "2002-08-08"), ("compound", "2003-09-09"), ("compound", "2003-10-10")
+        ("rain", "2001-05-05"), ("surge", "2002-08-08"), ("combined", "2003-09-09"), ("combined", "2003-10-10")
     )
     record = observed_record(calendar, events, "01-01", 10)
     assert record.counts["first_day"].dt.year.tolist() == [2001, 2003]
-    assert record.counts[["rain", "surge", "compound"]].values.tolist() == [[1, 0, 0], [0, 0, 2]]
+    assert record.counts[["rain", "surge", "combined"]].values.tolist() == [[1, 0, 0], [0, 0, 2]]
 
 
 def test_a_year_start_after_a_leap_day_assigns_the_leap_day_to_the_earlier_year():
@@ -87,7 +87,7 @@ def test_the_event_set_row_order_and_index_do_not_matter():
     """A shuffled event set with a duplicated, non-default index gives the same record as the ordered one."""
     calendar = _calendar("2001-01-01", "2002-12-31")
     ordered = _events(
-        ("rain", "2001-02-02"), ("surge", "2001-03-03"), ("rain", "2002-04-04"), ("compound", "2002-05-05")
+        ("rain", "2001-02-02"), ("surge", "2001-03-03"), ("rain", "2002-04-04"), ("combined", "2002-05-05")
     )
     shuffled = ordered.iloc[[3, 0, 2, 1]].copy()
     shuffled.index = [7, 7, 0, 0]
@@ -98,10 +98,10 @@ def test_the_event_set_row_order_and_index_do_not_matter():
 def test_a_categorical_event_type_is_counted_like_a_text_one():
     """An `event_type` column held as a category, with an unused category, counts the same as plain text."""
     calendar = _calendar("2001-01-01", "2001-12-31")
-    events = _events(("rain", "2001-02-02"), ("compound", "2001-03-03"))
+    events = _events(("rain", "2001-02-02"), ("combined", "2001-03-03"))
     plain = observed_record(calendar, events, "01-01", 10).counts
     categorical = events.assign(
-        event_type=pd.Categorical(events["event_type"], categories=["rain", "compound", "flood"])
+        event_type=pd.Categorical(events["event_type"], categories=["rain", "combined", "flood"])
     )
     pd.testing.assert_frame_equal(observed_record(calendar, categorical, "01-01", 10).counts, plain)
 
@@ -123,7 +123,7 @@ def test_an_event_set_with_no_event_gives_zero_rows_for_every_record_year(tmp_pa
     """An empty event set with plain object columns still gives one all-zero row per record year, and the record writes."""
     calendar = _calendar("2001-01-01", "2002-12-31")
     record = observed_record(calendar, pd.DataFrame({"event_type": [], "event_start": []}), "01-01", 10)
-    assert record.counts[["rain", "surge", "compound", "any"]].values.tolist() == [[0, 0, 0, 0]] * 2
+    assert record.counts[["rain", "surge", "combined", "any"]].values.tolist() == [[0, 0, 0, 0]] * 2
     write_occurrence_record(record, tmp_path / "record.json")
 
 
@@ -176,7 +176,7 @@ def test_rolling_counts_stay_over_the_span_of_the_valid_dates_when_an_event_lies
 
 def test_type_shares_does_not_change_its_input_and_shares_sum_to_one():
     """The summary is left as given, and the shares of a three-type summary sum to one."""
-    summary = pd.DataFrame({"event_type": ["rain", "surge", "compound", "rain"], "depth": [1.0, None, 3.0, 4.0]})
+    summary = pd.DataFrame({"event_type": ["rain", "surge", "combined", "rain"], "depth": [1.0, None, 3.0, 4.0]})
     before = summary.copy()
     shares = type_shares(summary)
     pd.testing.assert_frame_equal(summary, before)
@@ -187,7 +187,7 @@ def test_type_shares_does_not_change_its_input_and_shares_sum_to_one():
 def test_monthly_occurrence_of_an_empty_event_set_is_an_empty_frame_with_the_three_columns():
     """No event gives no month and the three type columns, rather than an error."""
     table = monthly_occurrence(_events())
-    assert table.columns.tolist() == ["compound", "surge", "rain"]
+    assert table.columns.tolist() == ["combined", "surge", "rain"]
     assert len(table) == 0
 
 

@@ -140,7 +140,7 @@ def test_rescaling_envelopes_hold_one_panel_per_published_series_in_legacy_order
     assert level.curves[0] == pytest.approx((0.0, 1.0, 3.0, 1.0, 0.0))
     assert level.curves[1] == pytest.approx((1.0, 2.0, 4.0, 2.0, 1.0))
     assert [panel.series for panel in rescaling_envelopes(mixed, "rain").panels] == ["rainfall"]
-    assert rescaling_envelopes(mixed, "compound").panels == ()
+    assert rescaling_envelopes(mixed, "combined").panels == ()
 
 
 def test_a_donor_restricts_the_rescaling_envelope_to_the_events_that_name_it(known: ValidationInputs) -> None:
@@ -330,7 +330,7 @@ def test_the_rescaling_figure_stacks_one_axis_per_panel_and_its_colour_bar(mixed
     assert [axis.get_title() for axis in figure.axes[:2]] == ["surge", "waterlevel"]
     suptitle = figure.get_suptitle()
     assert "(n=5)" in suptitle
-    blank = rescaling_figure(rescaling_envelopes(mixed, "compound"))
+    blank = rescaling_figure(rescaling_envelopes(mixed, "combined"))
     assert [text.get_text() for text in blank.axes[0].texts] == ["no aligned series"]
 
 

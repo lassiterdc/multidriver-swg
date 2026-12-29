@@ -140,7 +140,7 @@ def test_statistics_are_offered_per_event_class_and_a_class_with_none_offers_non
 
 
 def test_pooling_offers_both_decisions_for_each_statistic_the_licence_requires(tmp_path: Path) -> None:
-    licence = {"required_entries": ["compound.rainfall_depth", "rain.rainfall_depth", "compound.surge_height"]}
+    licence = {"required_entries": ["combined.rainfall_depth", "rain.rainfall_depth", "combined.surge_height"]}
 
     domains = read_candidates(_row("pooling"), _records(tmp_path, licence=licence, licence_pairs={}))
 
@@ -197,10 +197,10 @@ def test_dependence_offers_the_setting_keys_of_the_classs_diagnostic_records(tmp
     setting = "aic|mle|tau|truncation=false|conditioning="
 
     domains = read_candidates(
-        _row("dependence"), _records(tmp_path, dependence_diagnostics={"compound": [{"key": setting}]})
+        _row("dependence"), _records(tmp_path, dependence_diagnostics={"combined": [{"key": setting}]})
     )
 
-    assert domains[("compound",)].members == {setting}
+    assert domains[("combined",)].members == {setting}
 
 
 def test_frequency_offers_a_family_and_names_the_method_only_where_more_than_one_fits_the_statistic(

@@ -73,7 +73,7 @@ class _Lacks:
     def __call__(self, rule: RuleSpec) -> tuple[str, ...]:
         """Return the entries this row's reader reports, recording the question."""
         self.asked.append(rule.name)
-        return ("compound.rainfall_depth",) if rule.name in self._lacking else ()
+        return ("combined.rainfall_depth",) if rule.name in self._lacking else ()
 
 
 def test_every_checkpoint_rows_reader_resolves_through_the_resolver_to_a_callable() -> None:
@@ -257,10 +257,10 @@ def test_the_stub_reader_reports_the_documents_entries_the_selection_lacks(tmp_p
     Second correct implementation: `missing_entries` over the document's list; the same three answers.
     """
     path = tmp_path / LICENCE_FILE
-    path.write_text(json.dumps({REQUIRED_ENTRIES_KEY: ["compound.rainfall_depth"]}), encoding="utf-8")
+    path.write_text(json.dumps({REQUIRED_ENTRIES_KEY: ["combined.rainfall_depth"]}), encoding="utf-8")
 
-    assert stub_checkpoint_reader(path, None) == ("compound.rainfall_depth",)
-    assert stub_checkpoint_reader(path, _selection()) == ("compound.rainfall_depth",)
+    assert stub_checkpoint_reader(path, None) == ("combined.rainfall_depth",)
+    assert stub_checkpoint_reader(path, _selection()) == ("combined.rainfall_depth",)
     assert stub_checkpoint_reader(path, _selection("rainfall_depth")) == ()
 
 
@@ -301,9 +301,9 @@ def test_the_stub_writer_writes_the_mappings_list_for_a_named_row_and_nothing_fo
     stubs.write_checkpoint_stub("observed_record_licence", path)
     assert json.loads(path.read_text(encoding="utf-8")) == {REQUIRED_ENTRIES_KEY: []}
 
-    monkeypatch.setitem(stubs.STUB_REQUIRED_ENTRIES, "observed_record_licence", ("compound.rainfall_depth",))
+    monkeypatch.setitem(stubs.STUB_REQUIRED_ENTRIES, "observed_record_licence", ("combined.rainfall_depth",))
     stubs.write_checkpoint_stub("observed_record_licence", path)
-    assert json.loads(path.read_text(encoding="utf-8")) == {REQUIRED_ENTRIES_KEY: ["compound.rainfall_depth"]}
+    assert json.loads(path.read_text(encoding="utf-8")) == {REQUIRED_ENTRIES_KEY: ["combined.rainfall_depth"]}
 
     stubs.write_checkpoint_stub("event_frequency_fit", path)
     assert json.loads(path.read_text(encoding="utf-8")) == {REQUIRED_ENTRIES_KEY: []}

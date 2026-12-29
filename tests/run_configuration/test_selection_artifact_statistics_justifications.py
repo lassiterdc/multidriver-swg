@@ -18,7 +18,7 @@ _TOML = (
     'rule = "modelled-selection:4"\n'
     "[stamp]\ninputs = {}\nseeds = {}\n[stamp.identities.swg]\n"
     'system = "swg"\nimplementation = "vine"\ncode_version = "0"\npackage_versions = {}\n'
-    '[statistics]\nC = ["a", "b"]\n'
+    '[statistics]\nrain = ["a", "b"]\n'
     '[justifications."thresholds.rain"]\nwriter = "alice"\ntext = "storm record"\nchoice = "30"\n'
 )
 
@@ -37,7 +37,7 @@ _GOOD_JUSTIFICATION = {"writer": "alice", "text": "storm record", "choice": "30"
 
 def test_absent_tables_answer_none():
     artifact = SelectionArtifact(_document())
-    assert artifact.statistics("C") is None
+    assert artifact.statistics("rain") is None
     assert artifact.justification("thresholds.rain") is None
 
 
@@ -45,15 +45,15 @@ def test_document_with_both_tables_loads_and_answers(tmp_path):
     path = tmp_path / "selection.toml"
     path.write_text(_TOML, encoding="utf-8")
     artifact = load_selection(path)
-    assert artifact.statistics("C") == ("a", "b")
+    assert artifact.statistics("rain") == ("a", "b")
     assert artifact.statistics("other") is None
     assert artifact.justification("thresholds.rain") == _GOOD_JUSTIFICATION
 
 
 @pytest.mark.parametrize("value", [[], "a", ["a", "a"], ["a", ""], ["a", 1]])
 def test_bad_statistics_list_is_refused_naming_the_class(value):
-    with pytest.raises(SelectionArtifactError, match="'statistics' entry 'C'"):
-        SelectionArtifact(_document(statistics={"C": value}))
+    with pytest.raises(SelectionArtifactError, match="'statistics' entry 'rain'"):
+        SelectionArtifact(_document(statistics={"rain": value}))
 
 
 def test_justification_with_an_unnamed_field_is_refused_naming_the_key():

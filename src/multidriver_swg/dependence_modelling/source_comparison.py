@@ -29,7 +29,7 @@ from multidriver_swg.generator_validation.shared_tests import two_sample_tests
 from multidriver_swg.pairs import pair_side
 
 # The columns of the simulated table that tag an event and are not statistics to compare.
-TAG_COLUMNS = ("rain_event", "surge_event", "compound_event", "copula_source")
+TAG_COLUMNS = ("rain_event", "surge_event", "combined_event", "event_type", "copula_source")
 SOURCE_COLUMN = "copula_source"
 OBSERVED_NAME = "observed"
 SIMULATED_NAME = "simulated"

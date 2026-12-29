@@ -73,7 +73,7 @@ _COMPUTE_SYSTEM_TABLES = ComputeSystemTables(
 
 # Two origins from the one builder, for two rules of one system: the run seed is shared, the spawn keys differ.
 ORIGIN_A = seeded_generator(7, FIRST, {})[1]
-ORIGIN_B = seeded_generator(7, SECOND, {"event_class": "compound", "block": "3"})[1]
+ORIGIN_B = seeded_generator(7, SECOND, {"event_class": "combined", "block": "3"})[1]
 
 
 def _identity(code_version: str = "abc123", packages: tuple[tuple[str, str], ...] = ()) -> ImplementationIdentity:
@@ -328,12 +328,12 @@ def _stamped_selection(
     """Return a selection document with a dependence block whose stamp holds `seeds` and `identities` as section text."""
     return (
         'rule = "modelled-selection:4"\n'
-        'selection = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]\n'
+        'selection = ["combined.rainfall_depth.gamma.identity", "combined.surge_height.lognormal.identity"]\n'
         "\n"
         '[copula_input]\ncopula_input_values = "rank"\n\n'
         "[[dependence]]\n"
-        'event_class = "compound"\n'
-        'marginals = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]\n'
+        'event_class = "combined"\n'
+        'marginals = ["combined.rainfall_depth.gamma.identity", "combined.surge_height.lognormal.identity"]\n'
         "\n"
         "[dependence.fit_setting]\n"
         'selection_criterion = "aic"\n'

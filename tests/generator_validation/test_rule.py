@@ -67,19 +67,19 @@ def test_the_rule_writes_one_valid_record_with_test_and_series_statistic_rows(
     }
     # Every test cell identifier the fixture determines reaches the record.
     assert {row["cell_id"] for row in test_rows} == {
-        "statistic_distribution:compound:rainfall_depth",
-        "statistic_distribution:compound:peak_intensity",
-        "statistic_distribution:compound:surge_peak",
+        "statistic_distribution:combined:rainfall_depth",
+        "statistic_distribution:combined:peak_intensity",
+        "statistic_distribution:combined:surge_peak",
         "statistic_distribution:rain:rainfall_depth",
         "statistic_distribution:rain:peak_intensity",
         "statistic_distribution:surge:surge_peak",
         "statistic_distribution:surge:surge_volume",
-        "pair_distribution:compound:rainfall_depth_vs_peak_intensity",
-        "pair_distribution:compound:rainfall_depth_vs_surge_peak",
-        "pair_distribution:compound:peak_intensity_vs_surge_peak",
+        "pair_distribution:combined:rainfall_depth_vs_peak_intensity",
+        "pair_distribution:combined:rainfall_depth_vs_surge_peak",
+        "pair_distribution:combined:peak_intensity_vs_surge_peak",
         "pair_distribution:rain:rainfall_depth_vs_peak_intensity",
         "pair_distribution:surge:surge_peak_vs_surge_volume",
-        "yearly_counts:compound",
+        "yearly_counts:combined",
         "yearly_counts:rain",
         "yearly_counts:surge",
     }
@@ -212,16 +212,16 @@ def test_two_report_items_with_one_name_are_refused_before_save_is_called(
 def test_a_pair_with_a_zero_rounded_colour_scale_is_drawn_with_increasing_contour_levels(
     inputs: dict[str, Path], tmp_path: Path, fast_run: None
 ) -> None:
-    """The compound peak/surge pair's colour top rounds to zero; the rule succeeds and its figure has valid levels."""
+    """The combined peak/surge pair's colour top rounds to zero; the rule succeeds and its figure has valid levels."""
     loaded = read_inputs(inputs)
     pair = next(
         cell
         for cell in build_cells(loaded)
-        if cell.cell_id == "pair_distribution:compound:peak_intensity_vs_surge_peak"
+        if cell.cell_id == "pair_distribution:combined:peak_intensity_vs_surge_peak"
     )
     columns = [pair.statistic, pair.paired_statistic]
-    observed = observed_frame(loaded, "compound")[columns].dropna()
-    simulated = simulated_frame(loaded, "compound")[columns].dropna()
+    observed = observed_frame(loaded, "combined")[columns].dropna()
+    simulated = simulated_frame(loaded, "combined")[columns].dropna()
     assert colour_scale_top(observed, simulated) == 0.0
     saved: dict[str, Figure] = {}
     output = tmp_path / "degenerate.json"

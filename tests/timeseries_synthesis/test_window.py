@@ -53,7 +53,7 @@ LEGACY = {
     "timeseries_buffer_around_peaks_h": 3.0,
     "timeseries_buffer_before_first_rain_h": 2.0,
     "buffer_window_raindepth_fraction_to_trigger_tserties_extension": 0.1,
-    "max_length_hours_by_type": {"compound": 96.0},
+    "max_length_hours_by_type": {"combined": 96.0},
 }
 ZERO_NTR_ARM = "conventional_rainfall_target"
 
@@ -143,7 +143,7 @@ def test_a_value_outside_the_support_of_a_configured_parameter_is_refused_naming
     assert (refusal.value.decision, refusal.value.field) == (WINDOW_DECISION, field)
 
 
-@pytest.mark.parametrize("value", [{}, {"": 5.0}, {"compound": 0.0}, {"compound": True}, {"compound": float("inf")}])
+@pytest.mark.parametrize("value", [{}, {"": 5.0}, {"combined": 0.0}, {"combined": True}, {"combined": float("inf")}])
 def test_a_maximum_length_table_that_is_empty_or_holds_a_bad_entry_is_refused(value):
     selection = _select(LEGACY_PER_TYPE, {**LEGACY, "max_length_hours_by_type": value})
 
@@ -159,7 +159,7 @@ def test_the_legacy_route_resolves_its_buffers_and_its_per_type_maximum_lengths(
 
     assert rule.route == LEGACY_PER_TYPE
     assert rule.timeseries_buffer_around_peaks_h == 3.0
-    assert dict(rule.max_length_hours_by_type) == {"compound": 96.0}
+    assert dict(rule.max_length_hours_by_type) == {"combined": 96.0}
 
 
 # --- the rain-anchored extent ---------------------------------------------------------------------------------------

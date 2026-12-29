@@ -164,18 +164,18 @@ def test_a_pool_supplied_through_the_keyring_is_the_pool_of_that_types_own_strea
     assert not supplied(10).vectors.equals(by_hand.vectors)
 
 
-@pytest.mark.parametrize("surge,rain,compound", list(itertools.product([False, True], repeat=3)))
-def test_the_legacy_keep_is_the_scripts_own_expression_evaluated_as_python_reads_it(surge, rain, compound):
+@pytest.mark.parametrize("surge,rain,combined", list(itertools.product([False, True], repeat=3)))
+def test_the_legacy_keep_is_the_scripts_own_expression_evaluated_as_python_reads_it(surge, rain, combined):
     """For every combination of the three labels the legacy surge and rain keeps equal `(a == True) & c == False` read by Python.
 
     Class: the legacy filter on every label combination. Killed by: a keep written as the author meant it.
     """
-    draws = pd.DataFrame({"peak": [1.0], "surge_event": [surge], "rain_event": [rain], "compound_event": [compound]})
+    draws = pd.DataFrame({"peak": [1.0], "surge_event": [surge], "rain_event": [rain], "compound_event": [combined]})
     surge_expected = bool(((draws["surge_event"] == True) & draws["compound_event"] == False).iloc[0])  # noqa: E712
     rain_expected = bool(((draws["rain_event"] == True) & draws["compound_event"] == False).iloc[0])  # noqa: E712
     assert len(legacy_keep(draws, "surge")) == int(surge_expected)
     assert len(legacy_keep(draws, "rain")) == int(rain_expected)
-    assert len(legacy_keep(draws, "compound")) == int(compound)
+    assert len(legacy_keep(draws, "combined")) == int(combined)
 
 
 def test_the_legacy_keep_drops_a_row_with_an_undefined_value_in_any_column_before_filtering():
@@ -263,13 +263,13 @@ def test_the_assignment_refusal_names_the_type_and_its_shortfall():
         ("surge", 3.0, 39.99, 0),
         ("rain", 2.5, 50.0, 1),
         ("rain", 2.49, 50.0, 0),
-        ("compound", 2.5, 40.0, 0),
-        ("compound", 2.49, 40.0, 1),
-        ("compound", 2.5, 39.99, 1),
+        ("combined", 2.5, 40.0, 0),
+        ("combined", 2.49, 40.0, 1),
+        ("combined", 2.5, 39.99, 1),
     ],
 )
 def test_the_thresholds_count_a_value_equal_to_a_threshold_as_meeting_it(event_type, surge, rain, expected):
-    """A value at a threshold meets it: a surge event at the rain threshold also meets it, a compound one at both is clean.
+    """A value at a threshold meets it: a surge event at the rain threshold also meets it, a combined one at both is clean.
 
     Class: the boundary of each comparison. Killed by: a strict inequality where the legacy cell uses a loose one.
     """
@@ -369,12 +369,12 @@ def test_a_threshold_row_appears_only_on_the_statistic_it_belongs_to_and_the_pan
     Class: the threshold rows and panel order. Killed by: a threshold on every panel, or panels sorted by name.
     """
     both = pd.DataFrame({"precip_depth_mm": _sample(9, 40.0), "surge_peak_ft": _sample(10, 3.0)})
-    chart = event_statistics_comparison("compound", both, both.copy(), ["precip_depth_mm", "surge_peak_ft"], 2.5, 40.0)
+    chart = event_statistics_comparison("combined", both, both.copy(), ["precip_depth_mm", "surge_peak_ft"], 2.5, 40.0)
     assert chart["statistic"].drop_duplicates().tolist() == ["precip_depth_mm", "surge_peak_ft"]
     thresholds = chart[chart["element"] == "threshold"]
     assert thresholds["statistic"].tolist() == ["precip_depth_mm", "surge_peak_ft"]
     assert thresholds["position"].tolist() == [40.0, 2.5]
-    other = event_statistics_comparison("compound", both, both.copy(), ["precip_depth_mm"], 2.5, 40.0)
+    other = event_statistics_comparison("combined", both, both.copy(), ["precip_depth_mm"], 2.5, 40.0)
     assert other[other["element"] == "threshold"]["statistic"].tolist() == ["precip_depth_mm"]
 
 

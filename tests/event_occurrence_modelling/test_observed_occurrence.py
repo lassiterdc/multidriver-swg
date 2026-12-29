@@ -46,10 +46,10 @@ def test_an_event_is_counted_in_the_record_year_holding_its_start_day():
         ("rain", "2001-06-30 23:30"),
         ("rain", "2001-07-01 00:30"),
         ("surge", "2001-07-02 12:00"),
-        ("compound", "2000-07-01 00:00"),
+        ("combined", "2000-07-01 00:00"),
     )
     record = observed_record(calendar, events, "07-01", 5)
-    assert record.counts[["rain", "surge", "compound", "any"]].values.tolist() == [[1, 0, 1, 2], [1, 1, 0, 2]]
+    assert record.counts[["rain", "surge", "combined", "any"]].values.tolist() == [[1, 0, 1, 2], [1, 1, 0, 2]]
     assert record.counts["first_day"].dt.strftime("%Y-%m-%d").tolist() == ["2000-07-01", "2001-07-01"]
 
 
@@ -75,7 +75,7 @@ def test_a_record_year_without_events_is_a_row_of_zeros():
     record = observed_record(calendar, events, "01-01", 5)
     assert record.year_count == 3
     expected = [[0, 0, 0, 0], [0, 2, 0, 2], [0, 0, 0, 0]]
-    assert record.counts[["rain", "surge", "compound", "any"]].values.tolist() == expected
+    assert record.counts[["rain", "surge", "combined", "any"]].values.tolist() == expected
 
 
 def test_a_year_at_the_missing_day_limit_is_not_a_record_year_and_its_events_are_not_counted():
@@ -117,7 +117,7 @@ def test_the_record_carries_the_values_it_was_built_with_and_the_covered_days():
     record = observed_record(calendar, _events(("rain", "2001-02-02 02:00")), "01-01", 10)
     assert (record.kind, record.year_start, record.missing_day_limit) == ("observed", "01-01", 10)
     assert record.covered_days == 365 - 3
-    assert {str(record.counts[name].dtype) for name in ("rain", "surge", "compound", "any")} == {"int64"}
+    assert {str(record.counts[name].dtype) for name in ("rain", "surge", "combined", "any")} == {"int64"}
     assert record.counts["uncovered_days"].tolist() == [3]
 
 
@@ -146,20 +146,20 @@ def test_rolling_counts_keep_the_full_windows_and_sum_the_events_in_each():
 
 
 def test_type_shares_counts_each_type_most_frequent_first_and_leaves_out_an_incomplete_event():
-    """Four complete events (2 rain, 1 surge, 1 compound) and one with a missing value give shares 0.5, 0.25 and 0.25.
+    """Four complete events (2 rain, 1 surge, 1 combined) and one with a missing value give shares 0.5, 0.25 and 0.25.
 
     Class: the counts, their order and the dropped incomplete row. Killed by: counting the incomplete event, or
     ordering the types other than by count.
     """
     summary = pd.DataFrame(
         {
-            "event_type": ["surge", "rain", "compound", "rain", "rain"],
+            "event_type": ["surge", "rain", "combined", "rain", "rain"],
             "depth": [1.0, 2.0, 3.0, 4.0, None],
         }
     )
     shares = type_shares(summary)
     assert shares["event_type"].tolist()[0] == "rain"
-    assert dict(zip(shares["event_type"], shares["count"], strict=True)) == {"rain": 2, "surge": 1, "compound": 1}
+    assert dict(zip(shares["event_type"], shares["count"], strict=True)) == {"rain": 2, "surge": 1, "combined": 1}
     assert shares["share"].tolist() == [0.5, 0.25, 0.25]
 
 
@@ -173,7 +173,7 @@ def test_type_shares_refuses_a_summary_with_no_complete_event():
 
 
 def test_monthly_occurrence_counts_each_type_in_each_month_with_events_and_holds_zeros_elsewhere():
-    """Events in months 2, 2, 7 and 7 give two rows, with the types in the order compound, surge, rain and zeros where none.
+    """Events in months 2, 2, 7 and 7 give two rows, with the types in the order combined, surge, rain and zeros where none.
 
     Class: the month axis and the zero fill. Killed by: listing all twelve months, or dropping a month that one
     type has no event in.
@@ -182,9 +182,9 @@ def test_monthly_occurrence_counts_each_type_in_each_month_with_events_and_holds
         ("rain", "2001-02-03 00:00"),
         ("surge", "2002-02-04 00:00"),
         ("rain", "2001-07-05 00:00"),
-        ("compound", "2003-07-06 00:00"),
+        ("combined", "2003-07-06 00:00"),
     )
     table = monthly_occurrence(events)
     assert table.index.tolist() == [2, 7]
-    assert table.columns.tolist() == ["compound", "surge", "rain"]
+    assert table.columns.tolist() == ["combined", "surge", "rain"]
     assert table.values.tolist() == [[0, 1, 1], [1, 0, 1]]

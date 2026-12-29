@@ -192,8 +192,8 @@ def _yields(function: Function) -> bool:
 def _definitions(statements: list[ast.stmt], scope: tuple[str, ...] = ()) -> list[tuple[str, Function]]:
     """Every function definition `statements` holds outside a function body, with its qualified name.
 
-    The walk descends into every block a module or a class can hold — a compound statement's body, an
-    `else`, a `finally`, a handler's body, a `match` case's body, and a class's body — and stops at a
+    The walk descends into every block a module or a class can hold — the body of a statement that holds other
+    statements, an `else`, a `finally`, a handler's body, a `match` case's body, and a class's body — and stops at a
     function definition, because a definition in a function's body is built when that function runs, which
     is the one placement this module does not read. `scope` carries the enclosing classes' names, so a
     method of a nested class is named by both.
@@ -212,7 +212,8 @@ def _definitions(statements: list[ast.stmt], scope: tuple[str, ...] = ()) -> lis
 
 
 def _blocks(node: ast.stmt) -> list[list[ast.stmt]]:
-    """Every block of statements a compound statement holds: its body, `orelse`, `finalbody`, handlers and cases."""
+    """Every block of statements a statement that holds other statements holds: body, `orelse`, `finalbody`, handlers,
+    cases."""
     blocks = [
         getattr(node, name) for name in ("body", "orelse", "finalbody") if isinstance(getattr(node, name, None), list)
     ]

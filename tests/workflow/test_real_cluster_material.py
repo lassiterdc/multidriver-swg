@@ -75,18 +75,18 @@ _COMPUTE_SYSTEM_TABLES = ComputeSystemTables(
     ),
 )
 
-# A selection document the artifact's own reader admits, holding the fit `compound.rainfall_depth` and the
+# A selection document the artifact's own reader admits, holding the fit `combined.rainfall_depth` and the
 # pooling ruling the resume arm's licence requirement waits on. The ruling is part of the document because
 # a resumed run continues on a DECISION, not on the fit the modelling step had already written.
 SELECTION = """rule = "modelled-selection:4"
-selection = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]
+selection = ["combined.rainfall_depth.gamma.identity", "combined.surge_height.lognormal.identity"]
 
 [copula_input]
 copula_input_values = "rank"
 
 [[dependence]]
-event_class = "compound"
-marginals = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]
+event_class = "combined"
+marginals = ["combined.rainfall_depth.gamma.identity", "combined.surge_height.lognormal.identity"]
 
 [dependence.fit_setting]
 selection_criterion = "aic"
@@ -529,7 +529,7 @@ def test_the_graph_checkpoint_arms_stop_the_real_graph_after_the_licence_and_res
 
     assert first == 0
     assert json.loads((output / "measurement" / "licence_required.json").read_text(encoding="utf-8")) == [
-        "compound.rainfall_depth"
+        "combined.rainfall_depth"
     ]
     licence = output / "observed_record_licence" / "licence.json"
     assert sorted(read_licence(licence)["required_entries"]) == sorted(f"rain.{key}" for key in POOLING_KEYS)

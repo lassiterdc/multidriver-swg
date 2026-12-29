@@ -80,17 +80,17 @@ EXCLUSION_DEFINITIONS = (
 
 SELECTION = """\
 rule = "modelled-selection:4"
-selection = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]
+selection = ["combined.rainfall_depth.gamma.identity", "combined.surge_height.lognormal.identity"]
 
 [statistics]
-compound = ["rainfall_depth", "surge_height", "wind"]
+combined = ["rainfall_depth", "surge_height", "wind"]
 
 [copula_input]
 copula_input_values = "rank"
 
 [[dependence]]
-event_class = "compound"
-marginals = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]
+event_class = "combined"
+marginals = ["combined.rainfall_depth.gamma.identity", "combined.surge_height.lognormal.identity"]
 
 [dependence.fit_setting]
 selection_criterion = "aic"
@@ -285,7 +285,7 @@ def test_a_fragment_made_on_another_runs_evidence_is_refused_naming_the_record_a
         "candidate_marginals.json": f"{EVIDENCE_DIRECTORY}/candidate_marginals.json",
         "event_set.json": f"{EVIDENCE_DIRECTORY}/event_set.json",
     }
-    fragment = run.fragment("marginals", records, {"event class": "compound", "statistic": "rainfall_depth"}, ["x"])
+    fragment = run.fragment("marginals", records, {"event class": "combined", "statistic": "rainfall_depth"}, ["x"])
     made_on = sha256(other)
     run.evidence("event_set.json", event_set(marker="b"))
     before = digests(run.configuration, run.selection, marginals)
@@ -338,7 +338,7 @@ def test_an_identifier_that_is_a_candidate_under_another_key_is_refused_naming_t
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     run = make_run(tmp_path)
-    document = {"classes": {"compound": {"statistics": ["x"]}, "rain": {"statistics": ["y"]}}}
+    document = {"classes": {"combined": {"statistics": ["x"]}, "rain": {"statistics": ["y"]}}}
     run.evidence("statistic_evidence.json", document)
     records = {"statistic_evidence.json": f"{EVIDENCE_DIRECTORY}/statistic_evidence.json"}
     fragment = run.fragment("statistics", records, {"event class": "rain"}, ["x"])
@@ -346,7 +346,7 @@ def test_an_identifier_that_is_a_candidate_under_another_key_is_refused_naming_t
     assert apply_fragment(fragment, run.directory) == EXIT_REFUSED
     message = capsys.readouterr().err
     assert "'x'" in message
-    assert "'compound'" in message
+    assert "'combined'" in message
 
 
 def test_a_non_composite_row_chooses_one_value(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -579,13 +579,13 @@ def test_a_note_for_a_run_with_no_selection_document_is_refused_and_a_bare_choic
 def test_a_statistics_choice_replaces_the_class_set_and_records_its_evidence(tmp_path: Path) -> None:
     run = make_run(tmp_path)
     run.evidence(
-        "statistic_evidence.json", {"classes": {"compound": {"statistics": ["rainfall_depth", "surge_height", "wind"]}}}
+        "statistic_evidence.json", {"classes": {"combined": {"statistics": ["rainfall_depth", "surge_height", "wind"]}}}
     )
     relative = f"{EVIDENCE_DIRECTORY}/statistic_evidence.json"
     fragment = run.fragment(
         "statistics",
         {"statistic_evidence.json": relative},
-        {"event class": "compound"},
+        {"event class": "combined"},
         ["rainfall_depth", "surge_height"],
         "no wind",
     )
@@ -593,19 +593,19 @@ def test_a_statistics_choice_replaces_the_class_set_and_records_its_evidence(tmp
     assert apply_fragment(fragment, run.directory) == EXIT_COMPLETED
 
     artifact = load_selection(run.selection)
-    assert artifact.statistics("compound") == ("rainfall_depth", "surge_height")
-    assert artifact.justification("statistics.compound")["text"] == "no wind"
-    inputs = tomllib.loads(run.selection.read_text())["stamp"]["inputs"]["statistics.compound"]
+    assert artifact.statistics("combined") == ("rainfall_depth", "surge_height")
+    assert artifact.justification("statistics.combined")["text"] == "no wind"
+    inputs = tomllib.loads(run.selection.read_text())["stamp"]["inputs"]["statistics.combined"]
     assert inputs == [{"path": relative, "sha256": sha256(run.directory / relative)}]
 
 
 def test_a_statistic_no_evidence_offers_is_refused(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     run = make_run(tmp_path)
-    run.evidence("statistic_evidence.json", {"classes": {"compound": {"statistics": ["x"]}}})
+    run.evidence("statistic_evidence.json", {"classes": {"combined": {"statistics": ["x"]}}})
     records = {"statistic_evidence.json": f"{EVIDENCE_DIRECTORY}/statistic_evidence.json"}
     before = digests(run.configuration, run.selection)
 
-    fragment = run.fragment("statistics", records, {"event class": "compound"}, ["x", "ghost"])
+    fragment = run.fragment("statistics", records, {"event class": "combined"}, ["x", "ghost"])
     assert apply_fragment(fragment, run.directory) == EXIT_REFUSED
 
     assert "ghost" in capsys.readouterr().err
@@ -651,9 +651,9 @@ def test_a_marginal_that_leaves_a_dependence_entry_dangling_is_refused_and_write
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     run = make_run(tmp_path)
-    fit = "compound.rainfall_depth.weibull_min.identity"
+    fit = "combined.rainfall_depth.weibull_min.identity"
     candidates = {"rainfall_depth": {"candidates": [{"fit_identifier": fit}]}}
-    run.evidence("candidate_marginals.json", {"classes": {"compound": {"statistics": candidates}}})
+    run.evidence("candidate_marginals.json", {"classes": {"combined": {"statistics": candidates}}})
     run.evidence("event_set.json", event_set())
     records = {
         "candidate_marginals.json": f"{EVIDENCE_DIRECTORY}/candidate_marginals.json",
@@ -661,7 +661,7 @@ def test_a_marginal_that_leaves_a_dependence_entry_dangling_is_refused_and_write
     }
     before = digests(run.configuration, run.selection)
 
-    fragment = run.fragment("marginals", records, {"event class": "compound", "statistic": "rainfall_depth"}, [fit])
+    fragment = run.fragment("marginals", records, {"event class": "combined", "statistic": "rainfall_depth"}, [fit])
     assert apply_fragment(fragment, run.directory) == EXIT_REFUSED
 
     assert "nothing was written" in capsys.readouterr().err

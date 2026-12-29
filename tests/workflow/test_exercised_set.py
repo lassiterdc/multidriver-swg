@@ -108,14 +108,14 @@ FIRST_TARGET = f"{GRAPH[0].name}/{GRAPH[0].outputs[0]}"
 # shape a run has once the modelling step has written a selection, which is what the stacking checks need
 # so the run builds every row a rerun list can force.
 HELD_SELECTION = """rule = "modelled-selection:4"
-selection = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]
+selection = ["combined.rainfall_depth.gamma.identity", "combined.surge_height.lognormal.identity"]
 
 [copula_input]
 copula_input_values = "rank"
 
 [[dependence]]
-event_class = "compound"
-marginals = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]
+event_class = "combined"
+marginals = ["combined.rainfall_depth.gamma.identity", "combined.surge_height.lognormal.identity"]
 
 [dependence.fit_setting]
 selection_criterion = "aic"

@@ -165,7 +165,7 @@ def _lacking(*names: str) -> Callable[[RuleSpec], tuple[str, ...]]:
     """Return a `lacks` for `stop_targets` that reports one entry at each checkpoint row named, and nothing elsewhere."""
 
     def lacks(rule: RuleSpec) -> tuple[str, ...]:
-        return ("compound.rainfall_depth",) if rule.name in names else ()
+        return ("combined.rainfall_depth",) if rule.name in names else ()
 
     return lacks
 
@@ -235,16 +235,16 @@ confidence_level = 0.95
 unmodelled_count = "re_resolve"
 """
 
-# A selection document the artifact's own reader admits, holding the fit `compound.rainfall_depth`.
+# A selection document the artifact's own reader admits, holding the fit `combined.rainfall_depth`.
 _SELECTION_BODY = """rule = "modelled-selection:4"
-selection = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]
+selection = ["combined.rainfall_depth.gamma.identity", "combined.surge_height.lognormal.identity"]
 
 [copula_input]
 copula_input_values = "rank"
 
 [[dependence]]
-event_class = "compound"
-marginals = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]
+event_class = "combined"
+marginals = ["combined.rainfall_depth.gamma.identity", "combined.surge_height.lognormal.identity"]
 
 [dependence.fit_setting]
 selection_criterion = "aic"
@@ -332,7 +332,7 @@ def test_required_entries_reads_the_one_key_in_the_order_it_lists_them() -> None
     Second correct implementation: any reader returning the same tuple.
     """
     assert required_entries({REQUIRED_ENTRIES_KEY: []}) == ()
-    assert required_entries({REQUIRED_ENTRIES_KEY: ["compound.rainfall_depth"]}) == ("compound.rainfall_depth",)
+    assert required_entries({REQUIRED_ENTRIES_KEY: ["combined.rainfall_depth"]}) == ("combined.rainfall_depth",)
     assert required_entries({REQUIRED_ENTRIES_KEY: ["b.x", "a.y"]}) == ("b.x", "a.y")
 
 
@@ -342,9 +342,9 @@ def test_required_entries_reads_the_one_key_in_the_order_it_lists_them() -> None
         pytest.param({}, "required_entries", id="no-key"),
         pytest.param({"required_entries": [], "other": 1}, "other", id="extra-key"),
         pytest.param({"entries": []}, "entries", id="other-key"),
-        pytest.param({"required_entries": "compound.rainfall_depth"}, "required_entries", id="not-a-list"),
+        pytest.param({"required_entries": "combined.rainfall_depth"}, "required_entries", id="not-a-list"),
         pytest.param({"required_entries": [1]}, "1", id="entry-not-text"),
-        pytest.param({"required_entries": ["compound"]}, "compound", id="one-part"),
+        pytest.param({"required_entries": ["combined"]}, "combined", id="one-part"),
         pytest.param({"required_entries": ["a.b.c"]}, "a.b.c", id="three-parts"),
         pytest.param({"required_entries": [".statistic"]}, ".statistic", id="empty-class"),
         pytest.param({"required_entries": ["class."]}, "class.", id="empty-statistic"),
@@ -394,10 +394,10 @@ def test_missing_entries_reports_the_required_entries_no_ruling_covers() -> None
     Second correct implementation: a set difference over the statistics the document rules; the same
     entries in the same order.
     """
-    required = ("compound.rainfall_depth", "compound.surge_height")
+    required = ("combined.rainfall_depth", "combined.surge_height")
 
-    assert missing_entries(required, _selection("rainfall_depth")) == ("compound.surge_height",)
-    assert missing_entries(required, _selection("surge_height")) == ("compound.rainfall_depth",)
+    assert missing_entries(required, _selection("rainfall_depth")) == ("combined.surge_height",)
+    assert missing_entries(required, _selection("surge_height")) == ("combined.rainfall_depth",)
     assert missing_entries(required, _selection("rainfall_intensity")) == required
     assert missing_entries(required, _selection("surge_height", "rainfall_depth")) == ()
     assert missing_entries((), _selection("rainfall_depth")) == ()
@@ -413,7 +413,7 @@ def test_missing_entries_reads_the_statistic_out_of_the_entry_and_not_the_event_
     What kills it: looking the entry up by its whole spelling; or keying the ruling table by the pair.
     Second correct implementation: the text after the entry's first dot; the same answer for both entries.
     """
-    assert missing_entries(("compound.rainfall_depth", "rain_only.rainfall_depth"), _selection("rainfall_depth")) == ()
+    assert missing_entries(("combined.rainfall_depth", "rain_only.rainfall_depth"), _selection("rainfall_depth")) == ()
 
 
 def test_missing_entries_without_a_selection_reports_every_entry() -> None:
@@ -705,7 +705,7 @@ def test_a_licence_requirement_no_ruling_covers_ends_the_run_after_the_licence_a
     Second correct implementation: any checkpoint reader and dynamic target list with these same built
     directories, invocation rules and unchanged earlier-file mtimes.
     """
-    requirements = {"observed_record_licence": ("compound.rainfall_depth",)}
+    requirements = {"observed_record_licence": ("combined.rainfall_depth",)}
     first_selection = UNRULED_SELECTION
     resumed_selection = SELECTION + BOTH_FREQUENCY_CHOICES
     documents: dict[str, str] | None = None

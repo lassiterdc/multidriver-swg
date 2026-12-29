@@ -498,7 +498,7 @@ def legacy_finalising_cell(
                     else:
                         if event_type_key == "surge_events":
                             dur_comp = max_strm_len
-                        elif event_type_key == "compound_events":
+                        elif event_type_key == "compound_events":  # legacy event-table key (DQ-1)
                             dur_comp = (dur_obs_max * compound_event_time_window_multiplier).round(tstep)
                         # find the indices of significant surge time steps
                         s_surge = df_tseries_combined_time_indexed["surge_ft"]
@@ -658,7 +658,7 @@ def legacy_finalising_cell(
                 df_tseries_combined["event_id"] = event_id
                 dur_event = df_tseries_combined.index.max() - df_tseries_combined.index.min()
                 if dur_event > (dur_obs_max + np.timedelta64(timeseries_buffer_around_peaks_h * 3, "h")):
-                    if event_type_key == "compound_events":
+                    if event_type_key == "compound_events":  # legacy event-table key (DQ-1)
                         if dur_event > (
                             dur_obs_max * compound_event_time_window_multiplier
                             + np.timedelta64(

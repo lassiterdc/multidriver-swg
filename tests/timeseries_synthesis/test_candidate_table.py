@@ -37,7 +37,7 @@ def _stochastic(index: int, outcome: str = ASSIGNED, **fields) -> CandidateRow:
         "event_form": forms.COASTAL_ONLY_CONSTANT,
         "arm": "absolute",
         "candidate_outcome": outcome,
-        "event_type": "compound",
+        "event_type": "combined",
         "candidate_index": index,
         "emission_identity": f"slot-{index}" if outcome == ASSIGNED else None,
         "token": ReplayToken("none"),

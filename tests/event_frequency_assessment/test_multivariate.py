@@ -144,8 +144,8 @@ def test_the_marginal_maps_are_the_classs_own_accepted_maps_with_the_stated_m_ou
 
 
 def test_a_missing_class_or_m_out_is_refused_naming_it() -> None:
-    with pytest.raises(MultivariateError, match="compound"):
-        marginal_maps(_document(), "compound")
+    with pytest.raises(MultivariateError, match="combined"):
+        marginal_maps(_document(), "combined")
     document = _document()
     del document["classes"]["rain"]["accepted"]["peak"]["m_out"]
     with pytest.raises(MultivariateError, match="peak.*m_out"):
@@ -362,8 +362,8 @@ def test_a_record_without_year_count_is_refused_naming_the_record_and_one_with_i
     with pytest.raises(MultivariateError, match="BareRecord.*year_count"):
         observed_rate(Bare(), "rain")
 
-    counts = pd.DataFrame({"rain": [1, 0, 2, 3], "surge": [0, 0, 1, 0], "compound": [0, 0, 0, 0]})
-    counts["any"] = counts[["rain", "surge", "compound"]].sum(axis=1)
+    counts = pd.DataFrame({"rain": [1, 0, 2, 3], "surge": [0, 0, 1, 0], "combined": [0, 0, 0, 0]})
+    counts["any"] = counts[["rain", "surge", "combined"]].sum(axis=1)
     record = OccurrenceRecord("observed", counts, 4)
     result = observed_rate(record, "rain")
     assert (result.event_rate, result.year_count) == (1.5, 4)

@@ -223,7 +223,7 @@ def _write_event_set(path: Path, events: list[dict[str, object]]) -> None:
 
 
 def _write_occurrence(path: Path, year_count: int = 1000) -> None:
-    rows = [{"rain": 0, "surge": 0, "compound": 0, "any": 0, "source_year": 0} for _ in range(year_count)]
+    rows = [{"rain": 0, "surge": 0, "combined": 0, "any": 0, "source_year": 0} for _ in range(year_count)]
     document = {
         "kind": "simulated",
         "year_count": year_count,
@@ -578,7 +578,7 @@ def _write_mv_inputs(inputs: dict[str, Path], observed: dict[str, float], classe
         {
             "rain": [1, 1],
             "surge": [1, 1],
-            "compound": [1, 1],
+            "combined": [1, 1],
             "any": [3, 3],
             "first_day": [pd.Timestamp("2000-01-01"), pd.Timestamp("2001-01-01")],
             "uncovered_days": [0, 0],
@@ -641,7 +641,7 @@ def test_rows_of_all_three_classes_carry_exactly_their_contract_columns(
 ) -> None:
     """an observed row of each class carries the contract's columns, its rate and no synthetic-year count."""
     context, inputs, outputs, _ = _active_fixture(tmp_path, table=_mv_table())
-    _write_mv_inputs(inputs, {"a": CERTIFIED_PEAK}, classes=("rain", "surge", "compound"))
+    _write_mv_inputs(inputs, {"a": CERTIFIED_PEAK}, classes=("rain", "surge", "combined"))
     monkeypatch.setattr(multivariate, "exceedance", _all_n_exceedance)
 
     event_frequency_labelling_body(context)
@@ -649,8 +649,8 @@ def test_rows_of_all_three_classes_carry_exactly_their_contract_columns(
     contract = load_label_contracts()["labels_multivariate"]
     frame = read_label_table(outputs["multivariate_labels.nc"], "labels_multivariate")
     assert list(frame.columns) == [*contract.key, *contract.columns]
-    observed = frame.loc[frame["event"].isin({"obs-rain-a", "obs-surge-a", "obs-compound-a"})]
-    assert set(observed["event"]) == {"obs-rain-a", "obs-surge-a", "obs-compound-a"}
+    observed = frame.loc[frame["event"].isin({"obs-rain-a", "obs-surge-a", "obs-combined-a"})]
+    assert set(observed["event"]) == {"obs-rain-a", "obs-surge-a", "obs-combined-a"}
     assert set(observed["kind"]) == {"AND", "OR"}
     assert set(observed["method"]) == {"joint_exceedance"}
     assert observed["event_rate"].notna().all() and observed["n_event_rate_years"].notna().all()

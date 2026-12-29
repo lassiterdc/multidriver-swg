@@ -59,7 +59,7 @@ def fast_cells(monkeypatch: pytest.MonkeyPatch) -> None:
 def _occurrence(kind: str, counts: dict[str, list[int]]) -> OccurrenceCounts:
     rows = []
     for index in range(len(counts["rain"])):
-        row = {column: counts[column][index] for column in ("rain", "surge", "compound")}
+        row = {column: counts[column][index] for column in ("rain", "surge", "combined")}
         row["any"] = sum(row.values())
         rows.append(row)
     return OccurrenceCounts(kind, len(rows), tuple(rows))
@@ -75,8 +75,8 @@ def _one_class_inputs(
         paths={},
         observed_record={},
         observed_events=tuple(ObservedEvent(f"obs-{index}", "rain", values) for index, values in enumerate(observed)),
-        observed_occurrence=_occurrence("observed", {"rain": [1, 2], "surge": [0, 0], "compound": [0, 0]}),
-        simulated_occurrence=_occurrence("simulated", {"rain": [1, 1], "surge": [0, 0], "compound": [0, 0]}),
+        observed_occurrence=_occurrence("observed", {"rain": [1, 2], "surge": [0, 0], "combined": [0, 0]}),
+        simulated_occurrence=_occurrence("simulated", {"rain": [1, 1], "surge": [0, 0], "combined": [0, 0]}),
         slots=(),
         candidate_pools={},
         rejected_draws={},

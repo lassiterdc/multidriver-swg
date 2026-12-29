@@ -473,7 +473,7 @@ def _write_mv_inputs(inputs: dict[str, Path]) -> None:
         {
             "rain": [1, 1],
             "surge": [0, 0],
-            "compound": [0, 0],
+            "combined": [0, 0],
             "any": [1, 1],
             "first_day": [pd.Timestamp("2000-01-01"), pd.Timestamp("2001-01-01")],
             "uncovered_days": [0, 0],

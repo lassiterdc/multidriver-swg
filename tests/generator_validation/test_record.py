@@ -35,9 +35,9 @@ def _descriptive_test_row() -> dict[str, object]:
     return {
         "row_kind": "test",
         "comparison_kind": "statistic_distribution",
-        "event_class": "compound",
+        "event_class": "combined",
         "statistic": "peak_rain",
-        "cell_id": "compound/peak_rain",
+        "cell_id": "combined/peak_rain",
         "method_identity": _method_identity(),
         "test": "ks_2samp",
         "null_hypothesis": "the simulated and observed values share one distribution",
@@ -77,9 +77,9 @@ def _statistic_row() -> dict[str, object]:
     return {
         "row_kind": "statistic",
         "comparison_kind": "synthesized_series",
-        "event_class": "compound",
+        "event_class": "combined",
         "statistic": "peak_surge",
-        "cell_id": "compound/peak_surge",
+        "cell_id": "combined/peak_surge",
         "method_identity": _method_identity(),
         "reuse_qualification": "descriptive",
         "status": "computed",

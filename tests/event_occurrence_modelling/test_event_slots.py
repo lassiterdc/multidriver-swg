@@ -21,11 +21,11 @@ from multidriver_swg.event_occurrence_modelling import (
 )
 
 NUMBERING_PAIR = "event-occurrence-modelling.event-numbering"
-TYPES = ("rain", "surge", "compound")
+TYPES = ("rain", "surge", "combined")
 
 
 def _simulated(counts: list[tuple[int, int, int]]) -> OccurrenceRecord:
-    """A simulated record of one row per count triple (rain, surge, compound)."""
+    """A simulated record of one row per count triple (rain, surge, combined)."""
     frame = pd.DataFrame(counts, columns=list(TYPES))
     frame["any"] = frame[list(TYPES)].sum(axis=1)
     frame["source_year"] = pd.array([None] * len(frame), dtype="Int64")
@@ -37,7 +37,7 @@ def _keys(rows: list[tuple[str, int, int]]) -> pd.DataFrame:
 
 
 def test_the_slot_table_numbers_each_types_events_from_one_within_each_year():
-    """Year 0 holds 2 rain, 0 surge, 1 compound; year 1 holds 0, 3, 0: the slots number from 1 within type and year.
+    """Year 0 holds 2 rain, 0 surge, 1 combined; year 1 holds 0, 3, 0: the slots number from 1 within type and year.
 
     Class: numbering restarts per type and year. Killed by: one counter across years or across types.
     """
@@ -49,7 +49,7 @@ def test_the_slot_table_numbers_each_types_events_from_one_within_each_year():
         ("surge", 1, 1),
         ("surge", 1, 2),
         ("surge", 1, 3),
-        ("compound", 0, 1),
+        ("combined", 0, 1),
     ]
 
 
@@ -105,15 +105,15 @@ def test_the_check_refuses_a_missing_slot_naming_its_type_and_year():
 
 
 def test_the_check_refuses_an_extra_event_naming_its_type_and_year():
-    """A compound event in year 1 where no compound slot stands is refused, naming compound and year 1.
+    """A combined event in year 1 where no combined slot stands is refused, naming combined and year 1.
 
     Class: an event with no slot. Killed by: checking only that every slot has an event.
     """
     slots = _keys([("rain", 0, 1)])
-    events = _keys([("rain", 0, 1), ("compound", 1, 1)])
+    events = _keys([("rain", 0, 1), ("combined", 1, 1)])
     with pytest.raises(CardinalityError) as error:
         check_cardinality(slots, events)
-    assert error.value.findings == ("event with no slot: compound year 1 number 1",)
+    assert error.value.findings == ("event with no slot: combined year 1 number 1",)
 
 
 def test_the_check_refuses_a_repeated_key_naming_its_type_and_year():
@@ -150,7 +150,7 @@ def test_the_check_lists_every_fault_in_one_refusal_and_refuses_a_frame_without_
     Class: reporting every fault, and the input form. Killed by: raising at the first fault.
     """
     slots = _keys([("rain", 0, 1), ("surge", 1, 1)])
-    events = _keys([("compound", 0, 1)])
+    events = _keys([("combined", 0, 1)])
     with pytest.raises(CardinalityError) as error:
         check_cardinality(slots, events)
     assert len(error.value.findings) == 3
@@ -159,7 +159,7 @@ def test_the_check_lists_every_fault_in_one_refusal_and_refuses_a_frame_without_
 
 
 def test_the_legacy_side_numbers_every_event_with_one_counter_across_the_types():
-    """Year 0 holds 1 rain, 2 surge, 1 compound; year 1 holds 1 rain: ids run 0..4 across types, surge first.
+    """Year 0 holds 1 rain, 2 surge, 1 combined; year 1 holds 1 rain: ids run 0..4 across types, surge first.
 
     Class: the single counter and its order. Killed by: numbering per type, or rain before surge within a year.
     """
@@ -169,7 +169,7 @@ def test_the_legacy_side_numbers_every_event_with_one_counter_across_the_types()
         ("surge", 0, 1, 0),
         ("surge", 0, 2, 1),
         ("rain", 0, 1, 2),
-        ("compound", 0, 1, 3),
+        ("combined", 0, 1, 3),
         ("rain", 1, 1, 4),
     ]
 

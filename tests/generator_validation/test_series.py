@@ -247,7 +247,7 @@ def test_assigned_events_carry_their_donors_and_tide_offset_from_every_token_sha
     assert events["rain_2_2"].donors == ()
     assert events["rain_3_1"].donors == ("C",)
     assert events["rain_3_1"].tide_offset == 6.0
-    assert {event.event_class for event in events.values()} == {"rain", "surge", "compound"}
+    assert {event.event_class for event in events.values()} == {"rain", "surge", "combined"}
     assert len(events) == len(known.simulated_labels)
 
 
@@ -320,9 +320,9 @@ def test_donor_reuse_counts_distinct_donors_and_the_largest_share_per_event_clas
 
 
 def test_a_class_with_no_donor_is_not_computed_with_a_reason_and_no_value(known: ValidationInputs) -> None:
-    """Surge and compound events in the fixture record no donor: each statistic is a null row with a stated reason."""
+    """Surge and combined events in the fixture record no donor: each statistic is a null row with a stated reason."""
     rows = rows_for_series(known)
-    for event_class in ("surge", "compound"):
+    for event_class in ("surge", "combined"):
         for name in ("donor_reuse_count", "distinct_donor_count", "largest_donor_share"):
             (row,) = rows_of(rows, name, event_class)
             assert row["status"] == "not computed"

@@ -27,6 +27,8 @@ from typing import Any
 import pandas as pd
 import xarray as xr
 
+from multidriver_swg.combined_event_identification.pairing import EventType
+
 OBSERVED_RECORD = "observed_record.json"
 EVENT_SET = "event_set.json"
 OBSERVED_OCCURRENCE = "observed_occurrence.json"
@@ -55,8 +57,8 @@ REQUIRED_INPUTS: tuple[str, ...] = (
     MODELLED_STATISTICS,
 )
 
-EVENT_CLASSES: tuple[str, ...] = ("rain", "surge", "compound")
-OCCURRENCE_COLUMNS: tuple[str, ...] = ("rain", "surge", "compound", "any")
+EVENT_CLASSES: tuple[str, ...] = tuple(member.value for member in EventType)
+OCCURRENCE_COLUMNS: tuple[str, ...] = (*EVENT_CLASSES, "any")
 _ASSIGNED = "assigned"
 _REALIZED_SUFFIX = "__realized"
 _MASK_SUFFIX = "_is_missing"
@@ -296,8 +298,8 @@ def _read_occurrence(inputs: Mapping[str, Path], name: str, expected_kind: str) 
         if not isinstance(row, Mapping):
             raise InputError(f"input {name!r} row {position} is {row!r}, not an object")
         counts = {column: _whole(row.get(column), name, f"rows[{position}].{column}") for column in OCCURRENCE_COLUMNS}
-        if counts["any"] != sum(counts[column] for column in ("rain", "surge", "compound")):
-            raise InputError(f"input {name!r} row {position} has 'any' not equal to rain + surge + compound")
+        if counts["any"] != sum(counts[column] for column in EVENT_CLASSES):
+            raise InputError(f"input {name!r} row {position} has 'any' not equal to {' + '.join(EVENT_CLASSES)}")
         rows.append(MappingProxyType(dict(row)))
     return OccurrenceCounts(expected_kind, year_count, tuple(rows))
 

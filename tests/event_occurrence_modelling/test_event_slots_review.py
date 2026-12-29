@@ -24,7 +24,7 @@ KEY = ["event_type", "year", "event_number"]
 
 
 def _simulated(counts: list[tuple[int, int, int]]) -> OccurrenceRecord:
-    """A simulated record whose rows hold the (rain, surge, compound) count triples given."""
+    """A simulated record whose rows hold the (rain, surge, combined) count triples given."""
     frame = pd.DataFrame(counts, columns=list(EVENT_TYPES))
     frame["any"] = frame[list(EVENT_TYPES)].sum(axis=1)
     frame["source_year"] = pd.array([None] * len(frame), dtype="Int64")
@@ -93,7 +93,7 @@ def test_the_slot_table_leaves_the_record_untouched_and_has_int_keys_when_empty(
 
 
 def test_a_slot_key_does_not_move_when_another_types_count_changes_but_the_legacy_identifier_does():
-    """One more surge in year 0 leaves every rain and compound slot as it was and renumbers their legacy identifiers.
+    """One more surge in year 0 leaves every rain and combined slot as it was and renumbers their legacy identifiers.
 
     Class: the motivating property of the pair. Killed by: a slot table numbered across types.
     """
@@ -101,7 +101,7 @@ def test_a_slot_key_does_not_move_when_another_types_count_changes_but_the_legac
     more = _simulated([(2, 2, 1), (1, 0, 2)])
     old = slot_table(base)
     new = slot_table(more)
-    for event_type in ("rain", "compound"):
+    for event_type in ("rain", "combined"):
         assert (
             old[old["event_type"] == event_type]
             .reset_index(drop=True)
@@ -111,13 +111,13 @@ def test_a_slot_key_does_not_move_when_another_types_count_changes_but_the_legac
     legacy_new = legacy_event_ids(more).set_index(KEY)["event_id"]
     moved = [key for key in legacy_old.index if legacy_old[key] != legacy_new[key]]
     assert ("rain", 0, 1) in moved
-    assert ("compound", 1, 2) in moved
+    assert ("combined", 1, 2) in moved
     assert ("surge", 0, 1) not in moved
 
 
 @pytest.mark.parametrize("seed", range(6))
 def test_the_legacy_side_numbers_one_counter_year_by_year_and_fills_the_same_slots(seed):
-    """For random counts the legacy ids are 0..N-1 in order, surge, rain, compound within a year, over the same slots.
+    """For random counts the legacy ids are 0..N-1 in order, surge, rain, combined within a year, over the same slots.
 
     Class: the single counter across years and types. Killed by: restarting the counter per year, or per type.
     """
@@ -126,7 +126,7 @@ def test_the_legacy_side_numbers_one_counter_year_by_year_and_fills_the_same_slo
     legacy = legacy_event_ids(record)
     assert legacy["event_id"].tolist() == list(range(len(legacy)))
     year_then_legacy_rank = [
-        (row.year, ("surge", "rain", "compound").index(row.event_type), row.event_number)
+        (row.year, ("surge", "rain", "combined").index(row.event_type), row.event_number)
         for row in legacy.itertuples(index=False)
     ]
     assert year_then_legacy_rank == sorted(year_then_legacy_rank)
@@ -178,13 +178,13 @@ def test_the_check_reports_a_repeated_key_once_however_often_it_repeats_and_name
 
     Class: repeat reporting. Killed by: one finding per extra row, or a finding without the year.
     """
-    slots = _keys([("compound", 0, 1), ("compound", 1, 1)])
-    events = _keys([("compound", 0, 1)] * 3 + [("compound", 1, 1)] * 2)
+    slots = _keys([("combined", 0, 1), ("combined", 1, 1)])
+    events = _keys([("combined", 0, 1)] * 3 + [("combined", 1, 1)] * 2)
     with pytest.raises(CardinalityError) as error:
         check_cardinality(slots, events)
     assert error.value.findings == (
-        "repeated key: compound year 0 number 1",
-        "repeated key: compound year 1 number 1",
+        "repeated key: combined year 0 number 1",
+        "repeated key: combined year 1 number 1",
     )
 
 

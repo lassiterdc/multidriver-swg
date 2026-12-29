@@ -20,7 +20,7 @@ systems that produce them. Every function that draws takes its generator as a re
 
 `legacy_keep` is the pre-refactor side of the pair `event-occurrence-modelling.candidate-keep`: the keep filters of the
 legacy script (`_b6:564`, `_b6:567`, `_b6:570`) on a table of labelled draws, whose surge-only and rain-only filters
-read as `((type == True) & compound) == False` by operator precedence and so keep every row that is not both. They admit
+read as `((type == True) & combined) == False` by operator precedence and so keep every row that is not both. They admit
 rows of the other types, which is the licensed correction the current side makes by keeping on the predicate's label.
 
 `event_statistics_comparison` returns the data the legacy figure of simulated against observed event statistics draws for
@@ -44,6 +44,7 @@ import numpy as np
 import pandas as pd
 from scipy.stats import gaussian_kde
 
+from multidriver_swg.combined_event_identification.pairing import EventType
 from multidriver_swg.dependence_modelling.adapter import MarginalMap, to_real_space
 from multidriver_swg.dependence_modelling.artifact import JointModelArtifact
 from multidriver_swg.dependence_modelling.sampling import sample
@@ -63,7 +64,11 @@ KDE_GRID = 200  # the points of a kernel density curve (the plotting library's d
 KDE_CUT = 3  # how many bandwidths a curve extends beyond the data (the plotting library's default)
 SERIES = ("Observed", "Simulated")
 COMPARISON_COLUMNS = ("event_type", "statistic", "series", "element", "position", "width", "height", "text")
-LEGACY_FILTERS = {"surge": "surge_event", "rain": "rain_event", "compound": "compound_event"}
+LEGACY_FILTERS = {
+    EventType.SURGE.value: "surge_event",
+    EventType.RAIN.value: "rain_event",
+    EventType.COMBINED.value: "compound_event",  # legacy column name (DQ-1)
+}
 
 
 class CandidateShortfall(ValueError):  # noqa: N818  (the name the design gives the refusal)
@@ -120,15 +125,15 @@ def keep_by_predicate(
 def legacy_keep(draws: pd.DataFrame, event_type: str) -> pd.DataFrame:
     """The legacy keep: the valid rows of the labelled `draws` that the script's filter for `event_type` keeps.
 
-    The columns `surge_event`, `rain_event` and `compound_event` are the labels combined-event-identification gives a
-    draw. The surge-only and rain-only filters are written as the script writes them, `(a == True) & b == False`, which
-    Python reads as `((a == True) & b) == False`, so they keep every valid row that is not both of that type and
-    compound. The compound filter keeps the compound rows.
+    The columns `surge_event`, `rain_event` and `compound_event` are the legacy labels combined-event-identification
+    gives a draw. The surge-only and rain-only filters are written as the script writes them, `(a == True) & b == False`,
+    which Python reads as `((a == True) & b) == False`, so they keep every valid row that is not both of that type and
+    combined. The combined filter keeps the combined rows.
     """
     if event_type not in LEGACY_FILTERS:
         raise ValueError(f"the event type is {event_type!r}: it is one of {', '.join(map(repr, LEGACY_FILTERS))}")
     valid = draws[~draws.isna().any(axis=1)]
-    if event_type == "compound":
+    if event_type == EventType.COMBINED.value:
         return valid[valid["compound_event"] == True]  # noqa: E712  (the legacy filter, as written)
     return valid[(valid[LEGACY_FILTERS[event_type]] == True) & valid["compound_event"] == False]  # noqa: E712
 
@@ -250,17 +255,17 @@ def threshold_problems(
 ) -> list[str]:
     """The legacy cell's findings that `simulated` events do not meet their type's thresholds, or meet another type's.
 
-    A rain or compound event must reach the rain threshold and a surge or compound event the surge threshold; a surge
+    A rain or combined event must reach the rain threshold and a surge or combined event the surge threshold; a surge
     event must not reach the rain threshold and a rain event must not reach the surge threshold. One message for each
     finding, in the order the cell checks them; an empty list means the events meet every threshold.
     """
     surge, rain = simulated[SURGE_STATISTIC], simulated[RAIN_STATISTIC]
     problems = []
-    if event_type in ("compound", "rain") and (rain < rain_threshold).sum() > 0:
+    if event_type in (EventType.COMBINED.value, EventType.RAIN.value) and (rain < rain_threshold).sum() > 0:
         problems.append(
             f"There are {(rain < rain_threshold).sum()} {event_type} that do not meet the rain event threshold."
         )
-    if event_type in ("compound", "surge") and (surge < surge_threshold).sum() > 0:
+    if event_type in (EventType.COMBINED.value, EventType.SURGE.value) and (surge < surge_threshold).sum() > 0:
         problems.append(
             f"There are {(surge < surge_threshold).sum()} {event_type} that do not meet the surge event threshold."
         )

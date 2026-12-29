@@ -74,8 +74,8 @@ OBSERVED = _observed_events()
 
 
 def _record() -> OccurrenceRecord:
-    counts = pd.DataFrame({"rain": [PER_YEAR] * YEARS, "surge": [0] * YEARS, "compound": [0] * YEARS})
-    counts["any"] = counts[["rain", "surge", "compound"]].sum(axis=1)
+    counts = pd.DataFrame({"rain": [PER_YEAR] * YEARS, "surge": [0] * YEARS, "combined": [0] * YEARS})
+    counts["any"] = counts[["rain", "surge", "combined"]].sum(axis=1)
     return OccurrenceRecord("observed", counts, YEARS)
 
 

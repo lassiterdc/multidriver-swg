@@ -256,7 +256,7 @@ def test_a_predicate_that_returns_the_wrong_number_of_labels_is_refused():
 
 
 def _labelled() -> pd.DataFrame:
-    """Four valid draws (a surge-only, a rain-only, a compound and one of no type) and one with an undefined depth."""
+    """Four valid draws (a surge-only, a rain-only, a combined and one of no type) and one with an undefined depth."""
     return pd.DataFrame(
         {
             "precip_depth_mm": [10.0, 50.0, 60.0, 5.0, np.nan],
@@ -268,18 +268,18 @@ def _labelled() -> pd.DataFrame:
 
 
 def test_the_legacy_keep_admits_other_types_by_operator_precedence_where_the_current_keep_does_not():
-    """The legacy surge filter reads `((surge == True) & compound) == False`, so it keeps every valid row that is not compound, the rain-only and typeless rows included.
+    """The legacy surge filter reads `((surge == True) & combined) == False`, so it keeps every valid row that is not combined, the rain-only and typeless rows included.
 
     Class: the licensed correction of the keep. Killed by: implementing the legacy filter as its author meant it.
     """
     draws = _labelled()
     assert legacy_keep(draws, "surge").index.tolist() == [0, 1, 3]
     assert legacy_keep(draws, "rain").index.tolist() == [0, 1, 3]
-    assert legacy_keep(draws, "compound").index.tolist() == [2]
+    assert legacy_keep(draws, "combined").index.tolist() == [2]
 
     def label(frame):
         return np.select(
-            [frame["compound_event"], frame["surge_event"], frame["rain_event"]], ["compound", "surge", "rain"], "none"
+            [frame["compound_event"], frame["surge_event"], frame["rain_event"]], ["combined", "surge", "rain"], "none"
         )
 
     assert keep_by_predicate(draws, "surge", label).index.tolist() == [0]
@@ -302,11 +302,11 @@ def _events(kind: str) -> pd.DataFrame:
 
 
 def test_the_thresholds_check_names_each_type_that_misses_its_own_or_meets_another_types():
-    """A compound event must reach both thresholds; a surge event must miss the rain threshold; a rain event must miss the surge one.
+    """A combined event must reach both thresholds; a surge event must miss the rain threshold; a rain event must miss the surge one.
 
     Class: the cell's four threshold findings. Killed by: swapping the two columns or the two comparisons.
     """
-    for kind in ("surge", "rain", "compound"):
+    for kind in ("surge", "rain", "combined"):
         assert threshold_problems(kind, _events(kind), 2.5, 40.0) == []
     surge = _events("surge")
     surge.loc[0, "precip_depth_mm"] = 41.0
@@ -316,22 +316,22 @@ def test_the_thresholds_check_names_each_type_that_misses_its_own_or_meets_anoth
     rain = _events("rain")
     rain.loc[0, "surge_peak_ft"] = 2.5
     assert threshold_problems("rain", rain, 2.5, 40.0) == ["There are 1 rain that also meet the surge event threshold."]
-    compound = _events("compound")
-    compound.loc[0, "surge_peak_ft"] = 2.0
-    compound.loc[1, "precip_depth_mm"] = 39.0
-    assert threshold_problems("compound", compound, 2.5, 40.0) == [
-        "There are 1 compound that do not meet the rain event threshold.",
-        "There are 1 compound that do not meet the surge event threshold.",
+    combined = _events("combined")
+    combined.loc[0, "surge_peak_ft"] = 2.0
+    combined.loc[1, "precip_depth_mm"] = 39.0
+    assert threshold_problems("combined", combined, 2.5, 40.0) == [
+        "There are 1 combined that do not meet the rain event threshold.",
+        "There are 1 combined that do not meet the surge event threshold.",
     ]
 
 
 def test_the_comparison_data_hold_each_statistics_histograms_curves_threshold_and_tests():
-    """For the two statistics of a compound type: 15 bars of each series that integrate to one, 200 curve points of each, one threshold and seven test lines.
+    """For the two statistics of a combined type: 15 bars of each series that integrate to one, 200 curve points of each, one threshold and seven test lines.
 
     Class: the data the figure draws. Killed by: a histogram that is not a density, a missing series, or a threshold on the wrong statistic.
     """
     chart = event_statistics_comparison(
-        "compound", _events("compound"), _events("compound").iloc[::-1], ["surge_peak_ft", "precip_depth_mm"], 2.5, 40.0
+        "combined", _events("combined"), _events("combined").iloc[::-1], ["surge_peak_ft", "precip_depth_mm"], 2.5, 40.0
     )
     assert chart.columns.tolist() == [
         "event_type",
