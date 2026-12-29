@@ -466,7 +466,10 @@ def test_a_threshold_with_a_note_and_then_another_without_leaves_the_new_value_a
     assert configured_threshold(run) == 20.0
     document = tomllib.loads(run.selection.read_text())
     assert "thresholds.rain" not in document.get("justifications", {})
-    assert "thresholds.rain" not in document["stamp"]["inputs"]
+    relative = f"{EVIDENCE_DIRECTORY}/threshold_sweep.json"
+    assert document["stamp"]["inputs"]["thresholds.rain"] == [
+        {"path": relative, "sha256": sha256(run.directory / relative)}
+    ]
     assert event_definitions_read == [10.0, 20.0]
     assert not stray_partials(run)
 
@@ -499,6 +502,44 @@ def test_the_value_already_in_force_with_a_new_note_stages_no_table_edit_and_rep
     assert held["justifications"]["thresholds.rain"]["text"] == "note B"
     assert held["justifications"]["thresholds.rain"]["choice"] == canonical_choice(configured_threshold(run))
     assert held["stamp"]["inputs"]["thresholds.rain"] == stamp
+
+
+def test_applying_the_unchanged_threshold_without_a_note_records_the_evidence_and_changes_no_setting(
+    tmp_path: Path,
+) -> None:
+    run = make_run(tmp_path)
+    sweep(run, 25.0, 10.0)
+    configuration_before = run.configuration.read_bytes()
+
+    assert threshold(run, "25") == EXIT_COMPLETED
+
+    assert run.configuration.read_bytes() == configuration_before
+    document = tomllib.loads(run.selection.read_text())
+    relative = f"{EVIDENCE_DIRECTORY}/threshold_sweep.json"
+    assert document["stamp"]["inputs"]["thresholds.rain"] == [
+        {"path": relative, "sha256": sha256(run.directory / relative)}
+    ]
+    assert "thresholds.rain" not in document.get("justifications", {})
+    assert not stray_partials(run)
+
+
+def test_applying_the_unchanged_exclusions_without_a_note_records_the_evidence_and_changes_no_setting(
+    tmp_path: Path,
+) -> None:
+    run = make_run(tmp_path, event_definitions=EXCLUSION_DEFINITIONS)
+    run.evidence("event_set.json", event_set())
+    configuration_before = run.configuration.read_bytes()
+
+    assert exclusion(run, "10") == EXIT_COMPLETED
+
+    assert run.configuration.read_bytes() == configuration_before
+    document = tomllib.loads(run.selection.read_text())
+    relative = f"{EVIDENCE_DIRECTORY}/event_set.json"
+    assert document["stamp"]["inputs"]["exclusion.run"] == [
+        {"path": relative, "sha256": sha256(run.directory / relative)}
+    ]
+    assert "exclusion.run" not in document.get("justifications", {})
+    assert not stray_partials(run)
 
 
 def test_a_threshold_edit_keeps_every_other_byte_of_the_commented_configuration(tmp_path: Path) -> None:

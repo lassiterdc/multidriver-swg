@@ -285,3 +285,109 @@ def test_run_view_resolves_the_adapter_on_call_and_its_candidates_reach_the_page
     data = _island(tmp_path / "ids_dependence_view" / "index.html")
     assert len(data["candidates"]) == 3
     assert len(data["comparison_units"]) == 1
+
+
+def _hand_written_run(tmp_path: Path):
+    from tests.interactive_decision_support.test_apply import make_run
+
+    run = make_run(tmp_path)
+    run.selection.write_text(
+        run.selection.read_text(encoding="utf-8")
+        + "\n[pooling.rain_trailing_mean_24h]\n"
+        + 'decision = "do-not-pool"\n'
+        + 'writer = "alice"\n'
+        + "\n[[lag_supports]]\n"
+        + 'key = "l1"\n'
+        + 'class = "combined"\n'
+        + 'statistic = "rainfall_depth"\n'
+        + 'fit_identifier = "combined.rainfall_depth.gamma.identity"\n',
+        encoding="utf-8",
+    )
+    return run
+
+
+def test_every_decision_page_shows_the_recorded_choice_in_force_with_writer_and_confirmation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from multidriver_swg.interactive_decision_support.judgements import JUDGEMENTS
+
+    monkeypatch.setattr(views, "resolve_adapter", lambda judgement: None)
+    monkeypatch.setattr(views, "resolve_renderer", lambda judgement: None)
+    run = _hand_written_run(tmp_path)
+    expected: dict[str, set[tuple[tuple[str, ...], str]]] = {
+        "thresholds": {(("rain",), "25.0"), (("surge",), "3.5")},
+        "pooling": {(("rain_trailing_mean_24h",), "do-not-pool")},
+        "exclusion": {(("run",), "10")},
+        "statistics": {
+            (("combined",), "rainfall_depth"),
+            (("combined",), "surge_height"),
+            (("combined",), "wind"),
+        },
+        "marginals": {
+            (("combined", "rainfall_depth"), "combined.rainfall_depth.gamma.identity"),
+            (("combined", "surge_height"), "combined.surge_height.lognormal.identity"),
+        },
+        "lag-supports": {(("combined", "rainfall_depth"), "combined.rainfall_depth.gamma.identity")},
+        "dependence": {(("combined",), "aic|mle|tau|truncation=true|conditioning=")},
+        "frequency": {(("trailing_mean", "24h"), "genextreme")},
+    }
+    for row in JUDGEMENTS:
+        inputs = []
+        for name in row.evidence_records:
+            path = run.directory / name
+            path.write_bytes(b"{}")
+            inputs.append(path)
+        directory = run.directory / f"{row.rule}_view"
+        run_view(
+            SimpleNamespace(
+                rule_name=row.rule,
+                system="interactive-decision-support",
+                inputs=tuple(inputs),
+                outputs=(directory,),
+                display={},
+            )
+        )
+        data = _island(directory / "index.html")
+        entries = data["choice_in_force"]
+        assert {(tuple(entry["key"]), entry["value"]) for entry in entries} == expected[row.key], row.key
+        assert all(entry["confirmed"] is False for entry in entries), row.key
+        page = (directory / "index.html").read_text(encoding="utf-8")
+        assert "Choice in force" in page and "not confirmed on the evidence shown" in page
+        if row.key == "pooling":
+            assert [entry["writer"] for entry in entries] == ["alice"]
+            assert "alice" in page
+        else:
+            assert all(entry["writer"] is None for entry in entries), row.key
+
+
+def test_the_threshold_page_marks_the_applied_choice_as_confirmed_on_the_evidence_shown(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from multidriver_swg.interactive_decision_support import apply as apply_module
+    from tests.interactive_decision_support.test_apply import threshold
+
+    monkeypatch.setattr(views, "resolve_adapter", lambda judgement: None)
+    monkeypatch.setattr(views, "resolve_renderer", lambda judgement: None)
+    monkeypatch.setattr(apply_module, "read_event_definitions", lambda tables: None)
+    run = _hand_written_run(tmp_path)
+    evidence = run.evidence(
+        "threshold_sweep.json", {"rain": {"radar": [{"threshold": 25.0, "events": 1, "events_per_year": 1.0}]}}
+    )
+    assert threshold(run, "25") == 0
+    assert threshold(run, "25", "kept as chosen") == 0
+
+    directory = run.directory / "ids_thresholds_view"
+    run_view(
+        SimpleNamespace(
+            rule_name="ids_thresholds",
+            system="interactive-decision-support",
+            inputs=(evidence,),
+            outputs=(directory,),
+            display={},
+        )
+    )
+    entries = {entry["key"][0]: entry for entry in _island(directory / "index.html")["choice_in_force"]}
+    assert entries["rain"]["confirmed"] is True
+    assert entries["rain"]["value"] == "25.0"
+    assert entries["rain"]["writer"] == "interactive"
+    assert entries["surge"]["confirmed"] is False

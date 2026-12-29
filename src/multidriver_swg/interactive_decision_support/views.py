@@ -20,14 +20,16 @@ own evidence digests; the controller marks the procedure's choice only when thos
 from __future__ import annotations
 
 import hashlib
+import html
 import json
 import os
 import shutil
 import tomllib
 from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
+from multidriver_swg.interactive_decision_support.candidates import RUN_CHOICE, number_text
 from multidriver_swg.interactive_decision_support.judgements import (
     JUDGEMENTS,
     Candidate,
@@ -37,6 +39,7 @@ from multidriver_swg.interactive_decision_support.judgements import (
     resolve_renderer,
 )
 from multidriver_swg.workflow.rule_bodies import RuleBody
+from multidriver_swg.workflow.run_start import RUN_START_FILE, RunStartError, read_run_start
 
 if TYPE_CHECKING:
     from multidriver_swg.workflow.rule_bodies import RuleContext
@@ -115,6 +118,13 @@ _INDEX_TEMPLATE = """\
       <p id="ids-panel-text"></p>
     </section>
 {exclusion_section}\
+    <section aria-labelledby="ids-in-force-heading">
+      <h2 id="ids-in-force-heading">Choice in force</h2>
+      <ul id="ids-in-force">
+{in_force_items}\
+      </ul>
+      <p id="ids-in-force-status" aria-live="polite"></p>
+    </section>
     <section aria-labelledby="ids-fragment-heading">
       <h2 id="ids-fragment-heading">Fragment</h2>
       <label for="ids-justification">Justification</label>
@@ -607,10 +617,491 @@ def _split_inputs(judgement: Judgement, inputs: Sequence[Path]) -> tuple[list[Pa
     return evidence, display
 
 
-def _index_html(data_json: str, row_key: str) -> str:
+_CONFIGURATION_TABLE = "combined_event_identification"
+_EXCLUSIONS_TABLE = "exclusions"
+_DEPENDENCE_SYSTEM = "dependence-modelling"
+_THRESHOLD_VARIABLES = ("rain", "surge")
+_SELECTION_KEYS = (
+    "selection",
+    "dependence",
+    "pooling",
+    "statistics",
+    "frequency",
+    "lag_supports",
+    "stamp",
+    "justifications",
+)
+
+
+def _canonical(value: object) -> str:
+    """The text a choice in force is recorded as: a string unchanged, any other value as sorted JSON."""
+    if isinstance(value, str):
+        return value
+    return json.dumps(value, ensure_ascii=False, sort_keys=True)
+
+
+def _load_toml(path: Path) -> Mapping[str, Any] | None:
+    try:
+        loaded = tomllib.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
+        return None
+    return loaded
+
+
+def _looks_like_selection(document: Mapping[str, Any]) -> bool:
+    rule = document.get("rule")
+    if isinstance(rule, str) and rule.startswith("modelled-selection"):
+        return True
+    return any(key in document for key in _SELECTION_KEYS)
+
+
+def _run_documents(
+    output: Path, display_inputs: Sequence[Path]
+) -> tuple[Mapping[str, Any] | None, Mapping[str, Any] | None]:
+    """The run's main configuration and selection documents, from its run-start record or its extra inputs."""
+    configuration: Mapping[str, Any] | None = None
+    selection: Mapping[str, Any] | None = None
+    for base in (Path.cwd(), output.parent, output.parent.parent):
+        record_path = base / RUN_START_FILE
+        if not record_path.is_file():
+            continue
+        try:
+            record = read_run_start(record_path)
+        except (RunStartError, OSError, UnicodeDecodeError):
+            continue
+        configuration = _load_toml(Path(record.main_configuration))
+        if record.selection is not None:
+            selection = _load_toml(Path(record.selection))
+        break
+    for path in display_inputs:
+        try:
+            raw = path.read_bytes()
+        except OSError:
+            continue
+        document = _read_document(raw, path.suffix)
+        if not isinstance(document, Mapping):
+            continue
+        if configuration is None and _CONFIGURATION_TABLE in document:
+            configuration = document
+        elif selection is None and _looks_like_selection(document):
+            selection = document
+    return configuration, selection
+
+
+def _number_identifier(value: object) -> str:
+    """A numeric setting in the candidate identifier spelling, or any other value as text."""
+    try:
+        if isinstance(value, str):
+            return number_text(value)
+        if isinstance(value, bool):
+            return str(value)
+        return number_text(repr(float(value)))
+    except (TypeError, ValueError):
+        return str(value)
+
+
+def _threshold_value(held: Mapping[str, Any], variable: str) -> float | int | None:
+    table = held.get(variable)
+    if not isinstance(table, Mapping):
+        return None
+    method = table.get("method")
+    methods = table.get("methods")
+    if not isinstance(method, str) or not isinstance(methods, Mapping):
+        return None
+    method_table = methods.get(method)
+    if not isinstance(method_table, Mapping):
+        return None
+    value = method_table.get("threshold")
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    return value
+
+
+def _recorded_evidence(selection: Mapping[str, Any] | None, addresses: Sequence[str]) -> list[dict[str, str]]:
+    if not isinstance(selection, Mapping):
+        return []
+    stamp = selection.get("stamp")
+    inputs = stamp.get("inputs") if isinstance(stamp, Mapping) else None
+    if not isinstance(inputs, Mapping):
+        return []
+    for address in addresses:
+        if address in inputs:
+            found = _collect_digests(inputs[address])
+            if found:
+                return found
+    return []
+
+
+def _justification_writer(selection: Mapping[str, Any] | None, addresses: Sequence[str], canonical: str) -> str | None:
+    if not isinstance(selection, Mapping):
+        return None
+    justifications = selection.get("justifications")
+    if not isinstance(justifications, Mapping):
+        return None
+    for address in addresses:
+        entry = justifications.get(address)
+        if not isinstance(entry, Mapping):
+            continue
+        writer = entry.get("writer")
+        choice = entry.get("choice")
+        if not isinstance(writer, str) or not writer:
+            continue
+        if isinstance(choice, str) and choice != canonical:
+            continue
+        return writer
+    return None
+
+
+def _procedure_writer(selection: Mapping[str, Any] | None) -> str:
+    if isinstance(selection, Mapping):
+        stamp = selection.get("stamp")
+        identities = stamp.get("identities") if isinstance(stamp, Mapping) else None
+        if isinstance(identities, Mapping):
+            entry = identities.get(_DEPENDENCE_SYSTEM)
+            if (
+                isinstance(entry, Mapping)
+                and entry.get("system") == _DEPENDENCE_SYSTEM
+                and isinstance(entry.get("implementation"), str)
+                and entry["implementation"]
+            ):
+                return entry["implementation"]
+    return "automatic procedure"
+
+
+def _method_token(text: object) -> str:
+    return str(text).replace("-", "").replace("_", "").lower()
+
+
+def _frequency_identifier(
+    statistic: str,
+    duration: str,
+    family: str,
+    method: object,
+    candidates: Sequence[Candidate],
+) -> str:
+    """The candidate identifier the row offers for the in-force family and method, or the selection's spelling."""
+    wanted = tuple(str(part) for part in (statistic, duration))
+    wanted_method = _method_token(method) if isinstance(method, str) and method else ""
+    for candidate in candidates:
+        key = _value(candidate, "key", ())
+        parts = (
+            tuple(str(part) for part in key)
+            if isinstance(key, Sequence) and not isinstance(key, str | bytes)
+            else (str(key),)
+        )
+        if parts != wanted:
+            continue
+        identifier = str(_value(candidate, "identifier", ""))
+        if identifier == family:
+            return identifier
+        prefix, separator, joined_family = identifier.partition(":")
+        if separator and joined_family == family and (not wanted_method or _method_token(prefix) == wanted_method):
+            return identifier
+    if isinstance(method, str) and method:
+        return f"{method}:{family}"
+    return family
+
+
+def _in_force_entry(
+    key: Sequence[str],
+    identifier: str,
+    value: str,
+    address: str,
+    writer: str | None,
+    recorded: Sequence[Mapping[str, str]],
+    page_evidence: Sequence[Mapping[str, str]],
+) -> dict[str, object]:
+    return {
+        "key": [str(part) for part in key],
+        "identifier": str(identifier),
+        "value": str(value),
+        "address": address,
+        "writer": writer,
+        "confirmed": bool(recorded) and _evidence_matches(page_evidence, recorded),
+        "recorded_evidence": [dict(entry) for entry in recorded],
+    }
+
+
+def _choice_in_force(
+    judgement: Judgement,
+    selection: Mapping[str, Any] | None,
+    configuration: Mapping[str, Any] | None,
+    page_evidence: Sequence[Mapping[str, str]],
+    outcome: str,
+    candidates: Sequence[Candidate] = (),
+) -> list[dict[str, object]]:
+    """The recorded choice of every choice key in force in the run's documents, with its writer and confirmation."""
+    entries: list[dict[str, object]] = []
+    held = configuration.get(_CONFIGURATION_TABLE) if isinstance(configuration, Mapping) else None
+    held = held if isinstance(held, Mapping) else {}
+    if judgement.key == "thresholds":
+        for variable in _THRESHOLD_VARIABLES:
+            value = _threshold_value(held, variable)
+            if value is None:
+                continue
+            address = f"thresholds.{variable}"
+            canonical = _canonical(value)
+            recorded = _recorded_evidence(selection, [address])
+            writer = _justification_writer(selection, [address], canonical)
+            entries.append(
+                _in_force_entry(
+                    (variable,),
+                    _number_identifier(value),
+                    canonical,
+                    address,
+                    writer,
+                    recorded,
+                    page_evidence,
+                )
+            )
+        return entries
+    if judgement.key == "exclusion":
+        exclusions = held.get(_EXCLUSIONS_TABLE)
+        if not isinstance(exclusions, Mapping):
+            return entries
+        address = f"exclusion.{RUN_CHOICE}"
+        canonical = _canonical(dict(exclusions))
+        recorded = _recorded_evidence(selection, [address])
+        writer = _justification_writer(selection, [address], canonical)
+        if "percent_missing" in exclusions:
+            value = exclusions["percent_missing"]
+            entries.append(
+                _in_force_entry(
+                    (RUN_CHOICE,),
+                    _number_identifier(value),
+                    _canonical(value),
+                    address,
+                    writer,
+                    recorded,
+                    page_evidence,
+                )
+            )
+        events = exclusions.get("events")
+        if isinstance(events, list):
+            for event in events:
+                entries.append(
+                    _in_force_entry(
+                        (RUN_CHOICE,),
+                        str(event),
+                        str(event),
+                        address,
+                        writer,
+                        recorded,
+                        page_evidence,
+                    )
+                )
+        return entries
+    if not isinstance(selection, Mapping):
+        return entries
+    if judgement.key == "pooling":
+        pooling = selection.get("pooling")
+        if isinstance(pooling, Mapping):
+            for statistic, ruling in pooling.items():
+                if not isinstance(ruling, Mapping):
+                    continue
+                decision = ruling.get("decision")
+                if not isinstance(decision, str) or not decision:
+                    continue
+                address = f"pooling.{statistic}"
+                recorded = _recorded_evidence(selection, [address])
+                writer = ruling.get("writer") if isinstance(ruling.get("writer"), str) else None
+                if writer is None:
+                    writer = _justification_writer(selection, [address], decision)
+                entries.append(
+                    _in_force_entry((str(statistic),), decision, decision, address, writer, recorded, page_evidence)
+                )
+        return entries
+    if judgement.key == "statistics":
+        statistics = selection.get("statistics")
+        if isinstance(statistics, Mapping):
+            for event_class, values in statistics.items():
+                if not isinstance(values, list):
+                    continue
+                address = f"statistics.{event_class}"
+                canonical = _canonical(list(values))
+                recorded = _recorded_evidence(selection, [address])
+                writer = _justification_writer(selection, [address], canonical)
+                for statistic in values:
+                    if isinstance(statistic, str):
+                        entries.append(
+                            _in_force_entry(
+                                (str(event_class),),
+                                statistic,
+                                statistic,
+                                address,
+                                writer,
+                                recorded,
+                                page_evidence,
+                            )
+                        )
+        return entries
+    if judgement.key == "marginals":
+        chosen = selection.get("selection")
+        if isinstance(chosen, list):
+            for spelling in chosen:
+                if not isinstance(spelling, str):
+                    continue
+                segments = spelling.split(".")
+                event_class = segments[0] if segments else ""
+                statistic = segments[1] if len(segments) > 1 else ""
+                address = f"selection.{event_class}.{statistic}"
+                recorded = _recorded_evidence(selection, [address])
+                writer = _justification_writer(selection, [address], spelling)
+                entries.append(
+                    _in_force_entry(
+                        (event_class, statistic), spelling, spelling, address, writer, recorded, page_evidence
+                    )
+                )
+        return entries
+    if judgement.key == "lag-supports":
+        lags = selection.get("lag_supports")
+        if isinstance(lags, list):
+            for item in lags:
+                if not isinstance(item, Mapping):
+                    continue
+                event_class = item.get("class")
+                statistic = item.get("statistic")
+                if not isinstance(event_class, str) or not isinstance(statistic, str):
+                    continue
+                identifier = item.get("fit_identifier", item.get("key"))
+                if identifier is None:
+                    continue
+                address = f"lag_supports.{event_class}.{statistic}"
+                recorded = _recorded_evidence(selection, [address])
+                writer = _justification_writer(selection, [address], _canonical(dict(item)))
+                entries.append(
+                    _in_force_entry(
+                        (event_class, statistic),
+                        str(identifier),
+                        str(identifier),
+                        address,
+                        writer,
+                        recorded,
+                        page_evidence,
+                    )
+                )
+        return entries
+    if judgement.key == "dependence":
+        dependence = selection.get("dependence")
+        if isinstance(dependence, list):
+            procedure_writer = _procedure_writer(selection) if outcome == "called" else None
+            for item in dependence:
+                if not isinstance(item, Mapping):
+                    continue
+                event_class = item.get("event_class")
+                setting = item.get("fit_setting", item.get("setting"))
+                if not isinstance(event_class, str) or setting is None:
+                    continue
+                identifier = _fit_setting_identifier(setting)
+                address = f"dependence.{event_class}"
+                recorded = _recorded_evidence(selection, [address, "dependence"])
+                writer = _justification_writer(selection, [address], _canonical(dict(item)))
+                if writer is None:
+                    writer = procedure_writer
+                entries.append(
+                    _in_force_entry(
+                        (event_class,),
+                        identifier,
+                        identifier,
+                        address,
+                        writer,
+                        recorded,
+                        page_evidence,
+                    )
+                )
+        return entries
+    if judgement.key == "frequency":
+        frequency = selection.get("frequency")
+        if isinstance(frequency, Mapping):
+            for statistic, durations in frequency.items():
+                if not isinstance(durations, Mapping):
+                    continue
+                for duration, entry in durations.items():
+                    if not isinstance(entry, Mapping):
+                        continue
+                    family = entry.get("family")
+                    if not isinstance(family, str) or not family:
+                        continue
+                    method = entry.get("method")
+                    identifier = _frequency_identifier(str(statistic), str(duration), family, method, candidates)
+                    address = f"frequency.{statistic}.{duration}"
+                    recorded = _recorded_evidence(selection, [address])
+                    writer = _justification_writer(selection, [address], _canonical(dict(entry)))
+                    entries.append(
+                        _in_force_entry(
+                            (str(statistic), str(duration)),
+                            identifier,
+                            identifier,
+                            address,
+                            writer,
+                            recorded,
+                            page_evidence,
+                        )
+                    )
+        return entries
+    return entries
+
+
+def _normalize_choice_in_force(entries: object) -> list[dict[str, object]]:
+    rows: list[dict[str, object]] = []
+    if not isinstance(entries, Sequence) or isinstance(entries, str | bytes):
+        return rows
+    for entry in entries:
+        if not isinstance(entry, Mapping):
+            continue
+        key = entry.get("key", [])
+        if isinstance(key, Sequence) and not isinstance(key, str | bytes):
+            key_parts = [str(part) for part in key]
+        else:
+            key_parts = [str(key)]
+        identifier = str(entry.get("identifier", ""))
+        rows.append(
+            {
+                "key": key_parts,
+                "identifier": identifier,
+                "value": str(entry.get("value", identifier)),
+                "address": str(entry.get("address", "")),
+                "writer": entry.get("writer") if isinstance(entry.get("writer"), str) else None,
+                "confirmed": bool(entry.get("confirmed", False)),
+                "recorded_evidence": _normalize_evidence(entry.get("recorded_evidence")),
+            }
+        )
+    return rows
+
+
+def _in_force_items(entries: Sequence[Mapping[str, object]]) -> str:
+    if not entries:
+        return "        <li>no recorded choice</li>\n"
+    lines: list[str] = []
+    for entry in entries:
+        key_text = " / ".join(str(part) for part in entry.get("key", []))
+        value_text = str(entry.get("value", entry.get("identifier", "")))
+        writer_text = entry.get("writer") if isinstance(entry.get("writer"), str) else "not recorded"
+        confirmed = bool(entry.get("confirmed", False))
+        status_text = "confirmed on the evidence shown" if confirmed else "not confirmed on the evidence shown"
+        lines.append(
+            '        <li class="ids-in-force-entry"'
+            f' data-key="{html.escape(key_text, quote=True)}"'
+            f' data-identifier="{html.escape(str(entry.get("identifier", "")), quote=True)}"'
+            f' data-writer="{html.escape(writer_text, quote=True)}"'
+            f' data-confirmed="{"true" if confirmed else "false"}">'
+            f'<span class="ids-in-force-key">{html.escape(key_text)}</span> = '
+            f'<span class="ids-in-force-value">{html.escape(value_text)}</span>; '
+            f'made by <span class="ids-in-force-writer">{html.escape(writer_text)}</span>; '
+            f'<span class="ids-in-force-confirmed">{status_text}</span></li>\n'
+        )
+    return "".join(lines)
+
+
+def _index_html(data_json: str, row_key: str, choice_in_force: Sequence[Mapping[str, object]] = ()) -> str:
     """The page skeleton carrying the JSON island, the vendored table and the classic deferred controller."""
     exclusion_section = _EXCLUSION_SECTION if row_key == "exclusion" else ""
-    return _INDEX_TEMPLATE.format(row_key=row_key, data_json=data_json, exclusion_section=exclusion_section)
+    return _INDEX_TEMPLATE.format(
+        row_key=row_key,
+        data_json=data_json,
+        exclusion_section=exclusion_section,
+        in_force_items=_in_force_items(choice_in_force),
+    )
 
 
 def write_view(
@@ -622,21 +1113,26 @@ def write_view(
     display: object,
     figures: Mapping[str, str | bytes] | None = None,
     inline_figure: str | None = None,
+    choice_in_force: Sequence[Mapping[str, object]] | None = None,
 ) -> Path:
     """Write one decision view directory and return its `index.html` path.
 
     The directory holds `index.html`, `controller.js`, and `vendor/tabulator` with `tabulator.min.js`,
     `tabulator.min.css` and the vendored MIT `LICENSE`. `index.html` embeds one `<script type="application/json"
     id="ids-data">` island holding the row key, the choice-key fields, the entry type, the candidates, the
-    comparison units, the evidence records as `{path, sha256}`, and the display state, and loads `controller.js`
-    as a classic deferred script. `figures` maps a file name to its content, written under `figures/` of the directory; a
-    comparison unit's figure inputs name them by their relative path `figures/{name}`. `inline_figure` is SVG text the
-    island holds as `inline_figure`, for a figure the page changes and so cannot show as an image file. The page names
-    no absolute path and fetches nothing from a network; an inline SVG carries its namespace URIs, which nothing fetches.
+    comparison units, the evidence records as `{path, sha256}`, the display state and the recorded choice in force,
+    and loads `controller.js` as a classic deferred script. `figures` maps a file name to its content, written under
+    `figures/` of the directory; a comparison unit's figure inputs name them by their relative path `figures/{name}`.
+    `inline_figure` is SVG text the island holds as `inline_figure`, for a figure the page changes and so cannot show
+    as an image file. `choice_in_force` lists the recorded choice of every choice key with its writer and whether it
+    is confirmed on the evidence shown; the page renders it statically and the controller marks its candidate rows.
+    The page names no absolute path and fetches nothing from a network; an inline SVG carries its namespace URIs,
+    which nothing fetches.
     """
     target = Path(directory)
     target.mkdir(parents=True, exist_ok=True)
     normalized_evidence = _normalize_evidence(evidence)
+    normalized_in_force = _normalize_choice_in_force(choice_in_force)
     payload = {
         "row_key": judgement.key,
         "judgement": judgement.key,
@@ -651,6 +1147,7 @@ def write_view(
         "comparison_units": _normalize_units(units),
         "evidence": normalized_evidence,
         "display": normalize_display_state(judgement, display, normalized_evidence),
+        "choice_in_force": normalized_in_force,
     }
     if inline_figure is not None:
         payload["inline_figure"] = inline_figure
@@ -661,7 +1158,7 @@ def write_view(
         .replace("&", "\\u0026")
     )
     index_path = target / "index.html"
-    index_path.write_text(_index_html(data_json, judgement.key), encoding="utf-8")
+    index_path.write_text(_index_html(data_json, judgement.key, normalized_in_force), encoding="utf-8")
     shutil.copyfile(CONTROLLER_SOURCE, target / "controller.js")
     vendor_target = target / "vendor" / "tabulator"
     vendor_target.mkdir(parents=True, exist_ok=True)
@@ -765,19 +1262,18 @@ def run_view(context: RuleContext) -> None:
     row with no adapter yields no candidates and no comparison units, and a row with no renderer writes no figure. Each
     evidence input is read once, hashed from those bytes, and parsed for the adapter; its run-relative path and digest
     are recorded on the page. The display state comes from `context.display` and, when it says `called`, from the
-    prepared selection document the engine passed as the row's display-only input. The files the row's renderer returns
-    for the parsed records, adapter auxiliary records included, are written under the view's `figures/` directory, except
-    the one an adapter names in `inline_figure`, which the page holds inline.
+    prepared selection document the engine passed as the row's display-only input. The recorded choice in force is read
+    from the run's selection and configuration documents, named by its run-start record or passed as the row's
+    display-only inputs, and carried on the page with its writer and whether it is confirmed on the evidence shown.
+    The files the row's renderer returns for the parsed records, adapter auxiliary records included, are written under
+    the view's `figures/` directory, except the one an adapter names in `inline_figure`, which the page holds inline.
     """
     judgement = next((row for row in JUDGEMENTS if row.rule == context.rule_name), None)
     if judgement is None:
         raise ValueError(f"rule {context.rule_name!r} names no judgement row of the closed table")
     adapter = resolve_adapter(judgement)
     auxiliary, inputs = _auxiliary_inputs(adapter, [Path(item) for item in context.inputs])
-    if _context_outcome(context, judgement) == "called":
-        evidence_files, display_inputs = _split_inputs(judgement, inputs)
-    else:
-        evidence_files, display_inputs = inputs, []
+    evidence_files, display_inputs = _split_inputs(judgement, inputs)
     output = Path(context.outputs[0]) if context.outputs else Path(judgement.rule)
     evidence: list[dict[str, str]] = []
     records: dict[str, object] = {}
@@ -797,7 +1293,22 @@ def run_view(context: RuleContext) -> None:
         figures = dict(figures)
         inline_figure = figures.pop(inline_name)
     display = _display_from_context(context, judgement, evidence, display_inputs)
-    write_view(output, judgement, candidates, units, evidence, display, figures, inline_figure)
+    configuration_document, selection_document = _run_documents(output, display_inputs)
+    outcome = _context_outcome(context, judgement)
+    choice_in_force = _choice_in_force(
+        judgement, selection_document, configuration_document, evidence, outcome, candidates
+    )
+    write_view(
+        output,
+        judgement,
+        candidates,
+        units,
+        evidence,
+        display,
+        figures,
+        inline_figure,
+        choice_in_force,
+    )
 
 
 VIEW_BODY = RuleBody("view", run_view)
