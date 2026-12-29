@@ -235,11 +235,12 @@ def test_every_mode_the_form_names_loads_from_its_own_required_fields(tmp_path: 
     """Property: each of the three modes loads from a document carrying exactly the fields that mode reads.
 
     Class: one conforming document per mode — `local` with `[local] cores`, `batch_job` with `[slurm]`
-    connection and `jobs`, `1_job_many_srun_tasks` with `[slurm]` connection and `cpus_per_task`.
+    connection, `[slurm.default]`, `[slurm.engine]` and `jobs`, `1_job_many_srun_tasks` with `[slurm]`
+    connection, `[slurm.default]` and `[slurm.allocation]`.
     Why it is required: the conditional table is the one place a mode's requirements live, so a mode
     whose own document were refused would be unlaunchable.
-    What kills it: requiring `jobs` in the single-allocation mode, requiring `cpus_per_task` in the batch
-    mode, or demanding both in each.
+    What kills it: requiring `jobs` or `[slurm.engine]` in the single-allocation mode, requiring
+    `[slurm.allocation]` in the batch mode, or demanding both modes' tables in each.
     Second correct implementation: requirements checked per mode in a dispatch table rather than in
     branches; the same three documents load.
     """

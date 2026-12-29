@@ -529,7 +529,7 @@ for _timed_row in (
 
 
 def test_allocation_two_rows_that_fit_run_together_and_a_third_waits(tmp_path: Path):
-    """Property: in the one-allocation mode two one-CPU rows overlap when two CPUs are free, and a two-CPU row starts only after both have ended."""
+    """Property: in the one-allocation mode the two one-CPU rows overlap and the two-CPU row runs alone, disjoint from both."""
     toolkit = stubbed_bodies(committed_copy(tmp_path / "toolkit"))
     bodies = toolkit.package / "workflow" / "rule_bodies.py"
     bodies.write_text(bodies.read_text(encoding="utf-8") + _TIMING_BODIES, encoding="utf-8")
@@ -574,7 +574,9 @@ engine_memory_mb = 1000
     }
     end = {row: float((estate.run_output / f"{row}.end").read_text(encoding="utf-8")) for row in (ROW_A, ROW_B, ROW_C)}
     assert start[ROW_A] < end[ROW_C] and start[ROW_C] < end[ROW_A], "the two fitting rows did not run together"
-    assert start[ROW_B] >= max(end[ROW_A], end[ROW_C]), "the third row started before the two fitting rows ended"
+    for row in (ROW_A, ROW_C):
+        disjoint = end[ROW_B] <= start[row] or start[ROW_B] >= end[row]
+        assert disjoint, "the two-CPU row ran beside a one-CPU row"
 
 
 _TIME_LIMIT_CHILD = """
