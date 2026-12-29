@@ -16,12 +16,14 @@ import pytest
 import xarray as xr
 
 from multidriver_swg.generator_validation.inputs import (
+    CANDIDATE_POOLS,
     COMMENSURABILITY,
     EVENT_SET,
     EVENT_SLOTS,
     MODELLED_STATISTICS,
     OBSERVED_OCCURRENCE,
     OBSERVED_RECORD,
+    REJECTED_DRAWS,
     REQUIRED_INPUTS,
     SIMULATED_LABELS,
     SIMULATED_OCCURRENCE,
@@ -85,6 +87,9 @@ def test_the_reader_loads_every_published_input_and_only_assigned_simulated_even
     assert loaded.simulated_occurrence.values("combined") == (1, 2, 1, 1)
     assert loaded.observed_occurrence.values("not_a_column") == ()
     assert len(loaded.slots) == len(COMPLETE_RUN_LABELS)
+    assert set(loaded.candidate_pools) == {"rain", "surge", "combined"}
+    assert [len(pool.vectors) for pool in loaded.candidate_pools.values()] == [0, 0, 0]
+    assert dict(loaded.rejected_draws) == {}
     assert len(loaded.synthetic_forcing.data_vars) > 0
 
 
@@ -220,6 +225,24 @@ def _no_intervals(document: dict[str, Any]) -> None:
     del document["intervals"]
 
 
+def _drop_pool_drawn(document: dict[str, Any]) -> None:
+    del document["pools"]["rain"]["drawn"]
+
+
+def _unknown_pool_type(document: dict[str, Any]) -> None:
+    document["pools"]["hail"] = document["pools"]["rain"]
+
+
+def _pool_vector_lacks_statistic(document: dict[str, Any]) -> None:
+    pool = document["pools"]["rain"]
+    pool["statistics"] = ["peak"]
+    pool["vectors"] = [{"other": 1.0}]
+
+
+def _unknown_rejected_type(document: dict[str, Any]) -> None:
+    document["rejected"].append({"event_type": "hail", "drawn": 1, "invalid": 0, "other_type": 0, "vectors": []})
+
+
 @pytest.mark.parametrize(
     ("name", "damage", "expected"),
     [
@@ -233,6 +256,10 @@ def _no_intervals(document: dict[str, Any]) -> None:
         (OBSERVED_OCCURRENCE, _fractional_count, r"observed_occurrence\.json.*whole number"),
         (EVENT_SLOTS, _repeat_slot, r"event_slots\.json.*repeats"),
         (EVENT_SLOTS, _zero_number_slot, r"event_slots\.json.*whole number"),
+        (CANDIDATE_POOLS, _drop_pool_drawn, r"candidate_pools\.json.*drawn"),
+        (CANDIDATE_POOLS, _unknown_pool_type, r"candidate_pools\.json.*hail"),
+        (CANDIDATE_POOLS, _pool_vector_lacks_statistic, r"candidate_pools\.json.*vectors\[0\].*'other'"),
+        (REJECTED_DRAWS, _unknown_rejected_type, r"rejected_draws\.json.*hail"),
         (MODELLED_STATISTICS, _double_underscore_statistic, r"modelled_statistics\.json.*'__'"),
         (MODELLED_STATISTICS, _repeat_statistic, r"modelled_statistics\.json.*repeats"),
         (MODELLED_STATISTICS, _empty_statistics, r"modelled_statistics\.json.*non-empty list"),
