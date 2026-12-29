@@ -79,7 +79,6 @@ from multidriver_swg.event_occurrence_modelling.candidate_supply import SURGE_ST
 from multidriver_swg.event_occurrence_modelling.event_slots import EVENT_TYPE
 from multidriver_swg.event_occurrence_modelling.occurrence_record import COUNT_COLUMNS, EVENT_TYPES
 from multidriver_swg.event_occurrence_modelling.record_years import CALENDAR_COLUMNS
-from multidriver_swg.interactive_decision_support.figures._svg import svg_text
 from multidriver_swg.pairs import CURRENT, PRE_REFACTOR
 from multidriver_swg.run_configuration.seed_propagation import SeedOrigin, seed_keyring
 from multidriver_swg.workflow.bodies.settings import DeclaredSettings, declared_settings
@@ -193,7 +192,13 @@ def _observed_event_frame(document: EventSetDocument) -> pd.DataFrame:
 
 
 def _inline_svg(figure: Figure) -> str:
-    """The deterministic SVG text of `figure`, without its XML declaration so the page embeds it inline."""
+    """The deterministic SVG text of `figure`, without its XML declaration so the page embeds it inline.
+
+    The SVG writer is imported here and not at module level: loading the workflow bodies must not load
+    `interactive_decision_support.figures` (test_views::test_loading_the_table_the_engine_and_the_rule_bodies_imports_no_adapter_and_no_figure_module).
+    """
+    from multidriver_swg.interactive_decision_support.figures._svg import svg_text
+
     text = svg_text(figure, SVG_SALT)
     return text.split("\n", 1)[1] if text.startswith("<?xml") else text
 
