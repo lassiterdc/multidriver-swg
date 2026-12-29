@@ -433,17 +433,33 @@ def candidate_fitting_body(context: RuleContext) -> SeedOrigin | None:
 
 
 def marginal_acceptance_body(context: RuleContext) -> None:
-    """Accept one fit per modelled statistic of the run's selection, and write `accepted_marginals.json`, `copula_input.json` and `lag_supports.json`.
+    """Accept one fit per modelled statistic of the run's selection, and write `accepted_marginals.json`, `copula_input.json`, `lag_supports.json` and `modelled_statistics.json`.
 
     The body reads the candidate fit record and the event set it declares as inputs, the run-start record the engine's
     working directory holds, and through it the run's recorded selection and side selection. It draws no random number,
     so it returns no seed origin. A run whose selection leaves a modelled statistic without exactly one passing fit, or
-    names a lag support it cannot write, is refused naming every gap, and no output is written.
+    names a lag support it cannot write, is refused naming every gap, and no output is written. `modelled_statistics.json`
+    names, for each event class the accepted fits cover, the modelled statistics in the candidate record's order.
     """
-    candidate_record, event_set = context.inputs
-    accepted, copula_input, lag_supports = context.outputs
+    row = rule_named(context.rule_name)
+    inputs = dict(zip(row.reads, context.inputs, strict=True))
+    outputs = dict(zip(row.outputs, context.outputs, strict=True))
+    accepted = outputs["accepted_marginals.json"]
     run = read_run_start(accepted.parent.parent / RUN_START_FILE)
-    run_acceptance(candidate_record, event_set, run.selection, run.side_selection, accepted, copula_input, lag_supports)
+    acceptance = run_acceptance(
+        inputs["candidate_marginals.json"],
+        inputs["event_set.json"],
+        run.selection,
+        run.side_selection,
+        accepted,
+        outputs["copula_input.json"],
+        outputs["lag_supports.json"],
+    )
+    classes = acceptance.accepted["classes"]
+    modelled = {event_class: list(entry["accepted"]) for event_class, entry in classes.items()}
+    Path(outputs["modelled_statistics.json"]).write_text(
+        json.dumps(modelled, indent=2, allow_nan=False) + "\n", encoding="utf-8"
+    )
 
 
 def dependence_diagnostics_body(context: RuleContext) -> SeedOrigin | None:
@@ -1224,7 +1240,7 @@ def event_frequency_labelling_body(context: RuleContext) -> SeedOrigin | None:
     variables = labelling.fitted_variables(table)
     selected = labelling.selected_fits(fits, selection, variables)
     observed = _read_observed_events(inputs["event_set.json"])
-    generated = assigned_events(inputs["synthesis_statistics.json"], inputs["synthetic_forcing.json"])
+    generated = assigned_events(inputs["synthesis_statistics.nc"], inputs["synthetic_forcing.nc"])
     n_synthetic_years = _synthetic_year_count(inputs["simulated_occurrence.json"])
     if generated and n_synthetic_years is None:
         raise LabellingRowError(
@@ -1324,7 +1340,7 @@ def event_frequency_labelling_body(context: RuleContext) -> SeedOrigin | None:
         observed_record = _read_observed_occurrence_record(inputs["observed_occurrence.json"])
         if generated:
             realized = _read_realized_statistics(
-                inputs["synthesis_statistics.json"],
+                inputs["synthesis_statistics.nc"],
                 {name for model in joint_models.values() for name in model.statistics},
             )
     shared_multivariate_kwargs: dict[str, Any] = {

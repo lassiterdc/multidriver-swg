@@ -1,7 +1,7 @@
 """The generated events the labelling rule labels, read from the synthesis statistics table and forcing output.
 
-`synthesis_statistics.json` carries the statistics table `timeseries-synthesis` publishes, the frame of
-`candidate_table.build_table` in group `tables/statistics` of a NetCDF-4 file. `synthetic_forcing.json` carries the
+`synthesis_statistics.nc` carries the statistics table `timeseries-synthesis` publishes, the frame of
+`candidate_table.build_table` in group `tables/statistics` of a NetCDF-4 file. `synthetic_forcing.nc` carries the
 series dataset `publisher.build_series` builds, the root group of a NetCDF-4 file: for each event key `K` its variable
 `K__V` on dimension `time__K`, whose coordinate is elapsed time. `assigned_events(statistics_path, forcing_path)` is
 the one reader of both files. It reads every row whose `candidate_outcome` is `assigned` and no other, keys each event

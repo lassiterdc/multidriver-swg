@@ -74,8 +74,8 @@ def _event(key: str, values: list[float], step: pd.Timedelta = HOUR) -> Publishe
 def _write(tmp_path: Path, rows: list[CandidateRow], events: list[PublishedEvent]) -> tuple[Path, Path]:
     frame = build_table(rows, {}).frame
     text_columns = [column for column in frame.columns if frame[column].dtype == object]
-    statistics = tmp_path / "synthesis_statistics.json"
-    forcing = tmp_path / "synthetic_forcing.json"
+    statistics = tmp_path / "synthesis_statistics.nc"
+    forcing = tmp_path / "synthetic_forcing.nc"
     container = NetCDF4Container()
     write_file(
         Publication(xr.Dataset(), {"statistics": Table(frame)}, nullable=text_columns, kind="x", inputs=INPUTS),
@@ -123,8 +123,8 @@ def test_an_assigned_row_with_no_series_is_refused_naming_both_files_and_the_key
 
 
 def test_a_zero_byte_pair_reads_as_no_event(tmp_path: Path) -> None:
-    statistics = tmp_path / "synthesis_statistics.json"
-    forcing = tmp_path / "synthetic_forcing.json"
+    statistics = tmp_path / "synthesis_statistics.nc"
+    forcing = tmp_path / "synthetic_forcing.nc"
     statistics.write_bytes(b"")
     forcing.write_bytes(b"")
     assert assigned_events(statistics, forcing) == ()

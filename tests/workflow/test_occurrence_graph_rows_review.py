@@ -38,13 +38,20 @@ def test_t5_rows_match_the_approved_table() -> None:
 def test_repointed_readers_and_no_retired_name() -> None:
     """Property: the two readers read the T5 files, and no row names the retired row or artifact."""
     ts = rule_named("timeseries_synthesis")
-    assert set(ts.reads) == {"joint_model.json", "event_slots.json", "candidate_pools.json", "observed_record.json"}
+    assert set(ts.reads) == {
+        "joint_model.json",
+        "event_slots.json",
+        "candidate_pools.json",
+        "observed_record.json",
+        "observed_donor_index.json",
+        "event_set.json",
+    }
     fl = rule_named("event_frequency_labelling")
     assert set(fl.reads) == {
         "exceedance_fits.json",
         "event_set.json",
-        "synthetic_forcing.json",
-        "synthesis_statistics.json",
+        "synthetic_forcing.nc",
+        "synthesis_statistics.nc",
         "joint_model.json",
         "accepted_marginals.json",
         "observed_occurrence.json",

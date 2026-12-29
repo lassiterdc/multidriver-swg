@@ -105,9 +105,9 @@ def test_the_three_input_forms_read_the_same_run(base_run: Path) -> None:
 
 def test_the_reader_opens_only_the_declared_inputs(run: Path) -> None:
     """A file beside the inputs that the rule does not declare, such as the model-format output, is never read."""
-    (run / "boundary_conditions.json").write_text("{ this is not JSON", encoding="utf-8")
+    (run / "boundary_conditions.nc").write_text("{ this is not JSON", encoding="utf-8")
     loaded = read_inputs(run)
-    assert "boundary_conditions.json" not in loaded.paths
+    assert "boundary_conditions.nc" not in loaded.paths
     assert set(loaded.paths) == set(REQUIRED_INPUTS)
 
 
@@ -315,7 +315,7 @@ def test_a_statistics_table_naming_an_assigned_event_twice_is_refused(run: Path)
     damaged = run / "damaged.nc"
     table.to_netcdf(damaged, group="tables/statistics", engine="netcdf4")
     damaged.replace(path)
-    with pytest.raises(InputError, match=r"synthesis_statistics\.json.*repeats assigned emission_identity"):
+    with pytest.raises(InputError, match=r"synthesis_statistics\.nc.*repeats assigned emission_identity"):
         read_inputs(run)
 
 

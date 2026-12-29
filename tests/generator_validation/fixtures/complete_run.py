@@ -5,7 +5,7 @@ published class and a statistics table; the occurrence records are `OccurrenceRe
 statistic artifact maps each event class to its ordered statistics; and the simulated-side labels map each assigned
 slot key to its class. The synthesis statistics table and synthetic forcing series are written by the producer's
 own builders (`candidate_table.build_table` and `publisher.build_series`) into the same NetCDF-4 container the
-publication writes under `synthesis_statistics.json` and `synthetic_forcing.json`.
+publication writes under `synthesis_statistics.nc` and `synthetic_forcing.nc`.
 """
 
 from __future__ import annotations
@@ -254,8 +254,8 @@ def write_complete_run(directory: Path) -> dict[str, Path]:
         "event_slots.json": directory / "event_slots.json",
         "candidate_pools.json": directory / "candidate_pools.json",
         "rejected_draws.json": directory / "rejected_draws.json",
-        "synthesis_statistics.json": directory / "synthesis_statistics.json",
-        "synthetic_forcing.json": directory / "synthetic_forcing.json",
+        "synthesis_statistics.nc": directory / "synthesis_statistics.nc",
+        "synthetic_forcing.nc": directory / "synthetic_forcing.nc",
         "simulated_labels.json": directory / "simulated_labels.json",
         "commensurability.json": directory / "commensurability.json",
         "modelled_statistics.json": directory / "modelled_statistics.json",
@@ -329,5 +329,5 @@ def write_complete_run(directory: Path) -> dict[str, Path]:
         },
     )
     _write_json(paths["modelled_statistics.json"], COMPLETE_RUN_MODELLED_STATISTICS)
-    _write_synthesis(paths["synthesis_statistics.json"], paths["synthetic_forcing.json"])
+    _write_synthesis(paths["synthesis_statistics.nc"], paths["synthetic_forcing.nc"])
     return paths
