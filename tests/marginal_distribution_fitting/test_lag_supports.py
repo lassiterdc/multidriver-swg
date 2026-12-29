@@ -59,7 +59,7 @@ EVENTS = 24
 THRESHOLDS = (0.05, 0.1)
 IDENTITY = {"system": "swg", "implementation": "vine", "code_version": "0", "package_versions": {}}
 PEAK_GAMMA = f"{CLASS}.{SHORT}.gamma.identity"
-OTHER_CLASS = "river"
+OTHER_CLASS = "rain"
 OTHER_GAMMA = f"{OTHER_CLASS}.{SHORT}.gamma.identity"
 LAG_GAMMA = f"{CLASS}.{LONG}.gamma.identity"
 LAG_NORM = f"{CLASS}.{LONG}.norm.identity"
@@ -401,7 +401,7 @@ def test_a_statistic_the_event_set_does_not_declare_as_a_lag_is_refused_naming_t
     assert "lag" in refusals[0].reason and "ntr_basis" in refusals[0].reason
     assert "peak_presence_rule" in refusals[0].reason
 
-    refusals = _lag_refusals(path, record, _selection([_request("lag", event_class="river")]))
+    refusals = _lag_refusals(path, record, _selection([_request("lag", event_class="combined")]))
     assert [r.kind for r in refusals] == [LAG_SUPPORT] and "lag" in refusals[0].reason
 
 
