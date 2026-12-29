@@ -13,7 +13,6 @@ from multidriver_swg.dependence_modelling.artifact import DESIGN_STORM_ROLE
 from multidriver_swg.dependence_modelling.artifact import read as read_artifact
 from multidriver_swg.dependence_modelling.fit import final_fit, read_joint_models
 from multidriver_swg.dependence_modelling.fit_input import read_fit_input
-from multidriver_swg.event_occurrence_modelling.observed_occurrence import ALL_EVENTS
 from multidriver_swg.run_configuration.main_configuration import (
     ComputeSystemTables,
     EventOccurrenceModellingConfiguration,
@@ -143,7 +142,7 @@ def test_a_design_copula_naming_a_fitted_class_is_published_as_a_design_storm_mo
     assert copula.is_file()
     published = read_artifact(copula)
     assert published.model_role == DESIGN_STORM_ROLE
-    assert published.population == ALL_EVENTS
+    assert published.population == "rain_events"
     assert published.statistics == ("volume", "intensity", "duration")
     assert published.admissible_sets is not None
 

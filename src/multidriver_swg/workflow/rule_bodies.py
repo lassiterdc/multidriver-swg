@@ -1532,7 +1532,7 @@ RULE_BODIES: dict[str, RuleBody] = {
     CANDIDATE_FITTING_RULE: RuleBody("marginal-fitting", candidate_fitting_body),
     ACCEPTANCE_RULE: RuleBody("marginal-fitting", marginal_acceptance_body),
     DEPENDENCE_DIAGNOSTICS_RULE: RuleBody("dependence-diagnostics", dependence_diagnostics_body),
-    DEPENDENCE_MODELLING_RULE: RuleBody("dependence-modelling", dependence_modelling_body),
+    DEPENDENCE_MODELLING_RULE: RuleBody("dependence-diagnostics", dependence_modelling_body),
     LABELLING_RULE: RuleBody("labelling", event_frequency_labelling_body),
     THRESHOLD_SWEEP_RULE: RuleBody("event-rules", threshold_sweep_body),
     SELECTION_SUMMARY_RULE: RuleBody("selection-summary", selection_summary_body),

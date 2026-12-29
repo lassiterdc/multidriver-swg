@@ -307,6 +307,7 @@ def test_the_table_holds_the_pre_selection_licence_merge_attribution_fit_candida
         "marginal_distribution_fitting",
         "marginal_acceptance",
         "dependence_diagnostics",
+        "dependence_modelling",
         ASSEMBLY_RULE,
         LABELLING_RULE,
         "selection_summary",
@@ -321,6 +322,7 @@ def test_the_table_holds_the_pre_selection_licence_merge_attribution_fit_candida
     assert RULE_BODIES["marginal_distribution_fitting"].implementation == "marginal-fitting"
     assert RULE_BODIES["marginal_acceptance"].implementation == "marginal-fitting"
     assert RULE_BODIES["dependence_diagnostics"].implementation == "dependence-diagnostics"
+    assert RULE_BODIES["dependence_modelling"].implementation == "dependence-diagnostics"
     assert RULE_BODIES[LABELLING_RULE].implementation == "labelling"
     assert RULE_BODIES["selection_summary"].implementation == "selection-summary"
     assert RULE_BODIES["ids_statistic_evidence"].implementation == "statistic-evidence"

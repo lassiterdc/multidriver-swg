@@ -8,12 +8,14 @@ document's `dependence` entries, and calls `dependence_modelling.fit.final_fit` 
 
 A design that names copulas adds one `{identifier}.json` output to this row (`design_graph.build_graph`). This
 row publishes a copula only for an identifier that names a fitted event class: it calls
-`dependence_modelling.fit.refit` for that class under the `design_storm` role and the event set's eligible-event
-population identifier, then calls `dependence_modelling.fit.publish_copulas` to write `{identifier}.json`.
+`dependence_modelling.fit.refit` for that class under the `design_storm` role and the class's own eligible-event
+population identifier (`{event_class}_events`, because the copula is fitted on the events of that class alone
+and not on `all_events`), then calls `dependence_modelling.fit.publish_copulas` to write `{identifier}.json`.
 `publish_copulas` refuses an artifact without its population record, and the design sampler refuses a copula
 whose role is not `design_storm` or `auxiliary_timing`; the refit supplies both from the same class fit input.
 A design copula identifier that no class was fitted for is refused before any output is written, naming the
-identifier and the classes that were fitted.
+identifier and the classes that were fitted. The published artifacts are fitted before the joint model and census
+are written, so a refusal in the copula fit leaves no output behind.
 
 An upstream stub writes a zero-byte input file. This row treats a zero-byte input as an upstream row that
 computed nothing, writes its declared outputs empty and returns no `SeedOrigin`, so a stub-graph run does not
@@ -35,7 +37,6 @@ from multidriver_swg.dependence_modelling.artifact import DESIGN_STORM_ROLE, Joi
 from multidriver_swg.dependence_modelling.fit import final_fit, publish_copulas, refit
 from multidriver_swg.dependence_modelling.fit_input import ClassFitInput, read_fit_input
 from multidriver_swg.dependence_modelling.seed import class_generator
-from multidriver_swg.event_occurrence_modelling.observed_occurrence import ALL_EVENTS
 from multidriver_swg.run_configuration.seed_propagation import SeedOrigin
 from multidriver_swg.run_configuration.selection_artifact import DependenceSelection
 from multidriver_swg.workflow.bodies.settings import DeclaredSettings, declared_settings
@@ -119,6 +120,11 @@ def _check_copula_identifiers(copula_paths: Mapping[str, Path], fit_inputs: Mapp
             )
 
 
+def _class_population(event_class: str) -> str:
+    """The eligible-event population identifier of a copula fitted on the events of one class alone."""
+    return f"{event_class}_events"
+
+
 def _published_copula(identifier: str, fit_input: ClassFitInput, seed: int, rule_name: str) -> JointModelArtifact:
     """The class's artifact published as a design-storm copula under `identifier`, with its population record."""
     return refit(
@@ -128,7 +134,7 @@ def _published_copula(identifier: str, fit_input: ClassFitInput, seed: int, rule
         fit_input.fit_setting,
         class_generator(seed, rule_name, identifier)[0],
         model_role=DESIGN_STORM_ROLE,
-        population=ALL_EVENTS,
+        population=_class_population(identifier),
     )
 
 
@@ -150,6 +156,10 @@ def dependence_modelling_body(context: RuleContext) -> SeedOrigin | None:
         dependence,
     )
     _check_copula_identifiers(copula_paths, fit_inputs)
+    published = {
+        identifier: _published_copula(identifier, fit_inputs[identifier], settings.seed, context.rule_name)
+        for identifier in copula_paths
+    }
     final_fit(
         fit_inputs,
         inputs[EVENT_SET_FILE],
@@ -157,11 +167,7 @@ def dependence_modelling_body(context: RuleContext) -> SeedOrigin | None:
         census_path,
         lambda identifier: class_generator(settings.seed, context.rule_name, identifier)[0],
     )
-    if copula_paths:
-        published = {
-            identifier: _published_copula(identifier, fit_inputs[identifier], settings.seed, context.rule_name)
-            for identifier in copula_paths
-        }
+    if published:
         publish_copulas(published, joint_model_path.parent)
     return None
 
