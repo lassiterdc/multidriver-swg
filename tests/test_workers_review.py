@@ -7,6 +7,7 @@ import dataclasses
 import numpy as np
 from threadpoolctl import threadpool_limits
 
+from multidriver_swg.method_attribution.tag import implements_method, recording_scope
 from multidriver_swg.workers import map_units
 from multidriver_swg.workflow.rule_bodies import RuleContext
 
@@ -21,6 +22,26 @@ def _add_one_in_place(values: np.ndarray) -> float:
     """Change the unit's own array and return its sum."""
     values += 1.0
     return float(values.sum())
+
+
+@implements_method("probe-entry")
+def _tagged_unit(unit: int) -> int:
+    """Stand for a unit that calls a method-tagged function."""
+    return unit
+
+
+def test_one_and_four_cpus_record_the_same_method_identifiers() -> None:
+    """Property: a tagged call inside a unit reaches the row's recording scope on any CPU count.
+
+    The rule runner writes the row's entry file from this scope, and a worker process has no scope open.
+    """
+    recorded = []
+    for cpus in (1, 4):
+        with recording_scope() as scope:
+            map_units(_tagged_unit, [1, 2, 3, 4], cpus)
+        recorded.append(scope.identifiers())
+
+    assert recorded == [("probe-entry",), ("probe-entry",)]
 
 
 def test_one_and_four_cpus_give_equal_linear_algebra_results_when_the_row_process_has_several_threads() -> None:

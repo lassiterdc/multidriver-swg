@@ -13,7 +13,8 @@ identifier form, and the tag that records a method's use and the scan that reads
 Its second component is the method tag, re-exported from `tag`: `implements_method` tags a function as
 implementing one register entry and records a successful call of it in the open recording scope, and
 `recording_scope` opens that scope for the block a rule's body runs in, yielding a handle whose
-`identifiers` are what the body recorded. The scope is one process-wide set, so a tagged call on a thread
+`identifiers` are what the body recorded, and `record_identifiers` records the identifiers a worker
+process returned into the open scope. The scope is one process-wide set, so a tagged call on a thread
 the job started is recorded where a context variable would have lost it, and the handle keeps the
 snapshot the block held when it closed, which is what a run writes as the rule's entry file. `TAG_NAME`
 stays in `tag`, as the register's constants stay in `register`: the scan that reads tags imports the name
@@ -96,6 +97,7 @@ from multidriver_swg.method_attribution.tag import (
     RecordingScope,
     RecordingScopeError,
     implements_method,
+    record_identifiers,
     recording_scope,
 )
 
@@ -136,6 +138,7 @@ __all__ = [
     "read_entries",
     "read_record",
     "read_status_table",
+    "record_identifiers",
     "recording_scope",
     "render",
     "scan",

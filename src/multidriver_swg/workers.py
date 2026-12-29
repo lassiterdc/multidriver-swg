@@ -27,6 +27,11 @@ them rather than against a paraphrase:
     worker and imposes no shared generator or draw order; a body whose unit carries its own generator
     therefore gives equal values whatever order the workers finish in and whatever number of CPUs ran them.
 
+    A tagged method called inside a unit reaches the row's recording scope whatever number of CPUs ran
+    the unit: a worker process opens its own scope for its unit and hands the identifiers back, and the
+    row's process records them into its open scope, so the entry file a body writes names the same
+    methods on one CPU and on several.
+
 Not established: how many CPUs a row should be given (the machine file states that, DR-12), or which rows
 gain from splitting (a measurement decides that, DR-18).
 """
@@ -39,6 +44,15 @@ from typing import cast
 from joblib import Parallel, delayed, parallel_config
 from threadpoolctl import threadpool_limits
 
+from multidriver_swg.method_attribution.tag import record_identifiers, recording_scope
+
+
+def _run_recorded[T, R](function: Callable[[T], R], unit: T) -> tuple[R, tuple[str, ...]]:
+    """Run one unit in its own recording scope in a worker process; return its result and identifiers."""
+    with recording_scope() as scope:
+        result = function(unit)
+    return result, scope.identifiers()
+
 
 def map_units[T, R](function: Callable[[T], R], units: Iterable[T], cpus: int) -> list[R]:
     """Return `function(unit)` for every unit in `units`, in the order of `units`.
@@ -47,7 +61,9 @@ def map_units[T, R](function: Callable[[T], R], units: Iterable[T], cpus: int) -
     numerical libraries held to one thread. With several CPUs it runs in `joblib` process workers, one
     library thread each, handing each worker its unit's arrays as they are rather than as a read-only
     memory map. The results are returned in the order the units were given whatever order the workers
-    finished in. The first worker error is raised here and ends the row.
+    finished in. The first worker error is raised here and ends the row. Each worker process runs its
+    unit inside its own recording scope, and the identifiers it returns are recorded into the row's
+    open scope so a split row's entry file matches a one-CPU row's.
     """
     if isinstance(cpus, bool) or not isinstance(cpus, int) or cpus < 1:
         raise ValueError(f"cpus is {cpus!r}: the CPUs of a row are a positive integer")
@@ -56,5 +72,7 @@ def map_units[T, R](function: Callable[[T], R], units: Iterable[T], cpus: int) -
         with threadpool_limits(limits=1):
             return [function(unit) for unit in ordered]
     with parallel_config(backend="loky", inner_max_num_threads=1):
-        results = Parallel(n_jobs=cpus, max_nbytes=None)(delayed(function)(unit) for unit in ordered)
-    return cast("list[R]", list(results))
+        recorded = Parallel(n_jobs=cpus, max_nbytes=None)(delayed(_run_recorded)(function, unit) for unit in ordered)
+    for _, identifiers in recorded:
+        record_identifiers(identifiers)
+    return cast("list[R]", [result for result, _ in recorded])
