@@ -22,9 +22,10 @@ would give a run a stream its operator never chose, and a stream nobody chose ca
 `pre_refactor_method` is a boolean that switches every pair to its legacy side, and the table
 `[pre_refactor_pairs]` names the pairs to switch, each overriding the run-wide choice. The tables are
 `[judgement]`, which carries the procedure a run may delegate the model choice to; `[local]`, which
-carries a local launch's core count; `[slurm]`, which carries a cluster connection and the two HPC
-modes' limits; and `[version_stacking]`, which carries the rules a run rebuilds at the running
-toolkit commit and whether a system whose rules were built at different commits is admitted. The fifth
+carries a local launch's core count; `[slurm]`, which carries a cluster connection, the default and
+per-row CPU, memory and time requests, the engine's own job request and the one-allocation job's size;
+and `[version_stacking]`, which carries the rules a run rebuilds at the running toolkit commit and
+whether a system whose rules were built at different commits is admitted. The fifth
 table, `[marginal_distribution_fitting]`, is a COMPUTE-SYSTEM table: it carries the run-level values one
 compute system's rule reads before any selection exists, and it is required in the file. Its two route
 fields are also the side overrides of two pairs, so a pair's side is stated once — by the field, or by
@@ -222,7 +223,11 @@ _JUDGEMENT_KEYS = ("automatic_selection",)
 
 _LOCAL_KEYS = ("cores",)
 
-_SLURM_KEYS = ("partition", "account", "time_minutes", "jobs", "cpus_per_task")
+_SLURM_KEYS = ("partition", "account", "jobs", "default", "rows", "allocation", "engine")
+
+_RESOURCE_REQUEST_KEYS = ("cpus", "memory_mb", "time_minutes")
+
+_ALLOCATION_KEYS = ("cpus", "memory_mb", "time_minutes", "engine_cpus", "engine_memory_mb")
 
 _VERSION_STACKING_KEYS = ("rerun_rules", "allow_mixed_versions")
 
@@ -552,13 +557,93 @@ class LocalConfiguration:
 
 
 @dataclass(frozen=True)
+class ResourceRequest:
+    """A row's or the engine job's CPU, memory and time request: all three fields required and positive."""
+
+    cpus: int
+    """The number of CPUs the request asks for, as a positive integer."""
+
+    memory_mb: int
+    """The memory the request asks for, in megabytes, as a positive integer."""
+
+    time_minutes: int
+    """The wall time the request allows, in minutes, as a positive integer."""
+
+    def __post_init__(self) -> None:
+        """Refuse a value that is not a positive integer, naming the request's field."""
+        _positive_integer_value(self.cpus, "cpus")
+        _positive_integer_value(self.memory_mb, "memory_mb")
+        _positive_integer_value(self.time_minutes, "time_minutes")
+
+
+@dataclass(frozen=True)
+class ResourceOverride:
+    """A named row's override of the default request: any of the three fields may be absent."""
+
+    cpus: int | None = None
+    """The row's CPU count, as a positive integer, or `None` to keep the default CPU count."""
+
+    memory_mb: int | None = None
+    """The row's memory in megabytes, as a positive integer, or `None` to keep the default memory."""
+
+    time_minutes: int | None = None
+    """The row's wall time in minutes, as a positive integer, or `None` to keep the default time."""
+
+    def __post_init__(self) -> None:
+        """Refuse a present value that is not a positive integer, naming the request's field."""
+        if self.cpus is not None:
+            _positive_integer_value(self.cpus, "cpus")
+        if self.memory_mb is not None:
+            _positive_integer_value(self.memory_mb, "memory_mb")
+        if self.time_minutes is not None:
+            _positive_integer_value(self.time_minutes, "time_minutes")
+
+
+@dataclass(frozen=True)
+class AllocationConfiguration:
+    """The `[slurm.allocation]` table: the one-allocation job's size and the share kept for the engine."""
+
+    cpus: int
+    """The CPUs the one-allocation job reserves, as a positive integer; required in this table."""
+
+    memory_mb: int
+    """The memory the one-allocation job reserves, in megabytes, as a positive integer; required in this table."""
+
+    time_minutes: int
+    """The wall time the one-allocation job asks for, in minutes, as a positive integer; required in this table."""
+
+    engine_cpus: int
+    """The CPUs kept for the engine inside the allocation, a positive integer less than `cpus`; required."""
+
+    engine_memory_mb: int
+    """The memory kept for the engine inside the allocation, in megabytes, positive and less than `memory_mb`; required."""
+
+    def __post_init__(self) -> None:
+        """Refuse a non-positive or non-integer field, and a share that leaves no room for a row."""
+        for field_name in _ALLOCATION_KEYS:
+            _positive_integer_value(getattr(self, field_name), f"slurm.allocation.{field_name}")
+        if self.engine_cpus >= self.cpus:
+            raise MainConfigurationError(
+                f"field 'slurm.allocation.engine_cpus' is {self.engine_cpus!r}: the share kept for the engine "
+                f"must be less than slurm.allocation.cpus ({self.cpus!r}), so at least one CPU is left for a row"
+            )
+        if self.engine_memory_mb >= self.memory_mb:
+            raise MainConfigurationError(
+                f"field 'slurm.allocation.engine_memory_mb' is {self.engine_memory_mb!r}: the share kept for the "
+                f"engine must be less than slurm.allocation.memory_mb ({self.memory_mb!r}), so at least one "
+                "megabyte is left for a row"
+            )
+
+
+@dataclass(frozen=True)
 class SlurmConfiguration:
-    """The `[slurm]` table: the scheduler connection and the two HPC modes' limits.
+    """The `[slurm]` table: the scheduler connection, the row requests and the engine's own job.
 
-    The three connection fields are what every HPC mode needs, so a `[slurm]` table present at all
-    must carry them; a local run simply omits the table.
+    The connection is required whenever the table is present; which request table a mode reads, and
+    that a default request is stated whenever the table is present, are `MainConfiguration`'s
+    questions because only it knows the mode.
 
-    Not established: that the partition and account exist on the cluster, or that the time limit is
+    Not established: that the partition and account exist on the cluster, or that a time limit is
     within the partition's maximum. Those are the scheduler's refusals, and they arrive when a job is
     submitted.
     """
@@ -569,32 +654,77 @@ class SlurmConfiguration:
     account: str
     """The scheduler account an HPC mode bills, as non-empty text; required in this table."""
 
-    time_minutes: int
-    """The time limit a submitted job asks for, in minutes, as a positive integer; required in this table."""
-
     jobs: int | None = None
-    """The engine's job limit in `batch_job` mode, which runs the engine on this host and submits one job per rule.
+    """The engine's job limit in `batch_job` mode, which submits one job per rule.
 
     It is OPTIONAL here and required by that mode in `MainConfiguration`, so the table's own type
     cannot refuse a configuration that simply is not in that mode.
     """
 
-    cpus_per_task: int | None = None
-    """The allocation's task width in `1_job_many_srun_tasks` mode, which runs the engine inside one allocation.
+    default: ResourceRequest | None = None
+    """The `[slurm.default]` request every row takes unless a later table overrides a field.
 
-    It is OPTIONAL here and required by that mode in `MainConfiguration`, so the table's own type
-    cannot refuse a configuration that simply is not in that mode.
+    It is OPTIONAL here and required by `MainConfiguration` whenever the table is present, so the
+    table's own type cannot refuse a configuration that simply omits the request.
+    """
+
+    rows: Mapping[str, ResourceOverride] = field(default_factory=dict)
+    """The `[slurm.rows.{row}]` overrides, each naming a row and overriding any of the default's three fields.
+
+    Empty by default, so a run that overrides no row takes the default request for every row. The row
+    names are held as text; whether each names a row of the run's rule table is the pre-run step's
+    question, because this module does not import the workflow graph.
+    """
+
+    allocation: AllocationConfiguration | None = None
+    """The `[slurm.allocation]` table: the one-allocation job's CPUs, memory and time and the engine's share.
+
+    It is OPTIONAL here and required by that mode in `MainConfiguration` for
+    `1_job_many_srun_tasks`, so the table's own type cannot refuse a configuration in another mode.
+    """
+
+    engine: ResourceRequest | None = None
+    """The `[slurm.engine]` request of the engine's own job, as its CPUs, memory and time in minutes.
+
+    Its CPUs, memory and time are each a positive integer. It is OPTIONAL here and required by that mode in `MainConfiguration`
+    for `batch_job`, so the table's own type cannot refuse a configuration in another mode.
     """
 
     def __post_init__(self) -> None:
-        """Refuse a text field that is empty and a limit that is not a positive integer."""
+        """Refuse an empty text field, a non-positive limit, and a request or override of the wrong type."""
         _text_value(self.partition, "slurm.partition")
         _text_value(self.account, "slurm.account")
-        _positive_integer_value(self.time_minutes, "slurm.time_minutes")
         if self.jobs is not None:
             _positive_integer_value(self.jobs, "slurm.jobs")
-        if self.cpus_per_task is not None:
-            _positive_integer_value(self.cpus_per_task, "slurm.cpus_per_task")
+        if self.default is not None and not isinstance(self.default, ResourceRequest):
+            raise MainConfigurationError(
+                f"field 'slurm.default' is {self.default!r}: it is a ResourceRequest carrying the default rows request"
+            )
+        if self.engine is not None and not isinstance(self.engine, ResourceRequest):
+            raise MainConfigurationError(
+                f"field 'slurm.engine' is {self.engine!r}: it is a ResourceRequest carrying the engine job's "
+                "own request"
+            )
+        if not isinstance(self.rows, Mapping):
+            raise MainConfigurationError(
+                f"field 'slurm.rows' is {self.rows!r}: it is a table mapping a row name to its request overrides"
+            )
+        for row_name, override in self.rows.items():
+            if not isinstance(row_name, str) or not row_name.strip():
+                raise MainConfigurationError(
+                    f"field 'slurm.rows' carries the row name {row_name!r}: a row name is non-empty text"
+                )
+            if not isinstance(override, ResourceOverride):
+                raise MainConfigurationError(
+                    f"field 'slurm.rows.{row_name}' is {override!r}: it is a ResourceOverride carrying the row's "
+                    "own fields"
+                )
+        object.__setattr__(self, "rows", MappingProxyType(dict(self.rows)))
+        if self.allocation is not None and not isinstance(self.allocation, AllocationConfiguration):
+            raise MainConfigurationError(
+                f"field 'slurm.allocation' is {self.allocation!r}: it is an AllocationConfiguration carrying "
+                "the allocation's size and the engine's share"
+            )
 
 
 @dataclass(frozen=True)
@@ -2041,23 +2171,34 @@ class MainConfiguration:
                     "machine schedules, so a local run must carry a [local] table with a positive "
                     "integer cores"
                 )
-            return
-
-        if self.slurm is None:
+        else:
+            if self.slurm is None:
+                raise MainConfigurationError(
+                    "field 'slurm.partition' is absent: an HPC mode reads the [slurm] table's partition and "
+                    f"account, so mode {self.mode!r} must carry that table"
+                )
+            if self.mode == "batch_job" and self.slurm.jobs is None:
+                raise MainConfigurationError(
+                    "field 'slurm.jobs' is absent: mode 'batch_job' submits one job per rule and reads this "
+                    "field as the engine's job limit, so the [slurm] table must carry a positive integer jobs"
+                )
+            if self.mode == "batch_job" and self.slurm.engine is None:
+                raise MainConfigurationError(
+                    "field 'slurm.engine' is absent: mode 'batch_job' runs the engine as a job of its own and "
+                    "reads this table for its request, so the [slurm] table must carry a [slurm.engine] table "
+                    "with cpus, memory_mb and time_minutes"
+                )
+            if self.mode == "1_job_many_srun_tasks" and self.slurm.allocation is None:
+                raise MainConfigurationError(
+                    "field 'slurm.allocation' is absent: mode '1_job_many_srun_tasks' runs every job inside "
+                    "one allocation and reads this table for the allocation's size and the engine's share, so "
+                    "the [slurm] table must carry a [slurm.allocation] table with cpus, memory_mb, "
+                    "time_minutes, engine_cpus and engine_memory_mb"
+                )
+        if self.slurm is not None and self.slurm.default is None:
             raise MainConfigurationError(
-                "field 'slurm.partition' is absent: an HPC mode reads the [slurm] table's partition, "
-                f"account and time_minutes, so mode {self.mode!r} must carry that table"
-            )
-        if self.mode == "batch_job" and self.slurm.jobs is None:
-            raise MainConfigurationError(
-                "field 'slurm.jobs' is absent: mode 'batch_job' submits one job per rule and reads this "
-                "field as the engine's job limit, so the [slurm] table must carry a positive integer jobs"
-            )
-        if self.mode == "1_job_many_srun_tasks" and self.slurm.cpus_per_task is None:
-            raise MainConfigurationError(
-                "field 'slurm.cpus_per_task' is absent: mode '1_job_many_srun_tasks' runs every job "
-                "inside one allocation and reads this field for the allocation's task width, so the "
-                "[slurm] table must carry a positive integer cpus_per_task"
+                "field 'slurm.default' is absent: a [slurm] table states the default request every row "
+                "takes, so the table must carry a [slurm.default] table with cpus, memory_mb and time_minutes"
             )
 
     def path_key(self, kind: str) -> PathKey:
@@ -2964,10 +3105,11 @@ def _local_configuration(document: Mapping[str, object]) -> LocalConfiguration |
 def _slurm_configuration(document: Mapping[str, object]) -> SlurmConfiguration | None:
     """Return the `[slurm]` table as a configuration, or `None` when it is absent.
 
-    The three connection fields are required whenever the table is present, whatever the mode: the
+    The two connection fields are required whenever the table is present, whatever the mode: the
     table's own form names them, and a local run that does not read them omits the table rather than
-    writing part of it. The two mode-specific limits stay optional here, because whether one is
-    required is `MainConfiguration`'s question — it is the only type that knows the mode.
+    writing part of it. The request tables stay optional here, and their nested keys are checked
+    against closed sets as this one is, because whether one is required is `MainConfiguration`'s
+    question — it is the only type that knows the mode.
     """
     declared = _table(document, "slurm", "slurm")
     if declared is None:
@@ -2976,10 +3118,86 @@ def _slurm_configuration(document: Mapping[str, object]) -> SlurmConfiguration |
     return SlurmConfiguration(
         partition=_required_text(declared, "partition", "slurm.partition"),
         account=_required_text(declared, "account", "slurm.account"),
-        time_minutes=_required_integer(declared, "time_minutes", "slurm.time_minutes"),
         jobs=_optional_integer(declared, "jobs", "slurm.jobs"),
-        cpus_per_task=_optional_integer(declared, "cpus_per_task", "slurm.cpus_per_task"),
+        default=_optional_resource_request(declared, "default", "slurm.default"),
+        rows=_slurm_rows(declared),
+        allocation=_allocation_configuration(declared),
+        engine=_optional_resource_request(declared, "engine", "slurm.engine"),
     )
+
+
+def _optional_resource_request(declared: Mapping[str, object], key: str, label: str) -> ResourceRequest | None:
+    """Return the request table at `key` as a `ResourceRequest`, or `None` when it is absent.
+
+    The table names exactly the three request fields, each required and a positive integer; an
+    unnamed key is refused in `label`'s own spelling, as a key of the outer table is.
+    """
+    table = _table(declared, key, label)
+    if table is None:
+        return None
+    _require_named_keys(table, _RESOURCE_REQUEST_KEYS, label=f"'{label}' table")
+    values: dict[str, int] = {}
+    for name in _RESOURCE_REQUEST_KEYS:
+        if name not in table:
+            raise MainConfigurationError(
+                f"field {label + '.' + name!r} is absent: a request table states cpus, memory_mb and "
+                "time_minutes, and a field it omits is one the run cannot read"
+            )
+        values[name] = _positive_integer_value(table[name], f"{label}.{name}")
+    return ResourceRequest(**values)
+
+
+def _slurm_rows(declared: Mapping[str, object]) -> Mapping[str, ResourceOverride]:
+    """Return the `[slurm.rows]` table as row name to `ResourceOverride`, or the empty mapping when absent.
+
+    Each entry is a table holding any subset of the three request fields, each present value a
+    positive integer. A row NAME is an OPEN domain here because the workflow graph lives in another
+    module, so whether each names a row of the run's rule table is the pre-run step's question.
+    """
+    table = _table(declared, "rows", "slurm.rows")
+    if table is None:
+        return {}
+    rows: dict[str, ResourceOverride] = {}
+    for row_name, entry in table.items():
+        if not isinstance(row_name, str) or not row_name.strip():
+            raise MainConfigurationError(
+                f"field 'slurm.rows' carries the row name {row_name!r}: a row name is non-empty text"
+            )
+        label = f"slurm.rows.{row_name}"
+        if not isinstance(entry, Mapping):
+            raise MainConfigurationError(
+                f"field {label!r} is {entry!r}: it is a table of the request fields the row overrides"
+            )
+        _require_named_keys(entry, _RESOURCE_REQUEST_KEYS, label=f"'{label}' table")
+        fields: dict[str, int] = {}
+        for name in _RESOURCE_REQUEST_KEYS:
+            if name in entry:
+                fields[name] = _positive_integer_value(entry[name], f"{label}.{name}")
+        rows[row_name] = ResourceOverride(**fields)
+    return rows
+
+
+def _allocation_configuration(declared: Mapping[str, object]) -> AllocationConfiguration | None:
+    """Return the `[slurm.allocation]` table as an `AllocationConfiguration`, or `None` when absent.
+
+    The table names the one-allocation job's size and the share kept for the engine, all five
+    required; the size fields must leave a positive remainder after the share, which the value's own
+    check refuses.
+    """
+    table = _table(declared, "allocation", "slurm.allocation")
+    if table is None:
+        return None
+    _require_named_keys(table, _ALLOCATION_KEYS, label="'slurm.allocation' table")
+    values: dict[str, int] = {}
+    for name in _ALLOCATION_KEYS:
+        if name not in table:
+            raise MainConfigurationError(
+                f"field 'slurm.allocation.{name}' is absent: the allocation table states cpus, memory_mb, "
+                "time_minutes, engine_cpus and engine_memory_mb, and a field it omits is one the mode "
+                "cannot launch without"
+            )
+        values[name] = _positive_integer_value(table[name], f"slurm.allocation.{name}")
+    return AllocationConfiguration(**values)
 
 
 def _version_stacking_configuration(document: Mapping[str, object]) -> VersionStackingConfiguration:

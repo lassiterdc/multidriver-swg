@@ -47,6 +47,7 @@ while _SOURCE_ROOT in sys.path:
     sys.path.remove(_SOURCE_ROOT)
 sys.path.insert(0, _SOURCE_ROOT)
 
+from multidriver_swg.run_configuration.main_configuration import MainConfiguration  # noqa: E402
 from multidriver_swg.run_configuration.selection_artifact import load_selection  # noqa: E402
 from multidriver_swg.workflow.fingerprint import row_fingerprint  # noqa: E402
 from multidriver_swg.workflow.end_of_run import (  # noqa: E402
@@ -57,12 +58,17 @@ from multidriver_swg.workflow.end_of_run import (  # noqa: E402
 from multidriver_swg.workflow.graph import reached_artifacts  # noqa: E402
 from multidriver_swg.workflow.graph_start import require_graph_start  # noqa: E402
 from multidriver_swg.workflow.report_items import DIVERGENCE  # noqa: E402
+from multidriver_swg.workflow.requests import granted_scope  # noqa: E402
 from multidriver_swg.workflow.rule_runner import run_rule  # noqa: E402
 from multidriver_swg.workflow.run_graph import run_graph  # noqa: E402
 from multidriver_swg.workflow.ruling_stop import resolve_reader, stop_targets  # noqa: E402
 from multidriver_swg.workflow.run_start import PROCEDURE_OUTCOMES  # noqa: E402
 
 RUN_START = require_graph_start()
+
+# The configuration the gate admitted, read for the launch mode the job scope records and the one-allocation
+# watcher reads; the gate has already loaded and refused a configuration it cannot read.
+CONFIGURATION = MainConfiguration.load(RUN_START.main_configuration)
 
 # The run's rule table: the fixed rows, and the design-storm branch built from the design its configuration selects.
 GRAPH = run_graph(RUN_START)
@@ -208,7 +214,8 @@ for spec in GRAPH:
                 fingerprint=row_fingerprint(spec, RUN_START),
                 display=rendered_display(spec),
             run:
-                run_rule(params.rule_name, params.system, list(input), list(output), params.display)
+                with granted_scope(threads=threads, resources=resources, mode=CONFIGURATION.mode):
+                    run_rule(params.rule_name, params.system, list(input), list(output), params.display)
     else:
         rule:
             name:
@@ -223,4 +230,5 @@ for spec in GRAPH:
                 fingerprint=row_fingerprint(spec, RUN_START),
                 display=rendered_display(spec),
             run:
-                run_rule(params.rule_name, params.system, list(input), list(output), params.display)
+                with granted_scope(threads=threads, resources=resources, mode=CONFIGURATION.mode):
+                    run_rule(params.rule_name, params.system, list(input), list(output), params.display)

@@ -23,13 +23,16 @@ import pytest
 import multidriver_swg.workflow.cli as cli
 import multidriver_swg.workflow.modes as modes
 from multidriver_swg.run_configuration.main_configuration import (
+    AllocationConfiguration,
     EventOccurrenceModellingConfiguration,
     LocalConfiguration,
     MainConfiguration,
     MarginalDistributionFittingConfiguration,
+    ResourceRequest,
     SlurmConfiguration,
     VersionStackingConfiguration,
 )
+from multidriver_swg.workflow.graph import GRAPH
 from multidriver_swg.workflow.modes import (
     BAND_COMPLETED,
     BAND_FAILED,
@@ -43,6 +46,7 @@ from multidriver_swg.workflow.modes import (
     submission_band,
     write_engine_batch_script,
 )
+from multidriver_swg.workflow.requests import request_arguments
 
 SHIM = Path(__file__).resolve().parent / "slurm_shim"
 
@@ -80,12 +84,14 @@ def _configuration(mode: str = "batch_job", **slurm: object) -> MainConfiguratio
     values: dict[str, object] = {
         "partition": "standard",
         "account": "allocation",
-        "time_minutes": 30,
+        "default": ResourceRequest(cpus=1, memory_mb=2000, time_minutes=60),
+        "engine": ResourceRequest(cpus=1, memory_mb=1000, time_minutes=30),
+        "allocation": AllocationConfiguration(
+            cpus=4, memory_mb=4000, time_minutes=120, engine_cpus=1, engine_memory_mb=1000
+        ),
     }
     values.update(slurm)
-    if mode == "1_job_many_srun_tasks":
-        values.setdefault("cpus_per_task", 4)
-    else:
+    if mode == "batch_job":
         values.setdefault("jobs", 12)
     return MainConfiguration(
         rule="main-configuration:1",
@@ -127,19 +133,20 @@ def test_the_local_binding_is_the_cores_option() -> None:
 
 
 def test_the_batch_job_binding_is_the_slurm_executor_and_the_configured_connection() -> None:
-    """Property: a batch_job configuration yields the executor, the job limit, the latency wait and the configured partition, account and runtime, in that order.
+    """Property: a batch_job configuration yields the executor, the job limit, the latency wait, the configured partition and account and the per-row requests, in that order.
 
-    Class: one batch_job configuration with a known partition, account, time limit and job count.
+    Class: one batch_job configuration with a known partition, account, job count and default request.
     Why it is required: the engine runs on the login node and submits one job per rule; every value the
     scheduler sees comes from this list, and a missing default resource makes the first submission fail.
-    What kills it: dropping `--default-resources` or one of its three values, or reading a value from the
-    environment instead of the configuration.
+    What kills it: dropping `--default-resources` or one of its values, passing a run-wide runtime the
+    rows no longer read, or reading a value from the environment instead of the configuration.
     Second correct implementation: the same options in an order the engine accepts; the containment checks
     are order-independent except where the value pairs are named.
     """
-    arguments = engine_arguments(_configuration("batch_job"))
+    configuration = _configuration("batch_job")
+    arguments = engine_arguments(configuration)
 
-    assert arguments == (
+    assert arguments[:9] == (
         "--executor",
         "slurm",
         "--jobs",
@@ -149,8 +156,11 @@ def test_the_batch_job_binding_is_the_slurm_executor_and_the_configured_connecti
         "--default-resources",
         "slurm_partition=standard",
         "slurm_account=allocation",
-        "runtime=30",
     )
+    assert arguments[9:] == request_arguments(configuration, GRAPH)
+    assert "--set-threads" in arguments
+    assert "--set-resources" in arguments
+    assert "runtime=30" not in arguments
 
 
 def test_the_allocation_binding_refuses_to_be_an_engine_argument_list() -> None:
@@ -172,21 +182,29 @@ def test_the_allocation_binding_refuses_to_be_an_engine_argument_list() -> None:
     assert "SUBMISSION" in message
 
 
-def test_the_allocation_engine_line_is_the_allocations_cpus_and_the_latency_wait() -> None:
-    """Property: `allocation_engine_arguments` is exactly `--cores <cpus_per_task> --latency-wait 60`, and refuses a mode that allocates nothing.
+def test_the_allocation_engine_line_is_the_allocations_cpus_and_memory_less_the_engines_share() -> None:
+    """Property: `allocation_engine_arguments` is `--cores` and `--resources mem_mb` of the allocation less the engine's share, the latency wait and the row requests, and refuses a mode that allocates nothing.
 
     Class: one allocation configuration, and one batch_job configuration as the refused control.
-    Why it is required: inside the allocation the engine's local executor runs every job on that node, so the
-    CPU count is the allocation's and the latency wait is the HPC modes' measured value.
-    What kills it: using `[local] cores` or `[slurm] jobs`, or defaulting the wait to the engine's 5 seconds.
+    Why it is required: inside the allocation the engine's local executor runs every job on that node, so
+    the CPU count and memory budget are the allocation's less the engine's share, and the latency wait is
+    the HPC modes' measured value.
+    What kills it: using `[local] cores` or `[slurm] jobs`, subtracting nothing for the engine, or
+    defaulting the wait to the engine's 5 seconds.
     Second correct implementation: a table entry; the tuple decides.
     """
-    assert allocation_engine_arguments(_configuration("1_job_many_srun_tasks")) == (
+    configuration = _configuration("1_job_many_srun_tasks")
+    arguments = allocation_engine_arguments(configuration)
+
+    assert arguments[:6] == (
         "--cores",
-        "4",
+        "3",
+        "--resources",
+        "mem_mb=3000",
         "--latency-wait",
         "60",
     )
+    assert arguments[6:] == request_arguments(configuration, GRAPH)
 
     with pytest.raises(ModeError):
         allocation_engine_arguments(_configuration("batch_job"))
@@ -210,14 +228,15 @@ def test_the_batch_script_carries_the_measured_directives_the_guards_and_the_eng
     assert lines[0] == "#!/bin/bash"
     assert "#SBATCH --partition=standard" in lines
     assert "#SBATCH --account=allocation" in lines
-    assert "#SBATCH --time=30" in lines
+    assert "#SBATCH --time=120" in lines
     assert "#SBATCH --nodes=1" in lines
     assert "#SBATCH --ntasks=1" in lines
     assert "#SBATCH --cpus-per-task=4" in lines
+    assert "#SBATCH --mem=4000" in lines
     assert "export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1" in lines
     engine_line = lines[-1]
     assert engine_line.endswith("--report /runs/one/report.html --report-after-run")
-    assert "--cores 4 --latency-wait 60" in engine_line
+    assert "--cores 3 --resources mem_mb=3000 --latency-wait 60" in engine_line
     assert "--snakefile /checkout/Snakefile" in engine_line
     assert "--directory /runs/one" in engine_line
     assert "--profile none --workflow-profile none --rerun-incomplete" in engine_line

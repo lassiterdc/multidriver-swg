@@ -40,6 +40,8 @@ from uuid import uuid4
 
 from multidriver_swg.run_configuration.main_configuration import MainConfiguration
 from multidriver_swg.run_configuration.path_resolver import load_bindings, resolve
+from multidriver_swg.workflow.graph import GRAPH
+from multidriver_swg.workflow.requests import request_arguments
 
 # The three bands, as the numbers the command uses. They are stated here because `submission_band` answers in
 # band numbers and `cli` defines the same three; a review test compares the two sets so the pair cannot drift
@@ -48,11 +50,11 @@ BAND_COMPLETED = 0
 BAND_REFUSED = 2
 BAND_FAILED = 3
 
-# The allocation's engine options, from DR-9's third bullet: the local executor over the allocation's CPUs,
-# with the latency wait both HPC modes carry. The wait is the value the spike's batch script used; the
-# engine's own default is 5 seconds, and the spike's visibility probe measured a filesystem delay under its
-# resolution rather than justifying 5, so the longer wait is kept.
-ALLOCATION_ENGINE_OPTIONS = ("--cores", "--latency-wait")
+# The allocation's engine options: the local executor over the allocation's CPUs after the engine's
+# share, the memory budget the same way, and the latency wait both HPC modes carry. The wait is the
+# value the spike's batch script used; the engine's own default is 5 seconds, and the spike's
+# visibility probe measured a filesystem delay under its resolution rather than justifying 5, so the
+# longer wait is kept.
 LATENCY_WAIT_SECONDS = "60"
 
 # The file the allocation mode writes into the run output. The name is the spike's, so a reader of a run
@@ -78,17 +80,19 @@ def engine_arguments(configuration: MainConfiguration) -> tuple[str, ...]:
     """Return the engine options this mode adds, from the configuration and nothing else.
 
     The three branches are: `local` binds `--cores` to the `[local] cores` value; `batch_job` binds the
-    SLURM executor and its job limit, latency wait and default resources to the `[slurm]` connection; and
-    `1_job_many_srun_tasks` raises `ModeError`, because that mode's binding is a submission rather than an
-    engine argument list and the command does not yet call the submission path.
+    SLURM executor and its job limit, latency wait and default partition and account to the `[slurm]`
+    connection; and `1_job_many_srun_tasks` raises `ModeError`, because that mode's binding is a
+    submission rather than an engine argument list and the command does not yet call the submission
+    path. Every branch with a `[slurm]` table appends the per-row request options from `requests`: each
+    row's CPUs as its `threads` and its memory and time as its `mem_mb` and `runtime`.
     """
     if configuration.mode == "local":
         assert configuration.local is not None
-        return ("--cores", str(configuration.local.cores))
+        return ("--cores", str(configuration.local.cores), *request_arguments(configuration, GRAPH))
     if configuration.mode == "batch_job":
         assert configuration.slurm is not None and configuration.slurm.jobs is not None
         # The engine runs on this host and submits one job per rule that is not in `localrules`; `all` is
-        # the workflow file's one local rule, so it runs here and the twelve stubs run as SLURM jobs.
+        # the workflow file's one local rule, so it runs here and the six stubs run as SLURM jobs.
         return (
             "--executor",
             "slurm",
@@ -99,7 +103,7 @@ def engine_arguments(configuration: MainConfiguration) -> tuple[str, ...]:
             "--default-resources",
             f"slurm_partition={configuration.slurm.partition}",
             f"slurm_account={configuration.slurm.account}",
-            f"runtime={configuration.slurm.time_minutes}",
+            *request_arguments(configuration, GRAPH),
         )
     if configuration.mode == "1_job_many_srun_tasks":
         raise ModeError(
@@ -133,17 +137,29 @@ def rerun_arguments(configuration: MainConfiguration) -> tuple[str, ...]:
 def allocation_engine_arguments(configuration: MainConfiguration) -> tuple[str, ...]:
     """Return the engine options the allocation's batch script passes inside the job.
 
-    Only `1_job_many_srun_tasks` has this binding: the local executor over the allocation's own CPUs, with
-    the latency wait. The engine's fixed options — the workflow file, the run output, both profile channels,
-    `--rerun-incomplete` and the report pair — are the command's, and `engine_batch_script` composes them.
+    Only `1_job_many_srun_tasks` has this binding: the local executor over the allocation's own CPUs
+    less the engine's share (`--cores`), a memory budget of the allocation's own memory less the
+    engine's share (`--resources mem_mb`), the latency wait, and each row's request options from
+    `request_arguments`. The engine's fixed options — the workflow file, the run output, both profile
+    channels, `--rerun-incomplete` and the report pair — are the command's, and `engine_batch_script`
+    composes them.
     """
     if configuration.mode != "1_job_many_srun_tasks":
         raise ModeError(
             f"the configuration's mode is {configuration.mode!r}: an allocation engine line belongs to "
             "'1_job_many_srun_tasks' alone"
         )
-    assert configuration.slurm is not None and configuration.slurm.cpus_per_task is not None
-    return ("--cores", str(configuration.slurm.cpus_per_task), "--latency-wait", LATENCY_WAIT_SECONDS)
+    assert configuration.slurm is not None and configuration.slurm.allocation is not None
+    allocation = configuration.slurm.allocation
+    return (
+        "--cores",
+        str(allocation.cpus - allocation.engine_cpus),
+        "--resources",
+        f"mem_mb={allocation.memory_mb - allocation.engine_memory_mb}",
+        "--latency-wait",
+        LATENCY_WAIT_SECONDS,
+        *request_arguments(configuration, GRAPH),
+    )
 
 
 def engine_batch_script(
@@ -155,10 +171,11 @@ def engine_batch_script(
 ) -> str:
     """Return the `#SBATCH` script that runs the whole graph inside one allocation.
 
-    The directives come from the configuration and nothing else: the partition, the account, the time limit
-    in minutes, and one node with one task and the allocation's CPUs. The body exports the thread guards —
-    the login node's process limit makes them load-bearing rather than defensive — and runs the engine with
-    the local executor over the allocation's CPUs.
+    The directives come from the configuration and nothing else: the partition, the account, the
+    allocation's time limit in minutes, one node with one task, the allocation's CPUs and the
+    allocation's memory. The body exports the thread guards — the login node's process limit makes them
+    load-bearing rather than defensive — and runs the engine with the local executor over the
+    allocation's CPUs and memory less the engine's share, and each row's request as its resources.
 
     The body also CAPTURES its output into `log_path`, defaulting to a fresh `submission_log_path`. A `tee`
     on the script's own stream puts the scheduler's view and the engine's writing into the one file the
@@ -171,8 +188,9 @@ def engine_batch_script(
     `--rerun-incomplete` exactly as the engine command does. The report pair is included: an allocation
     run is a run, and its report is the same artifact a local run leaves.
     """
-    assert configuration.slurm is not None and configuration.slurm.cpus_per_task is not None
+    assert configuration.slurm is not None and configuration.slurm.allocation is not None
     slurm = configuration.slurm
+    allocation = slurm.allocation
     snakefile_path = shlex.quote(str(snakefile))
     directory = shlex.quote(str(run_output))
     report = shlex.quote(str(Path(run_output) / "report.html"))
@@ -198,10 +216,11 @@ def engine_batch_script(
         "#!/bin/bash\n"
         f"#SBATCH --partition={slurm.partition}\n"
         f"#SBATCH --account={slurm.account}\n"
-        f"#SBATCH --time={slurm.time_minutes}\n"
+        f"#SBATCH --time={allocation.time_minutes}\n"
         "#SBATCH --nodes=1\n"
         "#SBATCH --ntasks=1\n"
-        f"#SBATCH --cpus-per-task={slurm.cpus_per_task}\n"
+        f"#SBATCH --cpus-per-task={allocation.cpus}\n"
+        f"#SBATCH --mem={allocation.memory_mb}\n"
         "set -euo pipefail\n"
         f"{THREAD_GUARD_EXPORT}\n"
         f"exec > >(tee -a {shlex.quote(str(Path(log_path) if log_path is not None else submission_log_path(run_output)))}) 2>&1\n"

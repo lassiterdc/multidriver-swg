@@ -50,8 +50,16 @@ The configuration's `mode` selects how the run is launched; it changes no rule a
 | Mode | What it does | Fields it reads |
 |---|---|---|
 | `local` | The engine runs on this machine. | `[local] cores` |
-| `batch_job` | The engine runs on the host the command runs on and submits one scheduler job per rule. | `[slurm] partition`, `account`, `time_minutes`, `jobs` |
-| `1_job_many_srun_tasks` | The command writes `engine_batch.sh` into the run output and submits it with `sbatch --wait --parsable`; the engine runs every rule inside that one allocation. The submission's own output decides the band: no job id is band 2, a job id with exit 0 is band 0, and a job id with any non-zero exit — 2 included — is band 3. | `[slurm] partition`, `account`, `time_minutes`, `cpus_per_task` |
+| `batch_job` | The engine runs on the host the command runs on and submits one scheduler job per rule. | `[slurm] partition`, `account`, `jobs`; `[slurm.default]`, `[slurm.rows.{row}]` and `[slurm.engine]` |
+| `1_job_many_srun_tasks` | The command writes `engine_batch.sh` into the run output and submits it with `sbatch --wait --parsable`; the engine runs every rule inside that one allocation. The submission's own output decides the band: no job id is band 2, a job id with exit 0 is band 0, and a job id with any non-zero exit — 2 included — is band 3. | `[slurm] partition`, `account`; `[slurm.default]` and `[slurm.rows.{row}]`; `[slurm.allocation]` |
+
+`[slurm.default]` states the CPU, memory and time request every row takes, and `[slurm.rows.{row}]`
+overrides any of the three for a named row; each row runs with that request as its `threads`,
+`mem_mb` and `runtime`, and its row runner writes what the engine granted into
+`{row}/granted.json`. In the one-allocation mode the engine runs over the allocation less the share
+kept for it, a row only starts when its request fits beside the rows already running, and a row that
+passes its time is ended with its workers. In `batch_job` the request becomes the row's scheduler
+job request. Changing a request rebuilds nothing.
 
 Every value a mode reads comes from the configuration. No mode reads an environment variable, a hostname or
 a value from the allocation it happens to run in.

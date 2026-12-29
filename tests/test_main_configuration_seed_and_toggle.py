@@ -111,19 +111,20 @@ def _table_key(key: object) -> str:
 
 
 def _toml(document: Mapping[str, object]) -> str:
-    """Render `document` as the one-level TOML this form uses, scalars before tables."""
+    """Render `document` as the TOML this form uses, scalars before tables and nested tables recursively."""
     lines: list[str] = []
-    tables: list[tuple[str, Mapping[str, object]]] = []
-    for key, value in document.items():
-        if isinstance(value, dict):
-            tables.append((key, value))
-        else:
-            lines.append(f"{key} = {_toml_scalar(value)}")
-    for label, table in tables:
-        lines.append("")
-        lines.append(f"[{label}]")
-        for inner_key, inner_value in table.items():
-            lines.append(f"{_table_key(inner_key)} = {_toml_scalar(inner_value)}")
+
+    def render(table: Mapping[str, object], prefix: str) -> None:
+        for key, value in table.items():
+            if not isinstance(value, dict):
+                lines.append(f"{_table_key(key)} = {_toml_scalar(value)}")
+        for key, value in table.items():
+            if isinstance(value, dict):
+                lines.append("")
+                lines.append(f"[{prefix}{_table_key(key)}]")
+                render(value, f"{prefix}{_table_key(key)}.")
+
+    render(document, "")
     return "\n".join(lines) + "\n"
 
 
@@ -411,7 +412,18 @@ def test_the_toggle_and_the_seed_load_beside_every_table_the_form_names(tmp_path
     document = _document(
         mode="1_job_many_srun_tasks",
         local=_ABSENT,
-        slurm={"partition": "standard", "account": "allocation", "time_minutes": 30, "cpus_per_task": 2},
+        slurm={
+            "partition": "standard",
+            "account": "allocation",
+            "default": {"cpus": 1, "memory_mb": 1000, "time_minutes": 30},
+            "allocation": {
+                "cpus": 2,
+                "memory_mb": 4000,
+                "time_minutes": 30,
+                "engine_cpus": 1,
+                "engine_memory_mb": 1000,
+            },
+        },
         judgement={"automatic_selection": "nearest"},
         version_stacking={"rerun_rules": ["observed_record_assembly"], "allow_mixed_versions": True},
         pre_refactor_method=True,

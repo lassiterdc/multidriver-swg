@@ -93,9 +93,18 @@ def _estate(
     if mode == "local":
         mode_text = "[local]\ncores = 1\n"
     elif mode == "1_job_many_srun_tasks":
-        mode_text = '[slurm]\npartition = "compute"\naccount = "allocation"\ntime_minutes = 60\ncpus_per_task = 4\n'
+        mode_text = (
+            '[slurm]\npartition = "compute"\naccount = "allocation"\n\n'
+            "[slurm.default]\ncpus = 1\nmemory_mb = 1000\ntime_minutes = 60\n\n"
+            "[slurm.allocation]\ncpus = 4\nmemory_mb = 4000\ntime_minutes = 60\n"
+            "engine_cpus = 1\nengine_memory_mb = 1000\n"
+        )
     else:
-        mode_text = '[slurm]\npartition = "compute"\naccount = "allocation"\ntime_minutes = 60\njobs = 4\n'
+        mode_text = (
+            '[slurm]\npartition = "compute"\naccount = "allocation"\njobs = 4\n\n'
+            "[slurm.default]\ncpus = 1\nmemory_mb = 1000\ntime_minutes = 60\n\n"
+            "[slurm.engine]\ncpus = 1\nmemory_mb = 1000\ntime_minutes = 30\n"
+        )
 
     configuration = root / "config" / "run.toml"
     configuration.write_text(
