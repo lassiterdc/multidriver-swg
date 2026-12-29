@@ -3793,8 +3793,8 @@ ground = "legacy-name"
 
 [[use]]
 path = "tests/registrations/event_occurrence_modelling.py"
-line_sha256 = "e31cbf02af47ff4441a14f2d8a4bb0797599a1cf5daf994dfaff8f439cd1bc67"
-position = 42
+line_sha256 = "2b95ff17d03f11176ab41c8777c70662489549f66736c4a91efd9a94e43d5644"
+position = 37
 ground = "legacy-name"
 
 [[use]]
