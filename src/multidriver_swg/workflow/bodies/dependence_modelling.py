@@ -6,30 +6,40 @@ wrote them in), builds the fit input through `dependence_modelling.fit_input.rea
 document's `dependence` entries, and calls `dependence_modelling.fit.final_fit` to write `joint_model.json` and
 `fit_input_census.json`.
 
-A design that names copulas adds one `{identifier}.json` output to this row (`design_graph.build_graph`). The
-body reads those declared copula outputs from the paths the engine handed it and calls
-`dependence_modelling.fit.publish_copulas` with the fitted artifact of each named class. A design copula
-identifier that the final fit holds no event-class artifact for is refused naming the identifier and the classes
-that were fitted, because a copula nothing fitted cannot be published.
+A design that names copulas adds one `{identifier}.json` output to this row (`design_graph.build_graph`). This
+row publishes a copula only for an identifier that names a fitted event class: it calls
+`dependence_modelling.fit.refit` for that class under the `design_storm` role and the event set's eligible-event
+population identifier, then calls `dependence_modelling.fit.publish_copulas` to write `{identifier}.json`.
+`publish_copulas` refuses an artifact without its population record, and the design sampler refuses a copula
+whose role is not `design_storm` or `auxiliary_timing`; the refit supplies both from the same class fit input.
+A design copula identifier that no class was fitted for is refused before any output is written, naming the
+identifier and the classes that were fitted.
 
-The fit draws nothing (`dependence_modelling.fit` states it): the generators `final_fit` requires are built from
-the run's seed through a keyring, as every drawing rule's generators are, but no operation reads one. The body
-therefore returns no `SeedOrigin`.
+An upstream stub writes a zero-byte input file. This row treats a zero-byte input as an upstream row that
+computed nothing, writes its declared outputs empty and returns no `SeedOrigin`, so a stub-graph run does not
+stop at this row.
+
+The fit draws nothing (`dependence_modelling.fit` states it): the generators `final_fit` and `refit` require are
+built from the run's seed through `dependence_modelling.seed.class_generator`, but no operation reads one. The
+body therefore returns no `SeedOrigin`.
 """
 
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
-from multidriver_swg.dependence_modelling.artifact import JointModelArtifact
-from multidriver_swg.dependence_modelling.fit import final_fit, publish_copulas
-from multidriver_swg.dependence_modelling.fit_input import read_fit_input
-from multidriver_swg.run_configuration.seed_propagation import SeedOrigin, seed_keyring
+from multidriver_swg.dependence_modelling.artifact import DESIGN_STORM_ROLE, JointModelArtifact
+from multidriver_swg.dependence_modelling.fit import final_fit, publish_copulas, refit
+from multidriver_swg.dependence_modelling.fit_input import ClassFitInput, read_fit_input
+from multidriver_swg.dependence_modelling.seed import class_generator
+from multidriver_swg.event_occurrence_modelling.observed_occurrence import ALL_EVENTS
+from multidriver_swg.run_configuration.seed_propagation import SeedOrigin
 from multidriver_swg.run_configuration.selection_artifact import DependenceSelection
 from multidriver_swg.workflow.bodies.settings import DeclaredSettings, declared_settings
+from multidriver_swg.workflow.stubs import write_stub_outputs
 
 if TYPE_CHECKING:
     from multidriver_swg.workflow.rule_bodies import RuleContext
@@ -94,20 +104,32 @@ def _declared_output_paths(context: RuleContext) -> tuple[Path, Path, dict[str, 
     return paths[JOINT_MODEL_FILE], paths[FIT_INPUT_CENSUS_FILE], copula_paths
 
 
-def _copulas_to_publish(
-    copula_paths: Mapping[str, Path], artifacts: Mapping[str, JointModelArtifact]
-) -> dict[str, JointModelArtifact]:
-    """The fitted artifact each declared design copula names, refusing an identifier no class was fitted for."""
-    copulas: dict[str, JointModelArtifact] = {}
+def _upstream_is_stub(inputs: Iterable[Path]) -> bool:
+    """Whether any declared input is a zero-byte file an upstream stub left."""
+    return any(Path(path).stat().st_size == 0 for path in inputs)
+
+
+def _check_copula_identifiers(copula_paths: Mapping[str, Path], fit_inputs: Mapping[str, ClassFitInput]) -> None:
+    """Refuse a design copula identifier no fitted event class names, before any output is written."""
     for identifier in copula_paths:
-        artifact = artifacts.get(identifier)
-        if artifact is None:
+        if identifier not in fit_inputs:
             raise DependenceRowError(
                 f"the design names the copula {identifier!r}, and the final fit holds no joint model of that "
-                f"event class: it fitted {', '.join(map(repr, artifacts)) or 'no class'}"
+                f"event class: it fitted {', '.join(map(repr, fit_inputs)) or 'no class'}"
             )
-        copulas[identifier] = artifact
-    return copulas
+
+
+def _published_copula(identifier: str, fit_input: ClassFitInput, seed: int, rule_name: str) -> JointModelArtifact:
+    """The class's artifact published as a design-storm copula under `identifier`, with its population record."""
+    return refit(
+        identifier,
+        fit_input.statistics,
+        fit_input.table,
+        fit_input.fit_setting,
+        class_generator(seed, rule_name, identifier)[0],
+        model_role=DESIGN_STORM_ROLE,
+        population=ALL_EVENTS,
+    )
 
 
 def dependence_modelling_body(context: RuleContext) -> SeedOrigin | None:
@@ -115,6 +137,9 @@ def dependence_modelling_body(context: RuleContext) -> SeedOrigin | None:
     settings: DeclaredSettings = declared_settings(context)
     rule = settings.rule
     inputs = dict(zip(rule.reads, context.inputs, strict=True))
+    if _upstream_is_stub(inputs.values()):
+        write_stub_outputs(context)
+        return None
     joint_model_path, census_path, copula_paths = _declared_output_paths(context)
     dependence = cast("tuple[DependenceSelection, ...]", settings.selection("dependence"))
     accepted_path = inputs[ACCEPTED_MARGINALS_FILE]
@@ -124,16 +149,20 @@ def dependence_modelling_body(context: RuleContext) -> SeedOrigin | None:
         _vocabulary(accepted_path),
         dependence,
     )
-    keyring = seed_keyring(settings.seed, context.rule_name, {})
-    artifacts = final_fit(
+    _check_copula_identifiers(copula_paths, fit_inputs)
+    final_fit(
         fit_inputs,
         inputs[EVENT_SET_FILE],
         joint_model_path,
         census_path,
-        keyring.object_generator,
+        lambda identifier: class_generator(settings.seed, context.rule_name, identifier)[0],
     )
     if copula_paths:
-        publish_copulas(_copulas_to_publish(copula_paths, artifacts), joint_model_path.parent)
+        published = {
+            identifier: _published_copula(identifier, fit_inputs[identifier], settings.seed, context.rule_name)
+            for identifier in copula_paths
+        }
+        publish_copulas(published, joint_model_path.parent)
     return None
 
 

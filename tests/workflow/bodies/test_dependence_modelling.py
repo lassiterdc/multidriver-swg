@@ -1,17 +1,19 @@
-"""The `dependence_modelling` row body: its joint model and census equal a direct `final_fit` call."""
+"""The `dependence_modelling` row body: its joint model, census and design copulas."""
 
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
-from typing import cast
 
 import numpy as np
 import pytest
 
-from multidriver_swg.dependence_modelling.artifact import JointModelArtifact
+from multidriver_swg.dependence_modelling.artifact import DESIGN_STORM_ROLE
+from multidriver_swg.dependence_modelling.artifact import read as read_artifact
 from multidriver_swg.dependence_modelling.fit import final_fit, read_joint_models
 from multidriver_swg.dependence_modelling.fit_input import read_fit_input
+from multidriver_swg.event_occurrence_modelling.observed_occurrence import ALL_EVENTS
 from multidriver_swg.run_configuration.main_configuration import (
     ComputeSystemTables,
     EventOccurrenceModellingConfiguration,
@@ -19,11 +21,7 @@ from multidriver_swg.run_configuration.main_configuration import (
 )
 from multidriver_swg.run_configuration.provenance import ImplementationIdentity
 from multidriver_swg.run_configuration.selection_artifact import load_selection
-from multidriver_swg.workflow.bodies.dependence_modelling import (
-    DependenceRowError,
-    _copulas_to_publish,
-    dependence_modelling_body,
-)
+from multidriver_swg.workflow.bodies.dependence_modelling import DependenceRowError, dependence_modelling_body
 from multidriver_swg.workflow.rule_bodies import RuleContext, body_for
 from multidriver_swg.workflow.run_start import RUN_START_FILE, RunStart
 
@@ -122,27 +120,49 @@ def test_joint_models_and_census_equal_a_direct_final_fit_call(tmp_path: Path) -
     assert origin is None
 
 
+def test_a_zero_byte_upstream_input_leaves_the_declared_outputs_empty_without_stopping(tmp_path: Path) -> None:
+    joint, census = _prepare(tmp_path)
+    joint.parent.mkdir(parents=True, exist_ok=True)
+    stub = tmp_path / "accepted_marginals.json"
+    stub.write_bytes(b"")
+    context = replace(_context(tmp_path, (joint, census)), inputs=(stub, COPULA, EVENT_SET))
+
+    origin = dependence_modelling_body(context)
+
+    assert joint.read_bytes() == b"" and census.read_bytes() == b""
+    assert origin is None
+
+
+def test_a_design_copula_naming_a_fitted_class_is_published_as_a_design_storm_model(tmp_path: Path) -> None:
+    joint, census = _prepare(tmp_path)
+    joint.parent.mkdir(parents=True, exist_ok=True)
+    copula = joint.parent / "rain.json"
+
+    body_for(RULE).run(_context(tmp_path, (joint, census, copula)))
+
+    assert copula.is_file()
+    published = read_artifact(copula)
+    assert published.model_role == DESIGN_STORM_ROLE
+    assert published.population == ALL_EVENTS
+    assert published.statistics == ("volume", "intensity", "duration")
+    assert published.admissible_sets is not None
+
+
+def test_a_design_copula_identifier_no_fitted_class_names_is_refused_before_any_output(tmp_path: Path) -> None:
+    joint, census = _prepare(tmp_path)
+    joint.parent.mkdir(parents=True, exist_ok=True)
+    copula = joint.parent / "design-storm-pair.json"
+
+    with pytest.raises(DependenceRowError, match="design-storm-pair"):
+        dependence_modelling_body(_context(tmp_path, (joint, census, copula)))
+    assert not joint.exists() and not census.exists() and not copula.exists()
+
+
 def test_an_unreadable_accepted_marginals_document_is_refused_naming_the_file(tmp_path: Path) -> None:
     joint, census = _prepare(tmp_path)
-    empty = tmp_path / "accepted_marginals.json"
-    empty.write_bytes(b"")
-    context = _context(tmp_path, (joint, census))
-    context = RuleContext(
-        rule_name=context.rule_name,
-        system=context.system,
-        inputs=(empty, COPULA, EVENT_SET),
-        outputs=context.outputs,
-        identity=context.identity,
-    )
+    bad = tmp_path / "accepted_marginals.json"
+    bad.write_text("{not json", encoding="utf-8")
+    context = replace(_context(tmp_path, (joint, census)), inputs=(bad, COPULA, EVENT_SET))
 
     with pytest.raises(DependenceRowError, match="accepted_marginals"):
         dependence_modelling_body(context)
-
-
-def test_a_declared_copula_names_a_fitted_class_or_is_refused_by_name() -> None:
-    artifact = cast("JointModelArtifact", object())
-    artifacts = {"rain": artifact}
-
-    assert _copulas_to_publish({"rain": Path("rain.json")}, artifacts) == {"rain": artifact}
-    with pytest.raises(DependenceRowError, match="design-storm-pair"):
-        _copulas_to_publish({"design-storm-pair": Path("design-storm-pair.json")}, artifacts)

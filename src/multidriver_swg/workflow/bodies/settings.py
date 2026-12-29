@@ -74,11 +74,6 @@ class DeclaredSettings:
         return self._rule
 
     @property
-    def run(self) -> RunStart:
-        """The run-start record the settings are resolved from."""
-        return self._run
-
-    @property
     def seed(self) -> int:
         """The run's seed, which every row's fingerprint digests."""
         return self._run.seed
