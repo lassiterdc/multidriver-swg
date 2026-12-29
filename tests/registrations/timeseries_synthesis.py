@@ -72,7 +72,7 @@ CELL_CUTOFF = 50
 CELL_TOLERANCES = (0.01, 0.1)
 CELL_MAX_STORM = pandas.Timedelta(48, "hours")
 CELL_BUFFER_HOURS = 3
-CELL_COMPOUND_MULTIPLIER = 1.5
+CELL_COMBINED_MULTIPLIER = 1.5
 CELL_NON_EVENT_COLUMNS = ["rain_event", "surge_event", "compound_event", "copula_source", "year", "event_id"]
 CELL_WLEVEL_SOURCE = "6min_surge_data"
 CELL_RAIN_SOURCE = "mrms"
@@ -284,7 +284,7 @@ def storm_rescaling_cell_function(part, inputs):
             non_event_data_cols=CELL_NON_EVENT_COLUMNS,
             max_storm_length=CELL_MAX_STORM,
             buffer_hours=CELL_BUFFER_HOURS,
-            compound_window_multiplier=CELL_COMPOUND_MULTIPLIER,
+            combined_window_multiplier=CELL_COMBINED_MULTIPLIER,
             wlevel_source=CELL_WLEVEL_SOURCE,
             rain_source=CELL_RAIN_SOURCE,
             resume=False,

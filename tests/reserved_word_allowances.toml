@@ -211,20 +211,8 @@ ground = "legacy-name"
 
 [[use]]
 path = "src/multidriver_swg/timeseries_synthesis/rain.py"
-line_sha256 = "19930deee982f8b3992aad05323cd56709670cf41145ea300836a82e0ddbcc7f"
-position = 4
-ground = "legacy-name"
-
-[[use]]
-path = "src/multidriver_swg/timeseries_synthesis/rain.py"
 line_sha256 = "af244d58c290b9c473cc742476168a835393312a95208de3ba37de0001c01282"
 position = 32
-ground = "legacy-name"
-
-[[use]]
-path = "src/multidriver_swg/timeseries_synthesis/rain.py"
-line_sha256 = "17d311b9313209430ed5de09b07133d4f75a0f16f114ed6c5dd6686c135d096d"
-position = 22
 ground = "legacy-name"
 
 [[use]]
@@ -3847,38 +3835,14 @@ ground = "legacy-name"
 
 [[use]]
 path = "tests/registrations/event_occurrence_modelling.py"
-line_sha256 = "6259574feb97c07752807284f66095235b1b2ed4a16d7a3d513b299e6067886d"
-position = 4
-ground = "legacy-name"
-
-[[use]]
-path = "tests/registrations/event_occurrence_modelling.py"
-line_sha256 = "6259574feb97c07752807284f66095235b1b2ed4a16d7a3d513b299e6067886d"
+line_sha256 = "032ee97f4a32e1d0f0d80797aac28697a3fc8ec37dc11dd756755a15899d4ade"
 position = 73
 ground = "legacy-name"
 
 [[use]]
 path = "tests/registrations/event_occurrence_modelling.py"
-line_sha256 = "b6376877d4355425c3cd8131e3e397dd725570caabcc36422138f30038a4aa7d"
-position = 62
-ground = "legacy-name"
-
-[[use]]
-path = "tests/registrations/event_occurrence_modelling.py"
-line_sha256 = "d8a2d379b50730cbb745065bf0f3b8e21c94bf2c15a52cbb4ff5e2515f1ecb79"
-position = 61
-ground = "legacy-name"
-
-[[use]]
-path = "tests/registrations/event_occurrence_modelling.py"
-line_sha256 = "265f7465f585e408a15865fe5503baab15aa34306e778c72996f6bb0b836ac4f"
+line_sha256 = "863bd4d17b4ec6e35633a72ede03076a6f6e50b08bf53b3cce8c09ed28a07c9f"
 position = 42
-ground = "legacy-name"
-
-[[use]]
-path = "tests/registrations/event_occurrence_modelling.py"
-line_sha256 = "265f7465f585e408a15865fe5503baab15aa34306e778c72996f6bb0b836ac4f"
-position = 64
 ground = "legacy-name"
 
 [[use]]
@@ -4045,12 +4009,6 @@ ground = "legacy-name"
 
 [[use]]
 path = "tests/registrations/timeseries_synthesis.py"
-line_sha256 = "4a1d75f194ef72a98234cbc7fcbf9624ad7d9ed5f83d6bcf779d410d588241ed"
-position = 5
-ground = "legacy-name"
-
-[[use]]
-path = "tests/registrations/timeseries_synthesis.py"
 line_sha256 = "b27984b7472a2cd8bf7c58e38beb30abb9b3ac206d22c9825afb6dc3975882b0"
 position = 56
 ground = "legacy-name"
@@ -4065,18 +4023,6 @@ ground = "legacy-name"
 path = "tests/registrations/timeseries_synthesis.py"
 line_sha256 = "fe2eae18a337b4d1c98052d91359d0b150eb7aa65848826efad29460cf0178fd"
 position = 26
-ground = "legacy-name"
-
-[[use]]
-path = "tests/registrations/timeseries_synthesis.py"
-line_sha256 = "93d95a90d0fa3ab80f728daa1719c8519eaa17ec2d4fc1917d1615b661e93474"
-position = 12
-ground = "legacy-name"
-
-[[use]]
-path = "tests/registrations/timeseries_synthesis.py"
-line_sha256 = "93d95a90d0fa3ab80f728daa1719c8519eaa17ec2d4fc1917d1615b661e93474"
-position = 44
 ground = "legacy-name"
 
 [[use]]
@@ -4200,12 +4146,6 @@ position = 26
 ground = "legacy-name"
 
 [[use]]
-path = "tests/timeseries_synthesis/test_rain.py"
-line_sha256 = "181b8ffe3fafb90a0f5757838e88c292e68809ac4372535ba9f7782365d530c1"
-position = 8
-ground = "legacy-name"
-
-[[use]]
 path = "tests/workflow/test_event_words.py"
 line_sha256 = "646d8444cf7b04d441df81aea56042e5b64207a9ef1880b2a55fd787d35bcc8c"
 position = 96
@@ -4250,6 +4190,11 @@ ground = "legacy-name"
 [[binary]]
 path = "tests/correspondence/fixtures/boundary_condition_output/occurrences.npz"
 sha256 = "4df6c468f19745af935be73b58e3894de1290a1c61710aa921d40139469862a8"
+ground = "legacy-name"
+
+[[binary]]
+path = "tests/correspondence/fixtures/boundary_condition_output/series_combined.npz"
+sha256 = "42be9357b8af77fb9ae6a31f1613c4f6585c3b0187e0498c681aeeaad1e2e8d7"
 ground = "legacy-name"
 
 [[binary]]
@@ -4408,6 +4353,11 @@ sha256 = "a20732b3468928086e19234a6e04fcd1b0ad2bef3e8c577f5e7613364683f24b"
 ground = "legacy-name"
 
 [[binary]]
+path = "tests/correspondence/reference_values/boundary_condition_output/_b7_generate_time_series_from_event_stats.py_891-914__lst_ds_tseries.npz"
+sha256 = "d14d567f189fa99d5629d858ba3e4f4e93c7ab733655ae3492da28f3b2d56b60"
+ground = "raw-evidence"
+
+[[binary]]
 path = "tests/correspondence/reference_values/boundary_condition_output/_b7_generate_time_series_from_event_stats.py_891-914__lst_summaries.npz"
 sha256 = "1f60f8ab76de4adbab600ee0c8593216adc5e9b9dd06f553e46162556d0f9d14"
 ground = "raw-evidence"
@@ -4415,6 +4365,11 @@ ground = "raw-evidence"
 [[binary]]
 path = "tests/correspondence/reference_values/boundary_condition_output/_b7_generate_time_series_from_event_stats.py_915-969__written_summaries.npz"
 sha256 = "e2cf2563040ae063d85a95e607fa529bfdb409e80003ca8a7dc10ae9533fa1c0"
+ground = "raw-evidence"
+
+[[binary]]
+path = "tests/correspondence/reference_values/boundary_condition_output/_b7_generate_time_series_from_event_stats.py_915-969__written_time_series.npz"
+sha256 = "5a927ccadf9072e47d99bf665f72e14257389dc3122ee8ae3ac83e37a95328b7"
 ground = "raw-evidence"
 
 [[binary]]
@@ -4488,13 +4443,43 @@ sha256 = "9d36377dd9908c38494ab7ea9d069d0ca9358217c3cf032cfcc71d9f3126d626"
 ground = "raw-evidence"
 
 [[binary]]
+path = "tests/correspondence/reference_values/event_occurrence_modelling/_b6_simulate_from_vincop.py_456-478.npz"
+sha256 = "30401996ae901cc07fba440e18796fb07f94274eaf16a002debbe0fe34ddfcb3"
+ground = "raw-evidence"
+
+[[binary]]
 path = "tests/correspondence/reference_values/event_occurrence_modelling/_b6_simulate_from_vincop.py_479-488.npz"
 sha256 = "2d79da20ce9d0ee6a0e767c69fc930418e05899e775cfebaad85f25ea0b63eda"
 ground = "raw-evidence"
 
 [[binary]]
+path = "tests/correspondence/reference_values/event_occurrence_modelling/_utils.py_467-573.npz"
+sha256 = "27d1b3ed7859d678b5537807dbd84aef676f8ba80f8f1d0d6fb0ffdc0f96b803"
+ground = "raw-evidence"
+
+[[binary]]
 path = "tests/correspondence/reference_values/interactive_decision_support/_b3_event_analysis.py_622-657.npz"
 sha256 = "93f2dca5c5df97c70552d713ff4404b3c31ba0aa02bcbaa1e5a9571099b05225"
+ground = "raw-evidence"
+
+[[binary]]
+path = "tests/correspondence/reference_values/interactive_decision_support/_b4_selecting_marginals.py_182-188.npz"
+sha256 = "df2edd07fe97ca1ade847b5d58cb4b999e2142987cb0c968dae96bdef98a7db3"
+ground = "raw-evidence"
+
+[[binary]]
+path = "tests/correspondence/reference_values/interactive_decision_support/_b4_selecting_marginals.py_222-249.npz"
+sha256 = "12b5121a6d38dddf552281b67e9665600ed28c95235c67219d0977556ec70440"
+ground = "raw-evidence"
+
+[[binary]]
+path = "tests/correspondence/reference_values/interactive_decision_support/_b5_fit_vine_copulas.py_253-291.npz"
+sha256 = "6384de0560ec1f79281043657ccbd3a0421de38ec923434204bd7cbcdfe34936"
+ground = "raw-evidence"
+
+[[binary]]
+path = "tests/correspondence/reference_values/interactive_decision_support/_utils.py_1065-1197.npz"
+sha256 = "8ca6365789be8fb68735532bfa43cc967cac446896ffeeb3807ab89e37920faa"
 ground = "raw-evidence"
 
 [[binary]]
@@ -4520,4 +4505,9 @@ ground = "raw-evidence"
 [[binary]]
 path = "tests/correspondence/reference_values/observed_record_assembly/_b6_simulate_from_vincop.py_1-99.npz"
 sha256 = "b28cfcd3c57da9d1571a3a0f72d4ae6ee574b4d4a26f20130c9575c8eae51f3f"
+ground = "raw-evidence"
+
+[[binary]]
+path = "tests/correspondence/reference_values/timeseries_synthesis/_utils.py_213-227.npz"
+sha256 = "467e967582bd6e79b1b390690cec2e89206721663b75d4f1570fd5a047ec6ca7"
 ground = "raw-evidence"

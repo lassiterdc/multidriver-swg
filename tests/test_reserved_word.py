@@ -12,8 +12,8 @@ What the guard reads, over the files git tracks (or, under a tree with no git di
   position of the use on that line. A use needs one allowance entry of that identity; each entry allows one use once,
   so a line repeated in a file still needs a second entry.
 - Every tracked binary file (a file holding a NUL byte in its first 8192 bytes, or not decodable as UTF-8): a file
-  whose bytes hold the word, in any case, needs one binary allowance entry with its path, the sha256 of its bytes and
-  a ground.
+  whose bytes hold the word, in any case, in UTF-8 (ASCII) or in the UTF-16 or UTF-32 byte orders (numpy stores text
+  as UTF-32), needs one binary allowance entry with its path, the sha256 of its bytes and a ground.
 
 `tests/reserved_word_allowances.toml` holds `[[use]]` entries (path, line_sha256, position, ground) and `[[binary]]`
 entries (path, sha256, ground). A ground is one of the kinds the rulings allow:
@@ -46,7 +46,10 @@ GROUNDS = ("legacy-name", "quotation", "raw-evidence", "manuscript-keyword")
 _USE_FIELDS = ("path", "line_sha256", "position", "ground")
 _BINARY_FIELDS = ("path", "sha256", "ground")
 _PATTERN = re.compile(re.escape(RESERVED), re.IGNORECASE)
-_PATTERN_BYTES = re.compile(re.escape(RESERVED.encode("utf-8")), re.IGNORECASE)
+_BINARY_ENCODINGS = ("utf-8", "utf-16-le", "utf-16-be", "utf-32-le", "utf-32-be")
+_PATTERNS_BYTES = tuple(
+    re.compile(re.escape(RESERVED.encode(encoding)), re.IGNORECASE) for encoding in _BINARY_ENCODINGS
+)
 _SKIPPED_DIRECTORIES = frozenset({".git", ".pytest_cache", "__pycache__", ".mypy_cache", ".ruff_cache"})
 
 
@@ -94,6 +97,11 @@ def tracked_files(root: Path = REPO_ROOT) -> list[str]:
     return sorted(paths)
 
 
+def holds_reserved_bytes(data: bytes) -> bool:
+    """Whether `data` holds the reserved word in any case, in UTF-8 or in a UTF-16 or UTF-32 byte order."""
+    return any(pattern.search(data) for pattern in _PATTERNS_BYTES)
+
+
 def is_text(data: bytes) -> bool:
     """Whether `data` reads as a text file: no NUL in its first 8192 bytes and valid UTF-8 throughout."""
     if b"\0" in data[:8192]:
@@ -117,7 +125,7 @@ def scan(root: Path = REPO_ROOT) -> tuple[list[str], list[Use], list[tuple[str, 
             name_findings.append(f"{relative}: the reserved word stands in the file name")
         data = (root / relative).read_bytes()
         if not is_text(data):
-            if _PATTERN_BYTES.search(data):
+            if holds_reserved_bytes(data):
                 binaries.append((relative, file_digest(data)))
             continue
         for number, line in enumerate(data.decode("utf-8").splitlines(), start=1):

@@ -575,9 +575,9 @@ def event_counts_and_kept_samples(part, inputs):
             numpy.asarray(list(kept.columns), dtype=str),
         )
     everything = pandas.concat(returned)
-    compound, surge, rain = (everything[f"{label}_event"] for label in ("compound", "surge", "rain"))
+    combined, surge, rain = (everything[f"{label}_event"] for label in ("compound", "surge", "rain"))
     data["chk1"] = ((), bool(int(occurrences["any"].sum()) == len(everything)))
-    data["chk2"] = ((), bool(to_simulate["surge_events"] == ((compound == False) & (surge == True)).sum()))  # noqa: E712
-    data["chk3"] = ((), bool(to_simulate["rain_events"] == ((compound == False) & (rain == True)).sum()))  # noqa: E712
-    data["chk4"] = ((), bool(to_simulate["compound_events"] == (compound == True).sum()))  # noqa: E712
+    data["chk2"] = ((), bool(to_simulate["surge_events"] == ((combined == False) & (surge == True)).sum()))  # noqa: E712
+    data["chk3"] = ((), bool(to_simulate["rain_events"] == ((combined == False) & (rain == True)).sum()))  # noqa: E712
+    data["chk4"] = ((), bool(to_simulate["compound_events"] == (combined == True).sum()))  # noqa: E712
     return xarray.Dataset(data)

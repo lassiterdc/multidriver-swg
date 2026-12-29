@@ -2,7 +2,7 @@
 unit = "_b7_generate_time_series_from_event_stats.py:891-914"
 part = "lst_summaries"
 cuts = ["cut-lines:1:6cdb33e4efb4be51e137aff54180f5aeab5f55e6caab3f40da6ba9ad86019dc6"]
-lift = "lift:1:1dfe111c4098197157c15daa654eaf38b8b2dba01e4b17c9b0a39576ae819462"
+lift = "lift:1:9e3259012ae51c49078d357d26af252f74d487689e47ea31389168a6b30a4f1a"
 measured = "2026-10-29"
 lines = [892, 893, 895, 896, 897, 898, 899, 900, 901, 902, 904, 906, 909, 912, 913]
 
@@ -10,7 +10,7 @@ lines = [892, 893, 895, 896, 897, 898, 899, 900, 901, 902, 904, 906, 909, 912, 9
 unit = "_b7_generate_time_series_from_event_stats.py:891-914"
 part = "lst_ds_tseries"
 cuts = ["cut-lines:1:6cdb33e4efb4be51e137aff54180f5aeab5f55e6caab3f40da6ba9ad86019dc6"]
-lift = "lift:1:63bff146b19e9b86e993c562c0d9d5e666a84b93785a53b80730c5609c47b117"
+lift = "lift:1:097fcfd4616beae410c1ec53cc28dd19386b2571f8543b5f3310eac338d28925"
 measured = "2026-10-29"
 lines = [892, 893, 895, 896, 897, 898, 899, 900, 901, 902, 904, 906, 909, 912, 913]
 
@@ -18,7 +18,7 @@ lines = [892, 893, 895, 896, 897, 898, 899, 900, 901, 902, 904, 906, 909, 912, 9
 unit = "_b7_generate_time_series_from_event_stats.py:915-969"
 part = "written_summaries"
 cuts = ["cut-lines:1:e41d401340e477c2ca0626e47394e6139faabfaa3bf9e24c9a55448e2981e09b"]
-lift = "lift:1:29f6ca2957293094b934626323c916f9cf1b31d879c2bafa69c1333a6cb262c9"
+lift = "lift:1:9bd337ab5e015264ef9eb30da3fdb316fbe5d39a1a96160870fe38b9dfcb9981"
 measured = "2026-10-29"
 lines = [916, 917, 920, 921, 922, 924, 925, 926, 935, 938, 939, 940, 941, 943, 944, 945, 951, 952, 954, 956, 957, 960, 961, 963, 964, 966, 968]
 
@@ -26,7 +26,7 @@ lines = [916, 917, 920, 921, 922, 924, 925, 926, 935, 938, 939, 940, 941, 943, 9
 unit = "_b7_generate_time_series_from_event_stats.py:915-969"
 part = "written_time_series"
 cuts = ["cut-lines:1:e41d401340e477c2ca0626e47394e6139faabfaa3bf9e24c9a55448e2981e09b"]
-lift = "lift:1:12b7b9fa7392eb6cac92d5ce812feb738378c0dec521557ca154f98b0b36af35"
+lift = "lift:1:225e784b016a8e0c37f898fa5e26b4d351d4d69fda42763521fbb89a11c4c78e"
 measured = "2026-10-29"
 lines = [916, 917, 920, 921, 922, 924, 925, 926, 935, 938, 939, 940, 941, 943, 944, 945, 951, 952, 954, 956, 957, 960, 961, 963, 964, 966, 968]
 
