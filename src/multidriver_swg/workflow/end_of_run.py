@@ -20,6 +20,13 @@ escaped from the text that was written, so the two cannot disagree about what th
 report is not built by this step — the engine builds it after a successful run from the artifacts the
 rules flag — and a failed run therefore has no report.
 
+The record also holds `resource_use.json`, written beside the provenance file whenever the end-of-run step
+runs — a run that ends at a stop included (DR-19). It lists, for every row the run left a benchmark file
+for, the row's machine-file request and its engine grant (DR-12), the seconds the engine timed, the CPU
+seconds it measured and the sampled peak memory. The figures come from the engine's `benchmark` file of
+each row, so this step computes no timing of its own; no comparison and no fingerprint reads the benchmark
+files or `resource_use.json`.
+
 Not established: that the divergence ledger is valid (`divergence_report.write_report` refuses one that is
 not), that the record directory is writable, or that a run under a scheduler reaches this rule on the
 driver. The rule is declared local so it runs where the engine's metadata store is, and the cluster
@@ -29,11 +36,12 @@ measurement is what shows whether that holds.
 from __future__ import annotations
 
 import html
+import json
 from collections.abc import Iterable
 from pathlib import Path
 
 from multidriver_swg import divergence_report
-from multidriver_swg.run_configuration.main_configuration import populate_pair_registry
+from multidriver_swg.run_configuration.main_configuration import MainConfiguration, populate_pair_registry
 from multidriver_swg.side_record import SideRecord, side_record
 from multidriver_swg.workflow.exercised_set import (
     PROVENANCE_FILE,
@@ -46,6 +54,8 @@ from multidriver_swg.workflow.exercised_set import (
     write_provenance,
 )
 from multidriver_swg.workflow.report_items import DIVERGENCE
+from multidriver_swg.workflow.requests import read_granted, resolve_requests
+from multidriver_swg.workflow.run_graph import run_graph
 from multidriver_swg.workflow.run_start import RunStart
 
 # The rule's name. The workflow file writes this rule by hand rather than rendering it from the table,
@@ -63,6 +73,81 @@ END_OF_RUN_RECORD = f"{END_OF_RUN_RULE}/record"
 DIVERGENCE_TEXT = "divergence_report.txt"
 
 DIVERGENCE_HTML = "divergence_report.html"
+
+# The benchmark file every rendered row declares, relative to the run's working directory, and the record
+# the end-of-run step writes beside the provenance file (DR-19). The workflow file imports `BENCHMARK_FILE`
+# for its `benchmark:` directive so the writer and the reader state the name once.
+BENCHMARK_FILE = "benchmark.tsv"
+
+RESOURCE_USE_FILE = "resource_use.json"
+
+# The literal `resource_use.json`'s `format` key carries, compared exactly as the provenance file's is.
+RESOURCE_USE_RULE = "resource-use:1"
+
+
+def read_benchmark(path: Path) -> tuple[float | None, float | None, float | None]:
+    """Return `(seconds, cpu_seconds, peak_memory_mb)` from one engine benchmark file, refusing a file outside the form.
+
+    The engine writes a header line naming its columns and one measurement line; a value it could not
+    collect reads `NA` and is returned as `None` rather than invented as a number. A missing column or a
+    malformed row is refused naming the file, because a record built from a misread benchmark would state
+    a use the engine never measured.
+    """
+    lines = [line for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    if len(lines) < 2:
+        raise ValueError(f"benchmark file {path} holds no measurement row")
+    header = lines[0].split("\t")
+    values = lines[1].split("\t")
+    if len(values) != len(header):
+        raise ValueError(
+            f"benchmark file {path} holds {len(values)} value(s) under {len(header)} column(s): "
+            "the engine writes one value per column"
+        )
+    record = dict(zip(header, values, strict=True))
+    missing = [name for name in ("s", "cpu_time", "max_rss") if name not in record]
+    if missing:
+        raise ValueError(f"benchmark file {path} lacks the column(s) {', '.join(missing)}")
+
+    def figure(name: str) -> float | None:
+        raw = record[name]
+        return None if raw == "NA" else float(raw)
+
+    return figure("s"), figure("cpu_time"), figure("max_rss")
+
+
+def resource_use_document(working_directory: Path, run_start: RunStart) -> dict[str, object]:
+    """Return the `resource_use.json` object: one entry per row the run left a benchmark file for.
+
+    Each entry states the row's request from the machine file (DR-12), `None` when the configuration
+    states no request for the row; the grant the row's runner recorded in `{row}/granted.json`; the
+    seconds, CPU seconds and sampled peak memory the engine wrote in `{row}/benchmark.tsv`. Rows are read
+    in the run's table order, and a row that left no benchmark file made no measured use to record.
+    """
+    rows = run_graph(run_start)
+    configuration = MainConfiguration.load(Path(run_start.main_configuration))
+    requests = resolve_requests(configuration, rows)
+    entries: dict[str, object] = {}
+    for spec in rows:
+        directory = working_directory / spec.name
+        benchmark = directory / BENCHMARK_FILE
+        if not benchmark.is_file():
+            continue
+        seconds, cpu_seconds, peak_memory_mb = read_benchmark(benchmark)
+        request = requests.get(spec.name)
+        entries[spec.name] = {
+            "request": None
+            if request is None
+            else {
+                "cpus": request.cpus,
+                "memory_mb": request.memory_mb,
+                "time_minutes": request.time_minutes,
+            },
+            "grant": read_granted(directory).to_document(),
+            "seconds": seconds,
+            "cpu_seconds": cpu_seconds,
+            "peak_memory_mb": peak_memory_mb,
+        }
+    return {"format": RESOURCE_USE_RULE, "rows": entries}
 
 
 def render_divergence_html(text: str) -> str:
@@ -162,6 +247,10 @@ def write_end_of_run_record(
             side_record=side_record,
             rule_identities=persisted,
             mixed_systems=mixed_systems(persisted),
+        )
+        (record_directory / RESOURCE_USE_FILE).write_text(
+            json.dumps(resource_use_document(working_directory, run_start), indent=2) + "\n",
+            encoding="utf-8",
         )
 
     if not side_record.ran_pre_refactor:
