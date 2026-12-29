@@ -10,12 +10,14 @@ from __future__ import annotations
 import math
 from dataclasses import replace
 
+import pandas as pd
 import pytest
 from scipy import stats
 
 from multidriver_swg.combined_event_identification.statistics import StatisticKey
 from multidriver_swg.dependence_modelling.artifact import EVENT_CLASS_ROLE
 from multidriver_swg.event_frequency_assessment.fit import AnnualMaximaFit, FittedStatistic, PeaksOverThresholdFit
+from multidriver_swg.event_occurrence_modelling.occurrence_record import SIMULATED, OccurrenceRecord
 from multidriver_swg.monte_carlo_design_storms import routes, sampling_config
 from multidriver_swg.monte_carlo_design_storms.design_inputs import (
     ANNUAL_MAXIMA,
@@ -25,6 +27,7 @@ from multidriver_swg.monte_carlo_design_storms.design_inputs import (
     MixedBasisError,
     MixedPopulationError,
     ModelRoleError,
+    OccurrenceBasis,
     StatisticMembershipError,
     UnadmittedSubsetError,
     UnregisteredOccurrenceModelError,
@@ -292,6 +295,42 @@ def test_a_target_whose_inputs_name_two_populations_is_refused_before_any_draw(n
             target(routes.MCDS_OR),
             inputs=design_inputs(copulas={PAIR_COPULA: gumbel_pair(population="other-population")}),
         )
+
+
+def test_a_rain_events_copula_pairs_with_the_records_rain_only_rate_and_other_populations_are_refused(no_stream):
+    """A copula fitted on rain events reads the record's rain rate, not its all-events rate; other labels still clash."""
+    counts = pd.DataFrame(
+        {
+            "rain": [2, 4],
+            "surge": [1, 1],
+            "combined": [2, 2],
+            "any": [5, 7],
+            "source_year": [1990, 1991],
+        }
+    )
+    record = OccurrenceRecord(SIMULATED, counts, 2, occurrence_model="poisson_annual", population="all_events")
+    basis = OccurrenceBasis.from_record(OCCURRENCE, record)
+    margins = {
+        RAIN: margin(RAIN, stats.gamma(a=2.0, scale=12.0), population="rain_events"),
+        NTR: margin(NTR, stats.lognorm(s=0.5, scale=0.4), population="rain_events"),
+    }
+    inputs = design_inputs(
+        margins=margins,
+        copulas={PAIR_COPULA: gumbel_pair(population="rain_events")},
+        occurrence_records={OCCURRENCE: basis},
+    )
+
+    prepared = admitted(target(routes.MCDS_OR), inputs=inputs)
+
+    assert basis.rate == pytest.approx(6.0)
+    assert prepared.scale == pytest.approx(3.0)
+    assert resolve_target_level(prepared).p_star == pytest.approx(-math.log1p(-1.0 / 50.0) / 3.0, rel=1e-15)
+    for other in ("surge_events", "other-population"):
+        with pytest.raises(MixedPopulationError, match=other):
+            admitted(
+                target(routes.MCDS_OR),
+                inputs=replace(inputs, occurrence_records={OCCURRENCE: replace(basis, population=other)}),
+            )
 
 
 def test_an_occurrence_model_the_forward_evaluator_does_not_register_is_refused_before_any_draw(no_stream):
