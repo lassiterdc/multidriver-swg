@@ -33,6 +33,10 @@ built, and waiting on the record would wait on the rule that waits on it.
 
 A read the table marks as REACHED (`RuleSpec.reached_reads`) is an input only when its predicate holds for the
 run-start record's compute-system tables, so a row reads an artifact the run's configuration reaches and no other.
+
+Every rendered row declares the engine's `benchmark` file at `{row}/benchmark.tsv` (DR-19), in both
+rendering branches, so the end-of-run step records each row's measured seconds, CPU seconds and sampled
+peak memory beside the row's request and grant in `resource_use.json`.
 """
 
 import sys
@@ -51,6 +55,7 @@ from multidriver_swg.run_configuration.main_configuration import MainConfigurati
 from multidriver_swg.run_configuration.selection_artifact import load_selection  # noqa: E402
 from multidriver_swg.workflow.fingerprint import row_fingerprint  # noqa: E402
 from multidriver_swg.workflow.end_of_run import (  # noqa: E402
+    BENCHMARK_FILE,
     END_OF_RUN_RECORD,
     run_side_record,
     write_end_of_run_record,
@@ -208,6 +213,8 @@ for spec in GRAPH:
                 rendered_inputs(spec)
             output:
                 rendered_outputs(spec)
+            benchmark:
+                f"{spec.name}/{BENCHMARK_FILE}"
             params:
                 system=spec.system,
                 rule_name=spec.name,
@@ -224,6 +231,8 @@ for spec in GRAPH:
                 rendered_inputs(spec)
             output:
                 rendered_outputs(spec)
+            benchmark:
+                f"{spec.name}/{BENCHMARK_FILE}"
             params:
                 system=spec.system,
                 rule_name=spec.name,

@@ -38,4 +38,6 @@
 
 ::: multidriver_swg.timeseries_synthesis
 
+::: multidriver_swg.workers
+
 ::: multidriver_swg.workflow

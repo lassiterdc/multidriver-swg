@@ -38,7 +38,7 @@ from __future__ import annotations
 import contextlib
 import functools
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from typing import TypeVar, cast
 
 TAG_NAME = "implements_method"
@@ -129,6 +129,18 @@ def recording_scope() -> Iterator[RecordingScope]:
         yield scope
     finally:
         scope._at_exit = _close()
+
+
+def record_identifiers(identifiers: Iterable[str]) -> None:
+    """Add each identifier to the open recording scope, as a tagged call records its own.
+
+    A worker process cannot see the scope its parent holds, so a split row runs each unit in its own
+    `recording_scope()` and hands the identifiers back; the parent records them here so the rule's
+    entry file names the same methods whatever CPU count ran the units. Outside an open scope this
+    records nothing, exactly as a tagged call made with no scope open does.
+    """
+    for identifier in identifiers:
+        _record(identifier)
 
 
 def _record(identifier: str) -> None:

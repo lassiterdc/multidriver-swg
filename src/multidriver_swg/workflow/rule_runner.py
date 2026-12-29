@@ -103,6 +103,7 @@ def run_rule(
         outputs=tuple(Path(item) for item in outputs),
         identity=identity,
         display={} if display is None else dict(display),
+        cpus=granted.cpus,
     )
     try:
         with recording_scope() as scope:

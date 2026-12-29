@@ -177,13 +177,14 @@ DEPENDENCE_MODELLING_RULE = "dependence_modelling"
 
 @dataclass(frozen=True)
 class RuleContext:
-    """What a rule's body is given: the rule, its owner, the paths it reads and writes, the identity it will record, and the row's display outcomes.
+    """What a rule's body is given: the rule, its owner, the paths it reads and writes, the identity it will record, the row's display outcomes and the CPUs the row was given.
 
     `rule_name` is also the directory the row's artifacts live under; `system` is the owning system the
     row states; `inputs` and `outputs` are the paths the engine handed the rule; `identity` is the
     implementation the runner built for it, so a body that needs to name its own producer does not derive
     one a second way; `display` maps each decision the row's display inputs name to its procedure outcome,
-    empty when the row declares no display input.
+    empty when the row declares no display input; `cpus` is the number of CPUs the row was given (DR-18),
+    which a split body hands to `map_units`, and one when the caller states none.
     """
 
     rule_name: str
@@ -192,6 +193,7 @@ class RuleContext:
     outputs: tuple[Path, ...]
     identity: ImplementationIdentity
     display: Mapping[str, str] = field(default_factory=dict)
+    cpus: int = 1
 
 
 @dataclass(frozen=True)

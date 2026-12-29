@@ -37,6 +37,8 @@ dependencies:
   - pyyaml
   - jsonschema>=4.26,<5
   - scikit-learn
+  - joblib
+  - threadpoolctl
   - tomlkit
   - pre-commit
   - snakemake=9.15.0
