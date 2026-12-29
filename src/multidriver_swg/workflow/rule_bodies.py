@@ -13,8 +13,12 @@ from the run's event definitions, the candidate-fitting row, whose body fits eve
 set and writes `candidate_marginals.json`, the acceptance row, whose body accepts one fit per modelled statistic
 of the run's selection and writes `accepted_marginals.json`, `copula_input.json` and `lag_supports.json`, and the
 dependence-diagnostics row, whose body fits every setting of the run's candidate grid to each class's accepted input
-and writes `dependence_diagnostics.json`, and the dependence-modelling row, whose body fits every modelled class's
-joint model through `workflow.bodies.dependence_modelling` and publishes a design's copulas. Every other row falls back to
+and writes `dependence_diagnostics.json`, the dependence-modelling row, whose body fits every modelled class's
+joint model through `workflow.bodies.dependence_modelling` and publishes a design's copulas, the
+simulated-event-typing row, whose body types the assigned simulated events and writes their labels and the
+commensurability evidence through `workflow.bodies.simulated_event_typing`, and the generator-validation row, whose
+body runs the validation rule over the published files through `workflow.bodies.generator_validation` and writes
+`validation_results.json`. Every other row falls back to
 `STUB_BODY` — except a row the GRAPH marks as a checkpoint, whose body writes its stub document too, because the
 reader it names is handed the file that body leaves. That rule is derived from the row rather than listed here, so a
 second checkpoint needs no second entry. A compute system's later plan replaces a stub by adding one entry here, and
@@ -115,7 +119,6 @@ from multidriver_swg.interactive_decision_support.statistic_evidence import (
 )
 from multidriver_swg.marginal_distribution_fitting.acceptance import run_acceptance
 from multidriver_swg.marginal_distribution_fitting.candidate_fitting import fit_candidates, write_candidate_record
-from multidriver_swg.marginal_distribution_fitting.modelled_statistics import write_modelled_statistics
 from multidriver_swg.method_attribution.resolution import attribute_run
 from multidriver_swg.monte_carlo_design_storms.design_source import resolve_design
 from multidriver_swg.monte_carlo_design_storms.row import run_engine_row
@@ -153,6 +156,8 @@ from multidriver_swg.run_configuration.seed_propagation import SeedKeyring, Seed
 from multidriver_swg.run_configuration.selection_artifact import load_selection
 from multidriver_swg.timeseries_synthesis.candidate_table import ASSIGNED
 from multidriver_swg.workflow.bodies.dependence_modelling import dependence_modelling_body
+from multidriver_swg.workflow.bodies.generator_validation import generator_validation_body
+from multidriver_swg.workflow.bodies.simulated_event_typing import simulated_event_typing_body
 from multidriver_swg.workflow.design_graph import DESIGN_SAMPLER_ROW
 from multidriver_swg.workflow.graph import ENTRY_FILE, GraphLookupError, rule_named
 from multidriver_swg.workflow.run_start import RUN_START_FILE, RunStart, read_run_start
@@ -174,6 +179,8 @@ SELECTION_SUMMARY_RULE = "selection_summary"
 STATISTIC_EVIDENCE_RULE = "ids_statistic_evidence"
 DEPENDENCE_DIAGNOSTICS_RULE = "dependence_diagnostics"
 DEPENDENCE_MODELLING_RULE = "dependence_modelling"
+SIMULATED_EVENT_TYPING_RULE = "simulated_event_typing"
+GENERATOR_VALIDATION_RULE = "generator_validation"
 
 
 @dataclass(frozen=True)
@@ -452,7 +459,7 @@ def marginal_acceptance_body(context: RuleContext) -> None:
     outputs = dict(zip(row.outputs, context.outputs, strict=True))
     accepted = outputs["accepted_marginals.json"]
     run = read_run_start(accepted.parent.parent / RUN_START_FILE)
-    acceptance = run_acceptance(
+    run_acceptance(
         inputs["candidate_marginals.json"],
         inputs["event_set.json"],
         run.selection,
@@ -460,10 +467,8 @@ def marginal_acceptance_body(context: RuleContext) -> None:
         accepted,
         outputs["copula_input.json"],
         outputs["lag_supports.json"],
+        modelled_statistics_path=outputs["modelled_statistics.json"],
     )
-    classes = acceptance.accepted["classes"]
-    modelled = {event_class: list(entry["accepted"]) for event_class, entry in classes.items()}
-    write_modelled_statistics(modelled, outputs["modelled_statistics.json"])
 
 
 def dependence_diagnostics_body(context: RuleContext) -> SeedOrigin | None:
@@ -1534,6 +1539,8 @@ RULE_BODIES: dict[str, RuleBody] = {
     ACCEPTANCE_RULE: RuleBody("marginal-fitting", marginal_acceptance_body),
     DEPENDENCE_DIAGNOSTICS_RULE: RuleBody("dependence-diagnostics", dependence_diagnostics_body),
     DEPENDENCE_MODELLING_RULE: RuleBody("dependence-diagnostics", dependence_modelling_body),
+    SIMULATED_EVENT_TYPING_RULE: RuleBody("event-rules", simulated_event_typing_body),
+    GENERATOR_VALIDATION_RULE: RuleBody("validation-rule", generator_validation_body),
     LABELLING_RULE: RuleBody("labelling", event_frequency_labelling_body),
     THRESHOLD_SWEEP_RULE: RuleBody("event-rules", threshold_sweep_body),
     SELECTION_SUMMARY_RULE: RuleBody("selection-summary", selection_summary_body),
