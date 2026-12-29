@@ -75,6 +75,7 @@ EXPECTED_IMPLEMENTATIONS = {
     "event_frequency_labelling": "labelling",
     "monte_carlo_design_storms": "monte-carlo-design-storms",
     "dependence_diagnostics": "dependence-diagnostics",
+    "dependence_modelling": "dependence-diagnostics",
     "ids_statistic_evidence": "statistic-evidence",
     "selection_summary": "selection-summary",
     **dict.fromkeys(JUDGEMENT_RULES, "view"),
