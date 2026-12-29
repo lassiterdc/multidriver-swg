@@ -115,6 +115,7 @@ from multidriver_swg.interactive_decision_support.statistic_evidence import (
 )
 from multidriver_swg.marginal_distribution_fitting.acceptance import run_acceptance
 from multidriver_swg.marginal_distribution_fitting.candidate_fitting import fit_candidates, write_candidate_record
+from multidriver_swg.marginal_distribution_fitting.modelled_statistics import write_modelled_statistics
 from multidriver_swg.method_attribution.resolution import attribute_run
 from multidriver_swg.monte_carlo_design_storms.design_source import resolve_design
 from multidriver_swg.monte_carlo_design_storms.row import run_engine_row
@@ -462,9 +463,7 @@ def marginal_acceptance_body(context: RuleContext) -> None:
     )
     classes = acceptance.accepted["classes"]
     modelled = {event_class: list(entry["accepted"]) for event_class, entry in classes.items()}
-    Path(outputs["modelled_statistics.json"]).write_text(
-        json.dumps(modelled, indent=2, allow_nan=False) + "\n", encoding="utf-8"
-    )
+    write_modelled_statistics(modelled, outputs["modelled_statistics.json"])
 
 
 def dependence_diagnostics_body(context: RuleContext) -> SeedOrigin | None:

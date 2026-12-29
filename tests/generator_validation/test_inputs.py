@@ -169,8 +169,8 @@ def _drop_first_rain_label(document: dict[str, Any]) -> None:
     del document["labels"]["rain_0_1"]
 
 
-def _drop_assembled(document: dict[str, Any]) -> None:
-    del document["assembled_candidates"]
+def _drop_rain_series(document: dict[str, Any]) -> None:
+    del document["rain_series"]
 
 
 def _repeat_event(document: dict[str, Any]) -> None:
@@ -246,13 +246,13 @@ def _unknown_rejected_type(document: dict[str, Any]) -> None:
 @pytest.mark.parametrize(
     ("name", "damage", "expected"),
     [
-        (OBSERVED_RECORD, _drop_assembled, r"observed_record\.json.*assembled_candidates"),
+        (OBSERVED_RECORD, _drop_rain_series, r"observed_record\.json.*rain_series"),
         (EVENT_SET, _repeat_event, r"event_set\.json.*more than once"),
         (EVENT_SET, _event_without_statistics, r"event_set\.json.*statistics"),
         (EVENT_SET, _text_statistic, r"event_set\.json.*neither a number nor null"),
         (OBSERVED_OCCURRENCE, _wrong_kind, r"observed_occurrence\.json.*kind"),
         (SIMULATED_OCCURRENCE, _short_rows, r"simulated_occurrence\.json.*year_count"),
-        (OBSERVED_OCCURRENCE, _any_mismatch, r"observed_occurrence\.json.*'any'"),
+        (OBSERVED_OCCURRENCE, _any_mismatch, r"observed_occurrence\.json.*rows\[0\]\.any"),
         (OBSERVED_OCCURRENCE, _fractional_count, r"observed_occurrence\.json.*whole number"),
         (EVENT_SLOTS, _repeat_slot, r"event_slots\.json.*repeats"),
         (EVENT_SLOTS, _zero_number_slot, r"event_slots\.json.*whole number"),

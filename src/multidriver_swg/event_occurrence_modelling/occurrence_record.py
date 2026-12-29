@@ -252,10 +252,20 @@ def write_occurrence_record(record: OccurrenceRecord, path: Path | str, *, synth
     Path(path).write_text(json.dumps(record.to_document(), indent=2), encoding="utf-8")
 
 
+def _reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    """The `json` object-pairs hook that refuses a repeated JSON object key naming the key."""
+    result: dict[str, object] = {}
+    for key, value in pairs:
+        if key in result:
+            raise OccurrenceRecordError(f"the file repeats the JSON object key {key!r}")
+        result[key] = value
+    return result
+
+
 def read_occurrence_record(path: Path | str) -> OccurrenceRecord:
     """The record a file written by `write_occurrence_record` holds, refusing a file outside the form, naming the field."""
     try:
-        document = json.loads(Path(path).read_text(encoding="utf-8"))
+        document = json.loads(Path(path).read_text(encoding="utf-8"), object_pairs_hook=_reject_duplicate_keys)
     except json.JSONDecodeError as error:
         raise OccurrenceRecordError(f"{path} is not JSON: {error}") from None
     return OccurrenceRecord.from_document(document)

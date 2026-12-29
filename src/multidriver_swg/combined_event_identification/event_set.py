@@ -86,6 +86,20 @@ class EventSetError(ValueError):
     """A file or value that cannot be read or written as an event set document."""
 
 
+def _reject_duplicate_keys(subject: str, location: str):
+    """Return a `json` object-pairs hook that refuses a repeated object key, naming the file and the key."""
+
+    def hook(pairs: list[tuple[str, object]]) -> dict[str, object]:
+        result: dict[str, object] = {}
+        for key, value in pairs:
+            if key in result:
+                raise EventSetError(f"{subject} {location!r} repeats the JSON object key {key!r}")
+            result[key] = value
+        return result
+
+    return hook
+
+
 def _mapping_bound(value: object, name: str) -> Mapping[str, Any]:
     """`value` as a read-only mapping, absent read as empty, refusing another type naming `name`."""
     if value is None:
@@ -234,7 +248,7 @@ def read_event_set(path: str | Path) -> EventSetDocument:
     except OSError as error:
         raise EventSetError(f"event_set {location!r} cannot be read: {error}") from error
     try:
-        document = json.loads(text)
+        document = json.loads(text, object_pairs_hook=_reject_duplicate_keys("event_set", location))
     except json.JSONDecodeError as error:
         raise EventSetError(f"event_set {location!r} cannot be read as JSON: {error}") from error
     if not isinstance(document, Mapping):
@@ -404,7 +418,10 @@ def read_donor_index(path: str | Path) -> DonorIndex:
     """Read the donor index at `path`, refusing a file that is not schema 1 or lacks a field."""
     location = str(path)
     try:
-        document = json.loads(Path(path).read_text(encoding="utf-8"))
+        document = json.loads(
+            Path(path).read_text(encoding="utf-8"),
+            object_pairs_hook=_reject_duplicate_keys("donor index", location),
+        )
     except OSError as error:
         raise EventSetError(f"donor index {location!r} cannot be read: {error}") from error
     except json.JSONDecodeError as error:

@@ -1,16 +1,18 @@
 """The validation rule's inputs: the published artifacts the validation design names, read and refused by name.
 
 The rule opens only the files its caller hands it under the published input names and recomputes none of them. The
-observed record, event set and modelled statistics come from their published JSON documents; the observed and
-simulated occurrence records, the simulated-side labels,
-the commensurability evidence and the modelled-statistic artifact are read from their published files; the slot
-table, the candidate pools and the rejected draws are read through the one readers `event_occurrence_modelling.slot_files`
-holds, and nothing here parses those three; and the
-synthesis statistics table and the synthetic forcing series are read through the one readers
-`timeseries_synthesis.output_files` holds, from the NetCDF-4 files `timeseries-synthesis` publishes under
-`synthesis_statistics.nc` and `synthetic_forcing.nc`, and nothing here parses either file. The simulated events'
-types are read from the published labels keyed by slot key and are never assigned here: a missing or malformed label
-refuses the run naming the label input.
+observed record's merged fields, the event set, the observed and simulated occurrence records, the simulated-side
+labels, the commensurability evidence and the modelled statistics are read through the one readers
+`combined_event_identification.source_documents`, `combined_event_identification.event_set`,
+`event_occurrence_modelling.occurrence_record`, `combined_event_identification.simulated_labels` and
+`marginal_distribution_fitting.modelled_statistics` hold, and nothing here parses those files; the slot table, the
+candidate pools and the rejected draws are read through the one readers `event_occurrence_modelling.slot_files` holds,
+and nothing here parses those three; and the synthesis statistics table and the synthetic forcing series are read
+through the one readers `timeseries_synthesis.output_files` holds, from the NetCDF-4 files `timeseries-synthesis`
+publishes under `synthesis_statistics.nc` and `synthetic_forcing.nc`, and nothing here parses either file. The
+simulated events' types are read from the published labels keyed by slot key and are never assigned here: a missing
+or malformed label refuses the run naming the label input. `none` is a published label: an event typed `none` keeps its
+label here and enters no type's sample downstream, and the loaded value reports how many such events there are.
 
 A missing required input, an unreadable file, a malformed document, a duplicate key or a simulated event with no
 published label is refused with an `InputError` naming the input (by its published file name) and, where useful, the
@@ -21,7 +23,7 @@ from __future__ import annotations
 
 import json
 import math
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
@@ -36,6 +38,8 @@ from multidriver_swg.combined_event_identification.pairing import EventType
 # `event_occurrence_modelling`, which imports `generator_validation.routes` while its own supply module is partial.
 
 if TYPE_CHECKING:
+    from multidriver_swg.combined_event_identification.simulated_labels import CommensurabilityResult
+    from multidriver_swg.combined_event_identification.source_documents import ObservedRecordMerged
     from multidriver_swg.event_occurrence_modelling.candidate_supply import CandidatePool
     from multidriver_swg.event_occurrence_modelling.slot_files import RejectedDraws
 
@@ -130,7 +134,7 @@ class ValidationInputs:
     """Every input the validation rule reads, loaded and checked, and the paths they were read from."""
 
     paths: Mapping[str, Path]
-    observed_record: Mapping[str, object]
+    observed_record: ObservedRecordMerged
     observed_events: tuple[ObservedEvent, ...]
     observed_occurrence: OccurrenceCounts
     simulated_occurrence: OccurrenceCounts
@@ -141,7 +145,7 @@ class ValidationInputs:
     synthetic_forcing: xr.Dataset
     simulated_labels: Mapping[str, str]
     simulated_events: tuple[SimulatedEvent, ...]
-    commensurability: Mapping[str, object]
+    commensurability: CommensurabilityResult | Mapping[str, object]
     modelled_statistics: Mapping[str, tuple[str, ...]]
 
     def __post_init__(self) -> None:
@@ -157,6 +161,13 @@ class ValidationInputs:
     def classes(self) -> tuple[str, ...]:
         """The published event classes the modelled-statistic artifact determines, in its order."""
         return tuple(self.modelled_statistics)
+
+    @property
+    def unlabelled_events(self) -> tuple[SimulatedEvent, ...]:
+        """The assigned simulated events whose published label is `none`: each enters no type's sample."""
+        from multidriver_swg.combined_event_identification.simulated_labels import NONE
+
+        return tuple(event for event in self.simulated_events if event.event_class == NONE)
 
     def path(self, name: str) -> Path:
         """The path of the required input `name`."""
@@ -255,64 +266,63 @@ def _nonempty_text(value: object, name: str, field: str) -> str:
     return value
 
 
-def _read_observed_record(inputs: Mapping[str, Path]) -> Mapping[str, object]:
-    document = _mapping(_read_json(inputs, OBSERVED_RECORD), OBSERVED_RECORD, "the observed record")
-    if not isinstance(document.get("assembled_candidates"), Mapping):
-        raise InputError(
-            f"input {OBSERVED_RECORD!r} holds no 'assembled_candidates' object: the observed record's candidate "
-            "events are read from that field"
-        )
-    return MappingProxyType(dict(document))
+def _read_observed_record(inputs: Mapping[str, Path]) -> ObservedRecordMerged:
+    """The observed record's merged fields through its one reader, refused by name when the reader refuses the file."""
+    from multidriver_swg.combined_event_identification.source_documents import (
+        SourceDocumentError,
+        read_observed_record_merged,
+    )
+
+    path = inputs[OBSERVED_RECORD]
+    try:
+        return read_observed_record_merged(path)
+    except UnicodeDecodeError as error:
+        raise InputError(f"input {OBSERVED_RECORD!r} at {str(path)!r} cannot be read: {error}") from error
+    except SourceDocumentError as error:
+        reason = "is not JSON" if "as JSON" in str(error) else "is malformed"
+        raise InputError(f"input {OBSERVED_RECORD!r} at {str(path)!r} {reason}: {error}") from error
 
 
 def _read_event_set(inputs: Mapping[str, Path]) -> tuple[ObservedEvent, ...]:
-    document = _mapping(_read_json(inputs, EVENT_SET), EVENT_SET, "the event set")
-    raw = document.get("events")
-    if not isinstance(raw, list):
-        raise InputError(f"input {EVENT_SET!r} holds no 'events' list")
-    events: list[ObservedEvent] = []
-    seen: set[str] = set()
-    for position, item in enumerate(raw):
-        if not isinstance(item, Mapping):
-            raise InputError(f"input {EVENT_SET!r} event {position} is {item!r}, not an object")
-        identifier = _nonempty_text(item.get("id"), EVENT_SET, f"events[{position}].id")
-        if identifier in seen:
-            raise InputError(f"input {EVENT_SET!r} names the event {identifier!r} more than once")
-        seen.add(identifier)
-        event_class = _nonempty_text(item.get("class"), EVENT_SET, f"events[{position}].class")
-        statistics = item.get("statistics")
-        if not isinstance(statistics, Mapping):
-            raise InputError(f"input {EVENT_SET!r} event {identifier!r} holds no 'statistics' object")
-        values = {
-            _nonempty_text(statistic, EVENT_SET, f"events[{identifier!r}].statistics key"): _finite_number_or_none(
-                value, EVENT_SET, f"events[{identifier!r}].statistics[{statistic!r}]"
-            )
-            for statistic, value in statistics.items()
-        }
-        events.append(ObservedEvent(identifier, event_class, values))
-    return tuple(events)
+    """The event set through its one reader, refused by name when the reader refuses the file."""
+    from multidriver_swg.combined_event_identification.event_set import EventSetError, read_event_set
+
+    path = inputs[EVENT_SET]
+    try:
+        document = read_event_set(path)
+    except UnicodeDecodeError as error:
+        raise InputError(f"input {EVENT_SET!r} at {str(path)!r} cannot be read: {error}") from error
+    except EventSetError as error:
+        reason = "is not JSON" if "as JSON" in str(error) else "is malformed"
+        raise InputError(f"input {EVENT_SET!r} at {str(path)!r} {reason}: {error}") from error
+    return tuple(
+        ObservedEvent(event.identifier, event.event_class, dict(event.statistics)) for event in document.events
+    )
 
 
 def _read_occurrence(inputs: Mapping[str, Path], name: str, expected_kind: str) -> OccurrenceCounts:
-    document = _mapping(_read_json(inputs, name), name, f"the {expected_kind} occurrence record")
-    kind = document.get("kind")
-    if kind != expected_kind:
-        raise InputError(f"input {name!r} states kind {kind!r}: it is {expected_kind!r}")
-    year_count = _whole(document.get("year_count"), name, "year_count")
-    raw_rows = document.get("rows")
-    if not isinstance(raw_rows, list):
-        raise InputError(f"input {name!r} holds no 'rows' list")
-    if len(raw_rows) != year_count:
-        raise InputError(f"input {name!r} states year_count {year_count} but holds {len(raw_rows)} row(s)")
-    rows: list[Mapping[str, object]] = []
-    for position, row in enumerate(raw_rows):
-        if not isinstance(row, Mapping):
-            raise InputError(f"input {name!r} row {position} is {row!r}, not an object")
-        counts = {column: _whole(row.get(column), name, f"rows[{position}].{column}") for column in OCCURRENCE_COLUMNS}
-        if counts["any"] != sum(counts[column] for column in EVENT_CLASSES):
-            raise InputError(f"input {name!r} row {position} has 'any' not equal to {' + '.join(EVENT_CLASSES)}")
-        rows.append(MappingProxyType(dict(row)))
-    return OccurrenceCounts(expected_kind, year_count, tuple(rows))
+    """The occurrence record through its one reader, refused by name when it states another kind."""
+    from multidriver_swg.event_occurrence_modelling.occurrence_record import (
+        OccurrenceRecordError,
+        read_occurrence_record,
+    )
+
+    path = inputs[name]
+    try:
+        record = read_occurrence_record(path)
+    except UnicodeDecodeError as error:
+        raise InputError(f"input {name!r} at {str(path)!r} cannot be read: {error}") from error
+    except OSError as error:
+        raise InputError(f"input {name!r} at {str(path)!r} cannot be read: {error}") from error
+    except OccurrenceRecordError as error:
+        raise InputError(f"input {name!r} at {str(path)!r} is malformed: {error}") from error
+    if record.kind != expected_kind:
+        raise InputError(f"input {name!r} states kind {record.kind!r}: it is {expected_kind!r}")
+    rows = tuple(
+        MappingProxyType({column: int(row[column]) for column in (*EVENT_CLASSES, "any")})
+        for _, row in record.counts.iterrows()
+    )
+    return OccurrenceCounts(expected_kind, record.year_count, rows)
 
 
 def _read_slots(inputs: Mapping[str, Path]) -> tuple[Slot, ...]:
@@ -354,82 +364,47 @@ def _read_rejected_draws(inputs: Mapping[str, Path]) -> Mapping[str, RejectedDra
 
 
 def _read_modelled_statistics(inputs: Mapping[str, Path]) -> Mapping[str, tuple[str, ...]]:
-    document = _mapping(_read_json(inputs, MODELLED_STATISTICS), MODELLED_STATISTICS, "the modelled statistics")
-    classes = document.get("classes", document) if isinstance(document.get("classes"), Mapping) else document
-    if not isinstance(classes, Mapping) or not classes:
-        raise InputError(f"input {MODELLED_STATISTICS!r} holds no class-to-statistics mapping")
-    modelled: dict[str, tuple[str, ...]] = {}
-    for event_class, raw in classes.items():
-        name = _nonempty_text(event_class, MODELLED_STATISTICS, "class")
-        if not isinstance(raw, Sequence) or isinstance(raw, str | bytes) or not raw:
-            raise InputError(
-                f"input {MODELLED_STATISTICS!r} class {name!r} holds {raw!r}: an ordered non-empty list of statistics"
-            )
-        statistics: list[str] = []
-        for statistic in raw:
-            statistic_name = _nonempty_text(statistic, MODELLED_STATISTICS, f"{name} statistic")
-            if "__" in statistic_name:
-                raise InputError(
-                    f"input {MODELLED_STATISTICS!r} class {name!r} names {statistic_name!r}, which holds '__'"
-                )
-            if statistic_name in statistics:
-                raise InputError(f"input {MODELLED_STATISTICS!r} class {name!r} repeats statistic {statistic_name!r}")
-            statistics.append(statistic_name)
-        modelled[name] = tuple(statistics)
-    return MappingProxyType(modelled)
+    """The modelled statistics through its one reader, refused by name when the reader refuses the file."""
+    from multidriver_swg.marginal_distribution_fitting.modelled_statistics import (
+        ModelledStatisticsError,
+        read_modelled_statistics,
+    )
+
+    path = inputs[MODELLED_STATISTICS]
+    try:
+        modelled = read_modelled_statistics(path)
+    except ModelledStatisticsError as error:
+        raise InputError(f"input {MODELLED_STATISTICS!r} at {str(path)!r} is malformed: {error}") from error
+    return MappingProxyType(dict(modelled))
 
 
 def _read_simulated_labels(inputs: Mapping[str, Path]) -> Mapping[str, str]:
-    document = _read_json(inputs, SIMULATED_LABELS)
-    raw: object = document
-    if isinstance(document, Mapping) and "labels" in document:
-        raw = document["labels"]
-    labels: dict[str, str] = {}
-    if isinstance(raw, Mapping):
-        for key, value in raw.items():
-            slot_key = _nonempty_text(key, SIMULATED_LABELS, "label key")
-            label = _nonempty_text(value, SIMULATED_LABELS, f"label for {slot_key!r}")
-            if label not in EVENT_CLASSES:
-                raise InputError(
-                    f"input {SIMULATED_LABELS!r} labels simulated event {slot_key!r} {label!r}: a label is one of "
-                    f"{', '.join(EVENT_CLASSES)}"
-                )
-            labels[slot_key] = label
-    elif isinstance(raw, list):
-        for position, item in enumerate(raw):
-            if not isinstance(item, Mapping):
-                raise InputError(f"input {SIMULATED_LABELS!r} label {position} is {item!r}, not an object")
-            slot_key = _nonempty_text(
-                item.get("slot_key", item.get("emission_identity")),
-                SIMULATED_LABELS,
-                f"labels[{position}].slot_key",
-            )
-            label = _nonempty_text(
-                item.get("event_class", item.get("label")),
-                SIMULATED_LABELS,
-                f"labels[{position}].event_class",
-            )
-            if label not in EVENT_CLASSES:
-                raise InputError(
-                    f"input {SIMULATED_LABELS!r} labels simulated event {slot_key!r} {label!r}: a label is one of "
-                    f"{', '.join(EVENT_CLASSES)}"
-                )
-            if slot_key in labels:
-                raise InputError(f"input {SIMULATED_LABELS!r} repeats label for slot key {slot_key!r}")
-            labels[slot_key] = label
-    else:
-        raise InputError(f"input {SIMULATED_LABELS!r} holds no labels object or list")
-    return MappingProxyType(labels)
+    """The simulated-side labels through their one reader, refused by name when the reader refuses the file."""
+    from multidriver_swg.combined_event_identification.simulated_labels import (
+        SimulatedLabelsError,
+        read_simulated_labels,
+    )
+
+    path = inputs[SIMULATED_LABELS]
+    try:
+        labels = read_simulated_labels(path)
+    except SimulatedLabelsError as error:
+        raise InputError(f"input {SIMULATED_LABELS!r} at {str(path)!r} is malformed: {error}") from error
+    return MappingProxyType(dict(labels))
 
 
-def _read_commensurability(inputs: Mapping[str, Path]) -> Mapping[str, object]:
-    document = _mapping(_read_json(inputs, COMMENSURABILITY), COMMENSURABILITY, "the commensurability evidence")
-    if not isinstance(document.get("matrix"), Mapping) or not isinstance(document.get("intervals"), Mapping):
-        raise InputError(
-            f"input {COMMENSURABILITY!r} holds no 'matrix' and 'intervals' objects: the commensurability evidence "
-            "publishes both"
-        )
-    return MappingProxyType(dict(document))
+def _read_commensurability(inputs: Mapping[str, Path]) -> CommensurabilityResult:
+    """The commensurability evidence through its one reader, refused by name when the reader refuses the file."""
+    from multidriver_swg.combined_event_identification.simulated_labels import (
+        SimulatedLabelsError,
+        read_commensurability,
+    )
+
+    path = inputs[COMMENSURABILITY]
+    try:
+        return read_commensurability(path)
+    except SimulatedLabelsError as error:
+        raise InputError(f"input {COMMENSURABILITY!r} at {str(path)!r} is malformed: {error}") from error
 
 
 def _synthesis_statistics(inputs: Mapping[str, Path]) -> pd.DataFrame:

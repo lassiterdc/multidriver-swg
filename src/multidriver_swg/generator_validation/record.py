@@ -3,9 +3,10 @@
 A run's generator validation publishes one JSON file, `validation_results.json`, under the versioned JSON Schema
 `validation_results.schema.json` (draft 2020-12) shipped beside this module. The schema carries `schema_name`
 `generator-validation.validation-results` and `schema_version` 1, defines both row kinds `test` and `statistic` by
-their `row_kind` discriminator, and states in the record's header that the run carries no verdict over its cells:
-no field of the record reads as a pass or a fail of the run, and no count of rejections is published without its
-denominator.
+their `row_kind` discriminator, reports in its header how many assigned simulated events the published labels mark
+`none` over the number of assigned events (`unlabelled_events`: such an event enters no type's sample), and states in
+the record's header that the run carries no verdict over its cells: no field of the record reads as a pass or a fail
+of the run, and no count of rejections is published without its denominator.
 
 THE WRITER IS THE ONE WRITE PATH. `write_record` validates every record with `jsonschema` before any byte is
 written and refuses an invalid record naming its JSON pointer; `write_validation_results` composes the record from
@@ -25,6 +26,7 @@ import json
 import math
 import re
 from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
@@ -37,6 +39,7 @@ SCHEMA_VERSION = 1
 SCHEMA_FILENAME = "validation_results.schema.json"
 SCHEMA_PATH = Path(__file__).resolve().parent / SCHEMA_FILENAME
 RECORD_FILENAME = "validation_results.json"
+UNLABELLED_EVENTS = "unlabelled_events"
 
 CARRIES_RUN_VERDICT = False
 DECISION_RULE = (
@@ -50,6 +53,46 @@ _QUOTED_NAME = re.compile(r"'([^']+)'")
 
 class RecordError(ValueError):
     """A validation record, a contributor or a file this module refuses, naming the pointer or place at fault."""
+
+
+@dataclass(frozen=True)
+class LabelCounts:
+    """How many assigned simulated events the published labels mark `none`, over the number of assigned events.
+
+    `none` is a published label: such an event enters no type's sample, and the record reports how many there are over
+    the assigned simulated events the labels cover.
+    """
+
+    unlabelled: int = 0
+    simulated_events: int = 0
+
+    def __post_init__(self) -> None:
+        """Refuse a count that is no whole number of at least zero, or more than the simulated events reported."""
+        for name in ("unlabelled", "simulated_events"):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                raise RecordError(f"label count {name} is {value!r}: a whole number of at least 0")
+        if self.unlabelled > self.simulated_events:
+            raise RecordError(
+                f"label count unlabelled {self.unlabelled} exceeds simulated_events {self.simulated_events}"
+            )
+
+    def document(self) -> dict[str, int]:
+        """The record header's `unlabelled_events` object."""
+        return {"count": self.unlabelled, "simulated_events": self.simulated_events}
+
+
+class ComposedRows(tuple):
+    """The rows the contributors returned, carrying the `LabelCounts` the record header reports.
+
+    `write_validation_results` receives the composed rows and no other argument, so the counts travel with the rows
+    from `compose_contributions` to `record_document`; a plain tuple of rows carries zero counts.
+    """
+
+    def __new__(cls, rows: Iterable[Mapping[str, object]], label_counts: LabelCounts | None = None) -> ComposedRows:
+        instance = super().__new__(cls, rows)
+        instance.label_counts = LabelCounts() if label_counts is None else label_counts
+        return instance
 
 
 class RecordContributor(Protocol):
@@ -166,7 +209,13 @@ def validate_record(record: object) -> None:
 
 
 def record_document(rows: Iterable[Mapping[str, object]]) -> dict[str, object]:
-    """Return the one validation-record document for `rows`: its header, eligibility statements and rows."""
+    """Return the one validation-record document for `rows`: its header, eligibility statements and rows.
+
+    `rows` may be a `ComposedRows` carrying the simulated-event label counts the header reports; a plain iterable of
+    rows reports zero.
+    """
+    counts = getattr(rows, "label_counts", None)
+    label_counts = counts if isinstance(counts, LabelCounts) else LabelCounts()
     listed: list[dict[str, object]] = []
     for index, row in enumerate(rows):
         if not isinstance(row, Mapping):
@@ -179,6 +228,7 @@ def record_document(rows: Iterable[Mapping[str, object]]) -> dict[str, object]:
         "schema_version": SCHEMA_VERSION,
         "carries_run_verdict": CARRIES_RUN_VERDICT,
         "decision_rule": DECISION_RULE,
+        "unlabelled_events": label_counts.document(),
         "comparison_kinds": eligibility_document(),
         "rows": listed,
     }
@@ -196,6 +246,19 @@ def write_validation_results(path: str | Path, rows: Iterable[Mapping[str, objec
     write_record(path, record_document(rows))
 
 
+def _label_counts(inputs: object) -> LabelCounts:
+    """The simulated-event label counts of `inputs`, zero when it is no loaded validation input."""
+    loaded = getattr(inputs, "inputs", inputs)
+    events = getattr(loaded, "simulated_events", ())
+    try:
+        labels = [getattr(event, "event_class", None) for event in events]
+    except TypeError:
+        return LabelCounts()
+    from multidriver_swg.combined_event_identification.simulated_labels import NONE
+
+    return LabelCounts(unlabelled=sum(1 for label in labels if label == NONE), simulated_events=len(labels))
+
+
 def compose_contributions(
     contributors: Sequence[RecordContributor], inputs: object, generators: object
 ) -> tuple[tuple[dict[str, object], ...], tuple[object, ...]]:
@@ -203,7 +266,8 @@ def compose_contributions(
 
     Each contributor returns `(rows, report items)`. The rows come back in contributor order, each as a plain
     mapping, and the report items in the same order, so the composition depends on its list and on no iteration
-    order of a set or mapping. A contributor that is not a `RecordContributor` or returns another shape is refused.
+    order of a set or mapping. The rows are a `ComposedRows` carrying the simulated-event label counts the record
+    header reports. A contributor that is not a `RecordContributor` or returns another shape is refused.
     """
     rows: list[dict[str, object]] = []
     report_items: list[object] = []
@@ -234,7 +298,7 @@ def compose_contributions(
                 raise RecordError(f"contributor {index} contributed row {row!r}: a row is a JSON object")
             rows.append(_normalise_row(row))
         report_items.extend(contributed_items)
-    return tuple(rows), tuple(report_items)
+    return ComposedRows(rows, _label_counts(inputs)), tuple(report_items)
 
 
 __all__ = [
@@ -245,6 +309,9 @@ __all__ = [
     "SCHEMA_NAME",
     "SCHEMA_PATH",
     "SCHEMA_VERSION",
+    "UNLABELLED_EVENTS",
+    "ComposedRows",
+    "LabelCounts",
     "RecordContributor",
     "RecordError",
     "compose_contributions",

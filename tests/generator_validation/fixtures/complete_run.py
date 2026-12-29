@@ -264,11 +264,14 @@ def write_complete_run(directory: Path) -> dict[str, Path]:
         paths["observed_record.json"],
         {
             "schema": {"name": "observed-record", "version": 1},
+            "rain_series": {"start": "2020-01-01T00:00:00", "step": "1h", "unit": "mm/hr", "values": [1.0, None]},
+            "surge_series": {"start": "2020-01-01T00:00:00", "step": "1h", "unit": "ft", "values": [0.5]},
             "assembled_candidates": {
                 "rain": {"floor": 0.0, "events": []},
                 "surge": {"floor": 0.0, "events": []},
             },
             "covered_day_calendar": ["2020-01-01"],
+            "selected_events": {},
         },
     )
     _write_json(paths["event_set.json"], {"events": _observed_events()})

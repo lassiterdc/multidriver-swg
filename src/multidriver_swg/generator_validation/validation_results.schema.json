@@ -9,6 +9,7 @@
     "schema_version",
     "carries_run_verdict",
     "decision_rule",
+    "unlabelled_events",
     "comparison_kinds",
     "rows"
   ],
@@ -25,6 +26,22 @@
     },
     "decision_rule": {
       "const": "No run verdict is carried over the cells: every cell's evidence is published for a reader's judgement. No field of this record reads as a pass or a fail of the run, and no count of rejections is published without its denominator."
+    },
+    "unlabelled_events": {
+      "type": "object",
+      "description": "How many assigned simulated events the published labels mark `none`: such an event enters no type's sample. `count` is the number of such events, over the assigned simulated events `simulated_events`.",
+      "additionalProperties": false,
+      "required": ["count", "simulated_events"],
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "simulated_events": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
     },
     "comparison_kinds": {
       "type": "object",
