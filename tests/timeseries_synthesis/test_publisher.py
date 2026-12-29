@@ -214,16 +214,24 @@ def test_a_row_with_statistics_the_units_do_not_declare_is_refused():
         publish([_constant_event("A")], [row], {})
 
 
+# DR-4 places the synthesis files' writer in this package, so `output_files.py` is the one module that imports the
+# publication system; every other module of the package still guards against importing it.
+_FILE_WRITER_MODULE = "output_files.py"
+
+
 def test_no_module_of_the_package_imports_the_publication_system_or_calls_a_writer():
     writers = {"to_netcdf", "to_zarr", "to_csv", "to_parquet", "to_pickle", "write_text", "write_bytes"}
     root = Path(package.__file__).parent
     for source in sorted(root.glob("*.py")):
         tree = ast.parse(source.read_text())
+        imports_publication = source.name != _FILE_WRITER_MODULE
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom):
-                assert "boundary_condition_output" not in (node.module or ""), source.name
+                if imports_publication:
+                    assert "boundary_condition_output" not in (node.module or ""), source.name
             elif isinstance(node, ast.Import):
-                assert all("boundary_condition_output" not in alias.name for alias in node.names), source.name
+                if imports_publication:
+                    assert all("boundary_condition_output" not in alias.name for alias in node.names), source.name
             elif isinstance(node, ast.Call):
                 func = node.func
                 name = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", "")

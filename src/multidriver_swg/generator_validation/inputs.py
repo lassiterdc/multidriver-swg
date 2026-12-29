@@ -6,10 +6,11 @@ simulated occurrence records, the simulated-side labels,
 the commensurability evidence and the modelled-statistic artifact are read from their published files; the slot
 table, the candidate pools and the rejected draws are read through the one readers `event_occurrence_modelling.slot_files`
 holds, and nothing here parses those three; and the
-synthesis statistics table and the synthetic forcing series are read from the NetCDF-4 files `timeseries-synthesis`
-publishes under `synthesis_statistics.nc` and `synthetic_forcing.nc`. The simulated events' types are read from
-the published labels keyed by slot key and are never assigned here: a missing or malformed label refuses the run
-naming the label input.
+synthesis statistics table and the synthetic forcing series are read through the one readers
+`timeseries_synthesis.output_files` holds, from the NetCDF-4 files `timeseries-synthesis` publishes under
+`synthesis_statistics.nc` and `synthetic_forcing.nc`, and nothing here parses either file. The simulated events'
+types are read from the published labels keyed by slot key and are never assigned here: a missing or malformed label
+refuses the run naming the label input.
 
 A missing required input, an unreadable file, a malformed document, a duplicate key or a simulated event with no
 published label is refused with an `InputError` naming the input (by its published file name) and, where useful, the
@@ -24,12 +25,15 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import pandas as pd
 import xarray as xr
 
 from multidriver_swg.combined_event_identification.pairing import EventType
+
+# `timeseries_synthesis.output_files` is imported inside its two readers below: the package import drags
+# `event_occurrence_modelling`, which imports `generator_validation.routes` while its own supply module is partial.
 
 if TYPE_CHECKING:
     from multidriver_swg.event_occurrence_modelling.candidate_supply import CandidatePool
@@ -67,7 +71,6 @@ EVENT_CLASSES: tuple[str, ...] = tuple(member.value for member in EventType)
 OCCURRENCE_COLUMNS: tuple[str, ...] = (*EVENT_CLASSES, "any")
 _ASSIGNED = "assigned"
 _REALIZED_SUFFIX = "__realized"
-_MASK_SUFFIX = "_is_missing"
 
 
 class InputError(ValueError):
@@ -429,48 +432,6 @@ def _read_commensurability(inputs: Mapping[str, Path]) -> Mapping[str, object]:
     return MappingProxyType(dict(document))
 
 
-def _read_statistics_table(path: Path) -> pd.DataFrame:
-    """Read the `tables/statistics` group of the synthesis statistics NetCDF-4 file into a data frame."""
-    try:
-        with xr.open_dataset(path, group="tables/statistics", engine="netcdf4") as opened:
-            loaded = opened.load()
-    except Exception as error:  # noqa: BLE001 -- xarray/netCDF4 raise several file-format errors, named below
-        raise InputError(
-            f"input {SYNTHESIS_STATISTICS!r} at {str(path)!r} cannot be read as the statistics table: {error}"
-        ) from error
-    masks = {
-        str(variable)[: -len(_MASK_SUFFIX)]: loaded[variable].to_numpy().astype(bool)
-        for variable in loaded.data_vars
-        if str(variable).endswith(_MASK_SUFFIX) and str(variable)[: -len(_MASK_SUFFIX)] in loaded.data_vars
-    }
-    columns: dict[str, Any] = {}
-    for variable in loaded.data_vars:
-        key = str(variable)
-        if key.endswith(_MASK_SUFFIX) and key[: -len(_MASK_SUFFIX)] in loaded.data_vars:
-            continue
-        values = loaded[variable].to_numpy()
-        if key in masks:
-            values = values.astype(object)
-            values[masks[key]] = None
-        elif values.dtype.kind == "O":
-            values = [None if isinstance(item, str) and item == "" else item for item in values]
-        columns[key] = values
-    frame = pd.DataFrame(columns)
-    if not isinstance(frame, pd.DataFrame):  # pragma: no cover -- pandas always returns a DataFrame here
-        raise InputError(f"input {SYNTHESIS_STATISTICS!r} at {str(path)!r} does not hold a table")
-    return frame
-
-
-def _read_forcing(path: Path) -> xr.Dataset:
-    try:
-        with xr.open_dataset(path, engine="netcdf4") as opened:
-            return opened.load()
-    except Exception as error:  # noqa: BLE001 -- xarray/netCDF4 raise several file-format errors, named below
-        raise InputError(
-            f"input {SYNTHETIC_FORCING!r} at {str(path)!r} cannot be read as a series dataset: {error}"
-        ) from error
-
-
 def _synthesis_statistics(inputs: Mapping[str, Path]) -> pd.DataFrame:
     path = inputs[SYNTHESIS_STATISTICS]
     try:
@@ -479,12 +440,14 @@ def _synthesis_statistics(inputs: Mapping[str, Path]) -> pd.DataFrame:
         raise InputError(f"input {SYNTHESIS_STATISTICS!r} at {str(path)!r} cannot be read: {error}") from error
     if size == 0:
         raise InputError(f"input {SYNTHESIS_STATISTICS!r} at {str(path)!r} is empty: the statistics table is required")
-    frame = _read_statistics_table(path)
-    required = ("emission_identity", "candidate_outcome", "event_type")
-    absent = [column for column in required if column not in frame.columns]
-    if absent:
-        raise InputError(f"input {SYNTHESIS_STATISTICS!r} at {str(path)!r} holds no column {', '.join(absent)}")
-    return frame
+    from multidriver_swg.timeseries_synthesis.output_files import SynthesisFileError, read_statistics
+
+    try:
+        return read_statistics(path).frame
+    except SynthesisFileError as error:
+        raise InputError(
+            f"input {SYNTHESIS_STATISTICS!r} at {str(path)!r} cannot be read as the statistics table: {error}"
+        ) from error
 
 
 def _synthetic_forcing(inputs: Mapping[str, Path]) -> xr.Dataset:
@@ -495,7 +458,14 @@ def _synthetic_forcing(inputs: Mapping[str, Path]) -> xr.Dataset:
         raise InputError(f"input {SYNTHETIC_FORCING!r} at {str(path)!r} cannot be read: {error}") from error
     if size == 0:
         raise InputError(f"input {SYNTHETIC_FORCING!r} at {str(path)!r} is empty: the forcing output is required")
-    return _read_forcing(path)
+    from multidriver_swg.timeseries_synthesis.output_files import SynthesisFileError, read_series
+
+    try:
+        return read_series(path)
+    except SynthesisFileError as error:
+        raise InputError(
+            f"input {SYNTHETIC_FORCING!r} at {str(path)!r} cannot be read as a series dataset: {error}"
+        ) from error
 
 
 def _simulated_events(
