@@ -28,7 +28,7 @@ from multidriver_swg.run_configuration import (
     seeded_generator,
 )
 
-IDENTIFIER = "compound.rainfall_depth.genextreme.none"
+IDENTIFIER = "combined.rainfall_depth.genextreme.none"
 
 
 def _digest(text: str) -> int:

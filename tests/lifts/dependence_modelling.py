@@ -1183,13 +1183,13 @@ def declare_fit_control_sensitivity(fixtures):
         "b6_occurrences",
         "b6_cdf_long_surge",
         "b6_cdf_long_rain",
-        "b6_cdf_long_compound",
+        "b6_cdf_long_combined",
         "b6_marginals_surge",
         "b6_marginals_rain",
-        "b6_marginals_compound",
+        "b6_marginals_combined",
         "b6_vinecop_surge",
         "b6_vinecop_rain",
-        "b6_vinecop_compound",
+        "b6_vinecop_combined",
         "seed",
     ],
 )
@@ -1215,7 +1215,7 @@ def declare_simulation_draw_cell(fixtures):
     tables = {
         "surge_events_distributions.csv": fixtures["b6_marginals_surge"],
         "rain_events_distributions.csv": fixtures["b6_marginals_rain"],
-        "compound_events_distributions.csv": fixtures["b6_marginals_compound"],
+        "compound_events_distributions.csv": fixtures["b6_marginals_combined"],
     }
 
     class PdBinding:
@@ -1268,7 +1268,7 @@ def declare_simulation_draw_cell(fixtures):
     copula_json = {
         "surge_events": str(fixtures["b6_vinecop_surge"][0]),
         "rain_events": str(fixtures["b6_vinecop_rain"][0]),
-        "compound_events": str(fixtures["b6_vinecop_compound"][0]),
+        "compound_events": str(fixtures["b6_vinecop_combined"][0]),
     }
     occurrences = fixtures["b6_occurrences"]
     bindings = {

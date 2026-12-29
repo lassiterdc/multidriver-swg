@@ -23,10 +23,10 @@ from tests.correspondence.lift import declares_lift
         "occurrences",
         "summaries_rain",
         "summaries_surge",
-        "summaries_compound",
+        "summaries_combined",
         "series_rain",
         "series_surge",
-        "series_compound",
+        "series_combined",
     ],
 )
 def declare_read_back_summaries(fixtures):
@@ -70,10 +70,10 @@ def declare_read_back_summaries(fixtures):
         "occurrences",
         "summaries_rain",
         "summaries_surge",
-        "summaries_compound",
+        "summaries_combined",
         "series_rain",
         "series_surge",
-        "series_compound",
+        "series_combined",
     ],
 )
 def declare_read_back_series(fixtures):
@@ -117,10 +117,10 @@ def declare_read_back_series(fixtures):
     fixtures=[
         "summaries_rain",
         "summaries_surge",
-        "summaries_compound",
+        "summaries_combined",
         "series_rain",
         "series_surge",
-        "series_compound",
+        "series_combined",
     ],
 )
 def declare_join_summaries(fixtures):
@@ -133,8 +133,8 @@ def declare_join_summaries(fixtures):
         "pd": pandas,
         "xr": xarray,
         "np": numpy,
-        "lst_summaries": [fixtures["summaries_rain"], fixtures["summaries_surge"], fixtures["summaries_compound"]],
-        "lst_ds_tseries": [fixtures["series_rain"], fixtures["series_surge"], fixtures["series_compound"]],
+        "lst_summaries": [fixtures["summaries_rain"], fixtures["summaries_surge"], fixtures["summaries_combined"]],
+        "lst_ds_tseries": [fixtures["series_rain"], fixtures["series_surge"], fixtures["series_combined"]],
         "feet_per_meter": 3.28084,
         "tstep": numpy.timedelta64(5, "m"),
     }
@@ -148,10 +148,10 @@ def declare_join_summaries(fixtures):
     fixtures=[
         "summaries_rain",
         "summaries_surge",
-        "summaries_compound",
+        "summaries_combined",
         "series_rain",
         "series_surge",
-        "series_compound",
+        "series_combined",
     ],
 )
 def declare_join_series(fixtures):
@@ -164,8 +164,8 @@ def declare_join_series(fixtures):
         "pd": pandas,
         "xr": xarray,
         "np": numpy,
-        "lst_summaries": [fixtures["summaries_rain"], fixtures["summaries_surge"], fixtures["summaries_compound"]],
-        "lst_ds_tseries": [fixtures["series_rain"], fixtures["series_surge"], fixtures["series_compound"]],
+        "lst_summaries": [fixtures["summaries_rain"], fixtures["summaries_surge"], fixtures["summaries_combined"]],
+        "lst_ds_tseries": [fixtures["series_rain"], fixtures["series_surge"], fixtures["series_combined"]],
         "feet_per_meter": 3.28084,
         "tstep": numpy.timedelta64(5, "m"),
     }

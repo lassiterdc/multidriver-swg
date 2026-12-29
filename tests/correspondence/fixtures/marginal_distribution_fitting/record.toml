@@ -15,16 +15,16 @@ seed = 20262824
 numpy = "2.4.6"
 
 [[fixture]]
-name = "msel_compound_events"
+name = "msel_combo_events"
 digest = "npz-bytes:1:17704dd767a90f687807184bde38cd5fce61da01d03de6e37fd5f711b0d158e2"
-generator = "msel_compound_events"
+generator = "msel_combo_events"
 seed = 20262823
 numpy = "2.4.6"
 
 [[fixture]]
-name = "msel_perf_compound_events"
+name = "msel_perf_combined_events"
 digest = "npz-bytes:1:a8412a96e62b4622bd13d5d90db20e60d3a2a60e0fd5c53200cf6af3127eb82d"
-generator = "msel_perf_compound_events"
+generator = "msel_perf_combined_events"
 seed = 20262833
 numpy = "2.4.6"
 
@@ -50,9 +50,9 @@ seed = 20262822
 numpy = "2.4.6"
 
 [[fixture]]
-name = "msel_stats_compound"
+name = "msel_stats_combined"
 digest = "npz-bytes:1:980a62967f737ebd1ebc90a197f8c1a1433cfb9b55c5ea2a601b68eff6f8a10c"
-generator = "msel_stats_compound"
+generator = "msel_stats_combined"
 seed = 20262825
 numpy = "2.4.6"
 

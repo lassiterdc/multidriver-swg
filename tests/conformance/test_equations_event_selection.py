@@ -31,7 +31,7 @@ from tests.correspondence import compare
 # the pair (unit, part) names exactly one declaration per equation.
 RAIN_SELECTION_UNIT = "_utils.py:1269-1422"
 SURGE_SELECTION_UNIT = "_utils.py:1423-1539"
-COMPOUND_PAIRING_UNIT = "_utils.py:1613-1785"
+COMBINED_PAIRING_UNIT = "_utils.py:1613-1785"
 
 
 @pytest.mark.xfail(
@@ -262,7 +262,7 @@ def test_eq09_combined_pairing(request: pytest.FixtureRequest) -> None:
             surge_tseries.copy(), surge_summary.copy(), rain_tseries.copy(), rain_summary.copy()
         )
 
-    frame = equation_check.implementation(COMPOUND_PAIRING_UNIT, None, reduce)
+    frame = equation_check.implementation(COMBINED_PAIRING_UNIT, None, reduce)
     # The returned summary carries no event ids, only each event's span and its three flags, so a
     # combined event is read off as the span of a row whose `compound` flag is set.
     observed = np.asarray(

@@ -13,7 +13,7 @@ and have no test. None draws at random and no register stop marker lies in the t
   compares the three subsets, the three correlation tables and the rain statistic the later cells analyse. The
   correlation function's register entry (line 2200, `OBLIGED`, differs from the manuscript) is inside its text.
 - lines 332-394, 395-473 and 474-543 pick the strongest rain-surge relationships by name for the surge-only, rain-only
-  and compound events: each test compares the selected table sorted by absolute correlation and the last listing.
+  and combined events: each test compares the selected table sorted by absolute correlation and the last listing.
   Each cell reads the correlation tables the first cell builds, so its lift rebuilds them by running that cell's
   stored text.
 - lines 622-657 plot the key relationships of each event type and write the selected tables: the test compares every
@@ -54,8 +54,8 @@ def test_the_rain_event_relationships_selected_are_the_same(new_side, request):
 
 
 @pytest.mark.equivalence(unit="_b3_event_analysis.py:474-543", system="interactive-decision-support")
-def test_the_compound_event_relationships_selected_are_the_same(new_side, request):
-    """Equivalence of the selected rain-surge relationships of the compound events, sorted by absolute correlation."""
+def test_the_combined_event_relationships_selected_are_the_same(new_side, request):
+    """Equivalence of the selected rain-surge relationships of the combined events, sorted by absolute correlation."""
     _support.check(request, new_side, DEFAULT)
 
 

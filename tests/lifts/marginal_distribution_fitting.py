@@ -492,7 +492,7 @@ def declare_candidate_distributions(fixtures):
 
 @declares_lift(
     unit="_b4_selecting_marginals.py:23-65",
-    fixtures=["msel_combined_events", "msel_stats_compound", "msel_stats_rain", "msel_stats_surge", "msel_stats_other"],
+    fixtures=["msel_combined_events", "msel_stats_combined", "msel_stats_rain", "msel_stats_surge", "msel_stats_other"],
     draws="none",
 )
 def declare_event_statistics_loading_cell(fixtures):
@@ -519,7 +519,7 @@ def declare_event_statistics_loading_cell(fixtures):
             """The fixture table for the csv the legacy code reads; any other file is an error."""
             tables = {
                 "combined_event_summaries.csv": "msel_combined_events",
-                "stats/compound_events_pairs.csv": "msel_stats_compound",
+                "stats/compound_events_pairs.csv": "msel_stats_combined",
                 "stats/rain_event_pairs.csv": "msel_stats_rain",
                 "stats/surge_event_pairs.csv": "msel_stats_surge",
                 "stats/other_pairs.csv": "msel_stats_other",
@@ -596,7 +596,7 @@ def declare_event_statistics_loading_cell(fixtures):
 
 @declares_lift(
     unit="_b4_selecting_marginals.py:66-181",
-    fixtures=["msel_surge_events", "msel_rain_events", "msel_compound_events"],
+    fixtures=["msel_surge_events", "msel_rain_events", "msel_combo_events"],
     draws="none",
 )
 def declare_all_marginal_fits_cell(fixtures):
@@ -774,7 +774,7 @@ def declare_all_marginal_fits_cell(fixtures):
             "sys": Sys(),
             "tqdm": lambda items: items,  # the progress bar the cell wraps its loop in
             "dic_event_summaries": {
-                "compound_events": fixtures["msel_compound_events"].copy(),
+                "compound_events": fixtures["msel_combo_events"].copy(),
                 "rain_events": fixtures["msel_rain_events"].copy(),
                 "surge_events": fixtures["msel_surge_events"].copy(),
             },
@@ -827,10 +827,10 @@ def declare_all_marginal_fits_cell(fixtures):
     fixtures=[
         "msel_surge_events",
         "msel_rain_events",
-        "msel_compound_events",
+        "msel_combo_events",
         "msel_perf_surge_events",
         "msel_perf_rain_events",
-        "msel_perf_compound_events",
+        "msel_perf_combined_events",
     ],
     draws="none",
 )
@@ -1063,7 +1063,7 @@ def declare_final_marginal_selection_cell(fixtures):
         "dic_event_summaries": {
             "surge_events": fixtures["msel_surge_events"].copy(),
             "rain_events": fixtures["msel_rain_events"].copy(),
-            "compound_events": fixtures["msel_compound_events"].copy(),
+            "compound_events": fixtures["msel_combo_events"].copy(),
         },
         "dir_plots_all_fitted_marginals": "all_marginals/",
         "final_selection_plot_and_write_csv": namespace["final_selection_plot_and_write_csv"],

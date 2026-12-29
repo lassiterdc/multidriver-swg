@@ -3,7 +3,7 @@
 The legacy rescaling script reads, for each event type, the long table of fitted probabilities that the marginal-fitting
 step saved (one row per observation and modelled statistic), to learn which statistics the type models and which of them
 is its rain-intensity statistic. None of the real data may be published, so each table is invented in that form:
-the surge-only type models one statistic, the rain-only type two, and the compound type four (a surge peak, a rain
+the surge-only type models one statistic, the rain-only type two, and the combined type four (a surge peak, a rain
 depth, the largest four-hour mean rain intensity and one delay of the surge peak after a rain peak). A generator
 opens no file and reads nothing at module level, which the fixture machinery enforces while it runs.
 """
@@ -50,9 +50,9 @@ def tss_cdf_long_rain(rng: np.random.Generator) -> pd.DataFrame:
     return _long_table(rng, "rain")
 
 
-@generates_fixture(name="tss_cdf_long_compound", seed=6003)
-def tss_cdf_long_compound(rng: np.random.Generator) -> pd.DataFrame:
-    """The fitted probabilities of the compound events."""
+@generates_fixture(name="tss_cdf_long_combined", seed=6003)
+def tss_cdf_long_combined(rng: np.random.Generator) -> pd.DataFrame:
+    """The fitted probabilities of the combined events."""
     return _long_table(rng, "compound")
 
 
@@ -129,9 +129,9 @@ def tss_obs_mrms(rng: np.random.Generator) -> pd.DataFrame:
 
 @generates_fixture(name="tss_sim_summaries", seed=6014)
 def tss_sim_summaries(rng: np.random.Generator) -> pd.DataFrame:
-    """Two simulated events of the compound type: the statistics to rescale to, and the flag columns the cell drops.
+    """Two simulated events of the combined type: the statistics to rescale to, and the flag columns the cell drops.
 
-    The compound type is the one that models both a surge and a rain statistic, which the cell's two neighbour
+    The combined type is the one that models both a surge and a rain statistic, which the cell's two neighbour
     selections each require.
     """
     return pd.DataFrame(
@@ -193,7 +193,7 @@ def tss_wlevels(rng: np.random.Generator) -> pd.DataFrame:
 
 @generates_fixture(name="tss_event_counts", seed=6021)
 def tss_event_counts(rng: np.random.Generator) -> pd.DataFrame:
-    """The simulated event counts per year: one year holding one compound event."""
+    """The simulated event counts per year: one year holding one combined event."""
     return pd.DataFrame({"any": [1], "rain": [0], "surge": [0], "compound": [1]}, index=pd.Index([1], name="year"))
 
 
@@ -207,7 +207,7 @@ def tss_sim_tseries(rng: np.random.Generator) -> pd.DataFrame:
 
 @generates_fixture(name="tss_obs_summaries", seed=6023)
 def tss_obs_summaries(rng: np.random.Generator) -> pd.DataFrame:
-    """The observed compound events, one row: eleven hours long, so the event is not longer than the longest observed one."""
+    """The observed combined events, one row: eleven hours long, so the event is not longer than the longest observed one."""
     return pd.DataFrame(
         {"event_start": [EVENT_AT], "event_end": [EVENT_AT + pd.Timedelta(hours=len(FINAL_SURGE) - 1)]},
         index=pd.Index([7], name="event_id"),
@@ -216,7 +216,7 @@ def tss_obs_summaries(rng: np.random.Generator) -> pd.DataFrame:
 
 @generates_fixture(name="tss_rescaled_summaries", seed=6024)
 def tss_rescaled_summaries(rng: np.random.Generator) -> pd.DataFrame:
-    """The rescaling cell's summary table for the one compound event, its statistics computed from the event's series."""
+    """The rescaling cell's summary table for the one combined event, its statistics computed from the event's series."""
     mm = pd.Series(FINAL_MM, dtype=float, index=pd.date_range(EVENT_AT, periods=len(FINAL_MM), freq="1h"))
     depth = float((mm * 1.0).sum())  # one hour per step
     intensity = float(mm.rolling("240min").mean().max())

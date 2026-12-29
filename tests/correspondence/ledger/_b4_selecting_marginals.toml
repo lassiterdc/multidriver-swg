@@ -9,7 +9,7 @@ commented_out_runs = []
 [[row]]
 key = "_b4_selecting_marginals.py:23-65"
 disposition = "scope-in"
-reason = "Splits the merged events into surge-only, rain-only and compound events, takes the smallest peak surge and rain depth of each type as the bounds the marginal fitting shifts by, and reads the statistics chosen for each event type."
+reason = "Splits the merged events into surge-only, rain-only and combined events, takes the smallest peak surge and rain depth of each type as the bounds the marginal fitting shifts by, and reads the statistics chosen for each event type."
 commented_out_runs = []
 scope = "marginal-distribution-fitting/5549038b"
 
@@ -47,7 +47,7 @@ scope = "interactive-decision-support/65c9484d"
 [[row]]
 key = "_b4_selecting_marginals.py:222-249"
 disposition = "scope-in"
-reason = "Re-draws the hand short-listed candidate marginal fits of the compound events and checks that every chosen statistic of that event type has at least one, as the views for the final choice of fit."
+reason = "Re-draws the hand short-listed candidate marginal fits of the combined events and checks that every chosen statistic of that event type has at least one, as the views for the final choice of fit."
 commented_out_runs = []
 scope = "interactive-decision-support/65c9484d"
 
@@ -62,7 +62,7 @@ commented_out_runs = [
 [[row]]
 key = "_b4_selecting_marginals.py:268-316"
 disposition = "scope-in"
-reason = "Fits the hand-chosen distribution of each chosen statistic for the surge-only, rain-only and compound events, and for all events together as restored from commented-out code, and writes their fitted parameters and their fitted against observed values, which the simulation reads as the marginal distributions. Its all-events lines are restored from commented-out code, so they have no legacy value in the record and are tested on known fits rather than against a recomputed legacy value."
+reason = "Fits the hand-chosen distribution of each chosen statistic for the surge-only, rain-only and combined events, and for all events together as restored from commented-out code, and writes their fitted parameters and their fitted against observed values, which the simulation reads as the marginal distributions. Its all-events lines are restored from commented-out code, so they have no legacy value in the record and are tested on known fits rather than against a recomputed legacy value."
 commented_out_runs = [
   { lines = "305-307", treatment = "ported with the unit" },
   { lines = "309-312", treatment = "ported with the unit" },

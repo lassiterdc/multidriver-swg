@@ -104,7 +104,7 @@ def test_the_key_is_the_first_four_bytes_of_each_payloads_digest():
     cases = (
         (RULE_NAME, {}),
         ("joint_model", {}),
-        (RULE_NAME, {"event_class": "compound", "statistic": "rainfall_depth"}),
+        (RULE_NAME, {"event_class": "combined", "statistic": "rainfall_depth"}),
     )
     for rule_name, wildcards in cases:
         _, origin = seeded_generator(RUN_SEED, rule_name, wildcards)
@@ -121,7 +121,7 @@ def test_two_wildcard_sets_of_one_rule_draw_different_streams():
     Killed by: a key built from the rule's name alone — both jobs then hold the same `i`, draw the
     same first value, and a wildcarded rule's two outputs are one draw reported twice.
     """
-    first, first_origin = seeded_generator(RUN_SEED, RULE_NAME, {"event_class": "compound"})
+    first, first_origin = seeded_generator(RUN_SEED, RULE_NAME, {"event_class": "combined"})
     second, second_origin = seeded_generator(RUN_SEED, RULE_NAME, {"event_class": "rainfall"})
 
     assert first_origin.spawn_key[0] == second_origin.spawn_key[0] == RULE_KEY
@@ -263,7 +263,7 @@ def test_a_document_missing_a_key_is_refused_naming_the_key_and_where():
         ("spawn_key", [RULE_KEY]),
         ("spawn_key", [RULE_KEY, INSTANCE_KEY, 0]),
         ("spawn_key", [RULE_KEY, "1142124451"]),
-        ("wildcards", [["event_class", "compound"]]),
+        ("wildcards", [["event_class", "combined"]]),
         ("wildcards", {"event_class": 3}),
         ("bit_generator", ""),
         ("bit_generator", None),
@@ -306,7 +306,7 @@ def test_constructing_a_generator_leaves_the_process_global_state_alone():
     derivation, and a draw elsewhere in the process would replay from a value no caller stated.
     """
     before = numpy.random.get_state()
-    seeded_generator(RUN_SEED, RULE_NAME, {"event_class": "compound"})
+    seeded_generator(RUN_SEED, RULE_NAME, {"event_class": "combined"})
     after = numpy.random.get_state()
 
     assert before[0] == after[0]

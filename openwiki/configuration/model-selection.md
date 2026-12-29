@@ -62,7 +62,7 @@ event_class.statistic.distribution_family.transformation_chain
 
 `FitIdentifier` has exactly those four fields. The first three are non-empty `[A-Za-z0-9_-]+` segments. The last is one or more step names using the same charset, joined by `+`. Internally it is an ordered tuple: `('identity',)` represents no transformation. Programmatic construction refuses a bare string or list as the chain, empty chains, and immediately repeated steps. Non-adjacent recurrence is not the same refusal.
 
-For example, `compound.rainfall_depth.gamma.identity` is a syntactic identifier, not a recommendation or proof of a valid fitted gamma model. Order matters: two distinct transformation orderings remain distinct identifiers. `selection` must be a non-empty array of strings, and duplicate parsed identifiers are rejected rather than merged; document order is preserved.
+For example, `combined.rainfall_depth.gamma.identity` is a syntactic identifier, not a recommendation or proof of a valid fitted gamma model. Order matters: two distinct transformation orderings remain distinct identifiers. `selection` must be a non-empty array of strings, and duplicate parsed identifiers are rejected rather than merged; document order is preserved.
 
 Goodness-of-fit scores and fitted parameters are not identifier axes. This avoids renaming a curated model choice whenever it is re-fitted. There are important limits:
 

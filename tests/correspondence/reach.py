@@ -57,7 +57,7 @@ The command names no location and reads no variable of where real inputs live: t
 the directory, and nothing of it is printed or recorded.
 
 Not established: a measurement made under one interpreter and checked under another. A line event
-is the interpreter's, and a minor version can add or drop one for a compound statement, so an entry is
+is the interpreter's, and a minor version can add or drop one for a statement that holds other statements, so an entry is
 measured under the interpreter that checks it or under one that reports the same lines for that unit.
 """
 

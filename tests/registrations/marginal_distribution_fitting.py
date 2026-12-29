@@ -170,7 +170,7 @@ FAILED_FIT_FIELDS = (
 STATISTIC_FILES = (
     ("stats/rain_event_pairs.csv", "msel_stats_rain"),
     ("stats/other_pairs.csv", "msel_stats_other"),
-    ("stats/compound_events_pairs.csv", "msel_stats_compound"),
+    ("stats/compound_events_pairs.csv", "msel_stats_combined"),
     ("stats/surge_event_pairs.csv", "msel_stats_surge"),
 )
 

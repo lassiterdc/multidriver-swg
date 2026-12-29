@@ -124,7 +124,7 @@ def _row(token: ReplayToken | None, *, terminal_reason: str | None = None, **fie
         "event_form": forms.SAMPLED_COMPONENTS,
         "arm": "stochastic",
         "candidate_outcome": ASSIGNED,
-        "event_type": "compound",
+        "event_type": "combined",
         "candidate_index": 1,
         "emission_identity": "slot-1",
         "observed_event_dataset_id": "obs-1",

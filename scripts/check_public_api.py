@@ -123,7 +123,7 @@ def _import_source(parent: str, node: ast.ImportFrom) -> str:
 
 
 def _module_level(statements: list[ast.stmt]) -> list[ast.stmt]:
-    """Every statement the module executes at its own level: the body, and the bodies of compound statements in it.
+    """Every statement the module executes at its own level: the body, and the bodies of statements that hold other statements in it.
 
     A `try`, `if`, `with`, `for`, `while` or `match` at module level binds in the module's namespace
     exactly as a bare statement does, so a name bound inside one is a top-level binding. Function and

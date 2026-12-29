@@ -341,7 +341,7 @@ def event_type_pie_charts(part, inputs):
 
     The figures are numbered in the order the legacy cell saves them: the gauge-and-water-level table, the MRMS one,
     then the AORC one. The wedges run from angle 0 in the order of `type_shares`, and each caption states how many of
-    the events are compound. The source column and the counts are the gauge-and-water-level table's.
+    the events are combined. The source column and the counts are the gauge-and-water-level table's.
     """
     summaries = {
         "ncei": inputs["pie_ncei_summary"],
@@ -352,11 +352,11 @@ def event_type_pie_charts(part, inputs):
     for number, (source, summary) in enumerate(summaries.items()):
         shares = type_shares(summary)
         total = int(shares["count"].sum())
-        compound = int(shares.loc[shares["event_type"] == "compound", "count"].sum())
+        combined = int(shares.loc[shares["event_type"] == "compound", "count"].sum())
         ends = numpy.cumsum(shares["share"].to_numpy()) * 360.0
         starts = numpy.concatenate([[0.0], ends[:-1]])
         prefix = f"pie{number}"
-        caption = f"{compound}/{total} ({compound / total * 100:.1f}%) of events exceed both the rainfall and surge thresholds"
+        caption = f"{combined}/{total} ({combined / total * 100:.1f}%) of events exceed both the rainfall and surge thresholds"
         data[f"{prefix}__path"] = ((), f"{PLOT_FOLDER}{PIE_FILES[source]}")
         data[f"{prefix}__kwargs"] = ((), SAVE_KWARGS)
         data[f"{prefix}__wedges"] = ((f"{prefix}__wedge", "angle"), numpy.column_stack([starts, ends]))
@@ -368,8 +368,8 @@ def event_type_pie_charts(part, inputs):
             data["ncei_data_source"] = ("ncei_row", numpy.asarray(gauge_source.astype(str).tolist(), dtype=str))
         if source == "aorc":  # the legacy cell leaves the counts of the table it counts last
             data["n_valid_events"] = ((), total)
-            data["n_compound"] = ((), compound)
-            data["frac_overlapping"] = ((), compound / total)
+            data["n_compound"] = ((), combined)
+            data["frac_overlapping"] = ((), combined / total)
     return xarray.Dataset(data)
 
 
@@ -508,7 +508,7 @@ def event_counts_and_kept_samples(part, inputs):
     `candidate-keep` pair (the valid rows the legacy filter keeps), and a sample of the type's simulated count of them is
     returned; the legacy `sample` calls take no seed, so the sample is drawn from numpy's global state, in law and not in
     value. The draw-law part returns, for each of `inputs["draws"]` draws under a generator built from `inputs["seed"]`,
-    the positions of that sample among the compound rows the filter keeps: uniform, without replacement and in random
+    the positions of that sample among the combined rows the filter keeps: uniform, without replacement and in random
     order, which is the law of the pandas call.
     """
     occurrences, draws = inputs["b6_occurrences"], inputs["b6_labelled_draws"]

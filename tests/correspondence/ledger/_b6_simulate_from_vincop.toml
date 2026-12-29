@@ -10,7 +10,7 @@ scope = "observed-record-assembly/c76709dc"
 [[row]]
 key = "_b6_simulate_from_vincop.py:100-216"
 disposition = "scope-in"
-reason = "Counts, for each calendar year from a fixed start date, the rain-only, surge-only and compound events that start on a day with both rainfall and water-level data, and the days of that year missing in all, for rainfall and for water levels, as the observed history of event occurrences."
+reason = "Counts, for each calendar year from a fixed start date, the rain-only, surge-only and combined events that start on a day with both rainfall and water-level data, and the days of that year missing in all, for rainfall and for water levels, as the observed history of event occurrences."
 commented_out_runs = [
   { lines = "153-155", treatment = "not ported" },
   { lines = "173-191", treatment = "not ported" },
@@ -77,14 +77,14 @@ scope = "event-occurrence-modelling/0d0e65a8"
 [[row]]
 key = "_b6_simulate_from_vincop.py:456-478"
 disposition = "scope-in"
-reason = "Saves bar charts of the number of observed compound, surge-only and rain-only events starting in each calendar month, over the months in which any event starts."
+reason = "Saves bar charts of the number of observed combined, surge-only and rain-only events starting in each calendar month, over the months in which any event starts."
 commented_out_runs = []
 scope = "event-occurrence-modelling/0d0e65a8"
 
 [[row]]
 key = "_b6_simulate_from_vincop.py:479-488"
 disposition = "scope-in"
-reason = "Draws each simulated year's numbers of compound, rain-only and surge-only events by resampling whole kept observed years with replacement under a fixed seed, for one and a half times the years to generate, charts them against the observed counts and writes the counts of the years to generate."
+reason = "Draws each simulated year's numbers of combined, rain-only and surge-only events by resampling whole kept observed years with replacement under a fixed seed, for one and a half times the years to generate, charts them against the observed counts and writes the counts of the years to generate."
 commented_out_runs = []
 scope = "event-occurrence-modelling/0d0e65a8"
 
@@ -98,7 +98,7 @@ scope = "dependence-modelling/6eb7a1d6"
 [[row]]
 key = "_b6_simulate_from_vincop.py:490-492,549-555"
 disposition = "scope-in"
-reason = "the surge and rain threshold values (491-492) and the compound, rain and surge labels (550-555)"
+reason = "the surge and rain threshold values (491-492) and the combined, rain and surge labels (550-555)"
 commented_out_runs = []
 scope = "combined-event-identification/f3c7fb9a"
 

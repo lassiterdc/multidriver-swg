@@ -3,7 +3,7 @@ unit = "_b3_event_analysis.py:474-543"
 [key]
 cuts = ["cut-lines:1:0ef90791a6e633db53ac46c6d761943faaa351e3759734225338e966588df6c0"]
 fixtures = ["ids_combined_summaries=npz-bytes:1:937ab711affaf3e11aad28e17f6061c8f069013a224ab38dd36f73b75d434220"]
-lift = "lift:1:05473107349c3a585142b56fd5beb5b37ec3aed1babc45f9201b0233c9ed22af"
+lift = "lift:1:b3e9e8bfb7dc30f922c9999682854eec57ddc90800449adba4dd6f3164382ad9"
 environment = "UNCHARACTERIZED"
 
 [diagnostics]

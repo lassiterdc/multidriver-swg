@@ -184,7 +184,7 @@ def _pairing(*, combine_on_any_overlap: bool) -> Callable[..., pd.DataFrame]:
 
     The faithful rule combines a pair when the surge event's peak lies inside the rain event, as the manuscript's
     step 1 reads. The divergent rule combines a pair when the two spans overlap at all, which is the trigger the
-    register records for the legacy text. Every event left unpaired is returned alone and flagged not compound.
+    register records for the legacy text. Every event left unpaired is returned alone and flagged not combined.
     """
 
     def pair(
