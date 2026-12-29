@@ -1177,8 +1177,9 @@ def fitted_distribution_figure(part, inputs):
 
 def _fit_tables(inputs) -> tuple[dict, dict, dict]:
     """The summaries, their statistics and the tables of candidate fits of the three event types."""
-    summaries = {key: inputs[f"ids_marg_summary_{key.removesuffix('_events')}"] for key in EVENT_KEYS}
-    performance = {key: inputs[f"ids_marg_perf_{key.removesuffix('_events')}"] for key in EVENT_KEYS}
+    suffix = {"surge_events": "surge", "rain_events": "rain", "compound_events": "combined"}
+    summaries = {key: inputs[f"ids_marg_summary_{suffix[key]}"] for key in EVENT_KEYS}
+    performance = {key: inputs[f"ids_marg_perf_{suffix[key]}"] for key in EVENT_KEYS}
     return summaries, {key: list(table.columns) for key, table in summaries.items()}, performance
 
 
@@ -1548,7 +1549,9 @@ def short_listed_control_figures(part, inputs):
     vine = library.vine(pyvinecopulib.Vinecop.from_json(str(inputs["ids_vinecop_json"][0])))
     tables = dependence_registrations._Pandas(
         {
-            f"{event_type}_empirical_vs_fitted.csv": inputs[f"ids_cdf_long_{short}"]
+            f"{event_type}_empirical_vs_fitted.csv": inputs[
+                f"ids_cdf_long_{'combined' if short == 'compound' else short}"
+            ]
             for event_type, _, short in SHORT_LISTED
         }
     )

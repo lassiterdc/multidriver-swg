@@ -1230,7 +1230,8 @@ def declare_simulation_draw_cell(fixtures):
             name = str(path).rsplit("/", 1)[-1]
             if name.endswith("_empirical_vs_fitted.csv"):
                 event_type = name[: -len("_empirical_vs_fitted.csv")].replace("_events", "")
-                return fixtures[f"b6_cdf_long_{event_type}"].copy()
+                suffix = {"surge": "surge", "rain": "rain", "compound": "combined"}[event_type]
+                return fixtures[f"b6_cdf_long_{suffix}"].copy()
             if name in tables:
                 return tables[name].copy()
             raise FileNotFoundError(f"the lift reads no csv named {path}")

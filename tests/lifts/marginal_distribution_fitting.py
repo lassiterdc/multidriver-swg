@@ -951,9 +951,14 @@ def declare_final_marginal_selection_cell(fixtures):
 
         def read_csv(self, path, **kwargs):
             """The performance table of the event type the file name carries; any other file is an error."""
+            names = {
+                "surge_events": "msel_perf_surge_events",
+                "rain_events": "msel_perf_rain_events",
+                "compound_events": "msel_perf_combined_events",
+            }
             for key in ("surge_events", "rain_events", "compound_events"):
                 if str(path) == f"all_marginals/{key}.csv":
-                    return fixtures[f"msel_perf_{key}"].copy()
+                    return fixtures[names[key]].copy()
             raise FileNotFoundError(f"the lift reads no csv named {path}")
 
     def record(*arguments, **keywords):

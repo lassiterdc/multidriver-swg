@@ -48,7 +48,7 @@ def test_pinned_job_and_object_streams() -> None:
     constructing the sequence lazily still passes because only stream values are observed.
     """
     keyring = seed_keyring(12345, "marginal_distribution_fitting", {})
-    generator = keyring.object_generator("combined.rainfall_depth.genextreme.none")
+    generator = keyring.object_generator("compound.rainfall_depth.genextreme.none")
     assert generator.bit_generator.seed_seq.spawn_key == (232121397, 1142124451, 3241842443)
     assert int(generator.integers(0, 2**31)) == 1813860960
     assert int(keyring.generator.integers(0, 2**31)) == 20723048

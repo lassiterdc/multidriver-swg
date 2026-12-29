@@ -3115,8 +3115,32 @@ ground = "legacy-name"
 
 [[use]]
 path = "tests/lifts/boundary_condition_output.py"
+line_sha256 = "3ec238072706913f8dee5a8185986d8d76403943c40fb35d521ee2da4230db59"
+position = 72
+ground = "legacy-name"
+
+[[use]]
+path = "tests/lifts/boundary_condition_output.py"
+line_sha256 = "8f42afd9df29616475ef6ff1233865b0858d04ff515a9db396382d58a62fafdf"
+position = 66
+ground = "legacy-name"
+
+[[use]]
+path = "tests/lifts/boundary_condition_output.py"
 line_sha256 = "cb435895b92446ddd8d7a597730fb32d9f67a3c35a6604668dd7a92876964888"
 position = 62
+ground = "legacy-name"
+
+[[use]]
+path = "tests/lifts/boundary_condition_output.py"
+line_sha256 = "3ec238072706913f8dee5a8185986d8d76403943c40fb35d521ee2da4230db59"
+position = 72
+ground = "legacy-name"
+
+[[use]]
+path = "tests/lifts/boundary_condition_output.py"
+line_sha256 = "8f42afd9df29616475ef6ff1233865b0858d04ff515a9db396382d58a62fafdf"
+position = 66
 ground = "legacy-name"
 
 [[use]]
@@ -3171,6 +3195,12 @@ ground = "legacy-name"
 path = "tests/lifts/dependence_modelling.py"
 line_sha256 = "cba968a6b13f113d7898a335c11bd5ef6b40c88501acc13abba5e2ea96c6c4d6"
 position = 9
+ground = "legacy-name"
+
+[[use]]
+path = "tests/lifts/dependence_modelling.py"
+line_sha256 = "5d34ef85e8a7e3e759a967da19beb4ecf87709a2de9ec7a06ed1f9923a5a20fe"
+position = 61
 ground = "legacy-name"
 
 [[use]]
@@ -3445,6 +3475,12 @@ ground = "legacy-name"
 
 [[use]]
 path = "tests/lifts/marginal_distribution_fitting.py"
+line_sha256 = "81b2bed95aee92ed9659857ce9aebcec01022b37214f48c9e866bc02d5a0de73"
+position = 17
+ground = "legacy-name"
+
+[[use]]
+path = "tests/lifts/marginal_distribution_fitting.py"
 line_sha256 = "1358bc48204d98dfde6dcb4326f4193ccde0a9484d97839d86ff452964c44b5c"
 position = 56
 ground = "legacy-name"
@@ -3588,6 +3624,12 @@ position = 59
 ground = "legacy-name"
 
 [[use]]
+path = "tests/registrations/dependence_modelling.py"
+line_sha256 = "07bf3979f4d355253819eef3217d6ad5698f6f2255db1f03987d1bab114d87b9"
+position = 53
+ground = "legacy-name"
+
+[[use]]
 path = "tests/registrations/event_occurrence_modelling.py"
 line_sha256 = "10f327550579d1d2f583e8783b5f8ba998e79da5644304cc620e0024e04d5436"
 position = 34
@@ -3693,6 +3735,12 @@ ground = "legacy-name"
 path = "tests/registrations/event_occurrence_modelling.py"
 line_sha256 = "3a9da81c6b70ff8a42209aa99b13c6d6986e4c8e33d317ac417f17a614790627"
 position = 48
+ground = "legacy-name"
+
+[[use]]
+path = "tests/registrations/event_occurrence_modelling.py"
+line_sha256 = "f00b2f1150ee5b0312e12c7687b11f1f80c8db709e985a5d4152536b1201bd7f"
+position = 46
 ground = "legacy-name"
 
 [[use]]
@@ -3811,6 +3859,12 @@ ground = "legacy-name"
 
 [[use]]
 path = "tests/registrations/interactive_decision_support.py"
+line_sha256 = "fc3cd6bd9d6c0716010c5de0222bec9c7685a313baaf41a0ab00a59fc9d34cbd"
+position = 63
+ground = "legacy-name"
+
+[[use]]
+path = "tests/registrations/interactive_decision_support.py"
 line_sha256 = "0d559274da68ad2ffe956e983d666f24ea0daf44f1489f6679bfe836ed82b962"
 position = 5
 ground = "legacy-name"
@@ -3831,6 +3885,12 @@ ground = "legacy-name"
 path = "tests/registrations/interactive_decision_support.py"
 line_sha256 = "468d7be914750d6c2bb5c5105eebb1b2c5601f2fe32bb13d112aadd119ed3f5b"
 position = 98
+ground = "legacy-name"
+
+[[use]]
+path = "tests/registrations/interactive_decision_support.py"
+line_sha256 = "e322440e7137983c1100bbd60278c3f0690a0faffe470372b6dc6718f616bbd4"
+position = 56
 ground = "legacy-name"
 
 [[use]]
@@ -3873,6 +3933,24 @@ ground = "legacy-name"
 path = "tests/registrations/marginal_distribution_fitting.py"
 line_sha256 = "adf0900d0d581c3c8220ec5a361b57c7a3167f4d1e1e8f799c8852666fe7d289"
 position = 15
+ground = "legacy-name"
+
+[[use]]
+path = "tests/registrations/marginal_distribution_fitting.py"
+line_sha256 = "9c57c5262c39af4206751ff84e5961554ff3e68d86326ce3982a598401b49c40"
+position = 17
+ground = "legacy-name"
+
+[[use]]
+path = "tests/registrations/marginal_distribution_fitting.py"
+line_sha256 = "9c57c5262c39af4206751ff84e5961554ff3e68d86326ce3982a598401b49c40"
+position = 17
+ground = "legacy-name"
+
+[[use]]
+path = "tests/registrations/marginal_distribution_fitting.py"
+line_sha256 = "81b2bed95aee92ed9659857ce9aebcec01022b37214f48c9e866bc02d5a0de73"
+position = 17
 ground = "legacy-name"
 
 [[use]]
@@ -3957,6 +4035,18 @@ ground = "legacy-name"
 path = "tests/registrations/timeseries_synthesis.py"
 line_sha256 = "b16f0b8dded0ebb2290cf41f355c5e8eaa17c3d61690dca0c5052df1153eab31"
 position = 26
+ground = "legacy-name"
+
+[[use]]
+path = "tests/test_seed_keyring.py"
+line_sha256 = "87ded6376763f54fdb03614b9b6e6484a0a4ad9880e38a360eb7b375c6894791"
+position = 42
+ground = "legacy-name"
+
+[[use]]
+path = "tests/test_seed_keyring_review.py"
+line_sha256 = "474666b031c46325d36f74056587d7155a9f86b2e83e21e34d873e24c509aa5d"
+position = 14
 ground = "legacy-name"
 
 [[use]]

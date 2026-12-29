@@ -480,8 +480,9 @@ def simulated_event_distribution_cell(part, inputs):
     drawn = []  # the types whose comparison figure was saved, in the order saved
     for key in ("surge_events", "rain_events", "compound_events"):
         event_type = key[: -len("_events")]
+        suffix = "combined" if event_type == "compound" else event_type
         events = legacy_ids[legacy_ids["event_type"] == event_type].sort_values("event_id")
-        table = inputs[f"sim_sim_{event_type}"].copy()
+        table = inputs[f"sim_sim_{suffix}"].copy()
         if len(table) != len(events):
             raise ValueError(f"the simulated {key} table holds {len(table)} rows for {len(events)} simulated events")
         table["year"] = occurrences.index.to_numpy()[events["year"].to_numpy()].astype(int)
@@ -489,10 +490,10 @@ def simulated_event_distribution_cell(part, inputs):
         data.update(_pack(f"written_{key}", table.reset_index(drop=True)))
         if threshold_problems(event_type, table, SURGE_EVENT_THRESHOLD, RAIN_EVENT_THRESHOLD):
             break
-        cdf = inputs[f"sim_cdf_{event_type}"]
+        cdf = inputs[f"sim_cdf_{suffix}"]
         statistics = list(cdf.pivot(index="observation_id", columns="data", values="cdf_fit").dropna().columns)
         chart = event_statistics_comparison(
-            event_type, inputs[f"sim_obs_{event_type}"], table, statistics, SURGE_EVENT_THRESHOLD, RAIN_EVENT_THRESHOLD
+            event_type, inputs[f"sim_obs_{suffix}"], table, statistics, SURGE_EVENT_THRESHOLD, RAIN_EVENT_THRESHOLD
         )
         data.update(_comparison_figure(f"fig{len(drawn)}", key, chart, statistics))
         drawn.append(key)

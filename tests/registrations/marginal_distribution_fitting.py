@@ -654,7 +654,13 @@ def all_marginal_fits_cell(part, inputs):
     kinds = {"": "none", REJECTED_TEXT: "returned none"}
     data = {}
     for key in EVENT_KEYS:
-        summary = inputs[f"msel_{key}"]
+        summary = inputs[
+            {
+                "surge_events": "msel_surge_events",
+                "rain_events": "msel_rain_events",
+                "compound_events": "msel_combo_events",
+            }[key]
+        ]
         fits = []
         failures = []
         for variable in ALL_FITS_STATISTICS:
@@ -883,8 +889,20 @@ def _final_selection(inputs, keys, chosen, *, announce):
     saved = []
     data = {}
     for key in keys:
-        summary = inputs[f"msel_{key}"]
-        performance = inputs[f"msel_perf_{key}"]
+        summary = inputs[
+            {
+                "surge_events": "msel_surge_events",
+                "rain_events": "msel_rain_events",
+                "compound_events": "msel_combo_events",
+            }[key]
+        ]
+        performance = inputs[
+            {
+                "surge_events": "msel_perf_surge_events",
+                "rain_events": "msel_perf_rain_events",
+                "compound_events": "msel_perf_combined_events",
+            }[key]
+        ]
         if announce:
             printed.append(f"Plotting {key} distributions.")
         fits = []
