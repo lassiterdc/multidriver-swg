@@ -2,8 +2,10 @@
 
 The rule opens only the files its caller hands it under the published input names and recomputes none of them. The
 observed record, event set and modelled statistics come from their published JSON documents; the observed and
-simulated occurrence records, the slot table, the candidate pools, the rejected draws, the simulated-side labels,
-the commensurability evidence and the modelled-statistic artifact are read from their published files; and the
+simulated occurrence records, the simulated-side labels,
+the commensurability evidence and the modelled-statistic artifact are read from their published files; the slot
+table, the candidate pools and the rejected draws are read through the one readers `event_occurrence_modelling.slot_files`
+holds, and nothing here parses those three; and the
 synthesis statistics table and the synthetic forcing series are read from the NetCDF-4 files `timeseries-synthesis`
 publishes under `synthesis_statistics.json` and `synthetic_forcing.json`. The simulated events' types are read from
 the published labels keyed by slot key and are never assigned here: a missing or malformed label refuses the run
@@ -22,12 +24,16 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pandas as pd
 import xarray as xr
 
 from multidriver_swg.combined_event_identification.pairing import EventType
+
+if TYPE_CHECKING:
+    from multidriver_swg.event_occurrence_modelling.candidate_supply import CandidatePool
+    from multidriver_swg.event_occurrence_modelling.slot_files import RejectedDraws
 
 OBSERVED_RECORD = "observed_record.json"
 EVENT_SET = "event_set.json"
@@ -126,8 +132,8 @@ class ValidationInputs:
     observed_occurrence: OccurrenceCounts
     simulated_occurrence: OccurrenceCounts
     slots: tuple[Slot, ...]
-    candidate_pools: object
-    rejected_draws: object
+    candidate_pools: Mapping[str, CandidatePool]
+    rejected_draws: Mapping[str, RejectedDraws]
     synthesis_statistics: pd.DataFrame
     synthetic_forcing: xr.Dataset
     simulated_labels: Mapping[str, str]
@@ -207,6 +213,8 @@ def _read_json(inputs: Mapping[str, Path], name: str) -> object:
     path = inputs[name]
     try:
         text = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError as error:
+        raise InputError(f"input {name!r} at {str(path)!r} cannot be read as UTF-8 text: {error}") from error
     except OSError as error:
         raise InputError(f"input {name!r} at {str(path)!r} cannot be read: {error}") from error
     try:
@@ -305,31 +313,41 @@ def _read_occurrence(inputs: Mapping[str, Path], name: str, expected_kind: str) 
 
 
 def _read_slots(inputs: Mapping[str, Path]) -> tuple[Slot, ...]:
-    document = _read_json(inputs, EVENT_SLOTS)
-    raw = document.get("slots", document.get("rows")) if isinstance(document, Mapping) else document
-    if not isinstance(raw, list):
-        raise InputError(f"input {EVENT_SLOTS!r} holds no 'slots' list")
-    slots: list[Slot] = []
-    seen: set[tuple[str, int, int]] = set()
-    for position, item in enumerate(raw):
-        if not isinstance(item, Mapping):
-            raise InputError(f"input {EVENT_SLOTS!r} slot {position} is {item!r}, not an object")
-        event_type = _nonempty_text(item.get("event_type"), EVENT_SLOTS, f"slots[{position}].event_type")
-        year = _whole(item.get("year"), EVENT_SLOTS, f"slots[{position}].year")
-        number = _whole(item.get("event_number"), EVENT_SLOTS, f"slots[{position}].event_number", minimum=1)
-        key = (event_type, year, number)
-        if key in seen:
-            raise InputError(f"input {EVENT_SLOTS!r} repeats slot {key!r}")
-        seen.add(key)
-        slots.append(Slot(event_type, year, number))
-    return tuple(slots)
+    """The slot table through its one reader, refused by name when the reader refuses the file."""
+    from multidriver_swg.event_occurrence_modelling.slot_files import SlotFileError, read_slot_table
+
+    path = inputs[EVENT_SLOTS]
+    try:
+        frame = read_slot_table(path)
+    except SlotFileError as error:
+        raise InputError(f"input {EVENT_SLOTS!r} at {str(path)!r} is malformed: {error}") from error
+    return tuple(
+        Slot(str(row.event_type), int(row.year), int(row.event_number)) for row in frame.itertuples(index=False)
+    )
 
 
-def _read_json_container(inputs: Mapping[str, Path], name: str, role: str) -> object:
-    document = _read_json(inputs, name)
-    if not isinstance(document, Mapping | list):
-        raise InputError(f"input {name!r} holds {type(document).__name__}: {role} is a JSON object or list")
-    return document
+def _read_candidate_pools(inputs: Mapping[str, Path]) -> Mapping[str, CandidatePool]:
+    """The candidate pools through their one reader, refused by name when the reader refuses the file."""
+    from multidriver_swg.event_occurrence_modelling.slot_files import SlotFileError, read_candidate_pools
+
+    path = inputs[CANDIDATE_POOLS]
+    try:
+        pools = read_candidate_pools(path)
+    except SlotFileError as error:
+        raise InputError(f"input {CANDIDATE_POOLS!r} at {str(path)!r} is malformed: {error}") from error
+    return MappingProxyType(dict(pools))
+
+
+def _read_rejected_draws(inputs: Mapping[str, Path]) -> Mapping[str, RejectedDraws]:
+    """The rejected draws through their one reader, refused by name when the reader refuses the file."""
+    from multidriver_swg.event_occurrence_modelling.slot_files import SlotFileError, read_rejected_draws
+
+    path = inputs[REJECTED_DRAWS]
+    try:
+        draws = read_rejected_draws(path)
+    except SlotFileError as error:
+        raise InputError(f"input {REJECTED_DRAWS!r} at {str(path)!r} is malformed: {error}") from error
+    return MappingProxyType(dict(draws))
 
 
 def _read_modelled_statistics(inputs: Mapping[str, Path]) -> Mapping[str, tuple[str, ...]]:
@@ -524,8 +542,8 @@ def read_inputs(inputs: object) -> ValidationInputs:
     observed_occurrence = _read_occurrence(paths, OBSERVED_OCCURRENCE, "observed")
     simulated_occurrence = _read_occurrence(paths, SIMULATED_OCCURRENCE, "simulated")
     slots = _read_slots(paths)
-    candidate_pools = _read_json_container(paths, CANDIDATE_POOLS, "the candidate pools")
-    rejected_draws = _read_json_container(paths, REJECTED_DRAWS, "the rejected draws")
+    candidate_pools = _read_candidate_pools(paths)
+    rejected_draws = _read_rejected_draws(paths)
     modelled_statistics = _read_modelled_statistics(paths)
     simulated_labels = _read_simulated_labels(paths)
     commensurability = _read_commensurability(paths)
