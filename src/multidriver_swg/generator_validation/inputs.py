@@ -275,53 +275,45 @@ def _read_observed_record(inputs: Mapping[str, Path]) -> Mapping[str, object]:
 
 
 def _read_event_set(inputs: Mapping[str, Path]) -> tuple[ObservedEvent, ...]:
-    document = _mapping(_read_json(inputs, EVENT_SET), EVENT_SET, "the event set")
-    raw = document.get("events")
-    if not isinstance(raw, list):
-        raise InputError(f"input {EVENT_SET!r} holds no 'events' list")
-    events: list[ObservedEvent] = []
-    seen: set[str] = set()
-    for position, item in enumerate(raw):
-        if not isinstance(item, Mapping):
-            raise InputError(f"input {EVENT_SET!r} event {position} is {item!r}, not an object")
-        identifier = _nonempty_text(item.get("id"), EVENT_SET, f"events[{position}].id")
-        if identifier in seen:
-            raise InputError(f"input {EVENT_SET!r} names the event {identifier!r} more than once")
-        seen.add(identifier)
-        event_class = _nonempty_text(item.get("class"), EVENT_SET, f"events[{position}].class")
-        statistics = item.get("statistics")
-        if not isinstance(statistics, Mapping):
-            raise InputError(f"input {EVENT_SET!r} event {identifier!r} holds no 'statistics' object")
-        values = {
-            _nonempty_text(statistic, EVENT_SET, f"events[{identifier!r}].statistics key"): _finite_number_or_none(
-                value, EVENT_SET, f"events[{identifier!r}].statistics[{statistic!r}]"
-            )
-            for statistic, value in statistics.items()
-        }
-        events.append(ObservedEvent(identifier, event_class, values))
-    return tuple(events)
+    """The event set through its one reader, refused by name when the reader refuses the file."""
+    from multidriver_swg.combined_event_identification.event_set import EventSetError, read_event_set
+
+    path = inputs[EVENT_SET]
+    try:
+        document = read_event_set(path)
+    except UnicodeDecodeError as error:
+        raise InputError(f"input {EVENT_SET!r} at {str(path)!r} cannot be read: {error}") from error
+    except EventSetError as error:
+        reason = "is not JSON" if "as JSON" in str(error) else "is malformed"
+        raise InputError(f"input {EVENT_SET!r} at {str(path)!r} {reason}: {error}") from error
+    return tuple(
+        ObservedEvent(event.identifier, event.event_class, dict(event.statistics)) for event in document.events
+    )
 
 
 def _read_occurrence(inputs: Mapping[str, Path], name: str, expected_kind: str) -> OccurrenceCounts:
-    document = _mapping(_read_json(inputs, name), name, f"the {expected_kind} occurrence record")
-    kind = document.get("kind")
-    if kind != expected_kind:
-        raise InputError(f"input {name!r} states kind {kind!r}: it is {expected_kind!r}")
-    year_count = _whole(document.get("year_count"), name, "year_count")
-    raw_rows = document.get("rows")
-    if not isinstance(raw_rows, list):
-        raise InputError(f"input {name!r} holds no 'rows' list")
-    if len(raw_rows) != year_count:
-        raise InputError(f"input {name!r} states year_count {year_count} but holds {len(raw_rows)} row(s)")
-    rows: list[Mapping[str, object]] = []
-    for position, row in enumerate(raw_rows):
-        if not isinstance(row, Mapping):
-            raise InputError(f"input {name!r} row {position} is {row!r}, not an object")
-        counts = {column: _whole(row.get(column), name, f"rows[{position}].{column}") for column in OCCURRENCE_COLUMNS}
-        if counts["any"] != sum(counts[column] for column in EVENT_CLASSES):
-            raise InputError(f"input {name!r} row {position} has 'any' not equal to {' + '.join(EVENT_CLASSES)}")
-        rows.append(MappingProxyType(dict(row)))
-    return OccurrenceCounts(expected_kind, year_count, tuple(rows))
+    """The occurrence record through its one reader, refused by name when it states another kind."""
+    from multidriver_swg.event_occurrence_modelling.occurrence_record import (
+        OccurrenceRecordError,
+        read_occurrence_record,
+    )
+
+    path = inputs[name]
+    try:
+        record = read_occurrence_record(path)
+    except UnicodeDecodeError as error:
+        raise InputError(f"input {name!r} at {str(path)!r} cannot be read: {error}") from error
+    except OSError as error:
+        raise InputError(f"input {name!r} at {str(path)!r} cannot be read: {error}") from error
+    except OccurrenceRecordError as error:
+        raise InputError(f"input {name!r} at {str(path)!r} is malformed: {error}") from error
+    if record.kind != expected_kind:
+        raise InputError(f"input {name!r} states kind {record.kind!r}: it is {expected_kind!r}")
+    rows = tuple(
+        MappingProxyType({column: int(row[column]) for column in (*EVENT_CLASSES, "any")})
+        for _, row in record.counts.iterrows()
+    )
+    return OccurrenceCounts(expected_kind, record.year_count, rows)
 
 
 def _read_slots(inputs: Mapping[str, Path]) -> tuple[Slot, ...]:

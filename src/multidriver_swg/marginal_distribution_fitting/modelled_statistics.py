@@ -53,8 +53,20 @@ def _statistics(value: object, where: str) -> tuple[str, ...]:
     return tuple(statistics)
 
 
+def _reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    """The `json` object-pairs hook that refuses a repeated JSON object key naming the key."""
+    result: dict[str, object] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ModelledStatisticsError(f"the file repeats the JSON object key {key!r}")
+        result[key] = value
+    return result
+
+
 def _classes(document: object) -> dict[str, tuple[str, ...]]:
     """The class-to-statistics table `document` holds, refused naming the class at fault."""
+    from multidriver_swg.combined_event_identification.pairing import EventType
+
     if not isinstance(document, Mapping):
         raise ModelledStatisticsError(
             f"the documented value is {type(document).__name__}: an object keyed by event class"
@@ -62,16 +74,22 @@ def _classes(document: object) -> dict[str, tuple[str, ...]]:
     table: object = document[CLASSES] if CLASSES in document and isinstance(document[CLASSES], Mapping) else document
     if not isinstance(table, Mapping) or not table:
         raise ModelledStatisticsError("holds no class-to-statistics mapping")
+    classes = tuple(member.value for member in EventType)
     modelled: dict[str, tuple[str, ...]] = {}
     for event_class, raw in table.items():
         if not isinstance(event_class, str) or not event_class.strip():
             raise ModelledStatisticsError(f"class name {event_class!r} is not non-empty text")
+        if event_class not in classes:
+            raise ModelledStatisticsError(
+                f"class {event_class!r} is not one of {', '.join(classes)}: a modelled statistic belongs to an event "
+                "class"
+            )
         modelled[event_class] = _statistics(raw, f"{event_class} statistic")
     return modelled
 
 
 def _load(path: Path | str) -> object:
-    """The JSON document a file holds, refusing an unreadable or non-UTF-8 file or non-JSON text."""
+    """The JSON document a file holds, refusing an unreadable or non-UTF-8 file, non-JSON text or a repeated key."""
     try:
         text = Path(path).read_text(encoding="utf-8")
     except UnicodeDecodeError as error:
@@ -79,7 +97,7 @@ def _load(path: Path | str) -> object:
     except OSError as error:
         raise ModelledStatisticsError(f"{path} cannot be read: {error}") from None
     try:
-        return json.loads(text)
+        return json.loads(text, object_pairs_hook=_reject_duplicate_keys)
     except json.JSONDecodeError as error:
         raise ModelledStatisticsError(f"{path} is not JSON: {error}") from None
 
@@ -94,10 +112,18 @@ def write_modelled_statistics(statistics: Mapping[str, Sequence[str]], path: Pat
         raise ModelledStatisticsError(
             f"the modelled statistics are {type(statistics).__name__}: an object keyed by event class"
         )
+    from multidriver_swg.combined_event_identification.pairing import EventType
+
+    classes = tuple(member.value for member in EventType)
     document: dict[str, list[str]] = {}
     for event_class, raw in statistics.items():
         if not isinstance(event_class, str) or not event_class.strip():
             raise ModelledStatisticsError(f"class name {event_class!r} is not non-empty text")
+        if event_class not in classes:
+            raise ModelledStatisticsError(
+                f"class {event_class!r} is not one of {', '.join(classes)}: a modelled statistic belongs to an event "
+                "class"
+            )
         document[event_class] = list(_statistics(raw, f"{event_class} statistic"))
     try:
         text = json.dumps(document, indent=2, allow_nan=False)

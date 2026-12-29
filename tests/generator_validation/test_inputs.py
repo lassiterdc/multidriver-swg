@@ -252,7 +252,7 @@ def _unknown_rejected_type(document: dict[str, Any]) -> None:
         (EVENT_SET, _text_statistic, r"event_set\.json.*neither a number nor null"),
         (OBSERVED_OCCURRENCE, _wrong_kind, r"observed_occurrence\.json.*kind"),
         (SIMULATED_OCCURRENCE, _short_rows, r"simulated_occurrence\.json.*year_count"),
-        (OBSERVED_OCCURRENCE, _any_mismatch, r"observed_occurrence\.json.*'any'"),
+        (OBSERVED_OCCURRENCE, _any_mismatch, r"observed_occurrence\.json.*rows\[0\]\.any"),
         (OBSERVED_OCCURRENCE, _fractional_count, r"observed_occurrence\.json.*whole number"),
         (EVENT_SLOTS, _repeat_slot, r"event_slots\.json.*repeats"),
         (EVENT_SLOTS, _zero_number_slot, r"event_slots\.json.*whole number"),
