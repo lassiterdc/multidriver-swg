@@ -1,8 +1,8 @@
 """Tests of the generated-events reader, on fixtures the producer's own builders make.
 
 The statistics frame is `candidate_table.build_table` and the series dataset is `publisher.build_series`; both are
-written to NetCDF-4 as `publication_from_synthesis` places them (statistics as group `tables/statistics`, series in
-the root group). Every expected value is decided by hand from the fixtures.
+written through their one writers (`write_statistics`, `write_series` of `timeseries_synthesis.output_files`).
+Every expected value is decided by hand from the fixtures.
 """
 
 from __future__ import annotations
@@ -12,11 +12,7 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
-import xarray as xr
 
-from multidriver_swg.boundary_condition_output.container import NetCDF4Container
-from multidriver_swg.boundary_condition_output.tables import Table
-from multidriver_swg.boundary_condition_output.writer import GateInputs, Publication, write_file
 from multidriver_swg.combined_event_identification.statistics import StatisticKey
 from multidriver_swg.event_frequency_assessment.generated import GeneratedEventsError, assigned_events
 from multidriver_swg.event_frequency_assessment.labelling import (
@@ -33,12 +29,12 @@ from multidriver_swg.timeseries_synthesis.candidate_table import (
     ReplayToken,
     build_table,
 )
+from multidriver_swg.timeseries_synthesis.output_files import write_series, write_statistics
 from multidriver_swg.timeseries_synthesis.publisher import PublishedEvent, build_series
 
 from .fixtures.fits import am_fit, make_record, selection
 
 PROVENANCE = {"provenance_record_id": "prov-1", "provenance_record_sha256": "ab" * 32}
-INPUTS = GateInputs(occurrence_record=None, route_side="current")
 HOUR = pd.Timedelta(hours=1)
 SELECTION_ID = "b" * 64
 
@@ -72,17 +68,10 @@ def _event(key: str, values: list[float], step: pd.Timedelta = HOUR) -> Publishe
 
 
 def _write(tmp_path: Path, rows: list[CandidateRow], events: list[PublishedEvent]) -> tuple[Path, Path]:
-    frame = build_table(rows, {}).frame
-    text_columns = [column for column in frame.columns if frame[column].dtype == object]
     statistics = tmp_path / "synthesis_statistics.nc"
     forcing = tmp_path / "synthetic_forcing.nc"
-    container = NetCDF4Container()
-    write_file(
-        Publication(xr.Dataset(), {"statistics": Table(frame)}, nullable=text_columns, kind="x", inputs=INPUTS),
-        statistics,
-        container,
-    )
-    write_file(Publication(build_series(events), kind="x", inputs=INPUTS), forcing, container)
+    write_statistics(build_table(rows, {}), statistics)
+    write_series(build_series(events), forcing)
     return statistics, forcing
 
 
