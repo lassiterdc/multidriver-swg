@@ -82,6 +82,7 @@ EXPECTED_IMPLEMENTATIONS = {
     "event_occurrence_candidates": "event-occurrence-modelling",
     "simulated_event_typing": "event-rules",
     "generator_validation": "validation-rule",
+    "boundary_condition_output": "boundary-condition-output",
     **dict.fromkeys(JUDGEMENT_RULES, "view"),
 }
 

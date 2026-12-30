@@ -755,7 +755,7 @@ def test_a_partial_set_of_provenance_arguments_is_refused(tmp_path: Path) -> Non
 def test_a_full_run_names_the_twelve_systems_with_the_copys_commit(
     toolkit_copy: ToolkitCopy, estate: Estate, engine, real_route: None
 ) -> None:
-    """Property: an engine run over the full target list over the production route writes a provenance file naming twelve systems at the copy's commit, each implementation `stub` except the attribution, fit, per-source, combined-event, pre-selection, licence, merge and dependence-diagnostics rows, which have real bodies; the genuine merge supplies the fit's candidates.
+    """Property: an engine run over the full target list over the production route writes a provenance file naming twelve systems at the copy's commit, each implementation `stub` except the attribution, fit, per-source, combined-event, pre-selection, licence, merge, dependence-diagnostics, event-occurrence counts and candidates, generator validation and boundary-condition-output rows, which have real bodies; the genuine merge supplies the fit's candidates.
 
     Class: the full list, ending with the end-of-run record, over a clean committed copy.
     Why it is required: the final rule reads the store while the engine is still running; this shows the
@@ -782,6 +782,9 @@ def test_a_full_run_names_the_twelve_systems_with_the_copys_commit(
         "selection-summary",
         "monte-carlo-design-storms",
         "dependence-diagnostics",
+        "event-occurrence-modelling",
+        "validation-rule",
+        "boundary-condition-output",
     }
     assert {entry["code_version"] for entry in identities.values()} == {toolkit_copy.commit}
     assert set(document["side_record"].values()) <= {"current"}  # type: ignore[attr-defined]
