@@ -8,9 +8,9 @@ holds `write_event_set` and `read_event_set`, the one writer and the one reader 
 The document is one JSON object with `schema` 1:
 
 * `events`: one object per event, each `{id, class, start, end, product, statistics}`, where `statistics` maps every
-  published statistic name -- its segment `{name}_{duration}` or `peak`, prefixed `rain_` or `surge_` on a combined
-  event and on each single-driver event that states both drivers' statistics -- to a finite number or null, null being
-  a statistic the event missed;
+  published statistic name to a finite number or null, null being a statistic the event missed. A name is the segment
+  `{name}_{duration}` or `peak`: a combined event prefixes every name `rain_` or `surge_`, and a rain or surge event
+  leaves its own driver's names unprefixed and prefixes the other driver's;
 * `guaranteed_lower_bounds`: the bound table candidate fitting reads, keyed by event class and then statistic in the
   published segment spelling;
 * `quantizers`: the quantizer table candidate fitting reads beside the bounds, keyed by event class and then
