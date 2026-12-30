@@ -154,3 +154,28 @@ def test_the_pre_refactor_side_keeps_the_double_conversion_refusal():
     once = to_published_units(_dataset(), feet_to_metres_pre_refactor)
     with pytest.raises(ValueError, match="already carries source_units"):
         to_published_units(once, feet_to_metres_pre_refactor)
+
+
+def test_the_mean_sea_level_term_is_converted_once_like_the_water_level_variables():
+    source = xr.Dataset(
+        {
+            "mean_sea_level_term": ("timestep", np.array([0.5, 1.0], dtype="float64"), {"units": "ft"}),
+        }
+    )
+    published = to_published_units(source, feet_to_metres_current)
+    np.testing.assert_array_equal(
+        published["mean_sea_level_term"].values, source["mean_sea_level_term"].values * FACTOR
+    )
+    assert published["mean_sea_level_term"].attrs["units"] == "m"
+    assert published["mean_sea_level_term"].attrs["source_units"] == "ft"
+    assert published["mean_sea_level_term"].attrs["source_units_factor"] == FACTOR
+
+
+def test_the_event_number_key_is_published_as_int64():
+    source = xr.Dataset(
+        {"rain": (("event", "timestep"), np.zeros((2, 3)), {"units": "mm h-1"})},
+        coords={"event_number": ("event", np.array([1, 2], dtype="int32"))},
+    )
+    published = to_published_units(source, feet_to_metres_current)
+    assert published["event_number"].dtype == np.dtype("int64")
+    np.testing.assert_array_equal(published["event_number"].values, [1, 2])

@@ -172,7 +172,7 @@ dtype = "str"
 scope = "variable"
 tier = "minimum"
 kinds = ["generated_series", "design_storm_catalog"]
-variables = ["water_level", "surge", "tide"]
+variables = ["water_level", "surge", "tide", "mean_sea_level_term"]
 value = "free text"
 dtype = "str"
 
@@ -180,7 +180,7 @@ dtype = "str"
 scope = "variable"
 tier = "minimum"
 kinds = ["generated_series", "design_storm_catalog"]
-variables = ["water_level", "surge", "tide"]
+variables = ["water_level", "surge", "tide", "mean_sea_level_term"]
 value = "free text"
 dtype = "str"
 
@@ -188,7 +188,7 @@ dtype = "str"
 scope = "variable"
 tier = "minimum"
 kinds = ["generated_series", "design_storm_catalog"]
-variables = ["water_level", "surge", "tide"]
+variables = ["water_level", "surge", "tide", "mean_sea_level_term"]
 value = "absolute or scenario_relative"
 dtype = "str"
 

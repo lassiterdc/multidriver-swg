@@ -156,6 +156,7 @@ from multidriver_swg.run_configuration.provenance import ImplementationIdentity
 from multidriver_swg.run_configuration.seed_propagation import SeedKeyring, SeedOrigin, seed_keyring
 from multidriver_swg.run_configuration.selection_artifact import load_selection
 from multidriver_swg.timeseries_synthesis.candidate_table import ASSIGNED
+from multidriver_swg.workflow.bodies.boundary_condition_output import boundary_condition_output_body
 from multidriver_swg.workflow.bodies.dependence_modelling import dependence_modelling_body
 from multidriver_swg.workflow.bodies.event_occurrence import (
     event_occurrence_candidates_body,
@@ -189,6 +190,7 @@ SIMULATED_EVENT_TYPING_RULE = "simulated_event_typing"
 GENERATOR_VALIDATION_RULE = "generator_validation"
 EVENT_OCCURRENCE_COUNTS_RULE = "event_occurrence_counts"
 EVENT_OCCURRENCE_CANDIDATES_RULE = "event_occurrence_candidates"
+BOUNDARY_CONDITION_OUTPUT_RULE = "boundary_condition_output"
 
 
 @dataclass(frozen=True)
@@ -1526,6 +1528,7 @@ RULE_BODIES: dict[str, RuleBody] = {
     GENERATOR_VALIDATION_RULE: RuleBody("validation-rule", generator_validation_body),
     EVENT_OCCURRENCE_COUNTS_RULE: RuleBody("event-occurrence-modelling", event_occurrence_counts_body),
     EVENT_OCCURRENCE_CANDIDATES_RULE: RuleBody("event-occurrence-modelling", event_occurrence_candidates_body),
+    BOUNDARY_CONDITION_OUTPUT_RULE: RuleBody("boundary-condition-output", boundary_condition_output_body),
     LABELLING_RULE: RuleBody("labelling", event_frequency_labelling_body),
     THRESHOLD_SWEEP_RULE: RuleBody("event-rules", threshold_sweep_body),
     SELECTION_SUMMARY_RULE: RuleBody("selection-summary", selection_summary_body),

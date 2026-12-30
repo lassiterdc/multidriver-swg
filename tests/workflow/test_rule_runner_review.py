@@ -316,6 +316,7 @@ def test_the_table_holds_the_pre_selection_licence_merge_attribution_fit_candida
         "event_occurrence_candidates",
         "simulated_event_typing",
         "generator_validation",
+        "boundary_condition_output",
         "ids_statistic_evidence",
         *IDS_VIEW_RULES,
         "monte_carlo_design_storms",
@@ -334,6 +335,7 @@ def test_the_table_holds_the_pre_selection_licence_merge_attribution_fit_candida
     assert RULE_BODIES["event_occurrence_candidates"].implementation == "event-occurrence-modelling"
     assert RULE_BODIES["simulated_event_typing"].implementation == "event-rules"
     assert RULE_BODIES["generator_validation"].implementation == "validation-rule"
+    assert RULE_BODIES["boundary_condition_output"].implementation == "boundary-condition-output"
     assert RULE_BODIES["ids_statistic_evidence"].implementation == "statistic-evidence"
     for rule in IDS_VIEW_RULES:
         assert RULE_BODIES[rule].implementation == "view", rule

@@ -284,3 +284,24 @@ def test_the_default_paths_are_the_package_data_files():
     assert registry.ATTRIBUTE_REGISTRY_PATH.is_file()
     assert registry.ARTIFACT_TABLE_PATH.is_file()
     assert registry.ATTRIBUTE_REGISTRY_PATH.parent == Path(registry.__file__).resolve().parent
+
+
+def test_the_mean_sea_level_term_carries_the_declared_water_level_attributes():
+    """Property: the mean-sea-level term is one of the water-level variables the registry declares the three vertical
+    attributes for, so a publication of the sampled form passes `check_attributes`."""
+    kind = _series_kind()
+    dataset = xr.Dataset(
+        {"mean_sea_level_term": ("timestep", np.zeros(3))},
+        coords={"timestep": np.arange(3)},
+        attrs=_declared_root(kind),
+    )
+    dataset["mean_sea_level_term"].attrs.update(
+        {
+            "units": "m",
+            "long_name": "mean sea level term",
+            "vertical_datum": "NAVD88",
+            "tidal_epoch": "1983-2001",
+            "elevation_meaning": "absolute",
+        }
+    )
+    check_attributes(dataset, kind)
