@@ -93,6 +93,7 @@ from multidriver_swg.marginal_distribution_fitting.modelled_statistics import (
     read_modelled_statistics,
     write_modelled_statistics,
 )
+from multidriver_swg.observed_record_assembly.observed_tide import read_observed_tide, write_observed_tide
 from multidriver_swg.observed_record_assembly.pooling_licence import read_licence, write_licence
 from multidriver_swg.observed_record_assembly.rules import (
     write_licence_pairs,
@@ -146,13 +147,22 @@ def _synthesis_outputs():
 
 
 def _pre_selection_case(path: Path) -> None:
+    day = (datetime.date(2020, 1, 1),)
     document = PreSelectionDocument(
         rain={"radar": SeriesDocument(pd.Timestamp("2020-01-01"), _HOUR, "mm/hr", (1.0, None))},
         surge={"tide": SeriesDocument(pd.Timestamp("2020-01-01"), _HOUR, "ft", (0.5,))},
-        covered_day_calendar=(datetime.date(2020, 1, 1),),
+        covered_day_calendar=day,
+        rainfall_day_calendar=day,
+        water_level_day_calendar=day,
     )
     write_pre_selection(path, document)
     assert read_pre_selection(path) == document
+
+
+def _observed_tide_case(path: Path) -> None:
+    tide = SeriesDocument(pd.Timestamp("2020-01-01"), _HOUR, "ft", (0.5, None, 1.5))
+    write_observed_tide(path, tide)
+    assert read_observed_tide(path) == tide
 
 
 def _per_source_event_sets_case(path: Path) -> None:
@@ -386,6 +396,7 @@ def _lag_supports_case(path: Path) -> None:
 
 CASES: dict[str, Case] = {
     "pre_selection.json": _pre_selection_case,
+    "observed_tide.json": _observed_tide_case,
     "per_source_event_sets.json": _per_source_event_sets_case,
     "observed_record.json": _observed_record_case,
     "exceedance_fits.json": _exceedance_fits_case,

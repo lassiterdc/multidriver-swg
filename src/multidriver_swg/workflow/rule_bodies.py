@@ -124,6 +124,7 @@ from multidriver_swg.method_attribution.resolution import attribute_run
 from multidriver_swg.monte_carlo_design_storms.design_source import resolve_design
 from multidriver_swg.monte_carlo_design_storms.row import run_engine_row
 from multidriver_swg.observed_record_assembly.manifest import write_manifest
+from multidriver_swg.observed_record_assembly.observed_tide import write_observed_tide
 from multidriver_swg.observed_record_assembly.pooling_licence import read_licence, write_licence
 from multidriver_swg.observed_record_assembly.rules import (
     GAUGE_END_PAD,
@@ -532,7 +533,7 @@ def _event_definitions(run: RunStart) -> EventDefinitionConfiguration:
 
 
 def observed_record_pre_selection_body(context: RuleContext) -> None:
-    """Write `pre_selection.json` and `pre_selection_status.json` from the products the run-start record prepared.
+    """Write `pre_selection.json`, `pre_selection_status.json` and `observed_tide.json` from the prepared products.
 
     The body reads the run-start record the engine's working directory holds and nothing else of the run's
     configuration: each product's resolved path and recorded digest are the record's, written by the pre-run step, so
@@ -550,7 +551,7 @@ def observed_record_pre_selection_body(context: RuleContext) -> None:
             "products and the draw settings of the run from it"
         )
     products = read_prepared_products(table, function_for(GAUGE_MISSING_HOUR, run.side_selection))
-    document, status = compose_pre_selection(
+    document, status, tide = compose_pre_selection(
         products,
         table,
         fill=function_for(WATER_LEVEL_FILL, run.side_selection),
@@ -560,6 +561,7 @@ def observed_record_pre_selection_body(context: RuleContext) -> None:
     )
     write_pre_selection(pre_selection_path, document)
     write_pre_selection_status(outputs["pre_selection_status.json"], status)
+    write_observed_tide(outputs["observed_tide.json"], tide)
 
 
 def observed_record_licence_body(context: RuleContext) -> SeedOrigin | None:

@@ -49,15 +49,16 @@ from tests.workflow.test_ruling_stop import stubbed_bodies
 PROJECT = "smoke.run"
 
 # The paths an absent selection with the judgement kept builds: the four rows before the fit (the pre-selection row
-# declares two outputs, the series document and its status document; the licence row two, the licence and its pairs;
-# the merge row two, the record and its manifest), the fit itself, the view rows whose reads the pre-selection rows
-# already produce (the exclusion view reads the event set, which a row above selection stage `none` writes, so it is
-# left out), the three design-branch rows (a graph built from no design reads nothing of
+# declares three outputs, the series document, its status document and the predicted-tide document; the licence row
+# two, the licence and its pairs; the merge row two, the record and its manifest), the fit itself, the view rows whose
+# reads the pre-selection rows already produce (the exclusion view reads the event set, which a row above selection
+# stage `none` writes, so it is left out), the three design-branch rows (a graph built from no design reads nothing of
 # the generator or the fits), the attribution rule, and the end-of-run record last, in table order.
 # Hand-computed from the table, not from the implementation.
 KEPT_TARGETS = (
     "observed_record_pre_selection/pre_selection.json",
     "observed_record_pre_selection/pre_selection_status.json",
+    "observed_record_pre_selection/observed_tide.json",
     "per_source_event_selection/per_source_event_sets.json",
     "threshold_sweep/threshold_sweep.json",
     "observed_record_licence/licence.json",

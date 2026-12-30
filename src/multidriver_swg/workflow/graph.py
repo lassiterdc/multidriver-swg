@@ -562,7 +562,7 @@ GRAPH: tuple[RuleSpec, ...] = (
     RuleSpec(
         name="observed_record_pre_selection",
         system="observed-record-assembly",
-        outputs=("pre_selection.json", "pre_selection_status.json"),
+        outputs=("pre_selection.json", "pre_selection_status.json", "observed_tide.json"),
         configuration_table="observed_record_assembly",
         side_pairs=(
             "observed-record-assembly.gauge-missing-hour",
@@ -840,6 +840,7 @@ GRAPH: tuple[RuleSpec, ...] = (
             "event_slots.json",
             "candidate_pools.json",
             "observed_record.json",
+            "observed_tide.json",
             "observed_donor_index.json",
             "event_set.json",
         ),
