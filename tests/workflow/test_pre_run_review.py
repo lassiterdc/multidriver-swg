@@ -173,7 +173,9 @@ def test_the_step_takes_no_machine_state_and_prompts_for_nothing() -> None:
     structural and admit any such implementation.
     """
     parameters = inspect.signature(pre_run.prepare_run).parameters
-    assert tuple(parameters) == ("configuration", "configuration_path")
+    assert tuple(parameters) == ("configuration", "configuration_path", "stub_graph")
+    assert parameters["stub_graph"].default is False
+    assert parameters["stub_graph"].kind is inspect.Parameter.KEYWORD_ONLY
 
     source = SOURCE.read_text(encoding="utf-8")
     for forbidden in ("os.environ", "getcwd", "cwd()", "expanduser", "home()"):
@@ -224,7 +226,7 @@ def test_a_selection_path_the_filesystem_cannot_inspect_never_leaves_the_step_as
     monkeypatch.setattr(pre_run, "running_package_directory", lambda: toolkit_copy.package)
 
     try:
-        prepare_run(MainConfiguration.load(estate.configuration), estate.configuration)
+        prepare_run(MainConfiguration.load(estate.configuration), estate.configuration, stub_graph=True)
     except PreRunError as refusal:
         assert "a" * 300 in str(refusal)
 
@@ -249,7 +251,7 @@ def test_the_record_the_step_writes_for_an_absent_selection_is_accepted_at_parse
     """
     _bind_all_three_keys(estate, estate.project_directory / "selection.toml")
     monkeypatch.setattr(pre_run, "running_package_directory", lambda: toolkit_copy.package)
-    record = prepare_run(MainConfiguration.load(estate.configuration), estate.configuration)
+    record = prepare_run(MainConfiguration.load(estate.configuration), estate.configuration, stub_graph=True)
 
     completed = run_engine(toolkit_copy, estate, cache_root=tmp_path / "cache")
 

@@ -226,6 +226,7 @@ def _launch(
         selection_from=selection_from,
         directory=toolkit.root / "tests" / "workflow" / "real_cluster",
         environ=_environment(tmp_path, shim=shim),
+        stub_graph=True,
     )
 
 

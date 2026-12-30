@@ -70,18 +70,14 @@ KEPT_TARGETS = (
     "ids_pooling/ids_pooling_view",
     "ids_frequency/ids_frequency_view",
     "selection_summary/selection_summary.html",
-    "monte_carlo_design_storms/design_storm_targets.json",
-    "monte_carlo_design_storms/design_storm_attempts.json",
-    "monte_carlo_design_storms/design_storm_modal_vectors.json",
-    "timeseries_synthesis_design/design_storm_forcing.nc",
-    "timeseries_synthesis_design/design_storm_synthesis_statistics.nc",
-    "boundary_condition_output_design/design_storm_catalog.nc",
     "method_attribution/method_citations.json",
     "method_attribution/citation_section.html",
     END_OF_RUN_RECORD,
 )
 
-ALL_TARGETS = tuple(f"{rule.name}/{output}" for rule in GRAPH for output in rule.outputs) + (END_OF_RUN_RECORD,)
+ALL_TARGETS = tuple(
+    f"{rule.name}/{output}" for rule in GRAPH if rule.system != "monte-carlo-design-storms" for output in rule.outputs
+) + (END_OF_RUN_RECORD,)
 
 # A selection document the artifact's own reader admits: two marginals of one event class, one edge's
 # family, and a non-empty stamp. Its content is irrelevant to this step, which reads only its FORM.
@@ -180,10 +176,10 @@ def _estate(
     )
 
 
-def _prepare(monkeypatch: pytest.MonkeyPatch, toolkit: ToolkitCopy, estate: _Estate):
+def _prepare(monkeypatch: pytest.MonkeyPatch, toolkit: ToolkitCopy, estate: _Estate, *, stub_graph: bool = False):
     """Run the step as the command would, with the revision gate's package pointed at the committed copy."""
     monkeypatch.setattr(pre_run, "running_package_directory", lambda: toolkit.package)
-    return prepare_run(MainConfiguration.load(estate.configuration), estate.configuration)
+    return prepare_run(MainConfiguration.load(estate.configuration), estate.configuration, stub_graph=stub_graph)
 
 
 def test_the_pure_target_function_takes_exactly_the_two_facts() -> None:
@@ -383,9 +379,6 @@ NONE_ROWS = (
     "ids_pooling",
     "ids_frequency",
     "selection_summary",
-    "monte_carlo_design_storms",
-    "timeseries_synthesis_design",
-    "boundary_condition_output_design",
 )
 MARGINALS_ADDED = (
     "combined_event_identification",
@@ -425,8 +418,9 @@ def test_each_readiness_targets_the_rows_its_stage_and_producers_allow() -> None
     assert none == set(NONE_ROWS)
     assert marginals - none == set(MARGINALS_ADDED)
     assert none < marginals < complete
-    assert complete == {rule.name for rule in GRAPH}
-    assert len(complete) == len(GRAPH)
+    configured_rows = {rule.name for rule in GRAPH if rule.system != "monte-carlo-design-storms"}
+    assert complete == configured_rows
+    assert len(complete) == len(configured_rows)
     for readiness in ("none", "marginals", "complete"):
         assert compute_targets(readiness, False)[-1] == END_OF_RUN_RECORD
 
@@ -970,7 +964,7 @@ def test_the_rendered_route_hands_ids_dependence_its_outcome_and_takes_the_selec
         _name_route(estate, "stand-in")
         _stage_record(estate, {"rain": [{"bic": 1.0}]})
 
-    record = _prepare(monkeypatch, probe, estate)
+    record = _prepare(monkeypatch, probe, estate, stub_graph=True)
     assert record.procedure_outcome == {"dependence": expected}
     run_start = estate.run_output / RUN_START_FILE
     document = json.loads(run_start.read_text(encoding="utf-8"))

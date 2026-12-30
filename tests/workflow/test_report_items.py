@@ -320,7 +320,7 @@ def test_the_engine_report_shows_the_citation_section_under_its_category(
     Second correct implementation: any rendering that reads the row's items; the same categories and paths
     result. The engine's report build is what reads them, so the check is on its output.
     """
-    write_record(estate, ALL_TARGETS)
+    write_record(estate, ALL_TARGETS, stub_graph=True)
     report = estate.run_output / "report.html"
 
     completed = engine(

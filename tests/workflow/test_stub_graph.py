@@ -110,7 +110,7 @@ UNBUILT_BY_THAT_RUN = {
 
 def _write_record_with_target_periods(estate: Estate) -> None:
     """Write the full-graph record, adding the return periods the labelling row's target intervals are stated at."""
-    path = write_record(estate, ALL_TARGETS)
+    path = write_record(estate, ALL_TARGETS, stub_graph=True)
     record = json.loads(path.read_text(encoding="utf-8"))
     record["compute_system_tables"]["event_frequency_assessment"]["target_return_periods"] = [2.0, 10.0]
     path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
@@ -181,7 +181,7 @@ def test_a_shortened_target_list_runs_those_rules_and_their_ancestors_only(
     Second correct implementation: any rendering that resolves each read through the table; the same fourteen
     directories result.
     """
-    write_record(estate, ("generator_validation/validation_results.json",))
+    write_record(estate, ("generator_validation/validation_results.json",), stub_graph=True)
 
     completed = engine(toolkit_copy, estate)
 
@@ -229,7 +229,7 @@ def test_a_record_outside_the_form_is_refused_and_no_job_runs(
     What kills it: reading the record with `.get` defaults, or catching the refusal after rules are made.
     Second correct implementation: the same refusal from any validation point before scheduling.
     """
-    record = json.loads((write_record(estate, ALL_TARGETS)).read_text(encoding="utf-8"))
+    record = json.loads((write_record(estate, ALL_TARGETS, stub_graph=True)).read_text(encoding="utf-8"))
     record.update(document)
     (estate.run_output / RUN_START_FILE).write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
 
@@ -251,7 +251,7 @@ def test_a_commit_that_differs_from_the_declaration_is_refused(
     What kills it: comparing the declaration with itself, or skipping the comparison on a clean tree.
     Second correct implementation: any equality check of the two full ids; both values are in the message.
     """
-    write_record(estate, ALL_TARGETS)
+    write_record(estate, ALL_TARGETS, stub_graph=True)
     (estate.project_directory / "toolkit_revision.toml").write_text(
         'rule = "toolkit-revision:1"\ncommit = "' + "0" * 40 + '"\n', encoding="utf-8"
     )
@@ -274,7 +274,7 @@ def test_an_untracked_file_in_the_checkout_is_refused(toolkit_copy: ToolkitCopy,
     Second correct implementation: the status read under an explicit untracked-files mode; the same file
     is refused.
     """
-    write_record(estate, ALL_TARGETS)
+    write_record(estate, ALL_TARGETS, stub_graph=True)
     (toolkit_copy.root / "untracked_module.py").write_text("value = 1\n", encoding="utf-8")
 
     completed = engine(toolkit_copy, estate)
@@ -296,7 +296,7 @@ def test_a_package_outside_any_checkout_is_refused(
     fails.
     Second correct implementation: an explicit repository-presence check; the same refusal arrives.
     """
-    write_record(estate, ALL_TARGETS)
+    write_record(estate, ALL_TARGETS, stub_graph=True)
     installed = tmp_path / "installed" / "src" / "multidriver_swg"
     installed.parent.mkdir(parents=True)
     shutil.copytree(toolkit_copy.package, installed)
@@ -323,7 +323,7 @@ def test_a_package_inside_an_unrelated_repository_is_refused(
     Second correct implementation: comparing the imported package's file against the checkout's own
     source file; the same two paths are named.
     """
-    write_record(estate, ALL_TARGETS)
+    write_record(estate, ALL_TARGETS, stub_graph=True)
     other = tmp_path / "other"
     vendor = other / "vendor" / "multidriver_swg"
     vendor.parent.mkdir(parents=True)

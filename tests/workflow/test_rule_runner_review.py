@@ -19,6 +19,7 @@ from pathlib import Path
 import pytest
 
 import multidriver_swg.workflow.graph as graph
+import multidriver_swg.workflow.stubs as stubs
 from multidriver_swg.method_attribution import (
     RecordingScopeError,
     implements_method,
@@ -367,6 +368,7 @@ def test_every_row_of_the_graph_resolves_to_a_body_naming_an_implementation():
 def test_the_stub_writes_only_empty_outputs_and_no_record(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """Property: `write_stub_outputs` creates each output empty, with its parent directory, and writes no identity or entry file."""
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(stubs, "_require_stub_graph", lambda rule_name: None)
     context = RuleContext(
         "stubbed",
         "probe-system",

@@ -254,7 +254,7 @@ def _entries(estate: Estate) -> list[str]:
 
 def _run(toolkit: ToolkitCopy, estate: Estate) -> None:
     """Run the engine over the full target list, refusing a run that did not complete."""
-    write_record(estate, _targets())
+    write_record(estate, _targets(), stub_graph=True)
     completed = run_engine(toolkit, estate, cache_root=estate.run_output.parent / "cache")
     assert completed.returncode == 0, completed.stderr
 
@@ -292,7 +292,7 @@ def test_a_second_invocation_that_keeps_the_rule_s_outputs_names_the_same_entrie
     _run(fixture_copy, fixture_estate)
     first = _entries(fixture_estate)
 
-    write_record(fixture_estate, _targets())
+    write_record(fixture_estate, _targets(), stub_graph=True)
     completed = run_engine(
         fixture_copy,
         fixture_estate,
@@ -324,7 +324,7 @@ def test_a_failed_body_then_a_successful_rerun_leaves_the_section_reading_the_re
 
     marker = fixture_estate.run_output / "fixture_body_fails"
     marker.write_text("", encoding="utf-8")
-    write_record(fixture_estate, _targets())
+    write_record(fixture_estate, _targets(), stub_graph=True)
     failed = run_engine(
         fixture_copy,
         fixture_estate,
@@ -337,7 +337,7 @@ def test_a_failed_body_then_a_successful_rerun_leaves_the_section_reading_the_re
 
     marker.unlink()
     (fixture_estate.run_output / "fixture_second_variant").write_text("", encoding="utf-8")
-    write_record(fixture_estate, _targets())
+    write_record(fixture_estate, _targets(), stub_graph=True)
     rerun = run_engine(
         fixture_copy,
         fixture_estate,
@@ -389,7 +389,7 @@ def _start_in_mode(toolkit: ToolkitCopy, estate: Estate, mode: str, tmp_path: Pa
     composes and runs it through the shim's `sbatch --wait`, which is one job over the allocation's CPUs.
     """
     configuration = _write_mode(estate, mode)
-    write_record(estate, _targets())
+    write_record(estate, _targets(), stub_graph=True)
     if mode == "local":
         return run_engine(toolkit, estate, cache_root=tmp_path / "cache")
     path = str(SHIM_DIRECTORY) + os.pathsep + os.environ.get("PATH", "")

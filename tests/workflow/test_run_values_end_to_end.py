@@ -150,7 +150,7 @@ def _use_current_routes(estate: Estate) -> None:
 def _prepare(monkeypatch: pytest.MonkeyPatch, toolkit: ToolkitCopy, estate: Estate) -> RunStart:
     """Run the preparing step as the command does, over the committed copy the estate declares."""
     monkeypatch.setattr(pre_run, "running_package_directory", lambda: toolkit.package)
-    return prepare_run(MainConfiguration.load(estate.configuration), estate.configuration)
+    return prepare_run(MainConfiguration.load(estate.configuration), estate.configuration, stub_graph=True)
 
 
 def _provenance(estate: Estate) -> dict[str, object]:

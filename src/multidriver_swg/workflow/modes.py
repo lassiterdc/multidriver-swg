@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import shlex
 import sys
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from uuid import uuid4
@@ -118,7 +119,7 @@ def engine_arguments(configuration: MainConfiguration) -> tuple[str, ...]:
     )
 
 
-def rerun_arguments(configuration: MainConfiguration) -> tuple[str, ...]:
+def rerun_arguments(configuration: MainConfiguration, pending: Iterable[str] = ()) -> tuple[str, ...]:
     """Return the engine options that rebuild the rules the configuration's `[version_stacking]` table names.
 
     `("--forcerun", *rules)` when `rerun_rules` is non-empty and `()` when it is empty, so a run that names
@@ -130,7 +131,7 @@ def rerun_arguments(configuration: MainConfiguration) -> tuple[str, ...]:
     rule left in the table is rebuilt again by every later run until it is removed. The names are checked
     against the rule table by the pre-run step, not here.
     """
-    rules = configuration.version_stacking.rerun_rules
+    rules = tuple(dict.fromkeys((*configuration.version_stacking.rerun_rules, *pending)))
     return ("--forcerun", *rules) if rules else ()
 
 

@@ -51,6 +51,7 @@ from multidriver_swg.run_configuration.provenance import ImplementationIdentity,
 from multidriver_swg.run_configuration.revision_gate import running_revision
 from multidriver_swg.run_configuration.seed_propagation import SeedOrigin
 from multidriver_swg.workflow.graph import ENTRY_FILE, IDENTITY_FILE
+from multidriver_swg.workflow.missing_computation import mark_rebuilt
 from multidriver_swg.workflow.requests import (
     ALLOCATION_MODE,
     GrantedResources,
@@ -118,3 +119,4 @@ def run_rule(
         )
     write_entries(directory / ENTRY_FILE, scope.identifiers())
     persist_identity(directory / IDENTITY_FILE, identity, seed_origin=origin)
+    mark_rebuilt(rule_name, body.implementation)

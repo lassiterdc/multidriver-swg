@@ -510,8 +510,34 @@ def test_the_module_docstring_states_the_three_commitments() -> None:
     """
     docstring = run_start.__doc__ or ""
 
-    assert "One file, one versioned object, eleven fields" in docstring
+    assert "One file, one versioned object, eleven required fields" in docstring
     assert "The record is written by the run's preparation and READ by every engine parse" in docstring
     assert "A record that does not parse as the form is refused naming the field" in docstring
     assert "write" in docstring
     assert "read_run_start" in docstring
+
+
+def test_the_stub_graph_flag_is_absent_unless_true_and_round_trips_when_set(tmp_path: Path) -> None:
+    """Property: a conforming record writes no `stub_graph` key, a record with the flag true writes it and reads it back true, and a non-boolean value is refused naming the field.
+
+    Class: the default record, a record with `stub_graph=True`, a document with the key absent, and a document with a text value.
+    Why it is required: only a run prepared with `prepare_run(..., stub_graph=True)` may admit the stub body, so the field's absence must state false and its written form must survive the file the engine parse reads.
+    What kills it: writing false into every record, reading an absent field as true, or accepting a value that is not a boolean.
+    Second correct implementation: any serializer whose document carries the key only when true and whose reader defaults it to false; the round trip decides.
+    """
+    path = tmp_path / RUN_START_FILE
+    _record().write(path)
+    assert "stub_graph" not in json.loads(path.read_text(encoding="utf-8"))
+    assert read_run_start(path).stub_graph is False
+
+    _record(stub_graph=True).write(path)
+    assert json.loads(path.read_text(encoding="utf-8"))["stub_graph"] is True
+    assert read_run_start(path).stub_graph is True
+
+    for value in ("true", 1, None):
+        bad = _written(tmp_path, _document(stub_graph=value))
+        with pytest.raises(RunStartError) as refused:
+            read_run_start(bad)
+        assert "stub_graph" in str(refused.value)
+        with pytest.raises(RunStartError):
+            _record(stub_graph=value)

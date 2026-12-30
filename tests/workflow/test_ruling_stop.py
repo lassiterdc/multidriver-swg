@@ -472,7 +472,7 @@ def test_stop_targets_on_the_kept_absent_list_drops_the_merge_row_and_keeps_the_
 
     stopped = stop_targets(kept_absent, _lacking(CHECKPOINT.name))
 
-    assert {target.split("/", 1)[0] for target in stopped} == STOPPED_DIRECTORIES | set(DESIGN_ROWS) | {"end_of_run"}
+    assert {target.split("/", 1)[0] for target in stopped} == STOPPED_DIRECTORIES | {"end_of_run"}
     assert "method_attribution/citation_section.html" in stopped
     assert END_OF_RUN_RECORD in stopped
     assert "observed_record_assembly/observed_record.json" not in stopped
@@ -643,7 +643,7 @@ def _bind_three_keys(estate: Estate, selection: Path) -> None:
 def _prepare(estate: Estate, toolkit: ToolkitCopy, monkeypatch: pytest.MonkeyPatch) -> None:
     """Run the pre-run step against `toolkit` as the command would, writing the run-start record."""
     monkeypatch.setattr(pre_run, "running_package_directory", lambda: toolkit.package)
-    prepare_run(MainConfiguration.load(estate.configuration), estate.configuration)
+    prepare_run(MainConfiguration.load(estate.configuration), estate.configuration, stub_graph=True)
 
 
 def _built(estate: Estate) -> set[str]:

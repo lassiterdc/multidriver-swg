@@ -178,6 +178,7 @@ def launch(
     selection_from: Path | None = None,
     directory: Path = MATERIAL_DIRECTORY,
     environ: Mapping[str, str] | None = None,
+    stub_graph: bool = False,
 ) -> int:
     """Run the pre-run step, prepare the arm, launch the probe the command's way, and return the exit status.
 
@@ -191,7 +192,7 @@ def launch(
     configuration = MainConfiguration.load(configuration_path)
     run_output = run_output_directory(configuration)
     _prepare_selection(arm, configuration, selection_from)
-    prepare_run(configuration, configuration_path)
+    prepare_run(configuration, configuration_path, stub_graph=stub_graph)
     _prepare_arm(arm, run_output)
 
     dry_run = arm == "dryrun"

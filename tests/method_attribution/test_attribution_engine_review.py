@@ -93,14 +93,14 @@ def test_a_forced_second_invocation_really_reruns_the_rule(
     would leave the first run's file and pass; the property DR-18 states is about a second INVOCATION.
     Killed by: a forced run that does not run the rule.
     """
-    write_record(estate, _targets())
+    write_record(estate, _targets(), stub_graph=True)
     first = run_engine(committed, estate, cache_root=tmp_path / "cache-one")
     assert first.returncode == 0, first.stderr
     path = estate.run_output / FIXTURE_RULE / "method_entries.json"
     before = path.stat().st_mtime_ns
     time.sleep(0.05)
 
-    write_record(estate, _targets())
+    write_record(estate, _targets(), stub_graph=True)
     second = run_engine(
         committed,
         estate,

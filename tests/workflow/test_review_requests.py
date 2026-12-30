@@ -100,7 +100,7 @@ engine_cpus = 1
 engine_memory_mb = 1000
 """
     estate = _estate(tmp_path, toolkit, mode="1_job_many_srun_tasks", table=table)
-    write_record(estate, [f"{ROW_A}/pre_selection.json", f"{ROW_C}/selection_summary.html"])
+    write_record(estate, [f"{ROW_A}/pre_selection.json", f"{ROW_C}/selection_summary.html"], stub_graph=True)
     _allocation_script(MainConfiguration.load(estate.configuration), toolkit, estate)
 
     started = time.monotonic()

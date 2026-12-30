@@ -205,7 +205,7 @@ def test_a_row_with_three_busy_workers_reports_their_cpu_seconds_and_peak_memory
     bodies.write_text(bodies.read_text(encoding="utf-8") + _BUSY_BODY_TEXT, encoding="utf-8")
     toolkit = replace(toolkit, commit=commit_all(toolkit.root, "register the busy-worker row body"))
     estate = _estate(tmp_path, toolkit, table=_BUSY_TABLE, cores=3, name="busy-estate")
-    write_record(estate, [f"{BUSY_ROW}/design_storm_targets.json", END_OF_RUN_RECORD])
+    write_record(estate, [f"{BUSY_ROW}/design_storm_targets.json", END_OF_RUN_RECORD], stub_graph=True)
     configuration = MainConfiguration.load(estate.configuration)
 
     completed = _run_local_engine(toolkit, estate, configuration, tmp_path / "busy-cache")
@@ -246,7 +246,7 @@ def test_a_stopped_run_writes_resource_use_for_the_rows_it_ran(tmp_path: Path) -
     estate = _estate(tmp_path, toolkit, table=_STOP_TABLE, cores=1, name="stop-estate")
     toolkit = install_stub_documents(toolkit, estate, {"observed_record_licence": ("combined.rainfall_depth",)}, {})
     targets = [f"{rule.name}/{output}" for rule in GRAPH for output in rule.outputs] + [END_OF_RUN_RECORD]
-    write_record(estate, targets, selection=UNRULED_SELECTION)
+    write_record(estate, targets, selection=UNRULED_SELECTION, stub_graph=True)
 
     completed = run_engine(toolkit, estate, cache_root=tmp_path / "stop-cache")
 

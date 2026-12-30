@@ -160,7 +160,7 @@ def _estate(tmp_path: Path, toolkit: ToolkitCopy) -> _Estate:
 def _prepare(monkeypatch: pytest.MonkeyPatch, toolkit: ToolkitCopy, estate: _Estate):
     """Run the pre-run step as the command would, with the revision gate's package pointed at the copy."""
     monkeypatch.setattr(pre_run, "running_package_directory", lambda: toolkit.package)
-    return prepare_run(MainConfiguration.load(estate.configuration), estate.configuration)
+    return prepare_run(MainConfiguration.load(estate.configuration), estate.configuration, stub_graph=True)
 
 
 def _pre_text(document: str) -> str:

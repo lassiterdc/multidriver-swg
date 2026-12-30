@@ -520,6 +520,7 @@ def write_record(
     allow_mixed_versions: bool = False,
     seed: int = 12345,
     side_selection: dict[str, object] | None = None,
+    stub_graph: bool = False,
 ) -> Path:
     """Write a conforming run-start record into the estate's run output and return its path.
 
@@ -533,7 +534,7 @@ def write_record(
     if selection is not None:
         selection_path = estate.project_directory / "selection.toml"
         selection_path.write_text(selection, encoding="utf-8")
-    document = {
+    document: dict[str, object] = {
         "format": "run-start:4",
         "main_configuration": str(configuration or estate.configuration),
         "targets": list(targets),
@@ -544,6 +545,8 @@ def write_record(
         "side_selection": side_selection or {"default_side": "current", "per_pair": {}},
         "allow_mixed_versions": allow_mixed_versions,
     }
+    if stub_graph:
+        document["stub_graph"] = True
     path = estate.run_output / RUN_START_FILE
     path.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
     return path
@@ -748,3 +751,19 @@ def engine(tmp_path: Path):
         )
 
     return run
+
+
+def write_stub_graph_record(directory: Path) -> Path:
+    """Write a minimal run-start record that requests the stub graph by name in `directory`."""
+    from multidriver_swg.run_configuration.main_configuration import ComputeSystemTables
+    from multidriver_swg.workflow.run_start import RUN_START_FILE, RunStart
+
+    RunStart(
+        main_configuration=str(directory.resolve() / "run.toml"),
+        targets=("stub/out.json",),
+        selection=None,
+        judgement="kept-absent",
+        compute_system_tables=ComputeSystemTables.from_document(baseline_compute_system_tables(), "test"),
+        stub_graph=True,
+    ).write(directory / RUN_START_FILE)
+    return directory / RUN_START_FILE

@@ -72,6 +72,7 @@ import multidriver_swg.workflow.stubs as stubs  # noqa: E402
 from multidriver_swg.run_configuration.provenance import ImplementationIdentity  # noqa: E402
 from multidriver_swg.workflow.rule_bodies import LICENCE_RULE, RULE_BODIES, RuleContext, body_for  # noqa: E402
 from multidriver_swg.workflow.ruling_stop import REQUIRED_ENTRIES_KEY  # noqa: E402
+from tests.workflow.conftest import write_stub_graph_record  # noqa: E402
 
 
 def _licence_context(tmp_path: Path) -> RuleContext:
@@ -95,6 +96,8 @@ def test_the_licence_body_writes_the_document_the_mapping_holds_for_its_own_row(
     What kills it: writing from a module constant, keying on another name, or writing to another output path.
     """
     monkeypatch.delitem(RULE_BODIES, LICENCE_RULE)
+    monkeypatch.chdir(tmp_path)
+    write_stub_graph_record(tmp_path)
     context = _licence_context(tmp_path)
     body = body_for(LICENCE_RULE).run
     target = context.outputs[0]

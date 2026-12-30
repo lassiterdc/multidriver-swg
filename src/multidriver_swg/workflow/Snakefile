@@ -62,6 +62,10 @@ from multidriver_swg.workflow.end_of_run import (  # noqa: E402
 )
 from multidriver_swg.workflow.graph import reached_artifacts  # noqa: E402
 from multidriver_swg.workflow.graph_start import require_graph_start  # noqa: E402
+from multidriver_swg.workflow.missing_computation import (  # noqa: E402
+    MissingComputationError,
+    missing_computations,
+)
 from multidriver_swg.workflow.report_items import DIVERGENCE  # noqa: E402
 from multidriver_swg.workflow.requests import granted_scope  # noqa: E402
 from multidriver_swg.workflow.rule_runner import run_rule  # noqa: E402
@@ -98,7 +102,12 @@ def run_targets(wildcards):
         output = Path(getattr(checkpoints, spec.name).get().output[0])
         return resolve_reader(spec.checkpoint_reader)(output, selection)
 
-    return list(stop_targets(RUN_START.targets, lacks, table=GRAPH))
+    targets = list(stop_targets(RUN_START.targets, lacks, table=GRAPH))
+    if not RUN_START.stub_graph:
+        missing = missing_computations(targets, GRAPH)
+        if missing:
+            raise MissingComputationError(missing)
+    return targets
 
 
 def attribution_inputs(spec):

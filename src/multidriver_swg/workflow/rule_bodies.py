@@ -171,7 +171,7 @@ from multidriver_swg.workflow.design_graph import DESIGN_SAMPLER_ROW
 from multidriver_swg.workflow.graph import ENTRY_FILE, GraphLookupError, rule_named
 from multidriver_swg.workflow.run_start import RUN_START_FILE, RunStart, read_run_start
 from multidriver_swg.workflow.selection_summary import write_selection_summary
-from multidriver_swg.workflow.stubs import write_checkpoint_stub, write_stub_outputs
+from multidriver_swg.workflow.stubs import run_stub_body, write_checkpoint_stub
 
 PRE_SELECTION_RULE = "observed_record_pre_selection"
 LICENCE_RULE = "observed_record_licence"
@@ -238,11 +238,11 @@ def checkpoint_body(context: RuleContext) -> None:
     keyed by this row's own name. Every checkpoint row gets it, because a row is a checkpoint exactly when it
     names a reader (the graph's own field), and a reader handed an empty file could not decide anything.
     """
-    write_stub_outputs(context)
+    run_stub_body(context)
     write_checkpoint_stub(context.rule_name, context.outputs[0])
 
 
-STUB_BODY = RuleBody("stub", write_stub_outputs)
+STUB_BODY = RuleBody("stub", run_stub_body)
 
 #: The body a row runs when its own field says it is a checkpoint, whatever the table below holds for it.
 CHECKPOINT_BODY = RuleBody("stub", checkpoint_body)

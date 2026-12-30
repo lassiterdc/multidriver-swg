@@ -329,8 +329,21 @@ def test_accounting_query_yields_the_configured_state_to_the_real_executor(tmp_p
 
 @pytest.fixture
 def toolkit_copy(toolkit_copy: ToolkitCopy) -> ToolkitCopy:
-    """The committed copy with the rows these checks stub removed, so the engine graph runs over stubs."""
-    return stubbed_bodies(toolkit_copy)
+    """The committed copy with the rows these checks stub removed, its command asking for the stub graph by name."""
+    from dataclasses import replace
+
+    from tests.workflow.conftest import commit_all
+
+    toolkit = stubbed_bodies(toolkit_copy)
+    cli_file = toolkit.package / "workflow" / "cli.py"
+    cli_file.write_text(
+        cli_file.read_text(encoding="utf-8")
+        + "\n\n_command_prepare_run = prepare_run\n\n\n"
+        + "def prepare_run(configuration, configuration_path, **kwargs):\n"
+        + "    return _command_prepare_run(configuration, configuration_path, stub_graph=True)\n",
+        encoding="utf-8",
+    )
+    return replace(toolkit, commit=commit_all(toolkit.root, "ask for the stub graph by name"))
 
 
 def _allocation_cli_environment(tmp_path, toolkit_copy, estate):

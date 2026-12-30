@@ -352,7 +352,7 @@ def test_each_cluster_mode_gives_each_row_its_own_granted_resources_and_one_subm
     targets = [f"{ROW_A}/pre_selection.json", f"{ROW_B}/design_storm_targets.json"]
 
     batch_estate = _estate(tmp_path, toolkit, mode="batch_job", table=_SLURM_TABLE, name="batch-estate")
-    write_record(batch_estate, targets)
+    write_record(batch_estate, targets, stub_graph=True)
     batch_configuration = MainConfiguration.load(batch_estate.configuration)
     calls = tmp_path / "batch_calls.txt"
     completed = subprocess.run(
@@ -405,7 +405,7 @@ def test_each_cluster_mode_gives_each_row_its_own_granted_resources_and_one_subm
     allocation_estate = _estate(
         tmp_path, toolkit, mode="1_job_many_srun_tasks", table=_ALLOCATION_TABLE, name="allocation-estate"
     )
-    write_record(allocation_estate, targets)
+    write_record(allocation_estate, targets, stub_graph=True)
     allocation_configuration = MainConfiguration.load(allocation_estate.configuration)
     script = _allocation_script(allocation_configuration, toolkit, allocation_estate)
     assert "#SBATCH --cpus-per-task=4" in script
@@ -440,7 +440,7 @@ time_minutes = 30
 memory_mb = 3000
 """
     estate = _estate(tmp_path, toolkit, mode="local", table=table)
-    write_record(estate, [f"{ROW_A}/pre_selection.json"])
+    write_record(estate, [f"{ROW_A}/pre_selection.json"], stub_graph=True)
     configuration = MainConfiguration.load(estate.configuration)
     first = run_engine(
         toolkit,
@@ -563,7 +563,7 @@ engine_memory_mb = 1000
         f"{ROW_B}/design_storm_targets.json",
         f"{ROW_C}/selection_summary.html",
     ]
-    write_record(estate, targets)
+    write_record(estate, targets, stub_graph=True)
     configuration = MainConfiguration.load(estate.configuration)
     _allocation_script(configuration, toolkit, estate)
 

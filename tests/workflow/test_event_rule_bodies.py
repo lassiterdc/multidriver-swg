@@ -66,7 +66,7 @@ def test_the_engine_run_writes_both_event_documents_and_the_event_set_names_the_
     record's bytes, or a fits section that is empty or names fits the fit artifact does not hold.
     Second correct implementation: a body that hashes the bytes itself; the same record id results.
     """
-    write_record(estate, (PER_SOURCE, EVENT_SET))
+    write_record(estate, (PER_SOURCE, EVENT_SET), stub_graph=True)
 
     completed = engine(toolkit_copy, estate)
 
@@ -107,7 +107,7 @@ def test_a_run_without_the_assembled_rows_registration_fails_in_the_candidate_fi
     (estate.project_directory / "toolkit_revision.toml").write_text(
         f'rule = "toolkit-revision:1"\ncommit = "{commit}"\n', encoding="utf-8"
     )
-    write_record(estate, (CANDIDATES,))
+    write_record(estate, (CANDIDATES,), stub_graph=True)
 
     completed = engine(replace(toolkit_copy, commit=commit), estate)
 
@@ -132,7 +132,7 @@ def test_a_dry_run_plans_the_per_source_row_between_pre_selection_and_the_licenc
     What kills it: a per-source row that reads the merged record, or a row that is planned after the licence row.
     Second correct implementation: any planner that orders by the same reads; the same relative order results.
     """
-    write_record(estate, (PER_SOURCE, EVENT_SET))
+    write_record(estate, (PER_SOURCE, EVENT_SET), stub_graph=True)
 
     completed = engine(toolkit_copy, estate, extra_arguments=("--dry-run",))
 

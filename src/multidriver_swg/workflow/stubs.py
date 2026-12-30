@@ -38,9 +38,32 @@ from typing import TYPE_CHECKING
 
 from multidriver_swg.workflow.graph import GraphLookupError, rule_named
 from multidriver_swg.workflow.ruling_stop import REQUIRED_ENTRIES_KEY
+from multidriver_swg.workflow.run_start import RUN_START_FILE, RunStartError, read_run_start
 
 if TYPE_CHECKING:
     from multidriver_swg.workflow.rule_bodies import RuleContext
+
+
+class StubBodyError(Exception):
+    """The stub body was asked to run in a run whose start record does not admit the stub graph."""
+
+
+def _require_stub_graph(rule_name: str) -> None:
+    """Refuse to run the stub body unless the run-start record in the working directory says `stub_graph = true`."""
+    path = Path(RUN_START_FILE)
+    try:
+        record = read_run_start(path)
+    except (OSError, RunStartError) as error:
+        raise StubBodyError(
+            f"row {rule_name!r}: the stub body refuses to run because the run-start record {path} cannot be read "
+            f"or does not say stub_graph = true: {error}"
+        ) from error
+    if not record.stub_graph:
+        raise StubBodyError(
+            f"row {rule_name!r}: the stub body refuses to run because the run-start record {path} does not say "
+            "stub_graph = true; only prepare_run(..., stub_graph=True) writes that"
+        )
+
 
 # The entries each stub checkpoint's document requires, keyed by the checkpoint row's name, as
 # `"{event_class}.{statistic}"` strings. Only the licence row's checkpoint is a stub now: the fit row's body writes
@@ -94,6 +117,12 @@ def write_stub_outputs(context: RuleContext) -> None:
     stated = STUB_DOCUMENTS.get(context.rule_name)
     if stated is not None:
         Path(context.outputs[0]).write_text(stated, encoding="utf-8")
+
+
+def run_stub_body(context: RuleContext) -> None:
+    """Run the stub body: refuse unless the run-start record admits the stub graph, then write the empty outputs."""
+    _require_stub_graph(context.rule_name)
+    write_stub_outputs(context)
 
 
 def write_checkpoint_stub(rule_name: str, path: str | Path) -> None:

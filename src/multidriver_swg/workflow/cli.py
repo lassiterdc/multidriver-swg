@@ -59,12 +59,13 @@ import shlex
 import signal
 import subprocess
 import sys
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 
 from multidriver_swg import __version__
 from multidriver_swg.run_configuration.main_configuration import MainConfiguration, MainConfigurationError
 from multidriver_swg.run_configuration.path_resolver import PathResolutionError
+from multidriver_swg.workflow.missing_computation import RebuildPendingError, read_rebuild_pending
 from multidriver_swg.workflow.modes import (
     ModeError,
     SubmissionPlan,
@@ -148,7 +149,7 @@ def engine_environment(environ: Mapping[str, str]) -> dict[str, str]:
     return environment
 
 
-def engine_command(configuration: MainConfiguration, *, run_output: Path) -> list[str]:
+def engine_command(configuration: MainConfiguration, *, run_output: Path, pending: Iterable[str] = ()) -> list[str]:
     """Return the engine invocation this run's configuration asks for.
 
     The fixed options are this command's, in the order the shape states: the engine as a module of THIS
@@ -173,7 +174,7 @@ def engine_command(configuration: MainConfiguration, *, run_output: Path) -> lis
         "--workflow-profile",
         "none",
         "--rerun-incomplete",
-        *rerun_arguments(configuration),
+        *rerun_arguments(configuration, pending),
         *engine_arguments(configuration),
         "--report",
         str(run_output / REPORT_FILE),
@@ -272,8 +273,13 @@ def _run_command(arguments: argparse.Namespace) -> int:
         return _submit(plan, run_output=run_output)
 
     try:
+        pending = tuple(read_rebuild_pending(run_output))
+    except RebuildPendingError as error:
+        return _refuse(str(error))
+
+    try:
         completed = _run_engine(
-            engine_command(configuration, run_output=run_output),
+            engine_command(configuration, run_output=run_output, pending=pending),
             environment=engine_environment(os.environ),
             cwd=run_output,
         )

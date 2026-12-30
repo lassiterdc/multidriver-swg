@@ -85,6 +85,7 @@ def _run(
     validation: bool = True,
     inputs: tuple[Path, Path] = (ACCEPTED, COPULA),
     fits: list[str] | None = None,
+    stub_graph: bool = False,
 ):
     """Prepare one run directory and run the row's registered body in it; return the record and the returned origin."""
     root.mkdir(parents=True, exist_ok=True)
@@ -108,6 +109,7 @@ def _run(
         judgement="present",
         compute_system_tables=tables,
         seed=seed,
+        stub_graph=stub_graph,
     ).write(root / RUN_START_FILE)
     record = root / RULE / "dependence_diagnostics.json"
     origin = body_for(RULE).run(_context(RULE, inputs, record))
@@ -203,7 +205,10 @@ def test_the_dependence_page_of_a_run_without_the_registered_body_has_no_candida
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.delitem(RULE_BODIES, RULE)
-    record, _ = _run(tmp_path / "run")
+    root = tmp_path / "run"
+    root.mkdir()
+    monkeypatch.chdir(root)
+    record, _ = _run(root, stub_graph=True)
 
     _, data = _page(tmp_path / "run", record)
 

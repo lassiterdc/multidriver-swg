@@ -85,7 +85,7 @@ def _stated(estate: _Estate, *, seed: int, year_start: str) -> None:
 def _record(toolkit: ToolkitCopy, estate: _Estate) -> None:
     """Write the run's start record as the command would, with the revision gate's package pointed at the copy."""
     with patch.object(pre_run, "running_package_directory", lambda: toolkit.package):
-        prepare_run(MainConfiguration.load(estate.configuration), estate.configuration)
+        prepare_run(MainConfiguration.load(estate.configuration), estate.configuration, stub_graph=True)
 
 
 def _jobs(logged: str) -> dict[str, str]:
@@ -455,4 +455,4 @@ def test_a_malformed_event_definition_table_is_refused_when_the_run_is_prepared(
         patch.object(pre_run, "running_package_directory", lambda: toolkit.package),
         pytest.raises(PreRunError, match="combined_event_identification"),
     ):
-        prepare_run(MainConfiguration.load(estate.configuration), estate.configuration)
+        prepare_run(MainConfiguration.load(estate.configuration), estate.configuration, stub_graph=True)

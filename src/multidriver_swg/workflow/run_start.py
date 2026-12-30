@@ -8,7 +8,7 @@ reads it back validated, and refuses anything that is not the form, naming the f
 
 The three commitments this module implements, in its own words:
 
-    One file, one versioned object, eleven fields: the version literal, the configuration path, the target list, the selection path or null, the judgement state, the compute-system tables the run was prepared with, the run's seed, the side selected for each pair, whether a system built at mixed toolkit commits is admitted, each decision's procedure outcome, and the known-issue report of the routes the run selected.
+    One file, one versioned object, eleven required fields: the version literal, the configuration path, the target list, the selection path or null, the judgement state, the compute-system tables the run was prepared with, the run's seed, the side selected for each pair, whether a system built at mixed toolkit commits is admitted, each decision's procedure outcome, and the known-issue report of the routes the run selected.
 
     The record is written by the run's preparation and READ by every engine parse, so a field the record omits is a fact the parse cannot recover.
 
@@ -90,13 +90,14 @@ _FIELDS = (
     "allow_mixed_versions",
     "procedure_outcome",
     "known_issues",
+    "stub_graph",
 )
 
 # The fields a record may omit. A record written before `known_issues` existed was prepared when no route carried a
 # known issue, so its absence states the empty report; a record written before `procedure_outcome` existed was
 # prepared by a run with no procedure, so its absence states the interactive outcome. Every other absent field is
 # refused.
-_OPTIONAL_FIELDS = ("known_issues", "procedure_outcome")
+_OPTIONAL_FIELDS = ("known_issues", "procedure_outcome", "stub_graph")
 
 
 class RunStartError(Exception):
@@ -168,6 +169,7 @@ class RunStart:
     allow_mixed_versions: bool = False
     procedure_outcome: Mapping[str, str] = field(default_factory=dict)
     known_issues: KnownIssueReport = field(default_factory=lambda: KnownIssueReport(routes=()))
+    stub_graph: bool = False
 
     def __post_init__(self) -> None:
         """Refuse a path that is not absolute as the field requires, a target that is not relative, a judgement state outside the four, a compute-system tables value that is not the tables type, a seed that is not a non-negative integer, and a side selection that is not the selector type."""
@@ -250,9 +252,15 @@ class RunStart:
                 "selected, because the record states which routes the run used and which of them were flawed"
             )
 
+        if not isinstance(self.stub_graph, bool):
+            raise RunStartError(
+                f"field 'stub_graph' is {self.stub_graph!r}: it is true only for a stub-graph run, and false or "
+                "absent for every other run"
+            )
+
     def to_document(self) -> dict[str, object]:
         """Return the record as the one JSON object the file carries, the version literal first."""
-        return {
+        document: dict[str, object] = {
             "format": RUN_START_RULE,
             "main_configuration": self.main_configuration,
             "targets": list(self.targets),
@@ -268,6 +276,9 @@ class RunStart:
             "procedure_outcome": dict(self.procedure_outcome),
             "known_issues": self.known_issues.to_document(),
         }
+        if self.stub_graph:
+            document["stub_graph"] = True
+        return document
 
     def write(self, path: str | Path) -> None:
         """Write the record to `path` as the form's one JSON object, replacing whatever that file held.
@@ -372,6 +383,7 @@ def read_run_start(path: str | Path) -> RunStart:
             allow_mixed_versions=document["allow_mixed_versions"],
             procedure_outcome=_read_procedure_outcome(document, target),
             known_issues=_read_known_issues(document, target),
+            stub_graph=document.get("stub_graph", False),
         )
     except RunStartError as error:
         raise RunStartError(f"run-start record {target}: {error}") from error

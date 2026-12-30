@@ -87,7 +87,7 @@ def _document_at(tmp_path: Path, mutate) -> Path:
 def _prepare(monkeypatch: pytest.MonkeyPatch, toolkit: ToolkitCopy, estate: Estate) -> RunStart:
     """Run the preparing step over the committed copy the estate declares."""
     monkeypatch.setattr(pre_run, "running_package_directory", lambda: toolkit.package)
-    return prepare_run(MainConfiguration.load(estate.configuration), estate.configuration)
+    return prepare_run(MainConfiguration.load(estate.configuration), estate.configuration, stub_graph=True)
 
 
 def test_the_record_the_preparing_step_wrote_holds_the_configurations_tables_in_the_judgement_slot(
@@ -256,6 +256,7 @@ def test_the_provenance_file_states_the_record_and_not_the_configuration(
         seed=prepared.seed,
         side_selection=prepared.side_selection,
         allow_mixed_versions=prepared.allow_mixed_versions,
+        stub_graph=prepared.stub_graph,
     )
     replaced.write(record_path)
 
