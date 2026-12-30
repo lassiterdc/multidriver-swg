@@ -91,6 +91,11 @@ def test_a_pool_holds_the_slots_times_one_plus_the_reserve_of_valid_vectors_the_
     assert pool.drawn == len(pool.vectors) + pool.invalid + pool.other_type
     assert pool.invalid > 0
     assert pool.other_type > 0
+    assert list(pool.rejected_vectors.columns) == list(STATISTICS)
+    assert len(pool.rejected_vectors) == pool.invalid + pool.other_type
+    invalid_rows = pool.rejected_vectors.isna().any(axis=1)
+    assert int(invalid_rows.sum()) == pool.invalid
+    assert int((~invalid_rows).sum()) == pool.other_type
 
 
 def test_the_target_rounds_up_and_a_float_sum_just_over_a_whole_number_does_not_add_one(artifact):

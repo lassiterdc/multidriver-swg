@@ -677,8 +677,8 @@ GRAPH: tuple[RuleSpec, ...] = (
         ),
         multi_cpu=True,
     ),
-    # The two placeholder rows of the event-occurrence-modelling system: declared so the graph names the
-    # artifacts the system publishes, with no rule body registered for either.
+    # The event-occurrence-modelling system's two rows: counts at the marginals stage and candidates at the
+    # complete stage, each backed by its registered body.
     RuleSpec(
         name="event_occurrence_counts",
         system="event-occurrence-modelling",

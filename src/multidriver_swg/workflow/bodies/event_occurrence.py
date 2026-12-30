@@ -1,11 +1,12 @@
 """The `event_occurrence_counts` and `event_occurrence_candidates` row bodies, and their figure pages.
 
-`event_occurrence_counts` reads the covered-day calendar of `observed_record.json` (through the one reader of that
-field, `covered_day_calendar`) and the observed events of `event_set.json` (through `read_event_set`), builds the
-observed occurrence record through `observed_record`, draws the simulated record through the selected side of
-`event-occurrence-modelling.simulated-counts`, numbers the simulated events' slots through the selected side of
-`event-occurrence-modelling.event-numbering`, reads the per-type observed rates through the selected side of
-`event-occurrence-modelling.event-rate`, and writes the two records and the slot table through their DR-4 writers.
+`event_occurrence_counts` reads the joint, rainfall and water-level covered-day calendars of `observed_record.json`
+(through their readers in `event_frequency_assessment.artifact`) and the observed events of `event_set.json` (through
+`read_event_set`), builds the observed occurrence record through `observed_record`, draws the simulated record through
+the selected side of `event-occurrence-modelling.simulated-counts`, numbers the simulated events' slots through the
+selected side of `event-occurrence-modelling.event-numbering`, reads the per-type observed rates through the selected
+side of `event-occurrence-modelling.event-rate`, and writes the two records and the slot table through their DR-4
+writers.
 Its figure page carries the simulated-against-observed count histograms, the monthly charts and the type shares of
 the observed events, and the observed rates table.
 
@@ -13,10 +14,10 @@ the observed events, and the observed rates table.
 `read_joint_models`, the accepted marginals document and the event set; for each fitted class it rebuilds that
 class's marginal maps through `marginal_maps`, builds the simulated-side typing predicate from the selected side of
 `combined-event-identification.simulated-type` and the event set's resolved criteria, calls `supply_candidates` to
-draw and keep the class's pool, and writes the pools and the counts of the rejected draws through their DR-4
-writers. A slot type the joint models do not hold is refused with `OccurrenceRowError` naming each such type,
-before any output is written. Its figure page carries each type's pool counts and, where the event set states both
-observed thresholds and every plotted statistic has a sample, the observed-versus-simulated comparison chart of
+draw and keep the class's pool, and writes the pools and the rejected draws through their DR-4 writers. A slot type
+the joint models do not hold is refused with `OccurrenceRowError` naming each such type, before any output is
+written. Its figure page carries each type's pool counts and, where the event set states both observed thresholds and
+every plotted statistic has a sample, the observed-versus-simulated comparison chart of
 `event_statistics_comparison`: the type's surge-peak statistic is passed under the name the chart function marks
 the surge threshold on (`surge_peak_ft`), no rain statistic is the event's rain depth the rain threshold is measured
 on, and the chart draws the threshold row as a vertical line and each two-sample test's result as panel text.
@@ -27,9 +28,9 @@ is written. The pre-refactor side of `event-occurrence-modelling.candidate-keep`
 pre-refactor side of `combined-event-identification.simulated-type` reads a frame carrying the legacy
 `precip_depth_mm` and `surge_peak_ft` columns, where the candidate vector carries the joint model's statistic names.
 
-`rejected_draws.json` carries the per-type counts `supply_candidates` returns (`drawn`, `invalid`, `other_type`);
-the rejected vectors are not returned by the supply, so each type's `vectors` table is empty with the type's
-statistic columns. The counts add up: `drawn == kept + invalid + other_type`.
+`rejected_draws.json` carries the per-type counts `supply_candidates` returns (`drawn`, `invalid`, `other_type`) and
+the vectors it rejected: the invalid vectors and the valid vectors of another type, in draw order. The counts add up:
+`drawn == kept + invalid + other_type`.
 
 An upstream stub writes a zero-byte input file. A body treats a zero-byte declared input as an upstream row that
 computed nothing, writes its declared outputs empty and returns no `SeedOrigin`, so a stub-graph run does not stop
@@ -59,7 +60,11 @@ from multidriver_swg.combined_event_identification.predicates import TypingBasis
 from multidriver_swg.combined_event_identification.statistics import PEAK, StatisticKey
 from multidriver_swg.dependence_modelling.artifact import JointModelArtifact
 from multidriver_swg.dependence_modelling.fit import read_joint_models
-from multidriver_swg.event_frequency_assessment.artifact import covered_day_calendar
+from multidriver_swg.event_frequency_assessment.artifact import (
+    covered_day_calendar,
+    rainfall_day_calendar,
+    water_level_day_calendar,
+)
 from multidriver_swg.event_frequency_assessment.multivariate import marginal_maps
 from multidriver_swg.event_occurrence_modelling import (
     CandidatePool,
@@ -169,10 +174,18 @@ def _ensure_output_directories(outputs: Mapping[str, Path]) -> None:
         output.parent.mkdir(parents=True, exist_ok=True)
 
 
-def _covered_days(record_path: Path) -> pd.DataFrame:
-    """The daily calendar of the covered days `observed_record.json` states, all three columns true on those days."""
-    days = pd.DatetimeIndex(covered_day_calendar(record_path))
-    return pd.DataFrame(True, index=days, columns=list(CALENDAR_COLUMNS))
+def _observed_calendar(record_path: Path) -> pd.DataFrame:
+    """The daily calendar `observed_record.json` states: each of the three columns true on its own covered days."""
+    covered = {
+        "covered": covered_day_calendar(record_path),
+        "rainfall": rainfall_day_calendar(record_path),
+        "water_level": water_level_day_calendar(record_path),
+    }
+    days = pd.DatetimeIndex(sorted(set().union(*covered.values())))
+    frame = pd.DataFrame(
+        {column: days.isin(pd.DatetimeIndex(covered[column])) for column in CALENDAR_COLUMNS}, index=days
+    )
+    return frame.astype(bool)
 
 
 def _observed_event_frame(document: EventSetDocument) -> pd.DataFrame:
@@ -603,8 +616,9 @@ def _read_accepted_marginals(path: Path) -> Mapping[str, Any]:
 def event_occurrence_counts_body(context: RuleContext) -> SeedOrigin | None:
     """Count the observed events, draw the simulated counts, number the slots, and write both records and the page.
 
-    The observed calendar is the covered days `observed_record.json` states, all three calendar columns true on
-    them; the observed events are the events of `event_set.json`, each counted in the record year of its start day
+    The observed calendar is the three covered-day calendars `observed_record.json` states: each column is true on
+    the days its own calendar covers, and the covered column is the joint calendar the observed events are counted
+    under. The observed events are the events of `event_set.json`, each counted in the record year of its start day
     when that day is covered. The simulated record is drawn by the side the run selects for
     `event-occurrence-modelling.simulated-counts`; the current side draws through the run's keyed stream and its
     origin is returned, and the pre-refactor side draws under the legacy literal seed and records no run origin.
@@ -629,7 +643,7 @@ def event_occurrence_counts_body(context: RuleContext) -> SeedOrigin | None:
     selected_side = settings.pair_side
     counts_side = selected_side(SIMULATED_COUNTS_PAIR)
 
-    calendar = _covered_days(inputs[OBSERVED_RECORD_FILE])
+    calendar = _observed_calendar(inputs[OBSERVED_RECORD_FILE])
     document = read_event_set(inputs[EVENT_SET_FILE])
     events = _observed_event_frame(document)
     observed = observed_record(calendar, events, year_start, missing_day_limit)
@@ -657,7 +671,7 @@ def event_occurrence_counts_body(context: RuleContext) -> SeedOrigin | None:
 
 
 def event_occurrence_candidates_body(context: RuleContext) -> SeedOrigin | None:
-    """Draw each fitted type's candidate pool from its joint model, write the pools and rejected counts, and page.
+    """Draw each fitted type's candidate pool from its joint model, write the pools and rejected draws, and page.
 
     Each class's marginal maps are rebuilt from `accepted_marginals.json`, its draw frame is typed by the selected
     side of `combined-event-identification.simulated-type` with the event set's resolved criteria, and
@@ -711,13 +725,7 @@ def event_occurrence_candidates_body(context: RuleContext) -> SeedOrigin | None:
         pools.update(supply_candidates({event_type: artifact}, maps, predicate, slots, reserve, draw_limit, keyring))
 
     rejected = {
-        event_type: RejectedDraws(
-            event_type,
-            pool.drawn,
-            pool.invalid,
-            pool.other_type,
-            pd.DataFrame(columns=list(models[event_type].statistics), dtype=float),
-        )
+        event_type: RejectedDraws(event_type, pool.drawn, pool.invalid, pool.other_type, pool.rejected_vectors)
         for event_type, pool in pools.items()
     }
     page = _candidate_figures_page(models, pools, event_document)

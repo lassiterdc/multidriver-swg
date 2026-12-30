@@ -14,9 +14,10 @@ null being a missing step. A variable-width pandas offset such as `MS` is refuse
 than regularised, and a value that is not one number or null per step is refused naming the entry.
 
 `pre_selection.json` is one JSON object with `schema` 1, `rain` (a mapping from each rain product key to its series),
-`surge` (a mapping from each water-level product key to its series) and `covered_day_calendar` (the list of ISO dates the
-joint calendar covers, the form `event_frequency_assessment/artifact.py` reads under that name: canonical `YYYY-MM-DD`
-text, each day once, in date order on read).
+`surge` (a mapping from each water-level product key to its series), `covered_day_calendar` (the list of ISO dates the
+joint calendar covers), `rainfall_day_calendar` (the days the rainfall calendar covers) and `water_level_day_calendar`
+(the days the water-level calendar covers). Each calendar is a list of canonical `YYYY-MM-DD` dates, each day once, in
+date order on read, the form `event_frequency_assessment/artifact.py` reads under those names.
 
 `per_source_event_sets.json` is one JSON object with `schema` 1, `rain` (one entry per rain product key) and `surge` (one
 entry per water-level product key). Each entry carries a `phase`:
@@ -38,8 +39,9 @@ event entry is `{event, type, start, end, rain_events, surge_events, rain_statis
 identifiers (one of the two is non-empty), and `rain_statistics` and `surge_statistics` are the two statistic vectors read
 over the combined span.
 
-`observed_record.json` states `schema` as `{"name": "observed-record", "version": 1}` beside the two fields `artifact.py`
-already reads (`assembled_candidates` and `covered_day_calendar`), and this system reads four fields of it:
+`observed_record.json` states `schema` as `{"name": "observed-record", "version": 1}` beside the fields `artifact.py`
+reads (`assembled_candidates` and the three covered-day calendars `covered_day_calendar`, `rainfall_day_calendar` and
+`water_level_day_calendar`), and this system reads four fields of it:
 
 * `rain_series` and `surge_series`, the merged series in the series form above;
 * `selected_events`, a mapping from each variable whose method has no candidate phase (`rain` or `surge`) to its merged
@@ -310,11 +312,13 @@ class PerSourceEventSets:
 
 @dataclass(frozen=True)
 class PreSelectionDocument:
-    """The frozen `pre_selection.json` document: both variables' series by product key and the joint covered-day calendar."""
+    """The frozen `pre_selection.json` document: both variables' series by product key and the three covered-day calendars."""
 
     rain: Mapping[str, SeriesDocument]
     surge: Mapping[str, SeriesDocument]
     covered_day_calendar: tuple[datetime.date, ...]
+    rainfall_day_calendar: tuple[datetime.date, ...]
+    water_level_day_calendar: tuple[datetime.date, ...]
     schema: int = SCHEMA
 
     def __post_init__(self) -> None:
@@ -322,11 +326,8 @@ class PreSelectionDocument:
         object.__setattr__(self, "schema", _schema_version(self.schema, "pre_selection.schema", SCHEMA))
         object.__setattr__(self, "rain", _series_map(self.rain, "pre_selection.rain"))
         object.__setattr__(self, "surge", _series_map(self.surge, "pre_selection.surge"))
-        object.__setattr__(
-            self,
-            "covered_day_calendar",
-            _date_tuple(self.covered_day_calendar, "pre_selection.covered_day_calendar"),
-        )
+        for name in ("covered_day_calendar", "rainfall_day_calendar", "water_level_day_calendar"):
+            object.__setattr__(self, name, _date_tuple(getattr(self, name), f"pre_selection.{name}"))
 
 
 @dataclass(frozen=True)
@@ -401,11 +402,11 @@ def read_pre_selection(path: str | Path) -> PreSelectionDocument:
     _require_schema(document, "pre_selection", SCHEMA)
     rain = _read_series_map(_require_field(document, "rain", "pre_selection"), "pre_selection.rain")
     surge = _read_series_map(_require_field(document, "surge", "pre_selection"), "pre_selection.surge")
-    calendar = _date_tuple(
-        _require_field(document, "covered_day_calendar", "pre_selection"),
-        "pre_selection.covered_day_calendar",
-    )
-    return PreSelectionDocument(rain=rain, surge=surge, covered_day_calendar=calendar)
+    calendars = {
+        name: _date_tuple(_require_field(document, name, "pre_selection"), f"pre_selection.{name}")
+        for name in ("covered_day_calendar", "rainfall_day_calendar", "water_level_day_calendar")
+    }
+    return PreSelectionDocument(rain=rain, surge=surge, **calendars)
 
 
 def read_per_source_event_sets(path: str | Path) -> PerSourceEventSets:

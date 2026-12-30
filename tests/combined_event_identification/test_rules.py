@@ -119,7 +119,14 @@ def _pre_selection(
     """Rain products on different series and water-level products on one shape each."""
     rain = {product: _document(_rain_values(shift=3 * index), "mm/hr") for index, product in enumerate(rain_products)}
     surge = {product: _document(_surge_values(), "ft") for product in surge_products}
-    return PreSelectionDocument(rain=rain, surge=surge, covered_day_calendar=_calendar_days())
+    calendars = _calendar_days()
+    return PreSelectionDocument(
+        rain=rain,
+        surge=surge,
+        covered_day_calendar=calendars,
+        rainfall_day_calendar=calendars,
+        water_level_day_calendar=calendars,
+    )
 
 
 def _observed_record(
