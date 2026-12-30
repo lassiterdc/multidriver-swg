@@ -1229,6 +1229,24 @@ def test_a_pre_refactor_pairs_entry_is_admitted_when_the_decision_is_not_named_i
     assert dict(configuration.pre_refactor_pairs) == {pair: "pre_refactor"}
 
 
+def test_the_timeseries_synthesis_settings_round_trip_and_are_validated(tmp_path: Path) -> None:
+    """The three row settings load from the table, write back to the record, and refuse a bad value."""
+    bad = '\n[timeseries_synthesis]\ndiagnostic_record = 1\n\n[timeseries_synthesis.donor]\nroute = "one_event_both_drivers"\n'
+    message = _refused_with(tmp_path, bad)
+    assert "diagnostic_record" in message
+    extra = (
+        '\n[timeseries_synthesis]\ndiagnostic_record = true\nvertical_datum = "NAVD88"\ntidal_epoch = "1983-2001"\n'
+        '\n[timeseries_synthesis.donor]\nroute = "one_event_both_drivers"\n'
+    )
+    configuration = _load_with(tmp_path, extra)
+    table = configuration.timeseries_synthesis
+    assert table is not None
+    assert table.diagnostic_record is True and table.vertical_datum == "NAVD88" and table.tidal_epoch == "1983-2001"
+    document = configuration.compute_system_tables().to_document()["timeseries_synthesis"]
+    assert document["diagnostic_record"] is True
+    assert document["vertical_datum"] == "NAVD88" and document["tidal_epoch"] == "1983-2001"
+
+
 @pytest.mark.parametrize(
     ("extra", "needle"),
     [

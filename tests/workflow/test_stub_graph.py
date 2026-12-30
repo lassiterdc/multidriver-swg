@@ -83,6 +83,7 @@ EXPECTED_IMPLEMENTATIONS = {
     "simulated_event_typing": "event-rules",
     "generator_validation": "validation-rule",
     "boundary_condition_output": "boundary-condition-output",
+    "timeseries_synthesis": "timeseries-synthesis",
     **dict.fromkeys(JUDGEMENT_RULES, "view"),
 }
 

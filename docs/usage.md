@@ -281,3 +281,8 @@ path quoted for a shell, so it can be pasted as it stands.
 The allocation mode keeps the same recourse: its script writes this attempt's scheduler and engine output
 into a log in the run output named for that attempt, and the command reads that log — never an earlier
 attempt's — to find the engine's lock refusal before printing the invocation above.
+
+`timeseries_synthesis` now builds the run inputs from the published observed record, tide, donor index, event set,
+joint model, slots, candidate pools and reached lag supports, composes each candidate donor unit through the
+synthesis attempt, and writes `synthetic_forcing.nc`, `synthesis_statistics.nc` and, when `diagnostic_record` is on,
+`synthesis_diagnostic.nc`.

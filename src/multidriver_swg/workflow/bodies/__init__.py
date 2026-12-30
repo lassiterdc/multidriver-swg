@@ -13,6 +13,7 @@ from multidriver_swg.workflow.bodies.settings import (
     UndeclaredSettingError,
     declared_settings,
 )
+from multidriver_swg.workflow.bodies.timeseries_synthesis import timeseries_synthesis_body
 
 __all__ = [
     "DeclaredSettings",
@@ -21,4 +22,5 @@ __all__ = [
     "UndeclaredSettingError",
     "declared_settings",
     "dependence_modelling_body",
+    "timeseries_synthesis_body",
 ]
