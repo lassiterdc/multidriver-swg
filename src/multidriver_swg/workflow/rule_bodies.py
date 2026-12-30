@@ -166,6 +166,7 @@ from multidriver_swg.workflow.bodies.event_occurrence import (
 )
 from multidriver_swg.workflow.bodies.generator_validation import generator_validation_body
 from multidriver_swg.workflow.bodies.simulated_event_typing import simulated_event_typing_body
+from multidriver_swg.workflow.bodies.timeseries_synthesis import timeseries_synthesis_body
 from multidriver_swg.workflow.design_graph import DESIGN_SAMPLER_ROW
 from multidriver_swg.workflow.graph import ENTRY_FILE, GraphLookupError, rule_named
 from multidriver_swg.workflow.run_start import RUN_START_FILE, RunStart, read_run_start
@@ -191,6 +192,7 @@ SIMULATED_EVENT_TYPING_RULE = "simulated_event_typing"
 GENERATOR_VALIDATION_RULE = "generator_validation"
 EVENT_OCCURRENCE_COUNTS_RULE = "event_occurrence_counts"
 EVENT_OCCURRENCE_CANDIDATES_RULE = "event_occurrence_candidates"
+TIMESERIES_SYNTHESIS_RULE = "timeseries_synthesis"
 BOUNDARY_CONDITION_OUTPUT_RULE = "boundary_condition_output"
 
 
@@ -1531,6 +1533,7 @@ RULE_BODIES: dict[str, RuleBody] = {
     EVENT_OCCURRENCE_COUNTS_RULE: RuleBody("event-occurrence-modelling", event_occurrence_counts_body),
     EVENT_OCCURRENCE_CANDIDATES_RULE: RuleBody("event-occurrence-modelling", event_occurrence_candidates_body),
     BOUNDARY_CONDITION_OUTPUT_RULE: RuleBody("boundary-condition-output", boundary_condition_output_body),
+    TIMESERIES_SYNTHESIS_RULE: RuleBody("timeseries-synthesis", timeseries_synthesis_body),
     LABELLING_RULE: RuleBody("labelling", event_frequency_labelling_body),
     THRESHOLD_SWEEP_RULE: RuleBody("event-rules", threshold_sweep_body),
     SELECTION_SUMMARY_RULE: RuleBody("selection-summary", selection_summary_body),

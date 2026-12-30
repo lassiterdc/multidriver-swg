@@ -51,6 +51,12 @@ from multidriver_swg.timeseries_synthesis.design_storms import (
     pattern_rain,
     read_design_storm_catalog,
 )
+from multidriver_swg.timeseries_synthesis.donor_attempt import (
+    DonorSelections,
+    ObservedDonors,
+    donor_attempt,
+    driver_rescale,
+)
 from multidriver_swg.timeseries_synthesis.forms import FORMS, FormError, FormRegistry, FormRow, form, slice
 from multidriver_swg.timeseries_synthesis.lag_supports import (
     FitEntry,
@@ -107,6 +113,7 @@ from multidriver_swg.timeseries_synthesis.rain import (
     rescale_unit,
 )
 from multidriver_swg.timeseries_synthesis.replay import RebuildHandler, ReplayError, rebuild_handler, register_rebuild
+from multidriver_swg.timeseries_synthesis.run_inputs import RunInputsError, build_run_inputs
 from multidriver_swg.timeseries_synthesis.scenario import (
     MeanSeaLevelTerm,
     ObservedBaseline,
@@ -160,6 +167,12 @@ __all__ = [
     "StochasticType",
     "SynthesisRunFailure",
     "design_storm_candidate",
+    "DonorSelections",
+    "ObservedDonors",
+    "RunInputsError",
+    "build_run_inputs",
+    "donor_attempt",
+    "driver_rescale",
     "slot_key",
     "synthesize",
     "AttemptResult",

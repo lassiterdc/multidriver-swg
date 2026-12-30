@@ -472,7 +472,13 @@ TIMESERIES_SYNTHESIS_ROUTE_DECISIONS = (
 
 _TIMESERIES_SYNTHESIS_LAG_SUPPLY = "lag_supply"
 
-_TIMESERIES_SYNTHESIS_KEYS = (*TIMESERIES_SYNTHESIS_ROUTE_DECISIONS, _TIMESERIES_SYNTHESIS_LAG_SUPPLY)
+_TIMESERIES_SYNTHESIS_SETTINGS = ("diagnostic_record", "vertical_datum", "tidal_epoch")
+
+_TIMESERIES_SYNTHESIS_KEYS = (
+    *TIMESERIES_SYNTHESIS_ROUTE_DECISIONS,
+    _TIMESERIES_SYNTHESIS_LAG_SUPPLY,
+    *_TIMESERIES_SYNTHESIS_SETTINGS,
+)
 
 _TIMESERIES_SYNTHESIS_DECISION_KEYS = ("route", "parameters")
 
@@ -1026,6 +1032,15 @@ class TimeseriesSynthesisConfiguration:
     lag_supply_methods: tuple[str, ...] | None = None
     """The ordered lag methods of `lag_supply`, non-empty and without a repeat; `None` when the table does not name it."""
 
+    diagnostic_record: bool = False
+    """Whether the synthesis row writes `synthesis_diagnostic.nc`; off when absent."""
+
+    vertical_datum: str | None = None
+    """The vertical datum the row states for its published water-level variables; required when the row runs."""
+
+    tidal_epoch: str | None = None
+    """The tidal epoch the row states for its published water-level variables; required when the row runs."""
+
     def __post_init__(self) -> None:
         """Refuse an entry of another kind, a decision named twice and a method list that is empty, repeats or holds a non-name."""
         if isinstance(self.decisions, str | Mapping) or not isinstance(self.decisions, list | tuple):
@@ -1048,6 +1063,16 @@ class TimeseriesSynthesisConfiguration:
                 )
             seen.add(entry.decision)
         object.__setattr__(self, "decisions", decisions)
+        if not isinstance(self.diagnostic_record, bool):
+            raise MainConfigurationError(
+                f"field 'timeseries_synthesis.diagnostic_record' is {self.diagnostic_record!r}: it is a boolean"
+            )
+        for name in ("vertical_datum", "tidal_epoch"):
+            value = getattr(self, name)
+            if value is not None and (not isinstance(value, str) or not value.strip()):
+                raise MainConfigurationError(
+                    f"field 'timeseries_synthesis.{name}' is {value!r}: it is non-empty text or absent"
+                )
         if self.lag_supply_methods is not None:
             object.__setattr__(
                 self,
@@ -1075,6 +1100,12 @@ class TimeseriesSynthesisConfiguration:
         document: dict[str, object] = {entry.decision: entry.to_document() for entry in self.decisions}
         if self.lag_supply_methods is not None:
             document[_TIMESERIES_SYNTHESIS_LAG_SUPPLY] = {"methods": list(self.lag_supply_methods)}
+        if self.diagnostic_record:
+            document["diagnostic_record"] = True
+        if self.vertical_datum is not None:
+            document["vertical_datum"] = self.vertical_datum
+        if self.tidal_epoch is not None:
+            document["tidal_epoch"] = self.tidal_epoch
         return document
 
 
@@ -3438,7 +3469,27 @@ def _timeseries_synthesis_value(table: Mapping[str, object]) -> TimeseriesSynthe
     _require_named_keys(table, _TIMESERIES_SYNTHESIS_KEYS, label="'timeseries_synthesis' table")
     decisions: list[TimeseriesSynthesisDecisionConfiguration] = []
     lag_supply_methods: tuple[str, ...] | None = None
+    diagnostic_record = False
+    vertical_datum: str | None = None
+    tidal_epoch: str | None = None
     for name, sub_table in table.items():
+        if name == "diagnostic_record":
+            if not isinstance(sub_table, bool):
+                raise MainConfigurationError(
+                    f"field 'timeseries_synthesis.diagnostic_record' is {sub_table!r}: it is a boolean"
+                )
+            diagnostic_record = sub_table
+            continue
+        if name in ("vertical_datum", "tidal_epoch"):
+            if not isinstance(sub_table, str) or not sub_table.strip():
+                raise MainConfigurationError(
+                    f"field 'timeseries_synthesis.{name}' is {sub_table!r}: it is non-empty text"
+                )
+            if name == "vertical_datum":
+                vertical_datum = sub_table
+            else:
+                tidal_epoch = sub_table
+            continue
         if not isinstance(sub_table, Mapping):
             raise MainConfigurationError(
                 f"field 'timeseries_synthesis.{name}' is {sub_table!r}: it is a table of the fields the form names "
@@ -3468,7 +3519,13 @@ def _timeseries_synthesis_value(table: Mapping[str, object]) -> TimeseriesSynthe
                 parameters=cast("Mapping[str, object]", sub_table.get("parameters", {})),
             )
         )
-    return TimeseriesSynthesisConfiguration(decisions=tuple(decisions), lag_supply_methods=lag_supply_methods)
+    return TimeseriesSynthesisConfiguration(
+        decisions=tuple(decisions),
+        lag_supply_methods=lag_supply_methods,
+        diagnostic_record=diagnostic_record,
+        vertical_datum=vertical_datum,
+        tidal_epoch=tidal_epoch,
+    )
 
 
 def _generator_validation_configuration(

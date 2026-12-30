@@ -483,3 +483,10 @@ conditioning_set = ["{a statistic name, only with select_trunc_lvl = false}"]
 
 The `[[dependence_modelling.candidate_grid]]` entries are optional as a whole: omit the table to compare
 the legacy grid of 48 settings, or write one entry per setting to compare.
+
+## The timeseries-synthesis row settings
+
+`[timeseries_synthesis]` also carries three scalar settings beside its decision tables. `diagnostic_record`
+(a boolean, off when absent) writes `synthesis_diagnostic.nc` beside the row's two outputs and removes an old
+diagnostic file when it is off. `vertical_datum` and `tidal_epoch` are non-empty text, required when the row
+runs, and are carried on the row's published water-level variables.
