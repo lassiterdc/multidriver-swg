@@ -78,6 +78,10 @@ EXPECTED_IMPLEMENTATIONS = {
     "dependence_modelling": "dependence-diagnostics",
     "ids_statistic_evidence": "statistic-evidence",
     "selection_summary": "selection-summary",
+    "event_occurrence_counts": "event-occurrence-modelling",
+    "event_occurrence_candidates": "event-occurrence-modelling",
+    "simulated_event_typing": "event-rules",
+    "generator_validation": "validation-rule",
     **dict.fromkeys(JUDGEMENT_RULES, "view"),
 }
 
@@ -154,7 +158,9 @@ def test_the_full_graph_runs_and_every_identity_names_its_own_system(
         assert persisted.identity.system == rule.system, rule.name
         assert persisted.identity.implementation == EXPECTED_IMPLEMENTATIONS.get(rule.name, "stub"), rule.name
         assert persisted.identity.code_version == toolkit_copy.commit
-        assert (persisted.seed_origin is not None) == (rule.name == "event_frequency_fit"), rule.name
+        assert (persisted.seed_origin is not None) == (
+            rule.name in ("event_frequency_fit", "event_occurrence_counts")
+        ), rule.name
 
 
 def test_a_shortened_target_list_runs_those_rules_and_their_ancestors_only(
