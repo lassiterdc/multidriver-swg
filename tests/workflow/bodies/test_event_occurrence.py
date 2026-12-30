@@ -144,10 +144,28 @@ def _context(root: Path, rule: str, inputs: tuple[Path, ...]) -> RuleContext:
 # ---------------------------------------------------------------------------------------------------------------
 
 
-def _event_set_inputs(root: Path) -> tuple[Path, Path]:
+def _event_set_inputs(
+    root: Path,
+    *,
+    covered_days: pd.DatetimeIndex | None = None,
+    rainfall_days: pd.DatetimeIndex | None = None,
+    water_level_days: pd.DatetimeIndex | None = None,
+) -> tuple[Path, Path]:
     days = pd.date_range("2001-01-01", "2002-12-31").difference(pd.date_range("2001-12-25", "2002-01-03"))
+    covered = days if covered_days is None else covered_days
+    rainfall = covered if rainfall_days is None else rainfall_days
+    water_level = covered if water_level_days is None else water_level_days
     record = root / "observed_record.json"
-    record.write_text(json.dumps({"covered_day_calendar": [day.date().isoformat() for day in days]}), encoding="utf-8")
+    record.write_text(
+        json.dumps(
+            {
+                "covered_day_calendar": [day.date().isoformat() for day in covered],
+                "rainfall_day_calendar": [day.date().isoformat() for day in rainfall],
+                "water_level_day_calendar": [day.date().isoformat() for day in water_level],
+            }
+        ),
+        encoding="utf-8",
+    )
     events = (
         EventSetEvent("rain-1", "rain", {"peak": 0.5}, start="2001-03-04T00:00:00"),
         EventSetEvent("rain-2", "rain", {"peak": 0.8}, start="2001-08-09T00:00:00"),
@@ -189,6 +207,38 @@ def test_observed_counts_match_the_event_set_and_slots_match_the_simulated_count
     page = (rule_dir / "occurrence_figures.html").read_text(encoding="utf-8")
     assert "<svg" in page and "Observed event rates" in page
     assert origin is not None
+
+
+def test_observed_uncovered_rainfall_and_water_level_days_come_from_their_own_calendars(tmp_path: Path) -> None:
+    """The observed record reads all three calendars, so rainfall and water-level uncovered counts differ from the joint.
+
+    Class: the three covered-day calendars of observed_record.json. Killed by: filling all three calendar columns
+    from the joint calendar, which makes both component uncovered counts equal the joint count.
+    """
+    _record(tmp_path)
+    span = pd.date_range("2001-01-01", "2001-12-31")
+    rainfall_gap = pd.date_range("2001-02-01", "2001-02-05")
+    water_level_gap = pd.date_range("2001-03-01", "2001-03-03")
+    rainfall = span.difference(rainfall_gap)
+    water_level = span.difference(water_level_gap)
+    covered = rainfall.intersection(water_level)
+    record, event_set = _event_set_inputs(
+        tmp_path,
+        covered_days=covered,
+        rainfall_days=rainfall,
+        water_level_days=water_level,
+    )
+
+    body_for(COUNTS_RULE).run(_context(tmp_path, COUNTS_RULE, (record, event_set)))
+
+    observed = read_occurrence_record(tmp_path / COUNTS_RULE / "observed_occurrence.json")
+    assert observed.year_count == 1
+    row = observed.counts.iloc[0]
+    assert (
+        row["uncovered_days"],
+        row["uncovered_rainfall_days"],
+        row["uncovered_water_level_days"],
+    ) == (8, 5, 3)
 
 
 def test_the_pre_refactor_count_side_draws_the_legacy_year_count_and_returns_no_origin(tmp_path: Path) -> None:
@@ -432,6 +482,28 @@ def test_candidate_pools_hold_each_types_slots_and_reserve(tmp_path: Path) -> No
     page = (rule_dir / "candidate_figures.html").read_text(encoding="utf-8")
     assert "<svg" in page
     assert origin is not None
+
+
+def test_rejected_draws_carry_the_rejected_vectors_with_their_counts(tmp_path: Path) -> None:
+    """rejected_draws.json holds the rejected vectors, the invalid and other-type rows their counts name.
+
+    Class: the rejected vectors of each type's candidate pool. Killed by: writing an empty vectors table with only
+    the rejected counts.
+    """
+    _record(tmp_path)
+    body_for(CANDIDATES_RULE).run(_context(tmp_path, CANDIDATES_RULE, _candidates_inputs(tmp_path)))
+
+    rule_dir = tmp_path / CANDIDATES_RULE
+    pools = read_candidate_pools(rule_dir / "candidate_pools.json")
+    rejected = read_rejected_draws(rule_dir / "rejected_draws.json")
+    for event_type, pool in pools.items():
+        record = rejected[event_type]
+        invalid_rows = record.vectors.isna().any(axis=1)
+        assert list(record.vectors.columns) == list(MODEL_STATISTICS[event_type])
+        assert len(record.vectors) == pool.invalid + pool.other_type
+        assert int(invalid_rows.sum()) == pool.invalid
+        assert int((~invalid_rows).sum()) == pool.other_type
+    assert sum(len(record.vectors) for record in rejected.values()) > 0
 
 
 def test_two_candidates_runs_with_one_seed_write_equal_files(tmp_path: Path) -> None:

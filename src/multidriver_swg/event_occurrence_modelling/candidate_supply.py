@@ -4,10 +4,11 @@ For each type, `candidate_pool` draws vectors in batches from the type's joint m
 `dependence_modelling.sampling.sample`, sends each batch through `adapter.to_real_space`, and keeps a vector when every
 coordinate is valid and `predicate` gives it the type being supplied (`keep_by_predicate`). It stops once the kept vectors
 number `ceil(slots * (1 + reserve))`, the type's slots and a reserve for a downstream rejection, and returns them in draw
-order as a `CandidatePool` with the counts it drew, found invalid and found to belong to another type. A type that does
-not reach that size within `draw_limit` vectors is refused with `CandidateShortfall`, naming the type, its slots, the
-vectors kept and the vectors drawn. The pool holds exactly the target: the vectors a last batch drew past the one that
-completed it are not counted, so `drawn` is the number of vectors drawn up to and including the last kept one.
+order as a `CandidatePool` with the rejected vectors and the counts it drew, found invalid and found to belong to
+another type. A type that does not reach that size within `draw_limit` vectors is refused with `CandidateShortfall`,
+naming the type, its slots, the vectors kept and the vectors drawn. The pool holds exactly the target: the vectors a
+last batch drew past the one that completed it are not counted, so `drawn` is the number of vectors drawn up to and
+including the last kept one.
 
 `supply_candidates` supplies every type of a slot table, each type from its own object stream of the run's seed keyring
 (`candidates:{type}`), so changing one type's reserve moves no other type's draws. `assign` gives the k-th slot of a
@@ -37,7 +38,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -84,10 +85,12 @@ class CandidateShortfall(ValueError):  # noqa: N818  (the name the design gives 
 
 @dataclass(frozen=True, eq=False)
 class CandidatePool:
-    """One type's kept vectors in draw order, and the counts of vectors drawn, invalid and given another type.
+    """One type's kept and rejected vectors in draw order, and the counts of vectors drawn, invalid and of another type.
 
     `vectors` has one row per kept vector and one column per statistic of the joint model, in real space.
-    `drawn` is `len(vectors) + invalid + other_type`.
+    `rejected_vectors` holds the vectors neither kept nor excluded from the counted prefix: the invalid vectors
+    (holding NaN in a coordinate) and the valid vectors of another type, in draw order, with the same statistic
+    columns. `drawn` is `len(vectors) + invalid + other_type`, and `len(rejected_vectors) == invalid + other_type`.
     """
 
     event_type: str
@@ -95,6 +98,7 @@ class CandidatePool:
     drawn: int
     invalid: int
     other_type: int
+    rejected_vectors: pd.DataFrame = field(default_factory=lambda: pd.DataFrame())
 
 
 def _whole(name: str, value: object, minimum: int) -> int:
@@ -163,6 +167,7 @@ def candidate_pool(
     target = math.ceil(round(slot_count * (1 + reserve), 9))
     statistics = list(artifact.statistics)
     parts: list[pd.DataFrame] = []
+    rejected_parts: list[pd.DataFrame] = []
     kept = drawn = invalid = other = 0
     batch = max(target, 1)
     while kept < target:
@@ -181,9 +186,11 @@ def candidate_pool(
         kept_rows = keep_by_predicate(frame, event_type, predicate)
         needed = target - kept
         cut = count if len(kept_rows) < needed else int(kept_rows.index[needed - 1]) + 1
+        prefix = frame.iloc[:cut]
         taken = kept_rows[kept_rows.index < cut]
         parts.append(taken)
-        invalid_here = int(frame.iloc[:cut].isna().any(axis=1).sum())
+        rejected_parts.append(prefix.drop(index=taken.index))
+        invalid_here = int(prefix.isna().any(axis=1).sum())
         kept += len(taken)
         drawn += cut
         invalid += invalid_here
@@ -192,7 +199,12 @@ def candidate_pool(
         batch = math.ceil(remaining * drawn / kept) if kept else 2 * count
         batch = max(batch, 1)
     vectors = pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(columns=statistics, dtype=float)
-    return CandidatePool(event_type, vectors.astype(float), drawn, invalid, other)
+    rejected_vectors = (
+        pd.concat(rejected_parts, ignore_index=True).astype(float)
+        if rejected_parts
+        else pd.DataFrame(columns=statistics, dtype=float)
+    )
+    return CandidatePool(event_type, vectors.astype(float), drawn, invalid, other, rejected_vectors)
 
 
 def supply_candidates(

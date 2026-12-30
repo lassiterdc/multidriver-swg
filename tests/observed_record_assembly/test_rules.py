@@ -149,6 +149,8 @@ def test_pre_selection_runs_from_prepared_products_without_configuration_or_bind
     assert document.surge["hourly"].step == pd.Timedelta(minutes=5)
     assert document.surge["hourly"].values[:13] == (3.0,) * 12 + (5.0,)
     assert document.covered_day_calendar == (date(2020, 1, 1),)
+    assert document.rainfall_day_calendar == (date(2020, 1, 1),)
+    assert document.water_level_day_calendar == (date(2020, 1, 1), date(2020, 1, 2))
     status = json.loads(status_path.read_text(encoding="utf-8"))["radar"]
     assert set(status) == {"radar"}
     assert pd.Timestamp(status["radar"]["start"]) == document.rain["radar"].start
@@ -244,7 +246,10 @@ def test_licence_writes_comparison_evidence_and_only_scatters_radar_against_grid
         rain["second"] = second
     if second_kind == "radar_rainfall":
         statuses["second"] = status
-    write_pre_selection(run_directory / "pre_selection.json", PreSelectionDocument(rain, {}, (start.date(),)))
+    write_pre_selection(
+        run_directory / "pre_selection.json",
+        PreSelectionDocument(rain, {}, (start.date(),), (start.date(),), (start.date(),)),
+    )
     write_pre_selection_status(run_directory / "pre_selection_status.json", PreSelectionStatus(statuses))
 
     def events(product: str, offset: int) -> CandidateEntry:
@@ -355,7 +360,7 @@ def _merge_inputs(
         )
     surge = {"hourly": SeriesDocument(start, step, "ft", (0.5,) * steps)}
     days = (date(2020, 1, 1), date(2020, 1, 2), date(2020, 1, 3))
-    write_pre_selection(run_directory / "pre_selection.json", PreSelectionDocument(rain, surge, days))
+    write_pre_selection(run_directory / "pre_selection.json", PreSelectionDocument(rain, surge, days, days, days))
     hourly = CandidateEntry(0.5, (event("surge:hourly:d", span("2020-01-01 10:00", "2020-01-01 12:00"), "peak", 0.5),))
     write_per_source_event_sets(
         run_directory / "per_source_event_sets.json", PerSourceEventSets(candidates, {"hourly": hourly})
@@ -430,6 +435,11 @@ def test_merge_pools_a_rejected_statistic_on_a_pool_ruling_and_writes_the_record
     merged = read_observed_record_merged(record_path)
     assert merged.selected_events == {}
     assert len(merged.rain_series.values) == 3 * 288
+    written = json.loads(record_path.read_text(encoding="utf-8"))
+    expected_days = ["2020-01-01", "2020-01-02", "2020-01-03"]
+    assert written["covered_day_calendar"] == expected_days
+    assert written["rainfall_day_calendar"] == expected_days
+    assert written["water_level_day_calendar"] == expected_days
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     assert manifest["rulings"] == {
         "rain_trailing_mean_24h": {"decision": "pool", "writer": "test", "justification": None}

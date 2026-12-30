@@ -1012,6 +1012,8 @@ def radar_against_gridded_rainfall(part, inputs):
             },
             surge={},
             covered_day_calendar=tuple(sorted(set(grid.date))),
+            rainfall_day_calendar=tuple(sorted(set(grid.date))),
+            water_level_day_calendar=tuple(sorted(set(grid.date))),
         ),
         PreSelectionStatus(radar={"radar": _grid_series(bias, grid, "status")}),
         PerSourceEventSets(rain={"radar": events}, surge={}),

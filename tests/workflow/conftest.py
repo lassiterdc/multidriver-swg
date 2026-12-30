@@ -188,6 +188,12 @@ _BASELINE_PRE_SELECTION = {
     "covered_day_calendar": [
         (datetime.date(2020, 1, 1) + datetime.timedelta(days=day)).isoformat() for day in range(5)
     ],
+    "rainfall_day_calendar": [
+        (datetime.date(2020, 1, 1) + datetime.timedelta(days=day)).isoformat() for day in range(5)
+    ],
+    "water_level_day_calendar": [
+        (datetime.date(2020, 1, 1) + datetime.timedelta(days=day)).isoformat() for day in range(5)
+    ],
 }
 
 # The shared assembled record: the fit rows' candidate statistics over eight record years, the merged series the
@@ -223,6 +229,14 @@ _BASELINE_OBSERVED_RECORD = {
     "schema": {"name": "observed-record", "version": 1},
     "assembled_candidates": {"rain": _BASELINE_RAIN_CANDIDATES, "surge": _BASELINE_SURGE_CANDIDATES},
     "covered_day_calendar": [
+        (datetime.date(1997, 1, 1) + datetime.timedelta(days=day)).isoformat()
+        for day in range((datetime.date(2005, 1, 1) - datetime.date(1997, 1, 1)).days)
+    ],
+    "rainfall_day_calendar": [
+        (datetime.date(1997, 1, 1) + datetime.timedelta(days=day)).isoformat()
+        for day in range((datetime.date(2005, 1, 1) - datetime.date(1997, 1, 1)).days)
+    ],
+    "water_level_day_calendar": [
         (datetime.date(1997, 1, 1) + datetime.timedelta(days=day)).isoformat()
         for day in range((datetime.date(2005, 1, 1) - datetime.date(1997, 1, 1)).days)
     ],

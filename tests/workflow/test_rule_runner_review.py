@@ -295,8 +295,8 @@ IDS_VIEW_RULES = (
 )
 
 
-def test_the_table_holds_the_pre_selection_licence_merge_attribution_fit_candidate_fitting_acceptance_dependence_diagnostics_labelling_summary_and_decision_view_rows_and_every_other_name_is_the_stub():
-    """Property: the table's keys are the pre-selection, licence, merge, attribution, fit, per-source, combined-event, candidate-fitting, acceptance, dependence-diagnostics, labelling, selection-summary, statistic-evidence, the eight decision-view rows and design-sampler rows, and a name it does not hold answers the stub itself."""
+def test_the_table_holds_the_pre_selection_licence_merge_attribution_fit_candidate_fitting_acceptance_dependence_diagnostics_labelling_summary_event_occurrence_and_decision_view_rows_and_every_other_name_is_the_stub():
+    """Property: the table's keys are the pre-selection, licence, merge, attribution, fit, per-source, combined-event, candidate-fitting, acceptance, dependence-diagnostics, labelling, summary, event-occurrence, statistic-evidence, the eight decision-view rows and design-sampler rows, and a name it does not hold answers the stub itself."""
     assert set(RULE_BODIES) == {
         PRE_SELECTION_RULE,
         LICENCE_RULE,
@@ -312,6 +312,8 @@ def test_the_table_holds_the_pre_selection_licence_merge_attribution_fit_candida
         ASSEMBLY_RULE,
         LABELLING_RULE,
         "selection_summary",
+        "event_occurrence_counts",
+        "event_occurrence_candidates",
         "ids_statistic_evidence",
         *IDS_VIEW_RULES,
         "monte_carlo_design_storms",
@@ -326,6 +328,8 @@ def test_the_table_holds_the_pre_selection_licence_merge_attribution_fit_candida
     assert RULE_BODIES["dependence_modelling"].implementation == "dependence-diagnostics"
     assert RULE_BODIES[LABELLING_RULE].implementation == "labelling"
     assert RULE_BODIES["selection_summary"].implementation == "selection-summary"
+    assert RULE_BODIES["event_occurrence_counts"].implementation == "event-occurrence-modelling"
+    assert RULE_BODIES["event_occurrence_candidates"].implementation == "event-occurrence-modelling"
     assert RULE_BODIES["ids_statistic_evidence"].implementation == "statistic-evidence"
     for rule in IDS_VIEW_RULES:
         assert RULE_BODIES[rule].implementation == "view", rule

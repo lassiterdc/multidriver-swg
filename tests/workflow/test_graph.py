@@ -518,17 +518,17 @@ def test_every_read_is_a_declared_output_of_an_earlier_row() -> None:
         produced.update(rule.outputs)
 
 
-def test_the_occurrence_rows_declare_their_figures_under_the_occurrence_heading_and_no_stub_artifact_remains() -> None:
-    """Property: the two occurrence rows each mark their one HTML figure under `Event occurrence`, nothing reads or writes the retired single occurrence artifact, and no rule body is registered for either row.
+def test_the_occurrence_rows_declare_their_figures_under_the_occurrence_heading_and_register_their_bodies() -> None:
+    """Property: the two occurrence rows each mark their one HTML figure under `Event occurrence`, nothing reads or writes the retired single occurrence artifact, and each row is backed by its registered body.
 
     Class: the two rows of the event-occurrence-modelling system, and every row's reads and outputs.
     Why it is required: a figure a row declares but does not mark never reaches the report, a surviving
-    reader of the old artifact would wait on a file no row writes, and a registered body would make the
-    placeholder run a rule nobody specified.
+    reader of the old artifact would wait on a file no row writes, and a row with no body runs the stub
+    instead of the specified occurrence computation.
     What kills it: marking the figure under another heading, leaving the old output in a reader's list, or
-    registering a body for either row.
+    dropping a body from the table.
     Second correct implementation: scanning the rows once for every item and artifact name; the same
-    items and the same absence result.
+    items and the same registrations result.
     """
     counts = rule_named("event_occurrence_counts")
     candidates = rule_named("event_occurrence_candidates")
@@ -538,7 +538,8 @@ def test_the_occurrence_rows_declare_their_figures_under_the_occurrence_heading_
     assert OCCURRENCE == "Event occurrence"
     retired = "occurrence_model" + ".json"
     assert all(retired not in (*rule.reads, *rule.outputs) for rule in GRAPH)
-    assert {counts.name, candidates.name}.isdisjoint(RULE_BODIES)
+    for rule in (counts, candidates):
+        assert RULE_BODIES[rule.name].implementation == "event-occurrence-modelling"
 
 
 def test_every_declared_output_is_unique_across_the_graph() -> None:

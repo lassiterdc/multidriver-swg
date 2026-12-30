@@ -83,6 +83,8 @@ def _pre_selection() -> PreSelectionDocument:
         rain={"radar": _document(_rain_values(), "mm/hr"), "gauge_rain": _document(gapped, "mm/hr")},
         surge={"gauge": _document(_surge_values(), "ft")},
         covered_day_calendar=_calendar_days(),
+        rainfall_day_calendar=_calendar_days(),
+        water_level_day_calendar=_calendar_days(),
     )
 
 
@@ -207,6 +209,8 @@ def test_a_surge_candidate_the_legacy_selection_cannot_count_does_not_stop_the_s
         rain={"radar": _document(_rain_values(), "mm/hr")},
         surge={"gauge": _document(values, "ft")},
         covered_day_calendar=_calendar_days(),
+        rainfall_day_calendar=_calendar_days(),
+        water_level_day_calendar=_calendar_days(),
     )
     series = pre_selection.surge["gauge"].to_series()
     in_force = select_surge_events(series, _configuration(), "gauge", LEGACY).result.events
