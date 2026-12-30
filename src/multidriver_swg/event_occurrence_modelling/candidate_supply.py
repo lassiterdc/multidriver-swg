@@ -90,7 +90,9 @@ class CandidatePool:
     `vectors` has one row per kept vector and one column per statistic of the joint model, in real space.
     `rejected_vectors` holds the vectors neither kept nor excluded from the counted prefix: the invalid vectors
     (holding NaN in a coordinate) and the valid vectors of another type, in draw order, with the same statistic
-    columns. `drawn` is `len(vectors) + invalid + other_type`, and `len(rejected_vectors) == invalid + other_type`.
+    columns. `drawn` is `len(vectors) + invalid + other_type`, and a supplied pool has
+    `len(rejected_vectors) == invalid + other_type`. A pool read back from `candidate_pools.json` carries no rejected
+    vectors; `rejected_draws.json` holds them.
     """
 
     event_type: str
