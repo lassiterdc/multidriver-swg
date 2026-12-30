@@ -18,7 +18,9 @@ joint model through `workflow.bodies.dependence_modelling` and publishes a desig
 simulated-event-typing row, whose body types the assigned simulated events and writes their labels and the
 commensurability evidence through `workflow.bodies.simulated_event_typing`, and the generator-validation row, whose
 body runs the validation rule over the published files through `workflow.bodies.generator_validation` and writes
-`validation_results.json`. Every other row falls back to
+`validation_results.json`. and the two
+event-occurrence rows, whose bodies through `workflow.bodies.event_occurrence` write the two occurrence records,
+the slot table and the candidate pools with their figures. Every other row falls back to
 `STUB_BODY` — except a row the GRAPH marks as a checkpoint, whose body writes its stub document too, because the
 reader it names is handed the file that body leaves. That rule is derived from the row rather than listed here, so a
 second checkpoint needs no second entry. A compute system's later plan replaces a stub by adding one entry here, and
@@ -61,7 +63,6 @@ from multidriver_swg.boundary_condition_output.writer import GateInputs, Publica
 from multidriver_swg.combined_event_identification.configuration import (
     RAIN,
     SURGE,
-    ConfigurationError,
     EventDefinitionConfiguration,
     VariableDefinition,
 )
@@ -156,6 +157,11 @@ from multidriver_swg.run_configuration.seed_propagation import SeedKeyring, Seed
 from multidriver_swg.run_configuration.selection_artifact import load_selection
 from multidriver_swg.timeseries_synthesis.candidate_table import ASSIGNED
 from multidriver_swg.workflow.bodies.dependence_modelling import dependence_modelling_body
+from multidriver_swg.workflow.bodies.event_occurrence import (
+    event_occurrence_candidates_body,
+    event_occurrence_counts_body,
+    statistic_key_and_variable,
+)
 from multidriver_swg.workflow.bodies.generator_validation import generator_validation_body
 from multidriver_swg.workflow.bodies.simulated_event_typing import simulated_event_typing_body
 from multidriver_swg.workflow.design_graph import DESIGN_SAMPLER_ROW
@@ -181,6 +187,8 @@ DEPENDENCE_DIAGNOSTICS_RULE = "dependence_diagnostics"
 DEPENDENCE_MODELLING_RULE = "dependence_modelling"
 SIMULATED_EVENT_TYPING_RULE = "simulated_event_typing"
 GENERATOR_VALIDATION_RULE = "generator_validation"
+EVENT_OCCURRENCE_COUNTS_RULE = "event_occurrence_counts"
+EVENT_OCCURRENCE_CANDIDATES_RULE = "event_occurrence_candidates"
 
 
 @dataclass(frozen=True)
@@ -1004,31 +1012,6 @@ def _events_placeable_for_refit(events: Iterable[Mapping[str, Any]], model: Any)
     return True
 
 
-def _statistic_key_and_variable(
-    name: str, event_class: str, event_type: str | None
-) -> tuple[str | None, StatisticKey | None]:
-    """The variable and `StatisticKey` a joint-model statistic name states, or `(None, None)` for another name."""
-    candidates: list[tuple[str, str | None]] = [(name, None)]
-    for variable in (RAIN, SURGE):
-        prefix = f"{variable}_"
-        if name.startswith(prefix):
-            candidates.append((name[len(prefix) :], variable))
-    for text, prefix_variable in candidates:
-        for parser in (StatisticKey.from_segment, StatisticKey.parse):
-            try:
-                key = parser(text)
-            except (ConfigurationError, ValueError):
-                continue
-            variable = prefix_variable
-            if variable is None:
-                if event_class in (RAIN, SURGE):
-                    variable = event_class
-                elif event_type in (RAIN, SURGE):
-                    variable = event_type
-            return variable, key
-    return None, None
-
-
 def _series_for_variable(series: Mapping[str, pd.Series], variable: str) -> pd.Series | None:
     """The published series of `variable` in a generated event's series mapping, or `None` when it carries none."""
     names = ("rain", "rainfall") if variable == RAIN else ("surge", "storm_tide", "boundary")
@@ -1050,7 +1033,7 @@ def _generated_event_statistics(
         if name in realized:
             values[name] = realized[name]
             continue
-        variable, key = _statistic_key_and_variable(name, event.event_type, event.event_type)
+        variable, key = statistic_key_and_variable(name, event.event_type)
         if key is not None and variable is not None:
             grouped.setdefault(variable, []).append((name, key))
     for variable, entries in grouped.items():
@@ -1541,6 +1524,8 @@ RULE_BODIES: dict[str, RuleBody] = {
     DEPENDENCE_MODELLING_RULE: RuleBody("dependence-diagnostics", dependence_modelling_body),
     SIMULATED_EVENT_TYPING_RULE: RuleBody("event-rules", simulated_event_typing_body),
     GENERATOR_VALIDATION_RULE: RuleBody("validation-rule", generator_validation_body),
+    EVENT_OCCURRENCE_COUNTS_RULE: RuleBody("event-occurrence-modelling", event_occurrence_counts_body),
+    EVENT_OCCURRENCE_CANDIDATES_RULE: RuleBody("event-occurrence-modelling", event_occurrence_candidates_body),
     LABELLING_RULE: RuleBody("labelling", event_frequency_labelling_body),
     THRESHOLD_SWEEP_RULE: RuleBody("event-rules", threshold_sweep_body),
     SELECTION_SUMMARY_RULE: RuleBody("selection-summary", selection_summary_body),
