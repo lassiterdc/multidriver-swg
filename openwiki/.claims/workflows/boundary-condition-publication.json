@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:6cdc120dac57bd31f5911eb29d5333d925b669478bfd6b88335577514ebb31e9",
+  "pageVersion": "sha256:037a821b67df135af8e78df23d876240ee2cf0a4b42b1ed529d6fd929744dbb5",
   "claims": [
     {
       "id": "claim_9a8bf732095c4ad69f0a5d101752a6df",
@@ -330,11 +330,15 @@
     },
     {
       "id": "claim_b6ce0a02f0014979b9f55a958cc639a4",
-      "statement": "Zarr finalization waits for active writers and leaves staging intact on wait timeout. After quiescence it requires every completion record, checks and consolidates the assembled store, and uses the locked no-clobber rename; failures after quiescence remove staging.",
+      "statement": "Zarr region commit marks staging as finalizing before waiting for active writers. Timeout leaves staging and the marker intact for retry. After quiescence the commit requires every completion record, removes the writer records, rejects an unavailable destination, checks and consolidates the assembled store, and uses the locked no-clobber rename. Failures after quiescence remove staging.",
       "evidence": [
         {
-          "resource": "repo://src/multidriver_swg/boundary_condition_output/zarr_store.py#L384-L432",
-          "version": "repo-lines-v1:sha256:2e52581b5ea9ae6c660538795a94a1a9784f798478ea3258309c330d9cdc8d19:eyJzZWxlY3RlZExpbmVDb3VudCI6NDksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBkNGMwMDAyMWNlYzVkZmEwNjRmMzNhODJmMzFjNDFiY2FkNjdhMDQ3YzhiYWQ2OGYxYjNlMGQwZjdhOTAwZGUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEzYjIyMzQzZTljNzU1OTIzM2RjNDZkY2VhNTg5OTY1OGY2Yzg2YTczMTRmYTQ2MjA5OGYyOTI4YWY2YWQzZjUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJiNDBlMTZlNzQ2ZjQzYjEyZmMzNTZhZTcxYzFhNDY5ZTExNGRhZDhhN2JjNmI5NWQ1ZTcwZGEyOTVmZDZjOGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNiMjM2N2JkMGRmMGE2MmRmYzNkMTIxOTkxYjI5OGZlNGU5YzNkMzI2NzUyZTY5ODU1OTQzYjZjZjRiMjQ4M2QifQ"
+          "resource": "repo://src/multidriver_swg/boundary_condition_output/gate.py#L153-L190",
+          "version": "repo-lines-v1:sha256:055e6013f7611052da55a46c3c9fd4e7fc881c184bcba7c4e25243f31620efb8:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJmODA4ZDQ5ZDA5ZWM2MDk1NDM2ZDAwMDI3MGE5MTdkM2FmNGUxZjU0ZmQwZDFkMGRhZTFhYjgyNmMxMjEzMmMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ4YjMyNzcyMDQzOWY0NmJiMTNiMTYzOGFkODFjNjczMWExMjFhY2ViNDNlYjM1YWRkYmQ1NjNjZWRiNTIyNWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjMzMWQ3ZDQ2YTdjMmI0MzczNzk0MDhhMDUyMzk1YTBkMTRkMjAwODM5YmMzNTQwYTAwODQzN2MyNmYwMzNkMGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRhZDFjZGJhNTJjYmE1N2E1NjgwMzJiMTM3MGVjYjA3YmYxNzdhNDI0MDU5OTExMTBmZjAwNDRhYmFhNjVhNDMifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/boundary_condition_output/zarr_store.py#L371-L432",
+          "version": "repo-lines-v1:sha256:51bea845de8088ca6a3eba742e3ebf3e373b9b9f79d78f088aba379c21fba97a:eyJzZWxlY3RlZExpbmVDb3VudCI6NjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU3NGExODIxOThiN2YyNTAwMTc4YTliOTFmY2QyZjQ5M2I5YzczNGRiMzM2MGFkMDljYzgxNTE3MzIyODJlMGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEzYjIyMzQzZTljNzU1OTIzM2RjNDZkY2VhNTg5OTY1OGY2Yzg2YTczMTRmYTQ2MjA5OGYyOTI4YWY2YWQzZjUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQyYzlkZDcwNDI3ZTE3NWUyNzhiNjFlMGQzMzRkM2Y1YTRmMzU5NzEzNWJiNDg4MDE1MDY5ODUzMjA3ZmYyOWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNiMjM2N2JkMGRmMGE2MmRmYzNkMTIxOTkxYjI5OGZlNGU5YzNkMzI2NzUyZTY5ODU1OTQzYjZjZjRiMjQ4M2QifQ"
         }
       ]
     },
@@ -523,6 +527,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-28T14:47:42.981Z"
+    "at": "2026-12-30T05:40:27.715Z"
   }
 }

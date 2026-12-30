@@ -5,7 +5,7 @@ description: Assemble and publish checked netCDF-4 or Zarr artifacts, compute st
 tags: [boundary-conditions, netcdf, identity, hhemt]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-28T14:47:42.981Z
+    at: 2026-12-30T05:40:27.715Z
 sources:
   - id: openwiki-source-a8cb4e7d8305f878b0a1a8f4
     resource: repo://src/multidriver_swg/boundary_condition_output/artifact_table.toml
@@ -61,7 +61,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
   - id: openwiki-source-de9274ba9e42deec3d3631b9
     resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-28T14:47:42.981Z" }
+generated: { by: "omp", at: "2026-12-30T05:40:27.715Z" }
 ---
 
 # Publish and inspect boundary-condition artifacts
@@ -127,7 +127,7 @@ The container uses xarray's `netcdf4` engine with `NETCDF4` format. Nonempty, no
 
 `write_region` admits one active writer per named region. It writes data variables only, removes an old completion record before rewriting, and certifies completion only after the new write succeeds. A failed retry therefore cannot leave a stale completion certificate. Writers refuse once finalization starts.
 
-`commit_regions` marks the store finalizing and waits for active writers. A timeout leaves staging intact because an admitted writer may still be writing. Once quiescent, every declared region must have a completion record; allocated fill does not qualify. The commit checks the assembled publication, consolidates metadata and uses the same locked no-clobber rename. Failure after quiescence removes staging.
+`commit_regions` creates the finalizing marker before waiting for active writers. If the wait times out, it leaves staging and the marker intact: an admitted writer may still finish, and a later commit can reuse the marker. Once quiescent, the commit requires a completion record for every declared region; allocated fill does not qualify. It removes the writer records, checks that the destination is available, reads back and checks the assembled publication, consolidates metadata, then takes the destination lock and renames without clobbering. Failure after quiescence removes staging.
 
 ## Identify the stored content
 

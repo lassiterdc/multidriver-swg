@@ -5,7 +5,7 @@ description: How local and SLURM launches bind resources, classify completion, r
 tags: [execution, slurm, recovery]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-28T14:47:42.981Z
+    at: 2026-12-30T05:40:27.715Z
 sources:
   - id: openwiki-source-642add6b4a8bd8436dd0bc71
     resource: repo://docs/usage.md
@@ -59,7 +59,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/selection_summary.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
-generated: { by: "omp", at: "2026-12-28T14:47:42.981Z" }
+generated: { by: "omp", at: "2026-12-30T05:40:27.715Z" }
 ---
 
 # Local and SLURM execution, exits, and recovery
@@ -133,7 +133,7 @@ Unlock is an explicit operator action; it is not cancellation or evidence that a
 
 The [boundary-condition publication gate](../workflows/boundary-condition-publication.md) refuses an existing destination or its sibling `<destination>.lock`. Snakemake `--unlock` does not release this lock; verify the publisher has stopped before treating it as stale. The gate does not overwrite an existing publication.
 
-For parallel Zarr, a commit timeout waiting for active writers leaves the private staging store and its finalizing marker in place. Newly arriving writers are refused; a paused admitted writer can still finish. Retry the commit after the admitted writers finish rather than deleting staging while they may still write. If commit reaches quiescence but finds a missing region completion record or another publication failure, it removes staging; rebuild the staged publication rather than expecting `--rerun-incomplete` to certify its regions.
+For parallel Zarr, `QuiescenceRefusal` names the active writer files still present at the timeout. It leaves the private staging store and its finalizing marker in place: new writers are refused, but a paused admitted writer can still finish. Retry `commit_regions()` against the same staging store after the admitted writers finish. Once commit reaches quiescence, a missing completion record raises `IncompleteRegionRefusal` and removes staging, as does a later publication failure. Rebuild the staged publication in that case; Snakemake's `--rerun-incomplete` does not certify Zarr regions.
 
 ## Resume after a checkpoint
 

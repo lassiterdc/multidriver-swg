@@ -1,14 +1,22 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:9f5927d0e549523db94f97ffe3a331ef81a019c8fa60c899a079366b5cd81ec9",
+  "pageVersion": "sha256:15cd73cf2ebafa305147c12328673a20071a6ab1ea5f9e3045aaf4ad218fd2e0",
   "claims": [
     {
       "id": "claim_48fa5226c39b4124996fcbb343a37835",
-      "statement": "The public package module surface includes combined event identification, conformance, dependence modelling, dispatch, divergence ledger/report, event occurrence modelling, generator validation, method attribution, observed record assembly, pairs, run configuration, side record, timeseries synthesis, and workflow.",
+      "statement": "The root __all__ and API reference list the same 20 public modules, including boundary_condition_output, event_frequency_assessment, interactive_decision_support, marginal_distribution_fitting, and monte_carlo_design_storms; workflow execution is determined separately by the rule body registry and dispatch fallback.",
       "evidence": [
         {
-          "resource": "repo://src/multidriver_swg/__init__.py#L5-L21",
-          "version": "repo-lines-v1:sha256:50548cb9c5a31526b785dff73bd5594ded11d598972a3b92bce138915971c20c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVkNGQ3N2EwYTU0MzZiZjIyYjBkOGM3ZmYyMGY3ZmY3N2M0ZjFjYjMyYzZhOGM5MWQ1MDJkODJjYTY2Njc2YjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY5NDE2ZTA5Zjc4YmEzMTZjMDMyNTY4MjEzYjg1NWVlNzU2ZTQxNTY1ZDkxOGYwOTUxOWM4MWZkNjIwZjQwNjAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIwMmM2MmRiYmJlMWM0MGQ2Y2UyN2RkODI2OThiNjljZGNhOTNlZGFkZDk5NjljZDljMzVjMjA4MmNlMjA1ODIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+          "resource": "repo://docs/api.md#L3-L41",
+          "version": "repo-lines-v1:sha256:6b41b8358c7167ea61a0368eb24534bfd0da5e4544af4bb61637d54238387a3d:eyJzZWxlY3RlZExpbmVDb3VudCI6MzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkwZmQ5YzkwOGU5YWY5YzVmMzBlNDZkZjEyNzdlMzI0MGU0ZjAwOTYzOWM1ZjYzZjhjMzJiNTczZTMyZWQxMDciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdkNTU3NTVmMDY5OTE0ZjQ1YWViYTk4MTliZTgzMGVlMTFiNjE5YTRhNDU4ODkzNGU2YTVkNzdhZmEzODg1MGIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjoyLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNmZjNjZjkyN2UzNWY3MWJhMzNjNzRiNjhlMWE5N2Y3NjRlZDYwYTFhMzhlY2IzNmRkMzRiYjBlNjkxZDg5ODMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/__init__.py#L5-L26",
+          "version": "repo-lines-v1:sha256:ad630268b96427fc790180e7a717e723a9abfa5aeccd065b1bdeabf960af3b2c:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVkNGQ3N2EwYTU0MzZiZjIyYjBkOGM3ZmYyMGY3ZmY3N2M0ZjFjYjMyYzZhOGM5MWQ1MDJkODJjYTY2Njc2YjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY5NDE2ZTA5Zjc4YmEzMTZjMDMyNTY4MjEzYjg1NWVlNzU2ZTQxNTY1ZDkxOGYwOTUxOWM4MWZkNjIwZjQwNjAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIwMmM2MmRiYmJlMWM0MGQ2Y2UyN2RkODI2OThiNjljZGNhOTNlZGFkZDk5NjljZDljMzVjMjA4MmNlMjA1ODIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L1502-L1543",
+          "version": "repo-lines-v1:sha256:310514b5397e1e456c2e7e465056b6b7b50b3680b88f7b8b8357669ad771a6da:eyJzZWxlY3RlZExpbmVDb3VudCI6NDIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY4NDIxOThiMjI0MmEzZmMyYTM1YTQ5ZDFlY2Y5ZGI4MDNkN2I0OGU3ZTMwNmFhNTcxZjNkZjU0OThkM2NjYWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZiMGI0NTM5MzNhNmNlM2NkZDEwODAxMDlmODczMThjZWU2YjYwMTM4MWQ0Zjg5MzAyNGJhNmEzMWY5NjYzZGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU4ZjA0ZTkyOWY0ZmNiMjUzOTkzZTMxOTMwYWRlZmQ5MDk5YWNlMWEwZWIwNDI5MDFlYmNjYjNlMWM3YzY5YTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         }
       ]
     },
@@ -599,6 +607,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-28T14:47:42.981Z"
+    "at": "2026-12-30T05:40:27.715Z"
   }
 }
