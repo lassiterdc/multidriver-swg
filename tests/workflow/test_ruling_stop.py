@@ -111,8 +111,11 @@ def _drop_bodies(package: Path, rows: tuple[str, ...], *, stub_licence_reader: b
 
 
 # The rows a real-route copy drops: the same set without the licence and merge rows, so those two run their
-# registered bodies over the estate's product files.
-REAL_ASSEMBLY_BODY_ROWS = tuple(name for name in BODY_ROWS if name not in (LICENCE_ROW, MERGE_ROW))
+# registered bodies over the estate's product files, and without the event-occurrence rows, whose calendars the real
+# merge row supplies.
+REAL_ASSEMBLY_BODY_ROWS = tuple(
+    name for name in BODY_ROWS if name not in (LICENCE_ROW, MERGE_ROW) and not name.startswith("event_occurrence_")
+)
 
 
 def drop_registered_bodies(package: Path, *, real_assembly: bool = False) -> None:

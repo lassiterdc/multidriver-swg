@@ -1,13 +1,13 @@
 """Check the synthesis row declares the statistics table beside the forcing file and the labelling row reads it.
 
 Expectations are written from the approved decision: a second output on the one row, the row's reads and
-stage unchanged, no body registered for it, and the labelling row reads the statistics table.
+stage unchanged, a body registered for it, and the labelling row reads the statistics table.
 """
 
 from __future__ import annotations
 
 from multidriver_swg.workflow.graph import GRAPH, rule_named
-from multidriver_swg.workflow.rule_bodies import RULE_BODIES, STUB_BODY, body_for
+from multidriver_swg.workflow.rule_bodies import STUB_BODY, body_for
 
 STATISTICS = "synthesis_statistics.nc"
 FORCING = "synthetic_forcing.nc"
@@ -50,7 +50,6 @@ def test_statistics_output_is_declared_once_and_read_by_the_simulated_typing_lab
     ]
 
 
-def test_synthesis_body_stays_the_stub() -> None:
-    """Property: no body is registered for the row, so it runs the stub that writes every declared output."""
-    assert "timeseries_synthesis" not in RULE_BODIES
-    assert body_for("timeseries_synthesis") is STUB_BODY
+def test_synthesis_row_runs_its_own_body() -> None:
+    """Property: a body is registered for the row, so it does not run the stub."""
+    assert body_for("timeseries_synthesis") is not STUB_BODY

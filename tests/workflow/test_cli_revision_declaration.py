@@ -23,9 +23,10 @@ import multidriver_swg.workflow.cli as cli
 import multidriver_swg.workflow.pre_run as pre_run
 from multidriver_swg.workflow.cli import EXIT_COMPLETED, EXIT_REFUSED, main
 from multidriver_swg.workflow.run_start import RUN_START_FILE
-from tests.workflow.conftest import ToolkitCopy
+from tests.workflow.conftest import BASELINE_TABLES, ToolkitCopy
 
-_RUN_DEFINITION = """\
+_RUN_DEFINITION = (
+    """\
 rule = "run-definition:1"
 project = "dom.proj"
 seed = 12345
@@ -41,7 +42,12 @@ missing_day_limit = 10
 synthetic_years = 1000
 reserve = 0.5
 draw_limit = 1000000
+
 """
+    + BASELINE_TABLES["event_frequency_assessment"]
+    + "\n"
+    + BASELINE_TABLES["combined_event_identification"]
+)
 
 _ENTRY = 'rule = "run-entry:1"\nestate = "../../.."\nmachine = "config/desk.toml"\nrun = "../run.toml"\n'
 

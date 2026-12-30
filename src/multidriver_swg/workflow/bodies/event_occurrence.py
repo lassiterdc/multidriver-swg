@@ -113,7 +113,7 @@ SIMULATED_TYPE_PAIR = "combined-event-identification.simulated-type"
 SVG_SALT = "multidriver-swg-event-occurrence"
 SERIES_COLOURS = {"Observed": "#008000", "Simulated": "#0000ff"}
 PANEL_ORDER = ("any", *EVENT_TYPES)
-MONTHLY_ORDER = ("combined", "surge", "rain")
+MONTHLY_ORDER = EVENT_TYPES[::-1]
 CRITERION = Pair | AnyOf | AllOf
 
 
