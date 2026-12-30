@@ -380,3 +380,29 @@ def test_lay_out_events_inside_a_publication_through_the_gate(tmp_path: Path) ->
     assert set(root.data_vars) >= {"rain_intensity", "water_level", "surge", "tide", "mean_sea_level_term"}
     assert root["rain_intensity"].dims == ("event", "timestep")
     assert _published_file_content(laid) is not None
+
+
+def test_events_that_state_different_water_level_attributes_are_refused() -> None:
+    """Two events of one form that disagree on `elevation_meaning` are refused, naming the attribute."""
+    events, rows = _two_events()
+    second = events[1]
+    events[1] = PublishedEvent(
+        second.key,
+        second.form,
+        second.arm,
+        second.forcing,
+        {**EVENT_ATTRIBUTES, "elevation_meaning": "scenario_relative"},
+    )
+    with pytest.raises(EventLayoutRefusal, match="elevation_meaning"):
+        lay_out_events(_publication(events, rows), _slots())
+
+
+def test_an_occurrence_column_with_no_values_is_published_as_float64() -> None:
+    """`source_year` stays a numeric column with NaN when a simulated route draws no record year at all."""
+    observed, simulated = _occurrence_records()
+    counts = simulated.counts.copy()
+    counts["source_year"] = pd.array([pd.NA, pd.NA], dtype="Int64")
+    missing = OccurrenceRecord("simulated", counts, 2, observed_year_count=2)
+    frame = occurrence_table(observed, missing).frame
+    assert frame["source_year"].dtype == np.dtype("float64")
+    assert frame["source_year"].isna().all()

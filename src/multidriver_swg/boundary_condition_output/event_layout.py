@@ -208,10 +208,31 @@ def _conversion(route_side: str) -> Callable[[Any], Any]:
         ) from error
 
 
+def _shared_event_attributes(
+    slot_rows: list[tuple[str, str, int, int]],
+    source: str,
+    attributes: Mapping[tuple[str, str], dict[str, Any]],
+) -> dict[str, Any]:
+    """The event attributes every event states the same value for, refusing an attribute the events disagree on."""
+    shared: dict[str, Any] = {}
+    for attribute in EVENT_ATTRIBUTES:
+        stated = [(row[0], attributes.get((row[0], source), {}).get(attribute)) for row in slot_rows]
+        first_key, first_value = stated[0]
+        for key, value in stated[1:]:
+            if value != first_value:
+                raise EventLayoutRefusal(
+                    f"events {first_key!r} and {key!r} disagree on {attribute} for {source!r}: "
+                    f"{first_value!r} and {value!r}"
+                )
+        if first_value is not None:
+            shared[attribute] = first_value
+    return shared
+
+
 def _published_attrs(
     published: str,
     source: str,
-    source_attrs: Mapping[str, Any],
+    event_attrs: Mapping[str, Any],
     rainfall_units: str,
     water_level_units: str,
 ) -> dict[str, Any]:
@@ -225,9 +246,7 @@ def _published_attrs(
         attrs["long_name"] = TIDE_LONG_NAMES[source]
     else:
         attrs["long_name"] = LONG_NAMES[published]
-    for attribute in EVENT_ATTRIBUTES:
-        if attribute in source_attrs:
-            attrs[attribute] = source_attrs[attribute]
+    attrs.update(event_attrs)
     return attrs
 
 
@@ -344,6 +363,7 @@ def _laid_out_dataset(
         for name in published_names:
             _, values = variables[sources[name]]
             arrays[name][position, : len(values)] = np.asarray(values, dtype="float64")
+    shared_attrs = {name: _shared_event_attributes(slot_rows, sources[name], attributes) for name in published_names}
     data_vars = {
         name: xr.Variable(
             (EVENT_DIMENSION, TIME_DIMENSION),
@@ -351,7 +371,7 @@ def _laid_out_dataset(
             attrs=_published_attrs(
                 name,
                 sources[name],
-                attributes.get((first_key, sources[name]), {}),
+                shared_attrs[name],
                 rainfall_units,
                 water_level_units,
             ),
@@ -510,7 +530,9 @@ def _occurrence_column(values: list[object], column: str) -> pd.Series:
     present = [value for value in values if value is not None]
     if column in (RECORD_COLUMN, FIRST_DAY):
         return pd.Series(values, dtype=object)
-    numeric = bool(present) and all(
+    if not present:
+        return pd.Series([np.nan] * len(values), dtype="float64")
+    numeric = all(
         isinstance(value, int | float | np.integer | np.floating) and not isinstance(value, bool | np.bool_)
         for value in present
     )
