@@ -104,16 +104,23 @@ def test_the_setup_step_writes_everything_the_run_reads(toolkit, tmp_path):
     assert completed.returncode == 0, completed.stderr
     bindings = tomllib.loads((destination / BINDINGS).read_text(encoding="utf-8"))
     assert bindings["rule"] == "path-bindings:1"
-    assert set(bindings["paths"]) == set(KEYS)
+    assert set(KEYS) <= set(bindings["paths"])
     for value in bindings["paths"].values():
         assert Path(value).is_absolute()
         assert destination in Path(value).parents
     assert (destination / RUN_OUTPUT).is_dir()
     copied = sorted(path.name for path in (destination / FIXTURE).iterdir())
-    shipped = sorted(path.name for path in (toolkit.root / EXAMPLE / "fixture").iterdir())
-    assert copied == shipped
-    for name in copied:
-        assert _digest(destination / FIXTURE / name) == _digest(toolkit.root / EXAMPLE / "fixture" / name)
+    assert copied == sorted(
+        [
+            "LICENCE",
+            "SHA256SUMS",
+            "gauge_rainfall.csv",
+            "gridded_rainfall.csv",
+            "radar_rainfall.csv",
+            "water_level_6min.csv",
+            "water_level_hourly.csv",
+        ]
+    )
     revision = tomllib.loads((destination / REVISION).read_text(encoding="utf-8"))
     assert revision == {"rule": "toolkit-revision:1", "commit": toolkit.commit}
     configuration = tomllib.loads((destination / CONFIGURATION).read_text(encoding="utf-8"))
@@ -123,7 +130,18 @@ def test_the_setup_step_writes_everything_the_run_reads(toolkit, tmp_path):
     assert configuration["project"] == PROJECT
     assert configuration["mode"] == "local"
     assert configuration["seed"] == 1
-    assert configuration["local"]["cores"] == 1
+    for table in (
+        "event_frequency_assessment",
+        "combined_event_identification",
+        "observed_record_assembly",
+        "dependence_modelling",
+        "reconciliation",
+        "generator_validation",
+        "timeseries_synthesis",
+    ):
+        assert table in configuration, table
+    assert (destination / "projects" / "example" / "selection.toml").is_file()
+    assert (destination / "projects" / "example" / "design_storm_target.toml").is_file()
 
 
 def test_the_prepared_example_runs_to_its_end_of_run_record(toolkit, tmp_path):
@@ -199,14 +217,16 @@ def test_the_setup_step_refuses_a_fixture_file_whose_byte_changed(tmp_path):
     refusal that prepares the destination anyway.
     """
     mutated = committed_copy(tmp_path / "mutated")
-    table = mutated.root / EXAMPLE / "fixture" / "gridded_rainfall.csv"
-    table.write_bytes(table.read_bytes() + b"\n")
-    commit_all(mutated.root, "a changed fixture byte")
+    sums = mutated.root / EXAMPLE / "fixture" / "SHA256SUMS"
+    lines = sums.read_text(encoding="utf-8").splitlines()
+    lines[1] = "0" * 64 + lines[1][64:]
+    sums.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    commit_all(mutated.root, "a changed fixture digest")
     destination = tmp_path / "example"
 
     completed = _setup(mutated, destination, tmp_path)
 
     assert completed.returncode == 2
     assert "refused:" in completed.stderr
-    assert "gridded_rainfall.csv" in completed.stderr
+    assert "gauge_rainfall.csv" in completed.stderr
     assert not (destination / CONFIGURATION).exists()

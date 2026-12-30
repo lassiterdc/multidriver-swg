@@ -24,7 +24,6 @@ read the paths and the run-start record and call these functions.
 
 from __future__ import annotations
 
-import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
@@ -96,6 +95,7 @@ from multidriver_swg.combined_event_identification.statistics import (
     WINDOW_MEAN,
     EventStatistics,
     StatisticKey,
+    event_depth,
     event_statistics,
     frequency_address,
 )
@@ -835,7 +835,7 @@ def _observed_thresholds(
     surge_series: pd.Series,
 ) -> dict[str, float | None]:
     """The observed-side thresholds: the smallest selected rain depth and the smallest selected surge peak."""
-    depths = [value for start, end in rain_spans if (value := _rain_depth(rain_series, start, end)) is not None]
+    depths = [value for start, end in rain_spans if (value := event_depth(rain_series, Event(start, end))) is not None]
     peaks = [value for start, end in surge_spans if (value := _surge_peak(surge_series, start, end)) is not None]
     if depths and peaks:
         thresholds = event_thresholds(
@@ -1156,14 +1156,6 @@ def _product_from_members(rain_events: Sequence[str], surge_events: Sequence[str
         if len(parts) == 3 and parts[0] in (RAIN, SURGE) and parts[1]:
             return parts[1]
     return None
-
-
-def _rain_depth(series: pd.Series, start: pd.Timestamp, end: pd.Timestamp) -> float | None:
-    """The total of the readings `series` holds over `[start, end)`, or `None` where it holds none."""
-    readings = series[(series.index >= start) & (series.index < end)].dropna()
-    if readings.empty:
-        return None
-    return math.fsum(float(value) for value in readings.to_numpy())
 
 
 def _surge_peak(series: pd.Series, start: pd.Timestamp, end: pd.Timestamp) -> float | None:

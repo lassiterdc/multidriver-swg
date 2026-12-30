@@ -1,0 +1,59 @@
+rule = "modelled-selection:4"
+
+selection = [
+  "rain.window_depth_24h.genpareto_fixed_loc.identity",
+  "rain.surge_peak.norm.identity",
+  "surge.peak.genpareto_fixed_loc.identity",
+  "surge.rain_window_depth_24h.genpareto_fixed_loc.identity",
+  "combined.rain_window_depth_24h.genpareto_fixed_loc.identity",
+  "combined.surge_peak.genpareto_fixed_loc.identity",
+]
+
+[statistics]
+rain = ["window_depth_24h", "surge_peak"]
+surge = ["peak", "rain_window_depth_24h"]
+combined = ["rain_window_depth_24h", "surge_peak"]
+
+[copula_input]
+copula_input_values = "rank"
+
+[[dependence]]
+event_class = "rain"
+marginals = ["rain.window_depth_24h.genpareto_fixed_loc.identity", "rain.surge_peak.norm.identity"]
+
+[dependence.fit_setting]
+selection_criterion = "aic"
+parametric_method = "mle"
+tree_criterion = "tau"
+select_trunc_lvl = true
+
+[[dependence]]
+event_class = "surge"
+marginals = ["surge.peak.genpareto_fixed_loc.identity", "surge.rain_window_depth_24h.genpareto_fixed_loc.identity"]
+
+[dependence.fit_setting]
+selection_criterion = "aic"
+parametric_method = "mle"
+tree_criterion = "tau"
+select_trunc_lvl = true
+
+[[dependence]]
+event_class = "combined"
+marginals = ["combined.rain_window_depth_24h.genpareto_fixed_loc.identity", "combined.surge_peak.genpareto_fixed_loc.identity"]
+
+[dependence.fit_setting]
+selection_criterion = "aic"
+parametric_method = "mle"
+tree_criterion = "tau"
+select_trunc_lvl = true
+
+[stamp.inputs]
+source = "worked-example"
+
+[stamp.seeds]
+
+[stamp.identities.swg]
+system = "swg"
+implementation = "worked-example"
+code_version = "0"
+package_versions = { numpy = "2.4.6" }

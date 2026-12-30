@@ -767,3 +767,35 @@ def write_stub_graph_record(directory: Path) -> Path:
         stub_graph=True,
     ).write(directory / RUN_START_FILE)
     return directory / RUN_START_FILE
+
+
+def run_example_until(
+    toolkit: ToolkitCopy, destination: Path, rule: str, *, cache_root: Path
+) -> subprocess.CompletedProcess[str]:
+    """Prepare the copy's worked example under `destination` and run it as far as `rule`, through the command.
+
+    The whole example takes minutes, so a test that needs a prepared run of it stops the engine at the row it
+    reads: the command and its checks are the reader's own, and only the engine is told where to stop.
+    """
+    environment = dict(os.environ)
+    environment["PYTHONPATH"] = str(toolkit.root / "src")
+    environment["XDG_CACHE_HOME"] = str(cache_root)
+    setup = toolkit.root / "examples" / "worked_example" / "setup.py"
+    prepared = subprocess.run(
+        [sys.executable, str(setup), str(destination)], env=environment, capture_output=True, text=True
+    )
+    assert prepared.returncode == 0, prepared.stderr
+    stopping = (
+        "import sys\n"
+        "from multidriver_swg.workflow import cli\n"
+        "command = cli.engine_command\n"
+        "cli.engine_command = lambda *args, **options: [*command(*args, **options), '--until', sys.argv[2]]\n"
+        "sys.exit(cli.main([sys.argv[1]]))\n"
+    )
+    return subprocess.run(
+        [sys.executable, "-c", stopping, str(destination / "config" / "run.toml"), rule],
+        cwd=toolkit.root,
+        env=environment,
+        capture_output=True,
+        text=True,
+    )

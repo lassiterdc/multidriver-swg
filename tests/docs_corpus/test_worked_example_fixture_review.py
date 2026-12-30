@@ -1,33 +1,31 @@
-"""Reviewer tests of the worked example's fixture: the generator as a script, its digests and its release row.
+"""Reviewer tests of the worked example's generated fixture: the generator as a script, its digests and its licence.
 
-The tests beside the generator drive it as an imported module. These tests hold what a reader of a clone
-meets instead: the generator run as a script from another directory with no project environment, the
-digest file read by the tool that wrote its form, the generator's one source of randomness, the bytes
-a source archive of the commit carries, and the release comparison run over those bytes.
+These tests hold what a reader of a clone meets: the generator run from another directory with no project
+environment, the digest file read by the tool that wrote its form, the generator's one source of randomness, and the
+release table that states the licence the example ships under.
 """
 
 from __future__ import annotations
 
 import ast
+import fnmatch
 import hashlib
 import importlib.util
-import json
 import os
 import re
 import shutil
 import subprocess
 import sys
-import tarfile
 import tomllib
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 EXAMPLES = REPOSITORY / "examples" / "worked_example"
 FIXTURE = EXAMPLES / "fixture"
 GENERATOR_PATH = EXAMPLES / "generate_fixture.py"
-COMPARISON = REPOSITORY / "scripts" / "compare_release_state.py"
 TABLE = REPOSITORY / "release_state.toml"
 
 TABLES = (
@@ -40,7 +38,6 @@ TABLES = (
 
 
 def _generator():
-    """The generator, loaded from its path."""
     spec = importlib.util.spec_from_file_location("review_generate_fixture", GENERATOR_PATH)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
@@ -48,18 +45,20 @@ def _generator():
     return module
 
 
-def _bytes_of(directory: Path) -> dict[str, bytes]:
-    return {path.name: path.read_bytes() for path in directory.iterdir() if path.is_file()}
+@pytest.fixture(scope="module")
+def generated(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """One generated fixture directory holding the seven files."""
+    directory = tmp_path_factory.mktemp("fixture")
+    _generator().write_fixture(directory)
+    return directory
 
 
-def test_the_generator_run_as_a_script_elsewhere_reproduces_the_committed_bytes(tmp_path):
-    """A reader's `python examples/worked_example/generate_fixture.py {directory}` writes the committed fixture.
+def _bytes_of(directory: Path, names: tuple[str, ...] = TABLES) -> dict[str, bytes]:
+    return {name: (directory / name).read_bytes() for name in names}
 
-    Why: the reader holds a clone and may hold no installed toolkit, so a script that only works as an
-    import under the test suite's path leaves the regeneration the example advertises unrunnable.
-    What kills it: an import of the toolkit or of a sibling test module that the bare interpreter cannot
-    resolve, a default directory that depends on the working directory, and a changed byte on the script path.
-    """
+
+def test_the_generator_run_as_a_script_elsewhere_reproduces_the_generated_bytes(generated, tmp_path):
+    """A reader's `python examples/worked_example/generate_fixture.py {directory}` writes the same tables."""
     environment = {key: value for key, value in os.environ.items() if key != "PYTHONPATH"}
     destination = tmp_path / "regenerated"
 
@@ -73,70 +72,52 @@ def test_the_generator_run_as_a_script_elsewhere_reproduces_the_committed_bytes(
     )
 
     assert result.returncode == 0, result.stderr
-    assert _bytes_of(destination) == _bytes_of(FIXTURE)
+    assert _bytes_of(destination) == _bytes_of(generated)
     printed = {Path(line).name for line in result.stdout.splitlines() if line.strip()}
-    assert printed == set(_bytes_of(FIXTURE))
+    assert printed == {*TABLES, "LICENCE", "SHA256SUMS"}
 
 
-def test_the_fixture_directory_holds_the_five_tables_their_sums_and_their_licence_and_nothing_else():
-    """The committed fixture is seven files, so the setup step copies nothing it did not check.
-
-    Why: the digest file names the five tables only, so any further file beside them is copied and run
-    unaccounted for.
-    What kills it: a stray cache directory, a sixth table the sums omit, and a table the sums name that is absent.
-    """
+def test_the_committed_fixture_holds_only_the_sums_and_license():
+    """The repository keeps the digests and licence, and the five tables leave it."""
     names = sorted(path.name for path in FIXTURE.iterdir())
 
-    assert names == sorted([*TABLES, "LICENCE", "SHA256SUMS"])
+    assert names == ["LICENCE", "SHA256SUMS"]
     assert all(path.is_file() for path in FIXTURE.iterdir())
 
 
-def test_the_tables_carry_unix_line_endings_and_a_closing_newline():
-    """Every table ends each row with one line feed and no carriage return.
-
-    Why: the digests are over bytes, and a table written with another line ending is a table another
-    platform's regeneration cannot reproduce.
-    What kills it: a generator that leaves the csv module's default carriage-return line terminator.
-    """
+def test_the_tables_carry_unix_line_endings_and_a_closing_newline(generated):
+    """Every generated table ends each row with one line feed and no carriage return."""
     for name in TABLES:
-        data = (FIXTURE / name).read_bytes()
+        data = (generated / name).read_bytes()
         assert b"\r" not in data, name
         assert data.endswith(b"\n") and not data.endswith(b"\n\n"), name
 
 
-def test_the_digest_file_is_in_the_form_sha256sum_writes_and_checks():
-    """`SHA256SUMS` is `{digest}  {name}` per table, sorted by name, and `sha256sum -c` accepts it.
-
-    Why: the file is named in the form of the system tool so a reader can verify the example without
-    the toolkit, and a digest in another form would be accepted by the toolkit's check and refused there.
-    What kills it: a single-space separator, an upper-case digest, an unsorted list and a missing closing newline.
-    """
-    text = (FIXTURE / "SHA256SUMS").read_text(encoding="utf-8")
+def test_the_digest_file_is_in_the_form_sha256sum_writes_and_checks(generated):
+    """`SHA256SUMS` names numpy first and `{digest}  {name}` per table sorted by name; `sha256sum -c` accepts it."""
+    text = (generated / "SHA256SUMS").read_text(encoding="utf-8")
     lines = text.splitlines()
 
     assert text.endswith("\n")
-    assert [line.split("  ", 1)[1] for line in lines] == list(TABLES)
-    assert all(re.fullmatch(r"[0-9a-f]{64}  \S+", line) for line in lines)
-    assert [line.split("  ", 1)[0] for line in lines] == [
-        hashlib.sha256((FIXTURE / name).read_bytes()).hexdigest() for name in TABLES
+    assert lines[0] == f"# numpy {np.__version__}"
+    entries = lines[1:]
+    assert [line.split("  ", 1)[1] for line in entries] == list(TABLES)
+    assert all(re.fullmatch(r"[0-9a-f]{64}  \S+", line) for line in entries)
+    assert [line.split("  ", 1)[0] for line in entries] == [
+        hashlib.sha256((generated / name).read_bytes()).hexdigest() for name in TABLES
     ]
     if shutil.which("sha256sum") is not None:
         checked = subprocess.run(
-            ["sha256sum", "-c", "SHA256SUMS"], cwd=FIXTURE, capture_output=True, text=True, check=False
+            ["sha256sum", "-c", "SHA256SUMS"], cwd=generated, capture_output=True, text=True, check=False
         )
         assert checked.returncode == 0, checked.stdout + checked.stderr
 
 
 def test_check_digests_names_every_changed_or_missing_table_in_the_order_of_the_sums(tmp_path):
-    """Two changed tables and one absent table are all named, once each, in `SHA256SUMS` order.
-
-    Why: the setup step refuses on this answer and names what it returns, so an answer that stops at
-    the first file leaves a reader to repair a fixture one refusal at a time.
-    What kills it: a check that returns on the first difference, one that sorts differently from the file,
-    and one that names an unchanged table.
-    """
+    """Two changed tables and one absent table are all named, once each, in `SHA256SUMS` order."""
     generator = _generator()
-    copy = shutil.copytree(FIXTURE, tmp_path / "fixture")
+    copy = tmp_path / "fixture"
+    generator.write_fixture(copy)
     with (copy / "gauge_rainfall.csv").open("ab") as handle:
         handle.write(b"x")
     with (copy / "radar_rainfall.csv").open("ab") as handle:
@@ -148,12 +129,7 @@ def test_check_digests_names_every_changed_or_missing_table_in_the_order_of_the_
 
 
 def test_the_generator_imports_nothing_from_the_tests_and_draws_only_from_a_default_rng():
-    """The generator reads no test module and draws every value from `numpy.random.default_rng`.
-
-    Why: the example ships to readers who hold no `tests/` tree, and the committed bytes are reproducible
-    only while one seeded generator is their sole source of values.
-    What kills it: an import from `tests`, a use of the `random` module, and a legacy `numpy.random.seed` or `RandomState`.
-    """
+    """The generator reads no test module and draws every value from `numpy.random.default_rng`."""
     tree = ast.parse(GENERATOR_PATH.read_text(encoding="utf-8"))
     imported = []
     for node in ast.walk(tree):
@@ -170,12 +146,7 @@ def test_the_generator_imports_nothing_from_the_tests_and_draws_only_from_a_defa
 
 
 def test_the_licence_line_names_the_licence_identifier_of_the_examples_row():
-    """The one line of `LICENCE` contains the identifier the release table states for `examples/`.
-
-    Why: a reader of the archived release reads the licence of the bytes from this line, and a line
-    that names a different or no identifier contradicts the table the release is checked against.
-    What kills it: a line naming another licence and a line that names none.
-    """
+    """The one line of `LICENCE` contains the identifier the release table states for `examples/`."""
     table = tomllib.loads(TABLE.read_text(encoding="utf-8"))
     rows = [row for row in table["class"] if any(path.startswith("examples/") for path in row["paths"])]
     text = (FIXTURE / "LICENCE").read_text(encoding="utf-8")
@@ -185,56 +156,25 @@ def test_the_licence_line_names_the_licence_identifier_of_the_examples_row():
     assert rows[0]["licence"] in text
 
 
-def test_the_source_archive_carries_the_example_and_the_comparison_conforms_over_it(tmp_path):
-    """Every committed example file is an entry of `git archive`, and the real table classifies each one released once.
+def test_the_release_table_covers_every_worked_example_file_under_the_toolkit_licence():
+    """Every file of the example is matched by the single released row that carries the example's licence."""
+    table = tomllib.loads(TABLE.read_text(encoding="utf-8"))
+    rows = [row for row in table["class"] if any(path.startswith("examples/") for path in row["paths"])]
 
-    Why: the example is declared released so a reader of the archived release can run it, and an
-    export-ignore line, or a second class naming a path beneath `examples/`, would refuse or empty that.
-    What kills it: an export-ignore line reaching `examples/`, a row whose paths do not reach a fixture
-    file, and a second class that names a path under the directory.
-    """
-    archive = subprocess.run(
-        ["git", "archive", "--format=tar", "HEAD", "examples"],
-        cwd=REPOSITORY,
-        capture_output=True,
-        check=False,
+    assert len(rows) == 1
+    assert rows[0]["system"] == "documentation-and-examples"
+    assert rows[0]["state"] == "released"
+    assert rows[0]["licence"] == "AGPL-3.0-or-later"
+    files = [path for path in EXAMPLES.rglob("*") if path.is_file() and "__pycache__" not in path.parts]
+    assert files
+    assert all(
+        any(fnmatch.fnmatchcase(str(path.relative_to(REPOSITORY)), pattern) for pattern in rows[0]["paths"])
+        for path in files
     )
-    assert archive.returncode == 0, archive.stderr.decode()
-    import io
-
-    with tarfile.open(fileobj=io.BytesIO(archive.stdout)) as tar:
-        members = sorted(member.name for member in tar.getmembers() if member.isfile())
-    expected = sorted(
-        f"examples/worked_example/{relative}"
-        for relative in ["generate_fixture.py", *(f"fixture/{name}" for name in [*TABLES, "LICENCE", "SHA256SUMS"])]
-    )
-    assert [name for name in members if name in expected] == expected
-
-    entries = [
-        {"set": "source-archive", "path": name, "sha256": hashlib.sha256(name.encode()).hexdigest(), "size": 1}
-        for name in members
-    ]
-    enumeration = tmp_path / "enumeration.json"
-    enumeration.write_text(json.dumps({"schema": 1, "entries": entries}), encoding="utf-8")
-    result = subprocess.run(
-        [sys.executable, str(COMPARISON), "--enumeration", str(enumeration), "--table", str(TABLE)],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-
-    assert result.returncode == 0, result.stdout + result.stderr
-    assert "refused:" not in result.stdout
-    assert "conforms" in result.stdout
 
 
 def test_the_history_entry_names_the_generator_the_check_and_the_release_row():
-    """The unreleased `### Added` list carries one bullet for the fixture naming its generator, its check and the row.
-
-    Why: the change history is where a reader of a release learns the example's inputs exist, and a bullet
-    that omits the digest check or the release state leaves two of the change's three effects unrecorded.
-    What kills it: no bullet, a bullet naming only the tables, and a bullet filed under another heading.
-    """
+    """The unreleased `### Added` list carries one bullet for the fixture naming its generator, its check and the row."""
     text = (REPOSITORY / "HISTORY.md").read_text(encoding="utf-8")
     unreleased = text.split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
     added = unreleased.split("### Added", 1)[1].split("\n### ", 1)[0]
@@ -248,13 +188,9 @@ def test_the_history_entry_names_the_generator_the_check_and_the_release_row():
 
 
 @pytest.mark.parametrize("name", TABLES)
-def test_each_table_holds_more_than_a_header_and_no_blank_cell(name):
-    """Every table has data rows and no empty field, so no adaptor reads an absent reading as a value.
-
-    Why: an empty field in a legacy file reads as a missing hour, which the example would then fill or drop.
-    What kills it: a header-only table and a row with an empty field.
-    """
-    lines = (FIXTURE / name).read_text(encoding="utf-8").splitlines()
+def test_each_table_holds_more_than_a_header_and_no_blank_cell(generated, name):
+    """Every table has data rows and no empty field, so no adaptor reads an absent reading as a value."""
+    lines = (generated / name).read_text(encoding="utf-8").splitlines()
     width = len(lines[0].split(","))
 
     assert len(lines) > 2

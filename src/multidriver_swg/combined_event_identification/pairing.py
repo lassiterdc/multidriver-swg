@@ -29,7 +29,6 @@ test compares them, each such line carrying the comment `# legacy column name (G
 from __future__ import annotations
 
 import enum
-import math
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 
@@ -52,6 +51,7 @@ from multidriver_swg.combined_event_identification.statistics import (
     WINDOW_MEAN,
     EventStatistics,
     StatisticKey,
+    event_depth,
     event_statistics,
     legacy_event_statistics,
 )
@@ -646,7 +646,7 @@ def combined_event_statistics(
                 event=event,
                 rain_vector=rain_vector,
                 surge_vector=surge_vector,
-                rain_depth=_depth(rain_series, span),
+                rain_depth=event_depth(rain_series, span),
                 rain_peak=rain_statistics.value(label, peak),
                 rain_peak_step=rain_peak_step,
                 surge_peak=surge_statistics.value(label, peak),
@@ -663,12 +663,6 @@ def combined_event_statistics(
             )
         )
     return CombinedEventTable(tuple(records), rain_statistics, surge_statistics)
-
-
-def _depth(series: pd.Series, span: Event) -> float | None:
-    """The sum of the readings `series` holds over `span`, or `None` when it holds none there."""
-    readings = series[(series.index >= span.start) & (series.index < span.end)].dropna()
-    return math.fsum(readings.to_numpy()) if len(readings) else None
 
 
 def _legacy_hours(durations: Sequence[pd.Timedelta | str]) -> list[float | int]:

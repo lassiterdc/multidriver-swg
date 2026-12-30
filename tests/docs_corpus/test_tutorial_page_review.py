@@ -159,13 +159,13 @@ def test_the_installed_command_the_page_names_is_a_console_script():
 
 
 def test_the_files_the_page_says_a_run_writes_exist_after_it(toolkit, tmp_path):
-    """After the page's two commands, `run_start.json`, `report.html` and the configuration the page points at exist.
+    """After the page's two commands, `run_start.json`, `report.zip` and the configuration the page points at exist.
 
     Criterion: the page's third section says the run output "also holds `run_start.json` ... and
-    `report.html`", and its second section runs `../example/config/run.toml`.
+    `report.zip`", and its second section runs `../example/config/run.toml`.
     Wrong page it is red under: a page that names a file the run does not write, which no marked number
     reads except `run_start.json`.
-    What makes it fail: a run output without `report.html`, or a setup step that writes the
+    What makes it fail: a run output without `report.zip`, or a setup step that writes the
     configuration under another name.
     """
     result = harness.check_page(PAGE, cwd=toolkit.root, env=_environment(toolkit, tmp_path))
@@ -173,7 +173,7 @@ def test_the_files_the_page_says_a_run_writes_exist_after_it(toolkit, tmp_path):
     assert result.ok, result.failures()
     assert (tmp_path / "example" / "config" / "run.toml").is_file()
     assert (tmp_path / RUN_OUTPUT / "run_start.json").is_file()
-    assert (tmp_path / RUN_OUTPUT / "report.html").is_file()
+    assert (tmp_path / RUN_OUTPUT / "report.zip").is_file()
 
 
 def test_the_history_entry_is_a_bullet_under_unreleased_added():

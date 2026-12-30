@@ -315,7 +315,7 @@ def _prepare(
         outputs=tuple(outputs[name] for name in row.outputs),
         identity=ImplementationIdentity(
             system="event-frequency-assessment",
-            implementation="labelling",
+            implementation="frequency-rules",
             code_version="0",
             package_versions=(),
         ),
@@ -362,7 +362,7 @@ def _active_fixture(
 
 def test_the_labelling_row_is_registered_under_its_own_implementation() -> None:
     """T-19/DR-4: the graph row runs a real body whose identity names `labelling`."""
-    assert RULE_BODIES[LABELLING_RULE].implementation == "labelling"
+    assert RULE_BODIES[LABELLING_RULE].implementation == "frequency-rules"
     assert rule_bodies.body_for(LABELLING_RULE).run is event_frequency_labelling_body
     row = rule_named(LABELLING_RULE)
     assert row.outputs == ("univariate_labels.nc", "multivariate_labels.nc", "univariate_target_intervals.json")

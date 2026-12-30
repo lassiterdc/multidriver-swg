@@ -607,12 +607,16 @@ def _read(
     width = width_of[key.duration]
     if key.name == TRAILING_MEAN:
         return _trailing(grid, step, first, last, width)
-    depth, at, omitted = _window(grid, step, first, last, width, own_depth, variable)
-    if depth is None:
+    total, at, omitted = _window(grid, step, first, last, width, own_depth, variable)
+    if total is None:
         return _Statistic(None, None)
+    # The readings are intensities per hour, so a depth is their total times the step in hours.
+    hours = step / pd.Timedelta(hours=1)
+    if omitted is not None:
+        omitted *= hours
     if key.name == WINDOW_DEPTH:
-        return _Statistic(depth, at, omitted)
-    return _Statistic(depth / width, at, omitted)
+        return _Statistic(total * hours, at, omitted)
+    return _Statistic(total / width, at, omitted)
 
 
 def _window(
@@ -716,6 +720,18 @@ def _labels(spans: Sequence[Event]) -> tuple[object, ...]:
     labels = tuple(event.start for event in spans)
     _require_once(labels, "event")
     return labels
+
+
+def event_depth(series: pd.Series, span: Event) -> float | None:
+    """The rain depth of `span` on a record of intensities per hour, or `None` where the record holds no reading in it.
+
+    The depth is the total of the readings over `[start, end)` times the record's step in hours.
+    """
+    _, step = _record_grid(series)
+    readings = series[(series.index >= span.start) & (series.index < span.end)].dropna()
+    if readings.empty:
+        return None
+    return math.fsum(readings.to_numpy()) * (step / pd.Timedelta(hours=1))
 
 
 def _record_grid(series: pd.Series) -> tuple[pd.Series, pd.Timedelta]:

@@ -412,6 +412,10 @@ def test_the_configured_event_window_is_inclusive_of_both_ends_and_refuses_an_of
     assert (off_grid.value.field, empty.value.field) == ("event_length_hours", "event_length_hours")
 
 
+def test_a_length_of_whole_hours_lies_on_the_grid_of_a_five_minute_step():
+    assert configured_event_window(6.0, 5 / 60).end_step == 72
+
+
 def test_the_coastal_only_form_without_its_entrys_length_and_step_is_refused():
     series = pandas.DataFrame({"boundary": [1.0, 1.0]}, index=pandas.to_timedelta([0, 1], unit="h"))
 

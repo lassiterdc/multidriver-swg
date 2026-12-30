@@ -94,6 +94,7 @@ def _drawing_body(context: RuleContext) -> SeedOrigin | None:
     """Write the stub's outputs, and for one row draw from the record's seed, returning the origin it drew from."""
     from multidriver_swg.run_configuration.seed_propagation import seeded_generator
     from multidriver_swg.workflow.run_start import RUN_START_FILE, read_run_start
+    from multidriver_swg.workflow.stubs import write_stub_outputs
 
     write_stub_outputs(context)
     if context.rule_name != {DRAWING_RULE!r}:

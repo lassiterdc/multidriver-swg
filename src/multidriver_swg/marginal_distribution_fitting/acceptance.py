@@ -476,7 +476,13 @@ def _modelled_classes(fits: Sequence[FitIdentifier]) -> list[str]:
 def _resolve_class(
     event_class: str, record: Mapping[str, Any], selection: SelectionArtifact
 ) -> tuple[dict[str, AcceptedFit], list[Refusal]]:
-    """Resolve one accepted fit for each statistic the record holds for `event_class`, and every refusal on the way."""
+    """Resolve one accepted fit for each modelled statistic of `event_class`, and every refusal on the way.
+
+    When the selection's `statistics` table names the statistics of this class, that list is the coverage set, in
+    the candidate record's order: a named statistic the record lacks is refused, a selected fit naming a statistic
+    outside the list is refused, and the accepted document holds only the named statistics.  A class the selection
+    names no statistics for keeps every statistic the record holds, as before.
+    """
     chosen = [fit for fit in selection.fits if fit.event_class == event_class]
     class_entry = record["classes"].get(event_class)
     if class_entry is None:
@@ -484,12 +490,29 @@ def _resolve_class(
             Refusal(UNKNOWN, event_class, fit.statistic, str(fit), "the candidate fit record holds no such event class")
             for fit in chosen
         ]
-    statistics = list(class_entry["statistics"])
-    refusals = [
-        Refusal(UNKNOWN, event_class, fit.statistic, str(fit), "the candidate fit record holds no such statistic")
+    record_statistics = list(class_entry["statistics"])
+    named = selection.statistics(event_class)
+    refusals: list[Refusal] = []
+    if named is None:
+        statistics = record_statistics
+    else:
+        named_set = set(named)
+        statistics = [name for name in record_statistics if name in named_set]
+        refusals.extend(
+            Refusal(UNKNOWN, event_class, name, None, "the candidate fit record holds no such statistic")
+            for name in named
+            if name not in record_statistics
+        )
+    statistic_refusal = (
+        "the candidate fit record holds no such statistic"
+        if named is None
+        else "the selection's statistics table names no such modelled statistic"
+    )
+    refusals.extend(
+        Refusal(UNKNOWN, event_class, fit.statistic, str(fit), statistic_refusal)
         for fit in chosen
         if fit.statistic not in statistics
-    ]
+    )
     accepted: dict[str, AcceptedFit] = {}
     refusals += coverage_refusals(event_class, statistics, selection.fits)
     for statistic in statistics:

@@ -18,6 +18,7 @@ import re
 import shutil
 import time
 from pathlib import Path
+from zipfile import ZipFile
 
 import pytest
 
@@ -238,8 +239,9 @@ def _lines(run_output: Path, name: str) -> list[dict[str, object]]:
 
 
 def _report_categories(report: Path) -> dict[str, dict[str, list[str]]]:
-    """Return the category table the report page carries, read from the page's own data."""
-    text = report.read_text(encoding="utf-8")
+    """Return the category table the zip report's page carries, read from the page's own data."""
+    with ZipFile(report) as archive:
+        text = archive.read(f"{report.stem}/report.html").decode("utf-8")
     prefix = "var categories = "
     line = next(candidate for candidate in text.splitlines() if candidate.strip().startswith(prefix))
     return json.loads(line.strip().removeprefix(prefix).removesuffix(";"))
@@ -482,7 +484,7 @@ def test_a_checkpoint_launch_without_a_ruling_stops_after_the_licence_and_the_re
     final = output / "closing" / "record.txt"
     assert final.is_file()
     assert "merge/merge.json" not in final.read_text(encoding="utf-8")
-    categories = _report_categories(output / "report.html")
+    categories = _report_categories(output / "report.zip")
     assert set(categories) == {"Licence"}
     assert [path for paths in categories["Licence"].values() for path in paths] == ["licence/licence.html"]
     licence_time = (output / "licence" / "licence.json").stat().st_mtime_ns
@@ -499,7 +501,7 @@ def test_a_checkpoint_launch_without_a_ruling_stops_after_the_licence_and_the_re
     assert (output / "consumer" / "consumer.json").is_file()
     assert "merge/merge.json" in final.read_text(encoding="utf-8")
     assert (output / "licence" / "licence.json").stat().st_mtime_ns == licence_time
-    assert set(_report_categories(output / "report.html")) == {"Licence", "Merge"}
+    assert set(_report_categories(output / "report.zip")) == {"Licence", "Merge"}
     assert True in {line["covered"] for line in _lines(output, "checkpoint_evaluations.jsonl")}
     assert len(_lines(output, "checkpoint_parses.jsonl")) > parses_after_first
 

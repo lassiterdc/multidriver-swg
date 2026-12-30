@@ -777,7 +777,7 @@ def test_a_full_run_names_the_twelve_systems_with_the_copys_commit(
         "stub",
         "assembly-rules",
         "use-resolution",
-        "exceedance-fit",
+        "frequency-rules",
         "event-rules",
         "selection-summary",
         "monte-carlo-design-storms",

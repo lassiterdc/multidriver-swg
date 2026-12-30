@@ -39,7 +39,6 @@ import math
 import numbers
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from decimal import Decimal
 from fractions import Fraction
 
 import numpy
@@ -279,10 +278,16 @@ WINDOW_DECISION_RECORD = DECISIONS.register(
 
 
 def _step_count(hours: float, step_hours: float, field: str) -> int:
-    """The whole number of `step_hours` steps in `hours`, by exact decimal arithmetic; an off-grid length is refused."""
+    """The whole number of `step_hours` steps in `hours`; an off-grid length is refused.
+
+    Both lengths are read as the nearest fraction of small denominator, so a step such as five minutes, whose value
+    in hours no decimal states exactly, divides the hours it divides.
+    """
     if not (math.isfinite(step_hours) and step_hours > 0):
         raise WindowError("step_hours", f"{step_hours!r} is a step and is a finite number above zero")
-    ratio = Fraction(Decimal(repr(float(hours)))) / Fraction(Decimal(repr(float(step_hours))))
+    ratio = Fraction(float(hours)).limit_denominator(1_000_000) / Fraction(float(step_hours)).limit_denominator(
+        1_000_000
+    )
     if ratio.denominator != 1:
         raise WindowError(field, f"{hours!r} h is not a whole number of {step_hours!r} h steps")
     return int(ratio)

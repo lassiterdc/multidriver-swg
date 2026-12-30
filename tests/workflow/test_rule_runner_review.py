@@ -323,7 +323,7 @@ def test_the_table_holds_the_pre_selection_licence_merge_attribution_fit_candida
         *IDS_VIEW_RULES,
         "monte_carlo_design_storms",
     }
-    assert RULE_BODIES["event_frequency_fit"].implementation == "exceedance-fit"
+    assert RULE_BODIES["event_frequency_fit"].implementation == "frequency-rules"
     assert RULE_BODIES["per_source_event_selection"].implementation == "event-rules"
     assert RULE_BODIES["threshold_sweep"].implementation == "event-rules"
     assert RULE_BODIES["combined_event_identification"].implementation == "event-rules"
@@ -331,7 +331,7 @@ def test_the_table_holds_the_pre_selection_licence_merge_attribution_fit_candida
     assert RULE_BODIES["marginal_acceptance"].implementation == "marginal-fitting"
     assert RULE_BODIES["dependence_diagnostics"].implementation == "dependence-diagnostics"
     assert RULE_BODIES["dependence_modelling"].implementation == "dependence-diagnostics"
-    assert RULE_BODIES[LABELLING_RULE].implementation == "labelling"
+    assert RULE_BODIES[LABELLING_RULE].implementation == "frequency-rules"
     assert RULE_BODIES["selection_summary"].implementation == "selection-summary"
     assert RULE_BODIES["event_occurrence_counts"].implementation == "event-occurrence-modelling"
     assert RULE_BODIES["event_occurrence_candidates"].implementation == "event-occurrence-modelling"
@@ -339,7 +339,7 @@ def test_the_table_holds_the_pre_selection_licence_merge_attribution_fit_candida
     assert RULE_BODIES["generator_validation"].implementation == "validation-rule"
     assert RULE_BODIES["boundary_condition_output"].implementation == "boundary-condition-output"
     assert RULE_BODIES["timeseries_synthesis"].implementation == "timeseries-synthesis"
-    assert RULE_BODIES["ids_statistic_evidence"].implementation == "statistic-evidence"
+    assert RULE_BODIES["ids_statistic_evidence"].implementation == "view"
     for rule in IDS_VIEW_RULES:
         assert RULE_BODIES[rule].implementation == "view", rule
     assert LICENCE_RULE == "observed_record_licence"
@@ -465,3 +465,13 @@ def test_the_reader_takes_a_string_path_and_returns_entries_in_file_order(tmp_pa
     path.write_text('{"entries": ["b-work", "a-work"], "format": "method-entries:1"}', encoding="utf-8")
 
     assert read_entries(str(path)) == ("b-work", "a-work")
+
+
+def test_the_rows_of_one_system_name_one_implementation():
+    """A run is refused as mixed when two rows of one system persist unequal implementation names."""
+    names: dict[str, set[str]] = {}
+    for row in graph.GRAPH:
+        if row.name in RULE_BODIES:
+            names.setdefault(row.system, set()).add(RULE_BODIES[row.name].implementation)
+
+    assert {system: found for system, found in names.items() if len(found) > 1} == {}

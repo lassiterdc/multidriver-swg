@@ -1,17 +1,15 @@
-"""Tests of the worked example's setup step, run in this process over a scratch destination.
+"""Tests of the worked example's setup step, run in this process over scratch destinations.
 
-The tests beside the step run it as a script inside a committed copy of the toolkit. These tests hold
-what a reader's preparation depends on without a copy or a run: that every refusal happens before
-anything is written, that the written documents load through the readers the run uses and bind what the
-step says they bind, and that preparing the same destination twice leaves the same bytes. Each test
-replaces the step's writer where a wrongly accepted destination would otherwise write into this checkout.
+The tests beside the step run it as a script inside a committed copy of the toolkit.  These tests hold what a reader's
+preparation depends on without a copy or a run: that every refusal happens before anything is written, that the written
+documents load through the readers the run uses and bind what the step says they bind, and that the destination holds
+the generated tables whose digests the repository records.
 """
 
 from __future__ import annotations
 
 import hashlib
 import importlib.util
-import shutil
 from pathlib import Path
 
 import pytest
@@ -26,7 +24,6 @@ KINDS = ("project_directory", "run_output", "selection")
 
 
 def _step():
-    """The setup step, loaded from its path because `examples/` is a tree no install provides."""
     spec = importlib.util.spec_from_file_location("review_worked_example_setup", SETUP_PATH)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
@@ -37,32 +34,25 @@ def _step():
 STEP = _step()
 
 
+@pytest.fixture(scope="module")
+def prepared(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """One prepared destination, with its generated tables and written documents."""
+    destination = tmp_path_factory.mktemp("prepared")
+    STEP.prepare(destination)
+    return destination
+
+
 @pytest.fixture
 def nothing_is_written(monkeypatch):
-    """Replace the step's writer so a destination wrongly accepted fails the test and writes nothing."""
-
-    def refuse_to_write(destination):
+    def refuse_to_write(destination, *args, **kwargs):
         raise AssertionError(f"the step went on to prepare {destination}")
 
     monkeypatch.setattr(STEP, "prepare", refuse_to_write)
 
 
-def _contents(directory: Path) -> dict[str, bytes]:
-    """Every file beneath `directory`, as relative path -> bytes."""
-    return {
-        str(path.relative_to(directory)): path.read_bytes() for path in sorted(directory.rglob("*")) if path.is_file()
-    }
-
-
 def test_a_destination_carrying_a_brace_is_refused_naming_it_before_anything_is_written(
     tmp_path, capsys, nothing_is_written
 ):
-    """A destination whose absolute path carries `{` is refused, naming that character, with the parent untouched.
-
-    Why: the configuration and the binding document quote the destination, and a template would rewrite
-    the brace before the run read it back.
-    What kills it: a check on `$` alone, a refusal that names no character, and one raised after a directory was made.
-    """
     destination = tmp_path / "run{1}"
 
     code = STEP.main([str(destination)])
@@ -73,12 +63,6 @@ def test_a_destination_carrying_a_brace_is_refused_naming_it_before_anything_is_
 
 
 def test_a_relative_destination_is_prepared_as_the_absolute_path_it_names(tmp_path, monkeypatch, capsys):
-    """A destination given relative to the working directory is written into the documents as an absolute path.
-
-    Why: the run is started from another directory than the one the step was, so a relative path in the
-    configuration or the bindings would resolve somewhere the step never wrote.
-    What kills it: a destination kept as typed in the configuration's `estate_root` or in a binding.
-    """
     monkeypatch.chdir(tmp_path)
 
     code = STEP.main(["prepared"])
@@ -94,12 +78,6 @@ def test_a_relative_destination_is_prepared_as_the_absolute_path_it_names(tmp_pa
 
 
 def test_the_clone_itself_and_a_path_back_into_it_are_refused_naming_both_paths(tmp_path, capsys, nothing_is_written):
-    """The clone, a `..` path that returns into it and a symlink that points into it are all inside the clone.
-
-    Why: the run's gate reads the checkout it executes, so any spelling of a destination that resolves
-    into the checkout leaves it dirty after the first run.
-    What kills it: a comparison of the spelled path in place of the resolved one.
-    """
     clone = STEP.clone_root().resolve()
     link = tmp_path / "link"
     link.symlink_to(clone / "examples", target_is_directory=True)
@@ -115,12 +93,6 @@ def test_the_clone_itself_and_a_path_back_into_it_are_refused_naming_both_paths(
 
 
 def test_a_directory_beside_the_clone_is_not_inside_it(monkeypatch, capsys):
-    """A destination whose path merely starts with the clone's path is outside it, and is accepted.
-
-    Why: a prefix test on the text of the path refuses a sibling directory whose name extends the clone's
-    name, and the reader then cannot prepare the example next to the checkout.
-    What kills it: `startswith` on the path text in place of a comparison of its parents.
-    """
     clone = STEP.clone_root().resolve()
     beside = clone.with_name(clone.name + "-prepared")
     prepared = []
@@ -132,57 +104,58 @@ def test_a_directory_beside_the_clone_is_not_inside_it(monkeypatch, capsys):
     assert prepared == [beside]
 
 
-def test_a_fixture_with_a_missing_table_is_refused_naming_it_before_anything_is_written(
-    tmp_path, capsys, monkeypatch, nothing_is_written
-):
-    """A fixture directory that lacks a table its digests name is refused, naming the table.
+def test_a_generated_table_that_differs_from_sha256sums_is_refused_naming_it(tmp_path, capsys, monkeypatch):
+    real = STEP._generator()
 
-    Why: a run on four of the five inputs would stop at its first rule with a refusal about a file the
-    reader never deleted.
-    What kills it: a digest check that skips an absent file, and a refusal that names a table that is present.
-    """
-    fixture = shutil.copytree(STEP.FIXTURE, tmp_path / "fixture")
-    (fixture / "radar_rainfall.csv").unlink()
-    monkeypatch.setattr(STEP, "FIXTURE", fixture)
+    class Corrupted:
+        np = real.np
 
-    code = STEP.main([str(tmp_path / "destination")])
+        def write_tables(self, directory):
+            paths = real.write_tables(directory)
+            with paths[0].open("ab") as handle:
+                handle.write(b"x")
+            return paths
+
+        def numpy_version_in(self, path):
+            return real.numpy_version_in(path)
+
+        def check_digests(self, directory, sums_path=None):
+            return real.check_digests(directory, sums_path=sums_path)
+
+    monkeypatch.setattr(STEP, "_generator", lambda: Corrupted())
+    destination = tmp_path / "destination"
+
+    code = STEP.main([str(destination)])
 
     assert code == 2
     assert "radar_rainfall.csv" in capsys.readouterr().err
-    assert not (tmp_path / "destination").exists()
+    assert not (destination / "config" / "run.toml").exists()
 
 
-def test_the_prepared_documents_load_through_the_readers_the_run_uses(tmp_path, capsys):
-    """The configuration, the bindings and the revision declaration each load, and agree with one another.
+def test_a_missing_generated_table_is_refused_naming_it(tmp_path, capsys, monkeypatch):
+    real = STEP._generator()
 
-    Why: the run reads these three files through the toolkit's own loaders, so a document that parses as
-    TOML and is refused by its loader leaves the reader with a failure at the first rule of the example.
-    What kills it: a missing required field, a binding for a key the configuration's project does not ask
-    for, and a revision declaration that names a commit other than the one running the step.
-    """
-    destination = tmp_path / "prepared"
+    class Incomplete:
+        np = real.np
+        numpy_version_in = staticmethod(real.numpy_version_in)
+        check_digests = staticmethod(real.check_digests)
 
-    assert STEP.main([str(destination)]) == 0
-    capsys.readouterr()
+        def write_tables(self, directory):
+            paths = real.write_tables(directory)
+            paths[0].unlink()
+            return paths[1:]
 
-    configuration = MainConfiguration.load(destination / "config" / "run.toml")
-    bindings = load_bindings(destination / "config" / "paths.toml")
-    assert isinstance(bindings, PathBindings)
-    keys = configuration.path_keys()
-    assert sorted(key.kind for key in keys) == sorted(KINDS)
-    assert all(key in bindings.paths for key in keys)
-    declared = load_declared_revision(destination / "projects" / "example" / "toolkit_revision.toml")
-    assert declared.commit == running_revision()
-    assert (destination / "run").is_dir()
+    monkeypatch.setattr(STEP, "_generator", lambda: Incomplete())
+    destination = tmp_path / "destination"
+
+    code = STEP.main([str(destination)])
+
+    assert code == 2
+    assert "radar_rainfall.csv" in capsys.readouterr().err
+    assert not (destination / "config" / "run.toml").exists()
 
 
 def test_every_path_the_step_prints_is_beneath_the_destination_and_exists(tmp_path, capsys):
-    """The paths the step prints are the files and directories it wrote, all beneath the destination.
-
-    Why: a reader reads the printed list as the whole of what was written, so a path outside the
-    destination is a write the reader never agreed to and an absent one a claim nothing backs.
-    What kills it: a printed path that names the clone, and a printed path that was never created.
-    """
     destination = tmp_path / "prepared"
 
     assert STEP.main([str(destination)]) == 0
@@ -193,39 +166,51 @@ def test_every_path_the_step_prints_is_beneath_the_destination_and_exists(tmp_pa
 
 
 def test_preparing_a_destination_again_leaves_every_byte_as_it_was(tmp_path, capsys):
-    """A second preparation of the same destination succeeds and rewrites every file identically.
-
-    Why: a reader who repeats the command after a failed run must not be refused for the directory
-    existing, and must not find the configuration changed under a run output that depends on it.
-    What kills it: a step that refuses an existing destination, and one that writes a time or a counter into a document.
-    """
     destination = tmp_path / "prepared"
     assert STEP.main([str(destination)]) == 0
-    first = _contents(destination)
+    first = {path: path.read_bytes() for path in sorted(destination.rglob("*")) if path.is_file()}
 
     assert STEP.main([str(destination)]) == 0
 
     capsys.readouterr()
-    assert _contents(destination) == first
+    assert {path: path.read_bytes() for path in sorted(destination.rglob("*")) if path.is_file()} == first
 
 
-def test_the_fixture_copy_in_the_destination_verifies_under_the_generator_check(tmp_path, capsys):
-    """The copy beneath the project directory holds the shipped files and every one matches its recorded digest.
+def test_the_prepared_documents_load_through_the_readers_the_run_uses(prepared):
+    configuration = MainConfiguration.load(prepared / "config" / "run.toml")
+    bindings = load_bindings(prepared / "config" / "paths.toml")
+    assert isinstance(bindings, PathBindings)
+    keys = configuration.path_keys()
+    assert sorted(key.kind for key in keys) == sorted(KINDS)
+    assert all(key in bindings.paths for key in keys)
+    for kind in KINDS:
+        key = PathKey.parse(f"example.tutorial.{kind}")
+        assert prepared in resolve(key, bindings, prepared / "config" / "paths.toml").parents
+    declared = load_declared_revision(prepared / "projects" / "example" / "toolkit_revision.toml")
+    assert declared.commit == running_revision()
+    assert (prepared / "run").is_dir()
+    assert (prepared / "projects" / "example" / "selection.toml").is_file()
+    assert (prepared / "projects" / "example" / "design_storm_target.toml").is_file()
+    assert configuration.compute_system_tables().observed_record_assembly is not None
+    assert configuration.compute_system_tables().timeseries_synthesis is not None
 
-    Why: the copy is what the run reads, so a copy with a file left out, or one altered in transit, is
-    an input nobody can account for.
-    What kills it: a copy that omits `SHA256SUMS` or `LICENCE`, and one made from another directory than the shipped fixture.
-    """
-    destination = tmp_path / "prepared"
-    assert STEP.main([str(destination)]) == 0
-    capsys.readouterr()
 
-    copied = destination / "projects" / "example" / "fixture"
+def test_the_destination_holds_the_generated_tables_whose_digests_match_the_repository(prepared):
+    fixture = prepared / "projects" / "example" / "fixture"
+    generator = STEP._generator()
+    names = sorted(path.name for path in fixture.iterdir())
 
-    assert _contents(copied) == _contents(STEP.FIXTURE)
-    assert STEP._generator()(copied) == []
-    sums = (copied / "SHA256SUMS").read_text(encoding="utf-8").splitlines()
-    assert all(
-        line.split("  ", 1)[0] == hashlib.sha256((copied / line.split("  ", 1)[1]).read_bytes()).hexdigest()
-        for line in sums
-    )
+    assert names == [
+        "LICENCE",
+        "SHA256SUMS",
+        "gauge_rainfall.csv",
+        "gridded_rainfall.csv",
+        "radar_rainfall.csv",
+        "water_level_6min.csv",
+        "water_level_hourly.csv",
+    ]
+    assert generator.check_digests(fixture) == []
+    assert generator.numpy_version_in(fixture / "SHA256SUMS") == generator.np.__version__
+    assert hashlib.sha256((fixture / "radar_rainfall.csv").read_bytes()).hexdigest() in (
+        fixture / "SHA256SUMS"
+    ).read_text(encoding="utf-8")

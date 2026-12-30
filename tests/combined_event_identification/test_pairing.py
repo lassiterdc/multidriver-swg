@@ -429,3 +429,15 @@ def test_no_module_of_the_package_stops_the_run_with_a_system_exit():
         if re.search(r"\bsys\.exit\(|raise SystemExit", path.read_text(encoding="utf-8"))
     ]
     assert offending == []
+
+
+def test_the_rain_depth_of_a_half_hour_record_is_the_readings_times_the_step():
+    index = pd.date_range(ORIGIN, periods=2 * RECORD_HOURS, freq="30min")
+    record = pd.Series(1.0, index=index)
+    events = combine_events(_result("rain", [(40, 45)]), _result("surge", []), rule="time_step_overlap")
+
+    table = combined_event_statistics(
+        events, record, record, [HOUR], rain_criterion=PEAK_AT_LEAST_THREE, surge_criterion=PEAK_AT_LEAST_THREE
+    )
+
+    assert [row.rain_depth for row in table] == [5.0]

@@ -434,16 +434,11 @@ def _current_selection(
     criterion is the registered function, called with the candidate labels, their vectors and `inputs`, and the events
     are the candidates whose vector selects, in time order. The result's statistics state the kept events alone, because
     the result's events and its statistics are one event set read twice.
-
-    The windows are read on each step's DEPTH, not on the reading: `series` is the record as its adaptor delivers it, in
-    millimetres per hour, while a window statistic totals the values it is read over, so a window over the readings
-    would state 10.0 for a half-hour step of 10 mm/h where that step's depth is 5 mm. The conversion is the one the
-    legacy selection made before it looked for events, and it leaves an hourly record unchanged.
     """
     spans = independent_events(series, definition)
     step = _series_step(series)
     durations = durations_of(declared) or (step,)
-    read = event_statistics(_depths(series, step), spans, durations, variable=RAIN, aggregation=MEAN)
+    read = event_statistics(series, spans, durations, variable=RAIN, aggregation=MEAN)
     keys = with_peak(declared)
     statistics = _narrow(read, keys, read.events)
     vectors = {label: statistics.vector(label) for label in statistics.events}

@@ -543,3 +543,13 @@ def test_the_at_text_refuses_a_trailing_newline_after_the_duration_as_the_segmen
     """`pandas.Timedelta('24h' + newline)` refuses, so the `@` text did too; the decoder must not make it read."""
     with pytest.raises(ConfigurationError):
         StatisticKey.parse("trailing_mean@24h\n")
+
+
+def test_a_window_depth_of_a_half_hour_record_is_the_readings_times_the_step():
+    index = pd.date_range("2020-01-01", periods=6, freq="30min")
+    series = pd.Series([0.0, 10.0, 10.0, 0.0, 0.0, 0.0], index=index)
+    depth, mean = StatisticKey("window_depth", HOUR), StatisticKey("window_mean", HOUR)
+
+    result = event_statistics(series, [Event(index[1], index[3])], [HOUR], variable="rain", aggregation="mean")
+
+    assert (result.value(index[1], depth), result.value(index[1], mean)) == (10.0, 10.0)

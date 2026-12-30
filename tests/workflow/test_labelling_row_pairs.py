@@ -135,7 +135,7 @@ def _fixture(
         outputs=tuple(outputs[name] for name in row.outputs),
         identity=ImplementationIdentity(
             system="event-frequency-assessment",
-            implementation="labelling",
+            implementation="frequency-rules",
             code_version="0",
             package_versions=(),
         ),
