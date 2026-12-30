@@ -160,6 +160,7 @@ def _write_record(run_dir: Path, tmp_path: Path, *, rtol: float = 0.0, atol: flo
         selection=None,
         judgement="kept-absent",
         compute_system_tables=_tables(rtol=rtol, atol=atol),
+        stub_graph=True,
     )
     record.write(run_dir / RUN_START_FILE)
 

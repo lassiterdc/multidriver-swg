@@ -18,7 +18,7 @@ from multidriver_swg.timeseries_synthesis.output_files import (
 from multidriver_swg.timeseries_synthesis.run_inputs import build_run_inputs
 from multidriver_swg.workflow.bodies.settings import declared_settings
 from multidriver_swg.workflow.run_start import RUN_START_FILE, read_run_start
-from multidriver_swg.workflow.stubs import write_stub_outputs
+from multidriver_swg.workflow.stubs import run_stub_body
 
 if TYPE_CHECKING:
     from multidriver_swg.workflow.rule_bodies import RuleContext
@@ -46,7 +46,7 @@ def timeseries_synthesis_body(context: RuleContext) -> SeedOrigin | None:
     if len(context.inputs) > len(rule.reads):
         inputs[LAG_SUPPORTS_FILE] = context.inputs[len(rule.reads)]
     if _upstream_is_stub({name: inputs[name] for name in rule.reads}):
-        write_stub_outputs(context)
+        run_stub_body(context)
         return None
     selected_side = settings.pair_side  # bound first: pair_scan reads a `pair_side(...)` call as a registration
     for pair in rule.side_pairs:

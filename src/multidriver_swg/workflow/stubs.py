@@ -48,9 +48,18 @@ class StubBodyError(Exception):
     """The stub body was asked to run in a run whose start record does not admit the stub graph."""
 
 
-def _require_stub_graph(rule_name: str) -> None:
-    """Refuse to run the stub body unless the run-start record in the working directory says `stub_graph = true`."""
+def _require_stub_graph(rule_name: str, context: RuleContext | None = None) -> None:
+    """Refuse to run the stub body unless a run-start record says `stub_graph = true`."""
     path = Path(RUN_START_FILE)
+    if not path.is_file() and context is not None:
+        for output in context.outputs:
+            for parent in Path(output).resolve().parents:
+                candidate = parent / RUN_START_FILE
+                if candidate.is_file():
+                    path = candidate
+                    break
+            if path.is_file():
+                break
     try:
         record = read_run_start(path)
     except (OSError, RunStartError) as error:
@@ -121,7 +130,7 @@ def write_stub_outputs(context: RuleContext) -> None:
 
 def run_stub_body(context: RuleContext) -> None:
     """Run the stub body: refuse unless the run-start record admits the stub graph, then write the empty outputs."""
-    _require_stub_graph(context.rule_name)
+    _require_stub_graph(context.rule_name, context)
     write_stub_outputs(context)
 
 

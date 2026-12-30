@@ -87,6 +87,7 @@ def _prepare(root: Path) -> tuple[Path, Path]:
         judgement="present",
         compute_system_tables=tables,
         seed=7,
+        stub_graph=True,
     ).write(root / RUN_START_FILE)
     return root / RULE / "joint_model.json", root / RULE / "fit_input_census.json"
 

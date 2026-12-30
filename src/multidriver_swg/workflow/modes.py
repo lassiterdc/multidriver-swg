@@ -169,6 +169,7 @@ def engine_batch_script(
     snakefile: str | Path,
     run_output: str | Path,
     log_path: str | Path | None = None,
+    pending: Iterable[str] = (),
 ) -> str:
     """Return the `#SBATCH` script that runs the whole graph inside one allocation.
 
@@ -206,7 +207,7 @@ def engine_batch_script(
             "--profile none",
             "--workflow-profile none",
             "--rerun-incomplete",
-            *(shlex.quote(argument) for argument in rerun_arguments(configuration)),
+            *(shlex.quote(argument) for argument in rerun_arguments(configuration, pending)),
             *allocation_engine_arguments(configuration),
             "--report",
             report,
@@ -235,6 +236,7 @@ def write_engine_batch_script(
     snakefile: str | Path,
     run_output: str | Path,
     log_path: str | Path | None = None,
+    pending: Iterable[str] = (),
 ) -> Path:
     """Write the allocation's script into the run output and return its path.
 
@@ -245,7 +247,9 @@ def write_engine_batch_script(
     """
     path = Path(run_output) / BATCH_SCRIPT_NAME
     path.write_text(
-        engine_batch_script(configuration, snakefile=snakefile, run_output=run_output, log_path=log_path),
+        engine_batch_script(
+            configuration, snakefile=snakefile, run_output=run_output, log_path=log_path, pending=pending
+        ),
         encoding="utf-8",
     )
     return path
@@ -320,7 +324,11 @@ def submission_log_path(run_output: str | Path) -> Path:
 
 
 def launch_plan(
-    configuration: MainConfiguration, *, snakefile: str | Path, run_output: str | Path
+    configuration: MainConfiguration,
+    *,
+    snakefile: str | Path,
+    run_output: str | Path,
+    pending: Iterable[str] = (),
 ) -> EnginePlan | SubmissionPlan:
     """Return what the command must do for this mode: launch the engine, or submit one allocation.
 
@@ -336,8 +344,15 @@ def launch_plan(
     if configuration.mode == "1_job_many_srun_tasks":
         script_path = Path(run_output) / BATCH_SCRIPT_NAME
         log_path = submission_log_path(run_output)
+        script = (
+            engine_batch_script(
+                configuration, snakefile=snakefile, run_output=run_output, log_path=log_path, pending=pending
+            )
+            if pending
+            else engine_batch_script(configuration, snakefile=snakefile, run_output=run_output, log_path=log_path)
+        )
         return SubmissionPlan(
-            script=engine_batch_script(configuration, snakefile=snakefile, run_output=run_output, log_path=log_path),
+            script=script,
             script_path=script_path,
             log_path=log_path,
             arguments=submission_arguments(script_path),

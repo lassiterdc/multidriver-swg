@@ -452,6 +452,7 @@ def _run_start(root: Path, selection: Path, tables: ComputeSystemTables) -> None
         judgement="present",
         compute_system_tables=tables,
         seed=7,
+        stub_graph=True,
     ).write(root / RUN_START_FILE)
 
 

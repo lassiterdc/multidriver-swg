@@ -87,7 +87,7 @@ from multidriver_swg.event_occurrence_modelling.record_years import CALENDAR_COL
 from multidriver_swg.pairs import CURRENT, PRE_REFACTOR
 from multidriver_swg.run_configuration.seed_propagation import SeedOrigin, seed_keyring
 from multidriver_swg.workflow.bodies.settings import DeclaredSettings, declared_settings
-from multidriver_swg.workflow.stubs import write_stub_outputs
+from multidriver_swg.workflow.stubs import run_stub_body
 
 if TYPE_CHECKING:
     from multidriver_swg.workflow.rule_bodies import RuleContext
@@ -628,7 +628,7 @@ def event_occurrence_counts_body(context: RuleContext) -> SeedOrigin | None:
     settings = declared_settings(context)
     inputs, outputs = _row_paths(context, settings)
     if _upstream_is_stub(inputs):
-        write_stub_outputs(context)
+        run_stub_body(context)
         return None
     year_start = _text_setting(settings, "event_occurrence_modelling.year_start")
     missing_day_limit = _whole_setting(settings, "event_occurrence_modelling.missing_day_limit")
@@ -683,7 +683,7 @@ def event_occurrence_candidates_body(context: RuleContext) -> SeedOrigin | None:
     settings = declared_settings(context)
     inputs, outputs = _row_paths(context, settings)
     if _upstream_is_stub(inputs):
-        write_stub_outputs(context)
+        run_stub_body(context)
         return None
     reserve = _number_setting(settings, "event_occurrence_modelling.reserve")
     draw_limit = _whole_setting(settings, "event_occurrence_modelling.draw_limit")

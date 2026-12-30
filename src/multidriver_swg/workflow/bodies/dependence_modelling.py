@@ -40,7 +40,7 @@ from multidriver_swg.dependence_modelling.seed import class_generator
 from multidriver_swg.run_configuration.seed_propagation import SeedOrigin
 from multidriver_swg.run_configuration.selection_artifact import DependenceSelection
 from multidriver_swg.workflow.bodies.settings import DeclaredSettings, declared_settings
-from multidriver_swg.workflow.stubs import write_stub_outputs
+from multidriver_swg.workflow.stubs import run_stub_body
 
 if TYPE_CHECKING:
     from multidriver_swg.workflow.rule_bodies import RuleContext
@@ -144,7 +144,7 @@ def dependence_modelling_body(context: RuleContext) -> SeedOrigin | None:
     rule = settings.rule
     inputs = dict(zip(rule.reads, context.inputs, strict=True))
     if _upstream_is_stub(inputs.values()):
-        write_stub_outputs(context)
+        run_stub_body(context)
         return None
     joint_model_path, census_path, copula_paths = _declared_output_paths(context)
     dependence = cast("tuple[DependenceSelection, ...]", settings.selection("dependence"))

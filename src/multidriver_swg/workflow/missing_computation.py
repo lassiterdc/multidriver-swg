@@ -16,6 +16,7 @@ written. No time stamp is read, so touching a file clears nothing and equal time
 from __future__ import annotations
 
 import json
+import os
 import uuid
 from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
@@ -163,7 +164,9 @@ def _recorded_token(run_output: Path, row: str) -> str | None:
 def _write_rebuild_pending(run_output: Path, rows: Mapping[str, str]) -> None:
     path = run_output / REBUILD_PENDING_FILE
     document = {"format": REBUILD_PENDING_RULE, "rows": dict(rows)}
-    path.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
+    temporary = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
+    temporary.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
+    os.replace(temporary, path)
 
 
 def update_rebuild_pending(run_output: str | Path, targets: Iterable[str], table: Sequence[RuleSpec]) -> dict[str, str]:
@@ -195,10 +198,7 @@ def mark_rebuilt(rule_name: str, implementation: str, run_output: str | Path | N
     if implementation == STUB_IMPLEMENTATION:
         return
     output = Path.cwd() if run_output is None else Path(run_output)
-    try:
-        pending = read_rebuild_pending(output)
-    except RebuildPendingError:
-        raise
+    pending = read_rebuild_pending(output)
     token = pending.get(rule_name)
     if token is None:
         return

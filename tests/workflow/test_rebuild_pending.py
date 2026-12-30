@@ -9,11 +9,14 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
+import sys
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
-from multidriver_swg.run_configuration.provenance import ImplementationIdentity, persist_identity
+from multidriver_swg.run_configuration.provenance import ImplementationIdentity, persist_identity, read_identity
 from multidriver_swg.workflow.exercised_set import STUB_IMPLEMENTATION
 from multidriver_swg.workflow.graph import IDENTITY_FILE, RuleSpec
 from multidriver_swg.workflow.missing_computation import (
@@ -24,6 +27,8 @@ from multidriver_swg.workflow.missing_computation import (
     read_rebuild_pending,
     update_rebuild_pending,
 )
+from tests.workflow.conftest import commit_all, committed_copy, run_engine, write_record
+from tests.workflow.test_pre_run import _estate
 
 TABLE = (
     RuleSpec(name="parent", system="probe", outputs=("one.json",)),
@@ -165,3 +170,104 @@ def test_read_rebuild_pending_refuses_a_document_outside_its_form(tmp_path: Path
 
     with pytest.raises(RebuildPendingError, match="rebuild_pending.json"):
         read_rebuild_pending(tmp_path)
+
+
+_SMALL_GRAPH = """
+
+from multidriver_swg.workflow.graph import RuleSpec as _SmallRuleSpec
+
+GRAPH = (
+    _SmallRuleSpec(name="parent", system="probe", outputs=("one.json",)),
+    _SmallRuleSpec(name="child", system="probe", reads=("one.json",), outputs=("two.json",)),
+    _SmallRuleSpec(name="failer", system="probe", reads=("one.json", "two.json"), outputs=("three.json",)),
+)
+"""
+
+_SMALL_BODIES = """
+
+def _probe_parent_body(context):
+    from pathlib import Path
+    target = Path(context.outputs[0])
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text("real-parent\\n", encoding="utf-8")
+
+
+def _probe_child_body(context):
+    from pathlib import Path
+    if not Path("allow_child").exists():
+        raise RuntimeError("child fails before writing its output")
+    target = Path(context.outputs[0])
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text("real-child\\n", encoding="utf-8")
+
+
+def _probe_failer_body(context):
+    raise RuntimeError("the failer row always fails")
+
+
+RULE_BODIES["parent"] = RuleBody("probe", _probe_parent_body)
+RULE_BODIES["child"] = RuleBody("probe", _probe_child_body)
+RULE_BODIES["failer"] = RuleBody("probe", _probe_failer_body)
+"""
+
+
+def _small_command(toolkit, estate, tmp_path: Path) -> subprocess.CompletedProcess[str]:
+    environment = dict(os.environ)
+    environment["PYTHONPATH"] = str(toolkit.root / "src")
+    environment["XDG_CACHE_HOME"] = str(tmp_path / "cache")
+    return subprocess.run(
+        [sys.executable, "-m", "multidriver_swg.workflow", str(estate.configuration)],
+        env=environment,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+
+
+def test_a_stub_run_is_rebuilt_through_the_command_and_a_failed_row_stays_listed(tmp_path: Path) -> None:
+    """Property: a stub run leaves a token per row; a real start forces the listed rows, a child that dies keeps its entry, and a later start prunes only rebuilt rows."""
+    toolkit = committed_copy(tmp_path / "toolkit")
+    graph_file = toolkit.package / "workflow" / "graph.py"
+    graph_file.write_text(graph_file.read_text(encoding="utf-8") + _SMALL_GRAPH, encoding="utf-8")
+    toolkit = replace(toolkit, commit=commit_all(toolkit.root, "small probe graph"))
+    estate = _estate(tmp_path, toolkit)
+    targets = ("parent/one.json", "child/two.json", "failer/three.json")
+    write_record(estate, targets, stub_graph=True)
+    stub = run_engine(toolkit, estate, cache_root=tmp_path / "stub-cache")
+    assert stub.returncode == 0, stub.stderr
+    assert read_identity(estate.run_output / "parent" / IDENTITY_FILE).identity.implementation == STUB_IMPLEMENTATION
+    assert (estate.run_output / "failer" / "three.json").exists()
+
+    bodies = toolkit.package / "workflow" / "rule_bodies.py"
+    bodies.write_text(bodies.read_text(encoding="utf-8") + _SMALL_BODIES, encoding="utf-8")
+    toolkit = replace(toolkit, commit=commit_all(toolkit.root, "real probe bodies"))
+    (estate.project_directory / "toolkit_revision.toml").write_text(
+        f'rule = "toolkit-revision:1"\ncommit = "{toolkit.commit}"\n', encoding="utf-8"
+    )
+
+    first = _small_command(toolkit, estate, tmp_path)
+    assert first.returncode == 3, first.stderr
+    first_pending = read_rebuild_pending(estate.run_output)
+    assert set(first_pending) == {"parent", "child", "failer"}
+    assert json.loads((estate.run_output / "parent" / REBUILT_FILE).read_text(encoding="utf-8")) == {
+        "token": first_pending["parent"]
+    }
+    assert (estate.run_output / "parent" / "one.json").read_text(encoding="utf-8") == "real-parent\n"
+    assert not (estate.run_output / "child" / REBUILT_FILE).exists()
+
+    (estate.run_output / "allow_child").write_text("", encoding="utf-8")
+    second = _small_command(toolkit, estate, tmp_path)
+    assert second.returncode == 3, second.stderr
+    assert read_rebuild_pending(estate.run_output) == {
+        "child": first_pending["child"],
+        "failer": first_pending["failer"],
+    }
+    assert json.loads((estate.run_output / "child" / REBUILT_FILE).read_text(encoding="utf-8")) == {
+        "token": first_pending["child"]
+    }
+    assert not (estate.run_output / "failer" / REBUILT_FILE).exists()
+
+    third = _small_command(toolkit, estate, tmp_path)
+    assert third.returncode == 3, third.stderr
+    assert read_rebuild_pending(estate.run_output) == {"failer": first_pending["failer"]}
+    assert not (estate.run_output / "failer" / REBUILT_FILE).exists()

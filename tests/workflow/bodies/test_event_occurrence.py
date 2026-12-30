@@ -125,6 +125,7 @@ def _record(
         ),
         seed=seed,
         side_selection=side_selection or SideSelection(),
+        stub_graph=True,
     ).write(root / RUN_START_FILE)
 
 

@@ -24,7 +24,7 @@ ENTRY = "combined.rainfall_depth"
 @pytest.fixture(autouse=True)
 def _allow_stub_bodies(monkeypatch: pytest.MonkeyPatch) -> None:
     """The unit bodies here run the stub directly, outside a run-start record, so the record gate is stood aside."""
-    monkeypatch.setattr(stubs, "_require_stub_graph", lambda rule_name: None)
+    monkeypatch.setattr(stubs, "_require_stub_graph", lambda *args, **kwargs: None)
 
 
 def _context(rule_name: str, tmp_path: Path) -> RuleContext:

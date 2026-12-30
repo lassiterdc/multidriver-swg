@@ -44,7 +44,7 @@ from multidriver_swg.workflow.rule_bodies import (
     body_for,
 )
 from multidriver_swg.workflow.rule_runner import run_rule
-from multidriver_swg.workflow.stubs import write_stub_outputs
+from multidriver_swg.workflow.stubs import run_stub_body, write_stub_outputs
 
 SNAKEFILE = Path(rule_runner.__file__).with_name("Snakefile")
 
@@ -356,7 +356,7 @@ def test_the_table_holds_the_pre_selection_licence_merge_attribution_fit_candida
     assert body_for(LICENCE_RULE) is RULE_BODIES[LICENCE_RULE]
     assert body_for(ATTRIBUTION_RULE) is RULE_BODIES[ATTRIBUTION_RULE]
     assert body_for(LICENCE_RULE).run is not write_stub_outputs
-    assert RuleBody("stub", write_stub_outputs) == STUB_BODY
+    assert RuleBody("stub", run_stub_body) == STUB_BODY
 
 
 def test_every_row_of_the_graph_resolves_to_a_body_naming_an_implementation():
@@ -368,7 +368,7 @@ def test_every_row_of_the_graph_resolves_to_a_body_naming_an_implementation():
 def test_the_stub_writes_only_empty_outputs_and_no_record(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """Property: `write_stub_outputs` creates each output empty, with its parent directory, and writes no identity or entry file."""
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(stubs, "_require_stub_graph", lambda rule_name: None)
+    monkeypatch.setattr(stubs, "_require_stub_graph", lambda *args, **kwargs: None)
     context = RuleContext(
         "stubbed",
         "probe-system",

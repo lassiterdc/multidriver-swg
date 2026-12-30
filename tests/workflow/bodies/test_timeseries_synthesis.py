@@ -45,6 +45,7 @@ def _prepare(tmp_path: Path, *, diagnostic: bool = False) -> RuleContext:
         judgement="present",
         compute_system_tables=tables,
         seed=7,
+        stub_graph=True,
     ).write(run_dir / RUN_START_FILE)
     outputs = tuple(run_dir / RULE / name for name in row.outputs)
     (run_dir / RULE).mkdir(exist_ok=True)

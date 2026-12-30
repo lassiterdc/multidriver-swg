@@ -269,13 +269,18 @@ def _run_command(arguments: argparse.Namespace) -> int:
     except PreRunError as error:
         return _refuse(str(error))
 
-    if isinstance(plan, SubmissionPlan):
-        return _submit(plan, run_output=run_output)
-
     try:
         pending = tuple(read_rebuild_pending(run_output))
     except RebuildPendingError as error:
         return _refuse(str(error))
+
+    if isinstance(plan, SubmissionPlan):
+        if pending:
+            try:
+                plan = launch_plan(configuration, snakefile=SNAKEFILE, run_output=run_output, pending=pending)
+            except (ModeError, PathResolutionError, OSError, UnicodeDecodeError) as error:
+                return _refuse(str(error))
+        return _submit(plan, run_output=run_output)
 
     try:
         completed = _run_engine(

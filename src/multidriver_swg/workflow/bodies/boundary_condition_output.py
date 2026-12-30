@@ -33,7 +33,7 @@ from multidriver_swg.event_occurrence_modelling.slot_files import read_slot_tabl
 from multidriver_swg.timeseries_synthesis.output_files import read_series, read_statistics
 from multidriver_swg.timeseries_synthesis.publisher import SynthesisOutputs
 from multidriver_swg.workflow.bodies.settings import declared_settings
-from multidriver_swg.workflow.stubs import write_stub_outputs
+from multidriver_swg.workflow.stubs import run_stub_body
 
 if TYPE_CHECKING:
     from multidriver_swg.run_configuration.seed_propagation import SeedOrigin
@@ -56,7 +56,7 @@ def boundary_condition_output_body(context: RuleContext) -> SeedOrigin | None:
     inputs = dict(zip(rule.reads, context.inputs, strict=True))
     outputs = dict(zip(rule.outputs, context.outputs, strict=True))
     if _upstream_is_stub(inputs):
-        write_stub_outputs(context)
+        run_stub_body(context)
         return None
     # `tests/correspondence/pair_scan.py` reads any call written `pair_side(...)` as a decorator registration, so the
     # declared-settings method is bound here before it is called.

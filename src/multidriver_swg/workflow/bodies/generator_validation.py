@@ -39,7 +39,7 @@ from multidriver_swg.generator_validation.rule import run_validation
 from multidriver_swg.pairs import CURRENT
 from multidriver_swg.run_configuration.seed_propagation import SeedOrigin, seed_keyring
 from multidriver_swg.workflow.bodies.settings import DeclaredSettings, declared_settings
-from multidriver_swg.workflow.stubs import write_stub_outputs
+from multidriver_swg.workflow.stubs import run_stub_body
 
 if TYPE_CHECKING:
     from multidriver_swg.workflow.rule_bodies import RuleContext
@@ -84,7 +84,7 @@ def generator_validation_body(context: RuleContext) -> SeedOrigin | None:
     inputs = dict(zip(rule.reads, context.inputs, strict=True))
     outputs = dict(zip(rule.outputs, context.outputs, strict=True))
     if _upstream_is_stub(inputs):
-        write_stub_outputs(context)
+        run_stub_body(context)
         return None
     _refuse_pre_refactor_sides(settings)
 

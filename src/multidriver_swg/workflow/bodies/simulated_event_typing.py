@@ -106,7 +106,7 @@ from multidriver_swg.timeseries_synthesis.output_files import read_statistics
 from multidriver_swg.workflow.bodies.settings import DeclaredSettings, declared_settings
 from multidriver_swg.workflow.graph import rule_named
 from multidriver_swg.workflow.run_start import RUN_START_FILE, read_run_start
-from multidriver_swg.workflow.stubs import write_stub_outputs
+from multidriver_swg.workflow.stubs import run_stub_body
 
 if TYPE_CHECKING:
     from multidriver_swg.workflow.rule_bodies import RuleContext
@@ -559,7 +559,7 @@ def simulated_event_typing_body(context: RuleContext) -> SeedOrigin | None:
     settings: DeclaredSettings = declared_settings(context)
     inputs, outputs = _row_paths(context)
     if _upstream_is_stub(inputs):
-        write_stub_outputs(context)
+        run_stub_body(context)
         return None
 
     # `tests/correspondence/pair_scan.py` reads any call written `pair_side(...)` as a decorator registration, so the
