@@ -11,6 +11,7 @@ import pandas as pd
 import pytest
 
 from multidriver_swg.dispatch import SideSelection
+from multidriver_swg.event_occurrence_modelling.slot_files import write_candidate_pools
 from multidriver_swg.run_configuration.seed_propagation import seed_keyring
 from multidriver_swg.timeseries_synthesis import donors, forms, timing
 from multidriver_swg.timeseries_synthesis.admission import PreflightError
@@ -20,6 +21,7 @@ from multidriver_swg.timeseries_synthesis.donor_attempt import ObservedDonors, d
 from multidriver_swg.timeseries_synthesis.orchestrator import synthesize
 from multidriver_swg.timeseries_synthesis.rain import register_rainfall_decision
 from multidriver_swg.timeseries_synthesis.run_inputs import build_run_inputs
+from multidriver_swg.workflow.graph import rule_named
 from multidriver_swg.workflow.rule_bodies import body_for
 from multidriver_swg.workflow.run_start import RUN_START_FILE, read_run_start
 from tests.timeseries_synthesis.test_donor_attempt import DEPTH, ROLES, _input, _observed, _selection
@@ -109,3 +111,12 @@ def test_replayed_outcomes_reproduce_the_donor_series_without_a_draw() -> None:
     outcomes = CompositionOutcomes(tide=first.tide_resolution.outcome, lag=first.lag_token)
     again = donor_attempt(unit, gate_input, silent, observed, outcomes).composition
     pd.testing.assert_frame_equal(first.forcing, again.forcing)
+
+
+def test_pools_of_no_event_type_are_refused_and_nothing_is_written(tmp_path: Path) -> None:
+    context = _prepare(tmp_path)
+    pools = dict(zip(rule_named(RULE).reads, context.inputs, strict=True))["candidate_pools.json"]
+    write_candidate_pools({}, pools)
+    with pytest.raises(ValueError, match="no event type"):
+        body_for(RULE).run(context)
+    assert not any(path.exists() for path in context.outputs)

@@ -67,7 +67,8 @@ CHECKPOINT = next(rule for rule in GRAPH if rule.checkpoint)
 # same system at a differing identity and fail the exercised-set check as mixed versions; and the licence and merge
 # rows, whose bodies read the legacy product files of the run and whose documents here are the shared stub documents
 # (the merge row's carrying the assembled candidates a fit samples, the licence row's the requirement the checks
-# set). The rows are read from the registry, so a row that gains a body is covered without an edit here.
+# set); and the event-occurrence rows, whose bodies read the calendars a real observed record states. The rows are
+# read from the registry, so a row that gains a body is covered without an edit here.
 LICENCE_ROW = "observed_record_licence"
 MERGE_ROW = "observed_record_assembly"
 BODY_ROWS = tuple(
@@ -76,7 +77,8 @@ BODY_ROWS = tuple(
     if rule.name in RULE_BODIES
     and (
         rule.system in ("marginal-distribution-fitting", "interactive-decision-support")
-        or rule.name in ("event_frequency_labelling", LICENCE_ROW, MERGE_ROW)
+        or rule.name in ("event_frequency_labelling", "timeseries_synthesis", LICENCE_ROW, MERGE_ROW)
+        or rule.name.startswith("event_occurrence_")
     )
 )
 
@@ -140,15 +142,15 @@ def stubbed_bodies(toolkit: ToolkitCopy, *, real_assembly: bool = False) -> Tool
     return replace(toolkit, commit=_commit(toolkit.root, "run the stub for the registered rows these checks stub"))
 
 
-def stubbed_merge_row(toolkit: ToolkitCopy) -> ToolkitCopy:
-    """Return `toolkit` after a commit that makes only the merge row run the stub, so a fit samples the shared stub record.
+def stubbed_merge_row(toolkit: ToolkitCopy, *also: str) -> ToolkitCopy:
+    """Return `toolkit` after a commit that makes the merge row, and each row named in `also`, run the stub, so a fit samples the shared stub record.
 
     STUB HELPER, for checks of workflow wiring that need a fit to run and nothing of the merge's own output: it removes
     the merge body so the shared stub record (eight years of candidates) stands in for it. The pre-selection, per-source
     and licence rows keep their registered bodies and run over the estate's product files. A check of the production
     route does not use it; see `stubbed_bodies(real_assembly=True)`.
     """
-    _drop_bodies(toolkit.package, (MERGE_ROW,))
+    _drop_bodies(toolkit.package, (MERGE_ROW, *also))
     return replace(toolkit, commit=_commit(toolkit.root, "run the stub for the merge row"))
 
 

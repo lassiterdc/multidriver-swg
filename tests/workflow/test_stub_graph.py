@@ -23,14 +23,15 @@ from multidriver_swg.interactive_decision_support.judgements import JUDGEMENTS
 from multidriver_swg.run_configuration.provenance import read_identity
 from multidriver_swg.workflow.graph import GRAPH, IDENTITY_FILE
 from multidriver_swg.workflow.run_start import RUN_START_FILE
-from tests.workflow.conftest import Estate, ToolkitCopy, add_synthesis_table, write_record
+from tests.workflow.conftest import Estate, ToolkitCopy, write_record
 from tests.workflow.test_ruling_stop import stubbed_merge_row
 
 
 @pytest.fixture
 def toolkit_copy(toolkit_copy: ToolkitCopy) -> ToolkitCopy:
-    """The committed copy with the merge row's registered body removed, so the fit samples the shared stub record's candidates."""
-    return stubbed_merge_row(toolkit_copy)
+    """The committed copy with the merge and synthesis rows' registered bodies removed: the fit samples the shared stub
+    record's candidates, and the synthesis body refuses a run with no dependence selection, which draws no candidate."""
+    return stubbed_merge_row(toolkit_copy, "timeseries_synthesis")
 
 
 # Every artifact the graph declares, in table order: the full target list a conforming run builds.
@@ -83,7 +84,6 @@ EXPECTED_IMPLEMENTATIONS = {
     "simulated_event_typing": "event-rules",
     "generator_validation": "validation-rule",
     "boundary_condition_output": "boundary-condition-output",
-    "timeseries_synthesis": "timeseries-synthesis",
     **dict.fromkeys(JUDGEMENT_RULES, "view"),
 }
 
@@ -114,7 +114,6 @@ def _write_record_with_target_periods(estate: Estate) -> None:
     record = json.loads(path.read_text(encoding="utf-8"))
     record["compute_system_tables"]["event_frequency_assessment"]["target_return_periods"] = [2.0, 10.0]
     path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
-    add_synthesis_table(path)
 
 
 def _artifact_directories(estate: Estate) -> set[str]:
@@ -182,7 +181,7 @@ def test_a_shortened_target_list_runs_those_rules_and_their_ancestors_only(
     Second correct implementation: any rendering that resolves each read through the table; the same fourteen
     directories result.
     """
-    add_synthesis_table(write_record(estate, ("generator_validation/validation_results.json",)))
+    write_record(estate, ("generator_validation/validation_results.json",))
 
     completed = engine(toolkit_copy, estate)
 

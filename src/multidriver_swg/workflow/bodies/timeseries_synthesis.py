@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from multidriver_swg.event_occurrence_modelling.slot_files import read_candidate_pools
 from multidriver_swg.pairs import CURRENT
 from multidriver_swg.run_configuration.seed_propagation import SeedOrigin, seed_keyring
 from multidriver_swg.timeseries_synthesis import timing
@@ -64,10 +63,6 @@ def timeseries_synthesis_body(context: RuleContext) -> SeedOrigin | None:
         )
     if not timing.lag_supports_reached(run.compute_system_tables) and LAG_SUPPORTS_FILE in inputs:
         inputs.pop(LAG_SUPPORTS_FILE)
-    if not read_candidate_pools(inputs["candidate_pools.json"]):
-        # A joint model of no event type draws no candidate: there is nothing for this row or a later one to compute.
-        write_stub_outputs(context)
-        return None
     keyring = seed_keyring(settings.seed, context.rule_name, {})
     result = synthesize(build_run_inputs(inputs, configuration, keyring), configuration, keyring)
     for path in outputs.values():
