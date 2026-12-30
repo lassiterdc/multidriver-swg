@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import itertools
 import math
 from collections.abc import Mapping
 from pathlib import Path
@@ -39,7 +40,9 @@ from multidriver_swg.timeseries_synthesis.donor_attempt import (
     DonorSelections,
     ObservedDonors,
     donor_attempt,
+    donor_slice,
     driver_rescale,
+    lag_unit_of,
 )
 from multidriver_swg.timeseries_synthesis.gate import NTR, RAIN, GateInput, StatisticTarget
 from multidriver_swg.timeseries_synthesis.lag_supports import LagSupports, read_lag_supports
@@ -279,7 +282,6 @@ def build_run_inputs(
 
     units: dict[str, str] = {}
     types: list[StochasticType] = []
-    top_vectors: list[SynthesisInput] = []
     form = arm = None
     for event_type, pool in pools.items():
         if not isinstance(pool, CandidatePool):
@@ -331,6 +333,7 @@ def build_run_inputs(
             units[name] = unit
         vectors = []
         candidates = []
+        lag_cases: dict[str | int, timing.LagCase] = {}
         surge_name = surge_stats[0][0]
         for index, (_, row) in enumerate(pool.vectors.iterrows()):
             identity = f"{event_type}:{index}"
@@ -375,6 +378,7 @@ def build_run_inputs(
                 policy=_policy(selections["acceptance_policy"]),
                 scenario=None,
                 reference_time=None,
+                lag_key=event_type,
             )
             target_frame = pandas.DataFrame([row[list(stats)].to_dict()], dtype=float)
             compose = lambda unit, outcomes=None, gi=gate_input, ds=donor_selections: donor_attempt(  # noqa: E731
@@ -411,12 +415,36 @@ def build_run_inputs(
                         "ntr", donor, gi, ds, observed
                     ),
                 }
+                # The orders are drawn at run time, so every pairing of the two neighbour sets can be composed.
+                neighbors = {
+                    driver: donors.ranked_neighbours(space.pool, target_frame, space.columns, n_neighbors).iloc[0]
+                    for driver, space in spaces.items()
+                }
+                units_of_slot = tuple(
+                    donors.DonorUnit(rain_donor, ntr_donor)
+                    for rain_donor, ntr_donor in itertools.product(neighbors["rain"], neighbors["ntr"])
+                )
             else:
-                fields["units"] = donors.one_event_units(tables["both"], target_frame, list(stats), n_neighbors)
+                units_of_slot = fields["units"] = donors.one_event_units(
+                    tables["both"], target_frame, list(stats), n_neighbors
+                )
+            for unit in units_of_slot:
+                key = f"{unit.rain}+{unit.ntr}"
+                if key in lag_cases:
+                    continue
+                # A unit lacking a donor series is skipped before it reaches a lag.
+                spans_of_unit = (observed.spans.get(str(unit.rain)), observed.spans.get(str(unit.ntr)))
+                if any(
+                    span is None or donor_slice(series, span) is None
+                    for series, span in zip((observed.rain, observed.residual), spans_of_unit, strict=True)
+                ):
+                    continue
+                lag_unit = lag_unit_of(unit, event_type, donor_selections.lag_sequence.peak_definition, observed)
+                lag_cases[key] = timing.LagCase(lag_unit, timing.LagVector())
             candidates.append(Candidate(**fields))
         preflight = PreflightInputs(form, arm, vectors=tuple(vectors))
         checks = system_contributions()
-        timing.lag_contributions(checks, supports=lag_supports, cases=())
+        timing.lag_contributions(checks, supports=lag_supports, cases=tuple(lag_cases.values()))
         slots_of_type = slots.loc[slots["event_type"] == event_type].reset_index(drop=True)
         types.append(
             StochasticType(
@@ -429,22 +457,8 @@ def build_run_inputs(
                 preflight_checks=checks,
             )
         )
-        top_vectors.extend(vectors)
     if not types:
-        return RunInputs(
-            (PreflightInputs(_LEGACY_FORM, _LEGACY_ARM, vectors=tuple(top_vectors)),),
-            _policy(
-                _select(
-                    _registry_for(rainfall_decision(RainRoles("depth", "intensity", 1.0), "depth")),
-                    configuration,
-                    "acceptance_policy",
-                )
-            ),
-            units,
-            return_level=(),
-            diagnostic_record=configuration.diagnostic_record,
-            dataset_attributes={"rainfall_units": observed.rain_unit, "water_level_units": observed.water_level_unit},
-        )
+        raise RunInputsError("the candidate pools hold no event type, so there is nothing to synthesize")
     # Every type carries its own preflight inputs and registry; the run policy is the first type's.
     first_policy = _policy(_select(types[0].decision_registry, configuration, "acceptance_policy"))
     return RunInputs(

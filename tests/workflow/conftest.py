@@ -549,6 +549,56 @@ def write_record(
     return path
 
 
+# The synthesis row's settings for the checks that run its registered body over the whole graph. It is kept out of
+# `BASELINE_TABLES` because a configuration file naming it must also carry `[reconciliation]`.
+SYNTHESIS_TABLE = """
+[timeseries_synthesis]
+vertical_datum = "NAVD88"
+tidal_epoch = "1983-2001"
+
+[timeseries_synthesis.donor]
+route = "one_event_both_drivers"
+parameters = { n_neighbors = 1 }
+
+[timeseries_synthesis.rainfall]
+route = "single_multiplier"
+
+[timeseries_synthesis.ntr]
+route = "additive_offset"
+
+[timeseries_synthesis.lag_supply]
+methods = ["donor_event_peak_lag", "rain_donor_event_peak_lag"]
+
+[timeseries_synthesis.lag_measurement]
+route = "instantaneous_peak"
+
+[timeseries_synthesis.lag_truncation]
+route = "no_truncation"
+
+[timeseries_synthesis.tide]
+route = "legacy_recent_years"
+parameters = { recent_years = 1, shift_window_hours = 0.0 }
+
+[timeseries_synthesis.window]
+route = "configured_single_rule"
+parameters = { pre_rain_buffer_hours = 0.0, post_rain_buffer_hours = 0.0, peak_buffer_hours = 1.0, significant_pulse_fraction = 0.5 }
+
+[timeseries_synthesis.acceptance_policy]
+route = "current_three_checks"
+parameters = { attempt_limit = 3, rtol = 0.05, atol = 0.05, max_length_hours = 100.0, outside_event_type = false, lag_out_of_bound = false, lag_bound_hours = 24.0 }
+"""
+
+
+def add_synthesis_table(record: Path) -> dict[str, object]:
+    """Add `SYNTHESIS_TABLE` to the run-start record at `record` and return the record's compute-system tables."""
+    document = json.loads(record.read_text(encoding="utf-8"))
+    tables = document["compute_system_tables"]
+    parsed = ComputeSystemTables.from_document({**tables, **tomllib.loads(SYNTHESIS_TABLE)}, "workflow test")
+    tables["timeseries_synthesis"] = parsed.to_document()["timeseries_synthesis"]
+    record.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
+    return tables
+
+
 def commit_stub_documents(
     toolkit: ToolkitCopy,
     requirements: Mapping[str, tuple[str, ...]] | None = None,

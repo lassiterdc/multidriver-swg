@@ -5,6 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from multidriver_swg.event_occurrence_modelling.slot_files import read_candidate_pools
+from multidriver_swg.pairs import CURRENT
 from multidriver_swg.run_configuration.seed_propagation import SeedOrigin, seed_keyring
 from multidriver_swg.timeseries_synthesis import timing
 from multidriver_swg.timeseries_synthesis.candidate_table import StatisticsTable
@@ -47,6 +49,13 @@ def timeseries_synthesis_body(context: RuleContext) -> SeedOrigin | None:
     if _upstream_is_stub({name: inputs[name] for name in rule.reads}):
         write_stub_outputs(context)
         return None
+    selected_side = settings.pair_side  # bound first: pair_scan reads a `pair_side(...)` call as a registration
+    for pair in rule.side_pairs:
+        if selected_side(pair) != CURRENT:
+            raise TimeseriesSynthesisRowError(
+                f"pair {pair!r}: the run selects its pre_refactor side, which cannot run here: the legacy cell reads "
+                "the legacy record and frames, not the published donor files"
+            )
     run = read_run_start(outputs[SYNTHETIC_FORCING_FILE].parent.parent / RUN_START_FILE)
     configuration = run.compute_system_tables.timeseries_synthesis
     if configuration is None:
@@ -55,9 +64,12 @@ def timeseries_synthesis_body(context: RuleContext) -> SeedOrigin | None:
         )
     if not timing.lag_supports_reached(run.compute_system_tables) and LAG_SUPPORTS_FILE in inputs:
         inputs.pop(LAG_SUPPORTS_FILE)
+    if not read_candidate_pools(inputs["candidate_pools.json"]):
+        # A joint model of no event type draws no candidate: there is nothing for this row or a later one to compute.
+        write_stub_outputs(context)
+        return None
     keyring = seed_keyring(settings.seed, context.rule_name, {})
-    run_inputs = build_run_inputs(inputs, configuration, keyring)
-    result = synthesize(run_inputs, configuration, keyring)
+    result = synthesize(build_run_inputs(inputs, configuration, keyring), configuration, keyring)
     for path in outputs.values():
         path.parent.mkdir(parents=True, exist_ok=True)
     write_series(result.series, outputs[SYNTHETIC_FORCING_FILE])

@@ -49,6 +49,7 @@ from tests.workflow.conftest import (
     PRODUCTION_YEARS,
     Estate,
     ToolkitCopy,
+    add_synthesis_table,
     advance_commit,
     assert_merge_fed_the_fit,
     baseline_compute_system_tables,
@@ -755,7 +756,7 @@ def test_a_partial_set_of_provenance_arguments_is_refused(tmp_path: Path) -> Non
 def test_a_full_run_names_the_twelve_systems_with_the_copys_commit(
     toolkit_copy: ToolkitCopy, estate: Estate, engine, real_route: None
 ) -> None:
-    """Property: an engine run over the full target list over the production route writes a provenance file naming twelve systems at the copy's commit, each implementation `stub` except the attribution, fit, per-source, combined-event, pre-selection, licence, merge, dependence-diagnostics, event-occurrence counts and candidates, generator validation and boundary-condition-output rows, which have real bodies; the genuine merge supplies the fit's candidates.
+    """Property: an engine run over the full target list over the production route writes a provenance file naming twelve systems at the copy's commit, each implementation `stub` except the attribution, fit, per-source, combined-event, pre-selection, licence, merge, dependence-diagnostics, event-occurrence counts and candidates, generator validation, synthesis and boundary-condition-output rows, which have real bodies; the genuine merge supplies the fit's candidates.
 
     Class: the full list, ending with the end-of-run record, over a clean committed copy.
     Why it is required: the final rule reads the store while the engine is still running; this shows the
@@ -764,7 +765,7 @@ def test_a_full_run_names_the_twelve_systems_with_the_copys_commit(
     code version that is not the running checkout's.
     Second correct implementation: any reader of the same records; the file is the check.
     """
-    write_record(estate, (*ALL_TARGETS, END_OF_RUN_RECORD), judgement="present")
+    add_synthesis_table(write_record(estate, (*ALL_TARGETS, END_OF_RUN_RECORD), judgement="present"))
 
     completed = engine(toolkit_copy, estate)
 
@@ -785,6 +786,7 @@ def test_a_full_run_names_the_twelve_systems_with_the_copys_commit(
         "event-occurrence-modelling",
         "validation-rule",
         "boundary-condition-output",
+        "timeseries-synthesis",
     }
     assert {entry["code_version"] for entry in identities.values()} == {toolkit_copy.commit}
     assert set(document["side_record"].values()) <= {"current"}  # type: ignore[attr-defined]
@@ -793,7 +795,7 @@ def test_a_full_run_names_the_twelve_systems_with_the_copys_commit(
     assert isinstance(inputs, dict)
     # The record `write_record` writes names the product files the estate holds, with each file's digest.
     expected = baseline_compute_system_tables(write_assembly_products(estate.project_directory))
-    assert inputs["compute_system_tables"] == expected
+    assert inputs["compute_system_tables"] == {**expected, **add_synthesis_table(estate.run_output / RUN_START_FILE)}
     candidates = assembled_candidates(estate.run_output / "observed_record_assembly" / "observed_record.json")
     for variable in ("rain", "surge"):
         assert len(candidates[variable].events) == PRODUCTION_YEARS, variable

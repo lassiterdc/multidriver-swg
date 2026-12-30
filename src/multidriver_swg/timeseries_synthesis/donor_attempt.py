@@ -39,7 +39,9 @@ __all__ = [
     "DonorSelections",
     "ObservedDonors",
     "donor_attempt",
+    "donor_slice",
     "driver_rescale",
+    "lag_unit_of",
 ]
 
 _LEGACY = forms.LEGACY_COMPONENTS
@@ -76,6 +78,7 @@ class DonorSelections:
     policy: AcceptancePolicy
     scenario: SeaLevelScenario | None = None
     reference_time: float | None = None
+    lag_key: str | None = None
 
 
 def _record_step(series: pandas.Series) -> pandas.Timedelta:
@@ -88,7 +91,8 @@ def _record_step(series: pandas.Series) -> pandas.Timedelta:
     return pandas.Timedelta(step)
 
 
-def _slice(series: pandas.Series, span: tuple[pandas.Timestamp, pandas.Timestamp]) -> pandas.Series | None:
+def donor_slice(series: pandas.Series, span: tuple[pandas.Timestamp, pandas.Timestamp]) -> pandas.Series | None:
+    """The series over one donor span, or None where the span is not held whole, on the record step and without gaps."""
     start, end = span
     step = _record_step(series)
     expected = int((end - start) // step) + 1
@@ -121,10 +125,7 @@ def _rain_frame(series: pandas.Series) -> pandas.DataFrame:
     )
 
 
-def _peak_definition(sequence: timing.LagSequence) -> tuple[str, float | None]:
-    label = sequence.peak_definition
-    if label == timing.INSTANTANEOUS_PEAK:
-        return timing.INSTANTANEOUS_PEAK, None
+def _peak_definition(label: str) -> tuple[str, float | None]:
     prefix = f"{timing.MOVING_WINDOW_PEAK}_"
     if label.startswith(prefix) and label.endswith("h"):
         return timing.MOVING_WINDOW_PEAK, float(label[len(prefix) : -1])
@@ -135,9 +136,9 @@ def _donor_event(event_id: str | int, observed: ObservedDonors, label: str) -> t
     span = observed.spans.get(str(event_id))
     if span is None:
         return None
-    route, hours = _peak_definition(timing.LagSequence((timing.DONOR_EVENT_PEAK_LAG,), label, timing.NO_TRUNCATION))
-    rain_slice = _slice(observed.rain, span)
-    residual_slice = _slice(observed.residual, span)
+    route, hours = _peak_definition(label)
+    rain_slice = donor_slice(observed.rain, span)
+    residual_slice = donor_slice(observed.residual, span)
     rain_peak = ntr_peak = None
     if rain_slice is not None:
         step_h = _record_step(rain_slice) / _HOUR
@@ -148,6 +149,25 @@ def _donor_event(event_id: str | int, observed: ObservedDonors, label: str) -> t
         times = numpy.arange(len(residual_slice), dtype=float) * step_h
         ntr_peak = timing.peak_time(times, residual_slice.to_numpy(dtype=float), route, hours)
     return timing.DonorEvent(str(event_id), {label: timing.EventPeaks(rain_peak, ntr_peak)})
+
+
+def lag_unit_of(
+    unit: donors.DonorUnit, lag_key: str | None, peak_definition: str, observed: ObservedDonors
+) -> timing.LagUnit:
+    """The `LagUnit` of one donor unit: its lag key and both drivers' donor events."""
+
+    def donor_event(identity: str | int) -> timing.DonorEvent:
+        event = _donor_event(identity, observed, peak_definition)
+        if event is None:
+            raise ValueError(f"observed donor event {identity!r} has no span or series")
+        return event
+
+    return timing.LagUnit(
+        identity=f"{unit.rain}+{unit.ntr}",
+        lag_key=lag_key,
+        rain_event=donor_event(unit.rain),
+        ntr_event=donor_event(unit.ntr),
+    )
 
 
 def driver_rescale(
@@ -162,7 +182,7 @@ def driver_rescale(
     if span is None:
         return donors.Attempt.INAPPLICABLE
     if driver == rain.DECISION or driver == "rain":
-        series = _slice(observed.rain, span)
+        series = donor_slice(observed.rain, span)
         if series is None:
             return donors.Attempt.INAPPLICABLE
         try:
@@ -176,7 +196,7 @@ def driver_rescale(
         except ntr.NtrError:
             return donors.Attempt.FAILED
         return donors.Attempt.FAILED if isinstance(scaled, RescalingNotConverged) else donors.Attempt.PASSED
-    series = _slice(observed.residual, span)
+    series = donor_slice(observed.residual, span)
     if series is None:
         return donors.Attempt.INAPPLICABLE
     target = input.ntr_peak_target
@@ -262,8 +282,8 @@ def donor_attempt(
 
     rain_span = observed.spans.get(str(unit.rain))
     ntr_span = observed.spans.get(str(unit.ntr))
-    rain_slice = None if rain_span is None else _slice(observed.rain, rain_span)
-    residual_slice = None if ntr_span is None else _slice(observed.residual, ntr_span)
+    rain_slice = None if rain_span is None else donor_slice(observed.rain, rain_span)
+    residual_slice = None if ntr_span is None else donor_slice(observed.residual, ntr_span)
     missing = tuple(name for name, value in (("rain", rain_slice), ("ntr", residual_slice)) if value is None)
     if missing:
         return Skipped(missing)
@@ -306,26 +326,19 @@ def donor_attempt(
     hours = step / _HOUR
     rain_values = scaled.series[RAIN_COLUMN].to_numpy(dtype=float)
     ntr_values = numpy.asarray(rescaled_ntr.series, dtype=float)
-    rain_peak = int(numpy.argmax(rain_values))
-    ntr_peak = int(numpy.argmax(ntr_values))
-
-    def donor_event(identity: str | int) -> timing.DonorEvent:
-        event = _donor_event(identity, observed, selections.lag_sequence.peak_definition)
-        if event is None:
-            raise ValueError(f"observed donor event {identity!r} has no span or series")
-        return event
-
-    lag_unit = timing.LagUnit(
-        identity=f"{unit.rain}+{unit.ntr}",
-        rain_event=donor_event(unit.rain),
-        ntr_event=donor_event(unit.ntr),
-    )
+    peak_route, peak_hours = _peak_definition(selections.lag_sequence.peak_definition)
+    rain_peaked = rain_values
+    if peak_hours is not None:
+        # A time-stretched storm can be shorter than the peak window; the hours it does not cover are dry.
+        rain_peaked = numpy.pad(rain_values, (0, max(0, math.ceil(peak_hours / hours) - len(rain_values))))
+    rain_peak = timing.peak_time(numpy.arange(len(rain_peaked)) * hours, rain_peaked, peak_route, peak_hours)
+    ntr_peak = timing.peak_time(numpy.arange(len(ntr_values)) * hours, ntr_values, peak_route, peak_hours)
+    lag_unit = lag_unit_of(unit, selections.lag_key, selections.lag_sequence.peak_definition, observed)
     lag = timing.supply_lag(lag_unit, timing.LagVector(), selections.lag_sequence, outcomes.lag)
     if lag.lag is None:
         raise ValueError(f"lag method {lag.method!r} placed no lag for donor unit {lag_unit.identity!r}")
     lag_token = timing.lag_outcome(lag_unit, lag, selections.lag_sequence)
-    offset_steps = int(round(lag.lag / hours))
-    first = rain_peak + offset_steps - ntr_peak
+    first = int(round((rain_peak + lag.lag - ntr_peak) / hours))
     lo, hi = min(0, first), max(len(rain_values), first + len(ntr_values))
     anchor = residual_slice.index[0]
 
