@@ -43,6 +43,7 @@ def test_repointed_readers_and_no_retired_name() -> None:
         "event_slots.json",
         "candidate_pools.json",
         "observed_record.json",
+        "observed_tide.json",
         "observed_donor_index.json",
         "event_set.json",
     }

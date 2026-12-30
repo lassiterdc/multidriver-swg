@@ -21,6 +21,7 @@ from multidriver_swg.combined_event_identification.source_documents import (
     write_per_source_event_sets,
 )
 from multidriver_swg.event_frequency_assessment.artifact import assembled_candidates
+from multidriver_swg.observed_record_assembly.observed_tide import read_observed_tide
 from multidriver_swg.observed_record_assembly.pooling_licence import write_licence
 from multidriver_swg.observed_record_assembly.rules import (
     PoolingRefusedError,
@@ -112,10 +113,11 @@ def assembly_estate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Pa
     return configuration, bindings, run_directory, products
 
 
-def _run_pre_selection(run_directory: Path) -> tuple[Path, Path]:
+def _run_pre_selection(run_directory: Path) -> tuple[Path, Path, Path]:
     outputs = (
         run_directory / _ROW / "pre_selection.json",
         run_directory / _ROW / "pre_selection_status.json",
+        run_directory / _ROW / "observed_tide.json",
     )
     body = body_for(_ROW)
     body.run(
@@ -142,12 +144,19 @@ def test_pre_selection_runs_from_prepared_products_without_configuration_or_bind
     configuration.unlink()
     bindings.unlink()
 
-    document_path, status_path = _run_pre_selection(run_directory)
+    document_path, status_path, tide_path = _run_pre_selection(run_directory)
 
     document = read_pre_selection(document_path)
     assert document.rain["radar"].values == (2.0, 4.0, 6.0, None, 8.0)
     assert document.surge["hourly"].step == pd.Timedelta(minutes=5)
     assert document.surge["hourly"].values[:13] == (3.0,) * 12 + (5.0,)
+    tide = read_observed_tide(tide_path)
+    assert tide.start == document.surge["hourly"].start
+    assert tide.step == pd.Timedelta(minutes=5)
+    assert tide.unit == "ft"
+    assert tide.values[:24] == (2.0,) * 24
+    assert tide.values[-1] == 2.0
+    assert None in tide.values
     assert document.covered_day_calendar == (date(2020, 1, 1),)
     assert document.rainfall_day_calendar == (date(2020, 1, 1),)
     assert document.water_level_day_calendar == (date(2020, 1, 1), date(2020, 1, 2))
@@ -185,7 +194,7 @@ def test_pre_selection_repreparation_changes_all_three_fingerprints_after_one_so
     for name in (_ROW, "observed_record_licence", "observed_record_assembly"):
         row = rule_named(name)
         assert row_fingerprint(row, before) != row_fingerprint(row, after), name
-    document_path, _ = _run_pre_selection(run_directory)
+    document_path, _, _ = _run_pre_selection(run_directory)
     assert read_pre_selection(document_path).rain["radar"].values[0] == 3.0
 
 

@@ -690,17 +690,22 @@ def _output_from_record(record: CombinedEventRecord) -> _OutputEvent:
 
 
 def _event_statistics_map(output: _OutputEvent) -> dict[str, float | None]:
-    """The event's published statistics map: each key as its segment, both variables prefixed on a combined event."""
+    """The event's published statistics map: each driver's statistics over the event's span.
+
+    A rain event keeps its own unprefixed names and gains the surge statistics prefixed `surge_`; a surge event keeps
+    its own and gains the rain statistics prefixed `rain_`; a combined event states both prefixed. The values are the
+    two drivers' vectors already computed over the event's span.
+    """
+    rain = {StatisticKey.parse(key).segment: value for key, value in output.rain_statistics.items()}
+    surge = {StatisticKey.parse(key).segment: value for key, value in output.surge_statistics.items()}
     if output.event_class == RAIN:
-        return {StatisticKey.parse(key).segment: value for key, value in output.rain_statistics.items()}
+        return {**rain, **{f"{SURGE}_{name}": value for name, value in surge.items()}}
     if output.event_class == SURGE:
-        return {StatisticKey.parse(key).segment: value for key, value in output.surge_statistics.items()}
-    merged: dict[str, float | None] = {}
-    for key, value in output.rain_statistics.items():
-        merged[f"{RAIN}_{StatisticKey.parse(key).segment}"] = value
-    for key, value in output.surge_statistics.items():
-        merged[f"{SURGE}_{StatisticKey.parse(key).segment}"] = value
-    return merged
+        return {**surge, **{f"{RAIN}_{name}": value for name, value in rain.items()}}
+    return {
+        **{f"{RAIN}_{name}": value for name, value in rain.items()},
+        **{f"{SURGE}_{name}": value for name, value in surge.items()},
+    }
 
 
 def _separation_entry(definition: VariableDefinition) -> dict[str, object]:

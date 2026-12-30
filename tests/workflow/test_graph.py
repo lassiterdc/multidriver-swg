@@ -88,7 +88,7 @@ EXPECTED_ROWS = (
         "observed-record-assembly",
         (),
         "none",
-        ("pre_selection.json", "pre_selection_status.json"),
+        ("pre_selection.json", "pre_selection_status.json", "observed_tide.json"),
     ),
     (
         "per_source_event_selection",
@@ -257,6 +257,7 @@ EXPECTED_ROWS = (
             "event_slots.json",
             "candidate_pools.json",
             "observed_record.json",
+            "observed_tide.json",
             "observed_donor_index.json",
             "event_set.json",
         ),

@@ -29,6 +29,7 @@ def test_row_reads_and_stage() -> None:
         "event_slots.json",
         "candidate_pools.json",
         "observed_record.json",
+        "observed_tide.json",
         "observed_donor_index.json",
         "event_set.json",
     )

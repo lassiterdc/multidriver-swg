@@ -2,10 +2,11 @@
 
 Today the subpackage holds the declared input form and the adaptors of the five legacy files (`source_inputs`), the
 covered-day calendars of the products and of the record (`calendar`), the declared operations that change a product's
-time step (`alignment`) and the figures drawn from them (`figures`, the one module that imports a plotting library). Its
-public names are the ones `__all__` lists. The distributions its modules import from outside the toolkit and the
-standard library are declared in `THIRD_PARTY_PACKAGES`, which is what a rule's persisted identity resolves its package
-versions from and which a test holds against these modules' own import statements.
+time step (`alignment`), the observed predicted-tide record (`observed_tide`) and the figures drawn from them
+(`figures`, the one module that imports a plotting library). Its public names are the ones `__all__` lists. The
+distributions its modules import from outside the toolkit and the standard library are declared in
+`THIRD_PARTY_PACKAGES`, which is what a rule's persisted identity resolves its package versions from and which a test
+holds against these modules' own import statements.
 """
 
 from multidriver_swg.observed_record_assembly.alignment import (
@@ -33,6 +34,12 @@ from multidriver_swg.observed_record_assembly.figures import (
     radar_rainfall_figure,
     rejected_period_figure,
     rejected_periods_all_figure,
+)
+from multidriver_swg.observed_record_assembly.observed_tide import (
+    OBSERVED_TIDE_SCHEMA,
+    ObservedTideError,
+    read_observed_tide,
+    write_observed_tide,
 )
 from multidriver_swg.observed_record_assembly.source_inputs import (
     DeliveredProduct,
@@ -73,6 +80,8 @@ __all__ = [
     "GapRepresentation",
     "LegacyProduct",
     "Method",
+    "OBSERVED_TIDE_SCHEMA",
+    "ObservedTideError",
     "ProductDeclaration",
     "ProductIdentity",
     "RainQuantity",
@@ -102,9 +111,11 @@ __all__ = [
     "radar_rainfall_figure",
     "rain_depth_per_step",
     "read_legacy_product",
+    "read_observed_tide",
     "rejected_period_coverage",
     "rejected_period_figure",
     "rejected_periods_all_figure",
     "to_record_units",
     "unbounded_water_level_fill",
+    "write_observed_tide",
 ]

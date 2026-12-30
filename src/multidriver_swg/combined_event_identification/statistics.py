@@ -74,7 +74,9 @@ __all__ = [
     "event_statistics",
     "frequency_address",
     "legacy_event_statistics",
+    "parse_published_statistic",
     "require_whole_steps",
+    "statistic_unit",
 ]
 
 PAIR = "combined-event-identification.event-statistics"
@@ -276,6 +278,64 @@ def frequency_address(key: StatisticKey) -> tuple[str, str]:
     """
     name, _, duration = str(key).partition("@")
     return name, duration or "step"
+
+
+def parse_published_statistic(name: str, event_class: str) -> tuple[str, StatisticKey]:
+    """Read one published statistic `name` of `event_class` into its driver and `StatisticKey`.
+
+    A name prefixed with its driver (`rain_peak`, `surge_window_mean_24h`) states that driver; an unprefixed name
+    (`peak`, `window_depth_24h`) states the event class's own driver when the class is `rain` or `surge`, and is
+    refused for a combined event because the driver would be unstated. A name naming no closed statistic, a duration no
+    segment can read, or a class outside `rain`, `surge` and `combined` is refused naming what was read.
+    """
+    if not isinstance(name, str) or not name:
+        raise ConfigurationError(
+            f"published statistic {name!r} is not non-empty text: it is a statistic segment such as 'peak' or "
+            "'window_depth_24h', prefixed with its driver where the class does not state it"
+        )
+    if event_class not in (RAIN, SURGE, "combined"):
+        raise ConfigurationError(
+            f"published statistic {name!r} is read for event class {event_class!r}: it is one of "
+            f"{RAIN!r}, {SURGE!r} and 'combined'"
+        )
+    driver: str | None = None
+    segment = name
+    for candidate in (RAIN, SURGE):
+        prefix = f"{candidate}_"
+        if name.startswith(prefix):
+            driver = candidate
+            segment = name[len(prefix) :]
+            break
+    try:
+        key = StatisticKey.from_segment(segment)
+    except ConfigurationError as error:
+        raise ConfigurationError(
+            f"published statistic {name!r} of a {event_class!r} event cannot be read: {error}"
+        ) from error
+    if driver is None:
+        if event_class == "combined":
+            raise ConfigurationError(
+                f"published statistic {name!r} of a combined event names no driver: a combined event's statistics "
+                "are prefixed with 'rain_' or 'surge_'"
+            )
+        driver = event_class
+    return driver, key
+
+
+def statistic_unit(key: StatisticKey, series_unit: str) -> str:
+    """The unit of statistic `key` on a driver series whose unit is `series_unit`.
+
+    A window depth is a depth in millimetres, whatever unit the driver's series states; every other statistic is in
+    the unit of the driver's series.
+    """
+    if not isinstance(key, StatisticKey):
+        raise ConfigurationError(f"statistic unit is read for {key!r}, a {type(key).__name__}: it is a StatisticKey")
+    if not isinstance(series_unit, str) or not series_unit:
+        raise ConfigurationError(
+            f"series unit {series_unit!r} is not non-empty text: a statistic's unit is read from the unit of its "
+            "driver's series"
+        )
+    return "mm" if key.name == WINDOW_DEPTH else series_unit
 
 
 @dataclass(frozen=True)
