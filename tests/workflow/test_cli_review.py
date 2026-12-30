@@ -88,17 +88,10 @@ def test_the_parser_takes_one_positional_and_the_version_option_only() -> None:
     assert names == ["configuration", "--version"]
 
 
-def test_the_three_bands_are_zero_three_and_two() -> None:
-    """Property: the module's band constants are `0`, `3` and `2`.
-
-    Class: the three constants.
-    Why it is required: the numbers are the command's whole interface with a scheduler or a wrapper; a
-    changed number silently changes what "refused" and "failed" mean to a caller.
-    Killed by: renumbering a band.
-    Second correct implementation: literals in the branches with the constants unused; this module names
-    them, and the values are what the check reads.
-    """
+def test_the_four_bands_are_zero_four_three_and_two() -> None:
+    """Property: the module's band constants are `0`, `4`, `3` and `2`."""
     assert cli.EXIT_COMPLETED == 0
+    assert cli.EXIT_SUBMITTED == 4
     assert cli.EXIT_ENGINE_FAILED == 3
     assert cli.EXIT_REFUSED == 2
 
@@ -149,7 +142,7 @@ def test_the_engine_is_invoked_with_the_shape_fixed_options_and_no_target() -> N
     assert ("--profile", "none") in pairs
     assert ("--workflow-profile", "none") in pairs
     assert "--rerun-incomplete" in command
-    assert command[-3:] == ["--report", "/runs/one/report.html", "--report-after-run"]
+    assert command[-3:] == ["--report", "/runs/one/report.zip", "--report-after-run"]
     assert "all" not in command
     assert "observed_record_assembly" not in command
 

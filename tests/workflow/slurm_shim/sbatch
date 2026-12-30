@@ -1,35 +1,15 @@
 #!/usr/bin/env bash
-# A stand-in for `sbatch --wait --parsable`, reproducing the two arms the Rivanna spike measured and the
-# shapes the driver executor needs to see a job finish.
-#
-# What it reproduces beyond the spike's two arms:
-#
-# - a scheduler assigns each submission its OWN id, so `--parsable` prints an id no earlier job used
-#   (`SHIM_JOB_ID` still overrides it, for a test that wants a known one);
-# - `--output` is honoured, with `%j`, `%A` and `%a` expanded, because a driver names a per-job log and reads
-#   it when the job fails; the destination is `--output`, then `SHIM_JOB_OUTPUT`, then `/dev/null`;
-# - a relative SCRIPT path is resolved where the submitter stands, before `--chdir` moves the job, because a
-#   scheduler reads the script at submission; `--chdir` then applies to both payload shapes, waiting or not;
-# - the job's STATE and its payload's EXIT CODE are written as one line, `<state> <code>`, under
-#   `SHIM_STATE_DIR` (default `${TMPDIR:-/tmp}/slurm_shim_state`): RUNNING 0 while the payload runs,
-#   COMPLETED 0 when it exits 0, and FAILED <code> when it exits non-zero — the state `squeue` reports and the
-#   state and exit code `sacct` reports, which is the spike's exit-2 arm.
-#
-# Options this parses and does NOT apply, and why: `--parsable`, `--wait` and `--wrap` are the submission's
-# shape and are the whole of what the payload's execution reads; the resource and accounting options the
-# driver passes (`-A`, `-p`, `-t`, `--mem`, `--ntasks`, `--cpus-per-task`, `--export=ALL`, `--comment`,
-# `--partition`, `--job-name`) are recorded by a scheduler and change nothing about a payload this stand-in
-# runs in the caller's environment, so they are documented no-ops here rather than silently half-honoured.
+# A stand-in for `sbatch`, faithful to the two arms the Rivanna spike measured and to the driver executor's
+# submission and status shapes.
 #
 # Knobs, all optional:
-#   SHIM_SBATCH_REFUSE=1   refuse the submission: no job id on stdout, exit 1 (the spike's refused arm)
+#   SHIM_SBATCH_REFUSE=1   refuse the submission: no job id on stdout, exit 1
+#   SHIM_SBATCH_LOSE_ANSWER=1  accept and start the job, print no id, exit 0 (the lost answer)
+#   SHIM_SBATCH_DELAY      seconds to wait before printing the accepted id
 #   SHIM_JOB_ID            the id printed, in place of a fresh one
 #   SHIM_JOB_OUTPUT        where the payload's output goes when `--output` is absent (default /dev/null)
-#   SHIM_STATE_DIR         where the job's state file is written (default `${TMPDIR:-/tmp}/slurm_shim_state`)
-#   SHIM_CALL_RECORD       file the argv is appended to, so a test can prove no submission happened
-#
-# With --wait the payload runs synchronously and its exit code is returned, which is what the spike measured:
-# an accepted script exiting 2 gives a job id on stdout and exit 2.
+#   SHIM_STATE_DIR         where the job's state, name and pid are written
+#   SHIM_CALL_RECORD       file the argv is appended to
 set -u
 
 record="${SHIM_CALL_RECORD:-}"
@@ -49,6 +29,7 @@ script=""
 wrap=""
 slurm_output=""
 directory=""
+job_name=""
 expect=""
 for arg in "$@"; do
     if [ "$expect" != "" ]; then
@@ -56,6 +37,7 @@ for arg in "$@"; do
             wrap) wrap="$arg" ;;
             output) slurm_output="$arg" ;;
             directory) directory="$arg" ;;
+            job_name) job_name="$arg" ;;
         esac
         expect=""
         continue
@@ -68,24 +50,32 @@ for arg in "$@"; do
         --output=*) slurm_output="${arg#--output=}" ;;
         -D | --chdir) expect="directory" ;;
         --chdir=*) directory="${arg#--chdir=}" ;;
+        --job-name) expect="job_name" ;;
+        --job-name=*) job_name="${arg#--job-name=}" ;;
+        -J) expect="job_name" ;;
+        -J*) job_name="${arg#-J}" ;;
         -*) : ;;
         *) script="$arg" ;;
     esac
 done
 
-# A scheduler reads the script at submission, from the submitter's directory, and only then runs it in the
-# job's directory: resolve a relative path here, before anything changes directory.
 if [ -n "$script" ] && [ "${script#/}" = "$script" ]; then
     script="$submit_directory/$script"
 fi
 
-job_id="${SHIM_JOB_ID:-$(date +%s%N)}"
-printf '%s\n' "$job_id"
+# A scheduler reads the #SBATCH directives of a script at submission; a command-line value wins over them.
+if [ -z "$job_name" ] && [ -n "$script" ] && [ -f "$script" ]; then
+    script_job_name="$(sed -n 's/^#SBATCH[[:space:]]\{1,\}--job-name=\([^[:space:]]*\).*/\1/p' "$script" | head -n 1)"
+    job_name="$script_job_name"
+fi
+job_name="${job_name:-shim-job}"
 
+job_id="${SHIM_JOB_ID:-$(date +%s%N)}"
 state_dir="${SHIM_STATE_DIR:-${TMPDIR:-/tmp}/slurm_shim_state}"
-mkdir -p "$state_dir/jobs" 2>/dev/null
+mkdir -p "$state_dir/jobs" "$state_dir/names" "$state_dir/pids" 2>/dev/null
 state_file="$state_dir/jobs/$job_id"
 printf 'RUNNING 0\n' >"$state_file" 2>/dev/null
+printf '%s\n' "$job_name" >"$state_dir/names/$job_id" 2>/dev/null
 
 output="${SHIM_JOB_OUTPUT:-/dev/null}"
 if [ -n "$slurm_output" ]; then
@@ -97,12 +87,17 @@ if [ -n "$slurm_output" ]; then
 fi
 : >>"$output" 2>/dev/null || output=/dev/null
 
+export SLURM_JOB_ID="$job_id"
+export SLURM_JOB_NAME="$job_name"
+
 finish() {
     printf '%s %s\n' "$1" "$2" >"$state_file" 2>/dev/null
+    if [ "${SHIM_PURGE_FINISHED:-0}" = "1" ]; then
+        rm -f "$state_file" "$state_dir/names/$job_id" "$state_dir/pids/$job_id" 2>/dev/null
+    fi
 }
 
 run_payload() {
-    # Run the payload in the job's directory when one was given, and report its own exit status.
     if [ -n "$directory" ]; then
         cd "$directory" || return 1
     fi
@@ -117,9 +112,17 @@ run_payload() {
     return 0
 }
 
+emit_answer() {
+    if [ "${SHIM_SBATCH_LOSE_ANSWER:-0}" != "1" ]; then
+        printf '%s\n' "$job_id"
+    fi
+    if [ -n "${SHIM_SBATCH_DELAY:-}" ]; then
+        sleep "$SHIM_SBATCH_DELAY"
+    fi
+}
+
 if [ "$wait_flag" = "1" ]; then
-    # A waiting submission: run the payload here and report ITS exit as the submission's, which is what the
-    # spike measured (an accepted script exiting 2 gives an id and exit 2).
+    emit_answer
     status=0
     ( run_payload ) >>"$output" 2>&1 || status=$?
     if [ "$status" -eq 0 ]; then
@@ -130,10 +133,6 @@ if [ "$wait_flag" = "1" ]; then
     exit "$status"
 fi
 
-# A NON-waiting submission: the scheduler accepts the job and returns, and the job runs on its own. The
-# payload is started in the background with its output sent to the job's file, so it does not hold the
-# caller's pipes open; the caller sees the accepted id and exit 0, exactly as a real submission does. The
-# job's state file moves to COMPLETED or FAILED, with the payload's exit code, when it exits.
 if [ -n "$wrap" ] || [ -n "$script" ]; then
     (
         status=0
@@ -143,8 +142,11 @@ if [ -n "$wrap" ] || [ -n "$script" ]; then
         else
             finish "FAILED" "$status"
         fi
-    ) &
+    ) </dev/null >/dev/null 2>&1 &
+    printf '%s\n' "$!" >"$state_dir/pids/$job_id" 2>/dev/null
+    emit_answer
     exit 0
 fi
+emit_answer
 finish "COMPLETED" 0
 exit 0

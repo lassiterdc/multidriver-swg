@@ -30,16 +30,17 @@ print(multidriver_swg.__all__)
 
 ## Exit status
 
-Every ending of the command is one of three bands:
+Every ending of the command is one of four bands:
 
 | Band | Meaning |
 |---|---|
 | `0` | The engine ran and the run completed. |
-| `3` | The engine started and the run did not complete: a failed rule, a graph-start refusal raised after the engine began, an accepted submission whose job exited non-zero, or an interrupt. |
-| `2` | The command refused to start: a usage error, an invalid configuration, a failed pre-run check (the binding document, the revision gate or the selection artifact), a submission the scheduler refused (no job id on its standard output), a script that cannot be written, or no importable engine. |
+| `4` | The engine's own job was submitted and its end is not known yet; `status` reports the attempt's condition. |
+| `3` | The engine started and the run did not complete: a failed rule, a graph-start refusal raised after the engine began, a submission that made no answer, or an interrupt. |
+| `2` | The command refused to start: a usage error, an invalid configuration, a failed pre-run check (the binding document, the revision gate or the selection artifact), a blocked attempt condition, a submission the scheduler refused (no job id on its standard output), a script that cannot be written, or no importable engine. |
 
-A script that reads the status can therefore tell "nothing ran" from "the run failed" without parsing a
-message.
+A script that reads the status can therefore tell "nothing ran", "the run failed" and "the run was submitted"
+apart without parsing a message.
 
 An interrupt is band 3: `Ctrl-C`, or the same signal sent to the command alone, reaches the engine, which is
 asked to shut down; the command waits for it, then for its jobs, and returns band 3 with one line. A second
@@ -51,9 +52,14 @@ The configuration's `mode` selects how the run is launched; it changes no rule a
 
 | Mode | What it does | Fields it reads |
 |---|---|---|
-| `local` | The engine runs on this machine. | `[local] cores` |
-| `batch_job` | The engine runs on the host the command runs on and submits one scheduler job per rule. | `[slurm] partition`, `account`, `jobs`; `[slurm.default]`, `[slurm.rows.{row}]` and `[slurm.engine]` |
-| `1_job_many_srun_tasks` | The command writes `engine_batch.sh` into the run output and submits it with `sbatch --wait --parsable`; the engine runs every rule inside that one allocation. The submission's own output decides the band: no job id is band 2, a job id with exit 0 is band 0, and a job id with any non-zero exit — 2 included — is band 3. | `[slurm] partition`, `account`; `[slurm.default]` and `[slurm.rows.{row}]`; `[slurm.allocation]` |
+| `local` | The engine runs on this machine and the command waits for it. | `[local] cores` |
+| `batch_job` | The command claims the output for one attempt, writes the attempt's record and batch script under `attempts/{identity}/`, submits the engine's own small scheduler job with `sbatch --parsable`, and returns band 4. The engine inside that job submits each rule as a separate scheduler job. | `[slurm] partition`, `account`, `jobs`; `[slurm.default]`, `[slurm.rows.{row}]` and `[slurm.engine]` |
+| `1_job_many_srun_tasks` | The command claims the output for one attempt, writes the attempt's record and batch script under `attempts/{identity}/`, submits the engine's own job with `sbatch --parsable`, and returns band 4. The engine runs every rule with its local executor inside that one allocation; the mode starts no `srun` task. | `[slurm] partition`, `account`; `[slurm.default]` and `[slurm.rows.{row}]`; `[slurm.allocation]` |
+
+Under both cluster modes the command returns after the scheduler accepts the engine's job, printing the
+attempt's identity, the job number, the log path and the `status` command. The engine job wins its run fence
+before writing the shared run-start record and rebuild list, clears a stale engine lock and launches the
+engine; after the engine ends it writes the attempt's `ended.json`.
 
 `[slurm.default]` states the CPU, memory and time request every row takes, and `[slurm.rows.{row}]`
 overrides any of the three for a named row; each row runs with that request as its `threads`,
@@ -71,6 +77,29 @@ where they are unset: `OPENBLAS_NUM_THREADS=1`, `OMP_NUM_THREADS=1` and `MKL_NUM
 imports `numpy`, which otherwise starts one thread per core, and a login node that limits the process count
 can refuse to start the engine at all.
 
+## Finding, stopping and restarting a run
+
+`multidriver-swg status CONFIG` prints the condition of the current attempt: one of `unknown`, `running`,
+`waiting`, `completed`, `ended at a judgement`, `stopped` or `failed`. It also prints each job of the attempt
+that is queued or running. It exits 0 for a known condition and 2 for `unknown`.
+
+`multidriver-swg stop CONFIG` closes the attempt's fences, cancels the engine's job first and then the
+attempt's other jobs found by number and by name, and does not touch a job of another run. It exits 0 when
+the condition is then `stopped`, `completed` or `ended at a judgement`, and 2 otherwise.
+
+A run whose last attempt ended (`completed`, `ended at a judgement`, `stopped` or `failed`) can be started
+again with the same command: finished files are kept, unfinished files are rebuilt with `--rerun-incomplete`,
+and the engine job clears a stale engine lock. A start is refused while the current attempt is `unknown`,
+`running` or `waiting`.
+
+An unanswered submission stays `unknown` until it is resolved. Neither a closed run fence, a stop mark nor
+elapsed time answers it. Resolution happens only on the login node named in the attempt's claim: run `stop`
+there after the starting command has ended. `stop` on another login node prints `unknown` and names the host
+to use, and a later `status`, `stop` or start still finds `unknown` until that host resolves it.
+
+The run output holds the numbered claims under `claims/` and each attempt's record, script, log, submission
+answer and ending under `attempts/{identity}/`; claims are never moved or deleted.
+
 ## The run's report
 
 A rule's declared output can also be a REPORT ITEM: an artifact the run's report shows, under a heading the
@@ -84,7 +113,8 @@ names a file its rule does not declare is refused for the same reason: the engin
 so an item is always one of that rule's own declared outputs.
 
 The report itself is the engine's, built after a successful run from the outputs the rules flag; the command
-does not build it and a failed run produces none.
+does not build it and a failed run produces none. The report is written as `report.zip` in the run output, because
+the decision views are directories; extract the archive and open its `report.html`.
 
 ## The selection document
 

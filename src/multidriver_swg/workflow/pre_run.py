@@ -320,8 +320,15 @@ def prepare_run(
     configuration_path: str | Path,
     *,
     stub_graph: bool = False,
+    record_path: str | Path | None = None,
+    update_pending: bool = True,
 ) -> RunStart:
     """Run the step: checks, one target list, one record; return the record it wrote.
+
+    `record_path` places the run-start record somewhere other than the run output's fixed file name, and
+    `update_pending=False` leaves the rebuild list for the engine job to bring up to date after it wins its
+    run fence. A cluster start uses both so its checks only read shared files and its private writes stay
+    inside the attempt's own folder.
 
     `configuration` is the validated configuration the command was given, and `configuration_path` is the
     path it was given at, resolved here to the absolute path the record carries. The run output, the
@@ -495,12 +502,13 @@ def prepare_run(
         below_stop = tuple(name for name in missing_computations(targets, graph) if name not in set(missing_now))
         if below_stop:
             print("rows without a computation lie below a stop and may never run: " + ", ".join(below_stop))
-        try:
-            update_rebuild_pending(run_output, targets, graph)
-        except (OSError, RebuildPendingError, ProvenanceError) as error:
-            raise PreRunError(
-                f"the rebuild list cannot be written into the run output {run_output}: {error}"
-            ) from error
+        if update_pending:
+            try:
+                update_rebuild_pending(run_output, targets, graph)
+            except (OSError, RebuildPendingError, ProvenanceError) as error:
+                raise PreRunError(
+                    f"the rebuild list cannot be written into the run output {run_output}: {error}"
+                ) from error
 
     record = RunStart(
         main_configuration=str(Path(configuration_path).resolve()),
@@ -515,12 +523,11 @@ def prepare_run(
         known_issues=known_issue_report(selected_routes),
         stub_graph=stub_graph,
     )
+    destination = run_output / RUN_START_FILE if record_path is None else Path(record_path)
     try:
-        record.write(run_output / RUN_START_FILE)
+        record.write(destination)
     except OSError as error:
-        raise PreRunError(
-            f"the run-start record cannot be written into the run output {run_output}: {error}"
-        ) from error
+        raise PreRunError(f"the run-start record cannot be written to {destination}: {error}") from error
     return record
 
 

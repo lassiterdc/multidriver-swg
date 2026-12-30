@@ -1,19 +1,27 @@
-"""The console command: one configuration path in, one engine run out, three exit bands.
+"""The console command: one configuration path in, one engine run out, four exit bands, plus status and stop.
 
 The command is the only supported way to start a run. It takes the path of this machine's main
-configuration and nothing else, runs the pre-run step, and then runs the plan the mode table answers:
-either the engine, on this host, or one allocation submitted with `sbatch --wait --parsable`. It reports
-one of three outcomes either way:
+configuration and nothing else. Under `local` it runs the pre-run step and then the engine on this host.
+Under either cluster mode it claims the output for one attempt, runs the same checks without writing shared
+files, writes the attempt's private script and record, submits the engine's own job with `sbatch --parsable`
+and returns once the scheduler has answered. It reports one of four outcomes:
 
 - **0** — the engine ran and the run completed;
-- **3** — the engine started and the run did not complete, including a parse-time refusal the graph-start
-  gate raises after this command's own checks passed;
-- **2** — the command refused to start: a usage error, an invalid configuration, any pre-run refusal, no
-  mode binding, or an engine that is not importable.
+- **4** — the engine's own job was submitted, and its end is not known yet;
+- **3** — the engine started (or a submission made no answer) and the run did not complete;
+- **2** — the command refused to start: a usage error, an invalid configuration, any pre-run refusal, a
+  blocked attempt condition, a refused submission, no mode binding, or an engine that is not importable.
 
-The numbers are chosen so that "nothing ran" and "the run failed" cannot be confused: a scheduler that
-requeues the command, or a wrapper that reads the exit, can tell a refusal from a failure without parsing
-a message.
+The numbers are chosen so that "nothing ran", "the run failed" and "the run was submitted" cannot be
+confused: a scheduler that requeues the command, or a wrapper that reads the exit, can tell them apart
+without parsing a message.
+
+THE TWO LIFECYCLE OPERATIONS take the same configuration path: `multidriver-swg status CONFIG` prints the
+current attempt's condition and the jobs of the attempt that are queued or running, and
+`multidriver-swg stop CONFIG` closes the attempt's fences, cancels its jobs and resolves an unanswered
+submission on the login node that started it. `stop` exits 0 when the condition is then `stopped`,
+`completed` or `ended at a judgement`, 2 otherwise; `status` exits 0 for a known condition and 2 for
+`unknown`.
 
 A SECOND COMMAND, `select apply FRAGMENT RUN_DIR`, applies one decision fragment a decision page emitted to the run's
 documents (`interactive_decision_support.apply`). It is reached only when the first two words are exactly `select apply`,
@@ -65,21 +73,24 @@ from pathlib import Path
 from multidriver_swg import __version__
 from multidriver_swg.run_configuration.main_configuration import MainConfiguration, MainConfigurationError
 from multidriver_swg.run_configuration.path_resolver import PathResolutionError
+from multidriver_swg.workflow import attempt as attempt_module
+from multidriver_swg.workflow import condition as condition_module
 from multidriver_swg.workflow.missing_computation import RebuildPendingError, read_rebuild_pending
 from multidriver_swg.workflow.modes import (
+    OWN_JOB,
     ModeError,
-    SubmissionPlan,
     engine_arguments,
-    launch_plan,
+    engine_placement,
     rerun_arguments,
     run_output_directory,
-    submission_band,
 )
 from multidriver_swg.workflow.pre_run import PreRunError, prepare_run
 
 EXIT_COMPLETED = 0
 
 EXIT_ENGINE_FAILED = 3
+
+EXIT_SUBMITTED = 4
 
 # The apply command's own band: its write did not complete. It is reached only by `select apply`, never by a run.
 EXIT_WRITE_FAILED = 1
@@ -94,7 +105,7 @@ PROGRAM = "multidriver-swg"
 # A relocated file would move the answer, which is why the derivation is stated here.
 SNAKEFILE = Path(__file__).resolve().parent / "Snakefile"
 
-REPORT_FILE = "report.html"
+REPORT_FILE = "report.zip"
 
 # The three thread guards. `numpy` is imported by the engine and starts one thread per core unless these
 # are set; the command sets only the ones the operator left unset or empty.
@@ -221,6 +232,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         from multidriver_swg.interactive_decision_support.apply import select_apply
 
         return select_apply(words[2:])
+    if words[:1] == ["status"]:
+        return _status_operation(words[1:])
+    if words[:1] == ["stop"]:
+        return _stop_operation(words[1:])
     arguments = _parser().parse_args(argv)
     try:
         return _run_command(arguments)
@@ -237,7 +252,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 def _run_command(arguments: argparse.Namespace) -> int:
-    """Perform the command's checks, start the engine, and return the band the run ended at.
+    """Perform the command's checks, start the run, and return the band it ended at.
 
     Kept apart from `main` so the one `KeyboardInterrupt` catch wraps everything that happens before the
     engine: the engine's own interrupts never reach it, because `_run_engine` converts them.
@@ -254,15 +269,14 @@ def _run_command(arguments: argparse.Namespace) -> int:
     except (MainConfigurationError, OSError, UnicodeDecodeError) as error:
         return _refuse(str(error))
 
-    # The launch binding is checked BEFORE the pre-run step writes the record: a mode this build cannot
-    # launch is refused with no record left behind, and the record's absence is then true of every refusal
-    # that happens here. The resolver call is the same one the pre-run makes, and resolving twice reads the
-    # same document twice rather than two documents.
     try:
         run_output = run_output_directory(configuration)
-        plan = launch_plan(configuration, snakefile=SNAKEFILE, run_output=run_output)
+        placement = engine_placement(configuration)
     except (ModeError, PathResolutionError, OSError, UnicodeDecodeError) as error:
         return _refuse(str(error))
+
+    if placement == OWN_JOB:
+        return _run_cluster(configuration, configuration_path, run_output)
 
     try:
         prepare_run(configuration, configuration_path)
@@ -273,14 +287,6 @@ def _run_command(arguments: argparse.Namespace) -> int:
         pending = tuple(read_rebuild_pending(run_output))
     except RebuildPendingError as error:
         return _refuse(str(error))
-
-    if isinstance(plan, SubmissionPlan):
-        if pending:
-            try:
-                plan = launch_plan(configuration, snakefile=SNAKEFILE, run_output=run_output, pending=pending)
-            except (ModeError, PathResolutionError, OSError, UnicodeDecodeError) as error:
-                return _refuse(str(error))
-        return _submit(plan, run_output=run_output)
 
     try:
         completed = _run_engine(
@@ -303,6 +309,101 @@ def _run_command(arguments: argparse.Namespace) -> int:
         raise _EngineInterruptedError(None, None, terminated=False) from None
 
 
+def _run_cluster(configuration: MainConfiguration, configuration_path: Path, run_output: Path) -> int:
+    """Claim, prepare and submit one cluster attempt, printing the identity, job number, log and status command."""
+    try:
+        prepared = attempt_module.prepare_cluster_attempt(
+            configuration,
+            configuration_path,
+            snakefile=SNAKEFILE,
+            run_output=run_output,
+            prepare=prepare_run,
+        )
+    except attempt_module.AttemptRefusedError as error:
+        return _refuse(str(error))
+    try:
+        outcome = attempt_module.submit_attempt(prepared, run_output)
+    except KeyboardInterrupt:
+        print(
+            "interrupted during submission: the submission is unanswered; run status or stop from this login node",
+            file=sys.stderr,
+        )
+        return EXIT_ENGINE_FAILED
+    if outcome.answer == "job":
+        print(f"submitted attempt {prepared.claim.identity} as job {outcome.job_id}")
+        print(f"log: {prepared.log_path}")
+        print(f"status: {PROGRAM} status {shlex.quote(str(configuration_path))}")
+        return EXIT_SUBMITTED
+    if outcome.answer == "closed":
+        return _refuse(
+            "the attempt was closed before its submission, so nothing was submitted; the run output admits a new start"
+        )
+    if outcome.answer == "refused":
+        _relay(outcome.stdout, sys.stdout)
+        _relay(outcome.stderr, sys.stderr)
+        print(
+            "the submission was refused: sbatch printed no job id on standard output, so no job exists and nothing ran",
+            file=sys.stderr,
+        )
+        return EXIT_REFUSED
+    _relay(outcome.stdout, sys.stdout)
+    _relay(outcome.stderr, sys.stderr)
+    print(
+        "the submission made no answer: the scheduler may or may not have accepted a job; "
+        "run status from this login node, or stop from the login node that started the run",
+        file=sys.stderr,
+    )
+    return EXIT_ENGINE_FAILED
+
+
+def _load_lifecycle_configuration(
+    arguments: Sequence[str], operation: str
+) -> tuple[MainConfiguration, Path, Path] | int:
+    """Load the configuration and resolve the run output for `status` or `stop`, refusing as band 2 on error."""
+    if len(arguments) != 1 or arguments[0].startswith("-"):
+        return _refuse(f"usage: {PROGRAM} {operation} CONFIG")
+    configuration_path = Path(arguments[0])
+    try:
+        configuration = MainConfiguration.load(configuration_path)
+        run_output = run_output_directory(configuration)
+    except (MainConfigurationError, PathResolutionError, ModeError, OSError, UnicodeDecodeError) as error:
+        return _refuse(str(error))
+    return configuration, configuration_path, run_output
+
+
+def _status_operation(arguments: Sequence[str]) -> int:
+    """Print the current attempt's condition and live jobs, and exit 0 for known or 2 for unknown."""
+    loaded = _load_lifecycle_configuration(arguments, "status")
+    if isinstance(loaded, int):
+        return loaded
+    _, _, run_output = loaded
+    inspection = condition_module.inspect_attempt(run_output)
+    print(inspection.condition)
+    for job in inspection.jobs:
+        state = "running" if job.running else "queued"
+        suffix = f" {job.name}" if job.name else ""
+        print(f"{state} job {job.job_id}{suffix}")
+    return EXIT_REFUSED if inspection.condition == condition_module.UNKNOWN else EXIT_COMPLETED
+
+
+def _stop_operation(arguments: Sequence[str]) -> int:
+    """Stop the current attempt, print its condition, and exit 0 for a wanted ending or 2 otherwise."""
+    loaded = _load_lifecycle_configuration(arguments, "stop")
+    if isinstance(loaded, int):
+        return loaded
+    _, configuration_path, run_output = loaded
+    state = attempt_module.stop_attempt(run_output, attempt_module.current_host())
+    print(state)
+    if state == condition_module.UNKNOWN:
+        claim = attempt_module.current_claim(run_output)
+        if claim is not None:
+            print(
+                f"run '{PROGRAM} stop {shlex.quote(str(configuration_path))}' on {claim.host} "
+                "to resolve the unanswered submission"
+            )
+    return EXIT_COMPLETED if state in ("stopped", "completed", "ended at a judgement") else EXIT_REFUSED
+
+
 def _print_lock_recourse(run_output: Path) -> None:
     """Print the one sentence that hands a locked run back to its operator, with the invocation that clears it.
 
@@ -315,72 +416,6 @@ def _print_lock_recourse(run_output: Path) -> None:
         f"release it with: {unlock_command(run_output)}",
         file=sys.stderr,
     )
-
-
-def _allocation_output(log_path: Path) -> str:
-    """Return this attempt's captured allocation output, or nothing when the attempt wrote none.
-
-    Only the plan's path is read, and a missing file is not an error: a submission that failed before its
-    script ran wrote no log, and that is exactly the case the command must report without recourse.
-    """
-    try:
-        return log_path.read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return ""
-
-
-def _submit(plan: SubmissionPlan, *, run_output: Path) -> int:
-    """Write the allocation's script into the run output, submit it, and return the band its output decides.
-
-    The script is the plan's text, written to the plan's path — which IS the path the submission argv
-    carries, so the file submitted is the file written. A write failure is the refusal band, because no
-    submission happened.
-
-    The submission runs through the same seam as an engine launch, so an interrupt, an unrunnable process
-    and the group shutdown behave exactly as they do for a run started here: band 3, one line, no process
-    left. The band itself comes from `submission_band`: a refused submission prints no job id and is the
-    refusal band, a job id with exit 0 is completed, and a job id with any non-zero exit — 2 included — is
-    the engine band.
-
-    DR-15 is untouched by construction: nothing here unlocks. A lock left by a killed engine is the
-    operator's to release through the printed invocation, and a run that still has a writer is never
-    touched by this command.
-    """
-    try:
-        plan.script_path.write_text(plan.script, encoding="utf-8")
-    except OSError as error:
-        return _refuse(f"the allocation script cannot be written into the run output {run_output}: {error}")
-
-    try:
-        completed = _run_engine(
-            list(plan.arguments),
-            environment=engine_environment(os.environ),
-            cwd=run_output,
-        )
-    except _EngineInterruptedError as interruption:
-        _relay(interruption.stdout, sys.stdout)
-        _relay(interruption.stderr, sys.stderr)
-        print(
-            "interrupted: the engine started and the run did not complete; rerun the command to resume.",
-            file=sys.stderr,
-        )
-        return EXIT_ENGINE_FAILED
-
-    _relay(completed.stdout, sys.stdout)
-    _relay(completed.stderr, sys.stderr)
-    band = submission_band(completed.stdout, completed.returncode)
-    if band == EXIT_REFUSED:
-        print(
-            "the submission was refused: sbatch printed no job id on standard output, so no job exists and nothing ran",
-            file=sys.stderr,
-        )
-        return band
-    # The engine's refusal lands in THIS attempt's log — the path the plan chose and the script wrote, never
-    # a file found by searching. A missing or stale log yields no text, so an attempt that failed before its
-    # engine started reports band 3 without quoting an earlier run's lock.
-    if band == EXIT_ENGINE_FAILED and _LOCK_ERROR_NAME in _allocation_output(plan.log_path):
-        _print_lock_recourse(run_output)
-    return band
 
 
 def _parser() -> argparse.ArgumentParser:

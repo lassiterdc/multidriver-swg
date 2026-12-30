@@ -244,11 +244,11 @@ repair, rather than by a header telling the operator to regenerate a file whose 
 A mode selects **how the run is launched**; it changes no computation.
 
 - `local` — the engine runs on this machine with `cores` workers.
-- `batch_job` — the engine runs on the host the command runs on and submits one scheduler job per
-  rule, bounded by `jobs`.
-- `1_job_many_srun_tasks` — the command writes a batch script and submits it, and the engine runs
-  every job inside that one allocation, over the allocation's CPUs and memory less the engine's
-  share.
+- `batch_job` — the command submits the engine's own scheduler job, whose request is `[slurm.engine]`;
+  inside it the engine submits one scheduler job per rule, bounded by `jobs`.
+- `1_job_many_srun_tasks` — the command submits the engine's own job, whose request is
+  `[slurm.allocation]`, and the engine runs every job inside that one allocation, over the allocation's
+  CPUs and memory less the engine's share.
 
 Every per-machine value a mode reads comes from this file. A mode reads none from the environment,
 the hostname or the allocation it happens to run in.

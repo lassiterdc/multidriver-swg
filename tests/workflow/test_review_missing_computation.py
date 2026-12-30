@@ -2,17 +2,13 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import pytest
 
-import multidriver_swg.workflow.cli as cli
 from multidriver_swg.run_configuration.main_configuration import ComputeSystemTables
 from multidriver_swg.run_configuration.provenance import ImplementationIdentity
 from multidriver_swg.workflow.graph import rule_named
-from multidriver_swg.workflow.missing_computation import REBUILD_PENDING_FILE, REBUILD_PENDING_RULE
-from multidriver_swg.workflow.modes import BATCH_SCRIPT_NAME
 from multidriver_swg.workflow.rule_bodies import RuleContext, body_for
 from multidriver_swg.workflow.run_start import RUN_START_FILE, RunStart
 from multidriver_swg.workflow.stubs import StubBodyError
@@ -20,27 +16,32 @@ from tests.workflow.conftest import ToolkitCopy, baseline_compute_system_tables
 from tests.workflow.test_requests import _ALLOCATION_TABLE, _estate
 
 
-def test_a_one_allocation_start_forces_the_rows_left_on_the_rebuild_list(
+def test_a_cluster_engine_command_forces_the_rows_left_on_the_rebuild_list(
     tmp_path: Path, toolkit_copy: ToolkitCopy, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Property: every start passes all listed rows to `--forcerun`, also when the engine line is in a batch script."""
+    """Property: the cluster engine job passes every row left on the rebuild list to `--forcerun`."""
+    from multidriver_swg.run_configuration.main_configuration import MainConfiguration
+    from multidriver_swg.workflow import attempt, modes
+
     estate = _estate(tmp_path, toolkit_copy, mode="1_job_many_srun_tasks", table=_ALLOCATION_TABLE)
     row = "observed_record_pre_selection"
-
-    def prepare(configuration, configuration_path):
-        document = {"format": REBUILD_PENDING_RULE, "rows": {row: "token"}}
-        (estate.run_output / REBUILD_PENDING_FILE).write_text(json.dumps(document), encoding="utf-8")
-
-    def submit(*args, **kwargs):
-        raise OSError("not submitted by this test")
-
-    monkeypatch.setattr(cli, "prepare_run", prepare)
-    monkeypatch.setattr(cli, "_run_engine", submit)
-    with pytest.raises(OSError, match="not submitted"):
-        cli.main([str(estate.configuration)])
-
-    script = (estate.run_output / BATCH_SCRIPT_NAME).read_text(encoding="utf-8")
-    assert f"--forcerun {row}" in script
+    configuration = MainConfiguration.load(estate.configuration)
+    command = modes.cluster_engine_command(
+        configuration,
+        identity="mswg000000000000",
+        snakefile=toolkit_copy.snakefile,
+        run_output=estate.run_output,
+        pending=(row,),
+    )
+    assert command[command.index("--forcerun") + 1] == row
+    assert attempt.attempt_batch_script(
+        configuration,
+        identity="mswg000000000000",
+        number=1,
+        snakefile=toolkit_copy.snakefile,
+        run_output=estate.run_output,
+        log_path=estate.run_output / "engine.log",
+    ).endswith("\n")
 
 
 @pytest.mark.parametrize("row", ["dependence_modelling", "timeseries_synthesis"])

@@ -162,18 +162,18 @@ def test_the_step_imports_the_other_systems_mechanisms_it_exists_to_run() -> Non
 
 
 def test_the_step_takes_no_machine_state_and_prompts_for_nothing() -> None:
-    """Property: `prepare_run`'s parameters are the configuration and its path, and the module reads no environment, working directory or home directory and calls no prompt or sleep.
+    """Property: `prepare_run`'s parameters are the configuration, its path and what the caller places or skips, and the module reads no environment, working directory or home directory and calls no prompt or sleep.
 
     Class: the entry function's signature and every call node in the module.
     Why it is required: the record must be a function of the configuration and the estate alone; a path
     taken from the process's working directory or an environment variable would make the record describe a
     machine the run's configuration never named. Prompting or sleeping would block a command.
     Killed by: `Path.cwd()` for the run output, `os.environ` for a path, or an `input()` prompt.
-    Second correct implementation: the same two parameters and the resolver for every path; the checks are
+    Second correct implementation: the same parameters and the resolver for every path; the checks are
     structural and admit any such implementation.
     """
     parameters = inspect.signature(pre_run.prepare_run).parameters
-    assert tuple(parameters) == ("configuration", "configuration_path", "stub_graph")
+    assert tuple(parameters) == ("configuration", "configuration_path", "stub_graph", "record_path", "update_pending")
     assert parameters["stub_graph"].default is False
     assert parameters["stub_graph"].kind is inspect.Parameter.KEYWORD_ONLY
 

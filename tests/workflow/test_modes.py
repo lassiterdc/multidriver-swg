@@ -37,10 +37,17 @@ from multidriver_swg.workflow.modes import (
     BAND_COMPLETED,
     BAND_FAILED,
     BAND_REFUSED,
+    BAND_SUBMITTED,
+    OWN_JOB,
+    THIS_PROCESS,
     ModeError,
     allocation_engine_arguments,
+    attempt_batch_script,
+    cluster_engine_arguments,
+    cluster_engine_command,
     engine_arguments,
     engine_batch_script,
+    engine_placement,
     rerun_arguments,
     submission_arguments,
     submission_band,
@@ -235,7 +242,7 @@ def test_the_batch_script_carries_the_measured_directives_the_guards_and_the_eng
     assert "#SBATCH --mem=4000" in lines
     assert "export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1" in lines
     engine_line = lines[-1]
-    assert engine_line.endswith("--report /runs/one/report.html --report-after-run")
+    assert engine_line.endswith("--report /runs/one/report.zip --report-after-run")
     assert "--cores 3 --resources mem_mb=3000 --latency-wait 60" in engine_line
     assert "--snakefile /checkout/Snakefile" in engine_line
     assert "--directory /runs/one" in engine_line
@@ -262,7 +269,7 @@ def test_the_script_quotes_a_path_that_a_shell_would_split() -> None:
     assert words[words.index("--snakefile") + 1] == "/checkout/Snakefile"
 
 
-def test_the_written_script_lives_in_the_run_output_and_names_itself() -> None:
+def test_the_written_script_lives_in_the_run_output_and_names_itself(tmp_path: Path) -> None:
     """Property: `write_engine_batch_script` writes `engine_batch.sh` under the run output and nowhere else, and returns that path.
 
     Class: one allocation configuration over a temporary run output.
@@ -271,7 +278,7 @@ def test_the_written_script_lives_in_the_run_output_and_names_itself() -> None:
     What kills it: writing beside the module, or under a different name than the shape states.
     Second correct implementation: any writer producing the same file at the same path; the path decides.
     """
-    run_output = Path("/tmp") / "shim-run-output-test"
+    run_output = tmp_path / "shim-run-output-test"
     run_output.mkdir(parents=True, exist_ok=True)
     path = write_engine_batch_script(
         _configuration("1_job_many_srun_tasks"), snakefile="/checkout/Snakefile", run_output=run_output
@@ -562,6 +569,70 @@ def test_a_space_separated_format_returns_the_requested_columns_in_order(tmp_pat
     assert spaced.stdout.strip() == "COMPLETED|23045000"
     assert short.stdout.strip() == "23045000|COMPLETED"
     assert accounts.stdout.splitlines() == ["allocation"]
+
+
+def test_engine_placement_sends_local_to_this_process_and_both_cluster_modes_to_their_own_job() -> None:
+    assert engine_placement(_configuration("local")) == THIS_PROCESS
+    assert engine_placement(_configuration("batch_job")) == OWN_JOB
+    assert engine_placement(_configuration("1_job_many_srun_tasks")) == OWN_JOB
+
+
+def test_the_batch_job_engine_line_carries_the_attempt_identity_as_the_executor_job_name_prefix() -> None:
+    configuration = _configuration("batch_job")
+    arguments = cluster_engine_arguments(configuration, identity="mswg0123456789ab")
+    assert "--slurm-jobname-prefix" in arguments
+    assert arguments[arguments.index("--slurm-jobname-prefix") + 1] == "mswg0123456789ab"
+    command = cluster_engine_command(
+        configuration,
+        identity="mswg0123456789ab",
+        snakefile="/checkout/Snakefile",
+        run_output="/runs/one",
+        pending=("event_frequency_fit",),
+    )
+    assert command[-3:] == ["--report", "/runs/one/report.zip", "--report-after-run"]
+    assert "--rerun-incomplete" in command
+    assert command[command.index("--forcerun") + 1] == "event_frequency_fit"
+    assert "--executor" in command
+
+
+def test_the_shared_attempt_script_carries_each_modes_request_the_identity_and_the_attempt_helper() -> None:
+    for mode, expected_request in (
+        ("batch_job", ("#SBATCH --time=30", "#SBATCH --cpus-per-task=1", "#SBATCH --mem=1000")),
+        ("1_job_many_srun_tasks", ("#SBATCH --time=24", "#SBATCH --cpus-per-task=4", "#SBATCH --mem=4000")),
+    ):
+        configuration = _configuration(
+            mode,
+            allocation=AllocationConfiguration(
+                cpus=4, memory_mb=4000, time_minutes=24, engine_cpus=1, engine_memory_mb=1000
+            ),
+        )
+        script = attempt_batch_script(
+            configuration,
+            identity="mswg0123456789ab",
+            number=3,
+            snakefile="/checkout/src/multidriver_swg/workflow/Snakefile",
+            run_output="/runs/one",
+            log_path="/runs/one/attempts/mswg0123456789ab/engine.log",
+        )
+        lines = script.splitlines()
+        assert lines[0] == "#!/bin/bash"
+        assert "#SBATCH --job-name=mswg0123456789ab" in lines
+        assert "#SBATCH --partition=standard" in lines
+        assert "#SBATCH --account=allocation" in lines
+        assert "#SBATCH --nodes=1" in lines
+        assert "#SBATCH --ntasks=1" in lines
+        for directive in expected_request:
+            assert directive in lines, (mode, directive)
+        assert "export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1" in lines
+        assert "multidriver_swg.workflow.attempt run-engine" in script
+        assert "mswg0123456789ab" in script
+        assert "--number 3" in script
+        assert "/runs/one/attempts/mswg0123456789ab/engine.log" in script
+        assert "set -euo pipefail" in script
+
+
+def test_the_fourth_band_is_submitted() -> None:
+    assert BAND_SUBMITTED == 4
 
 
 def _with_rerun_rules(configuration: MainConfiguration, *rules: str) -> MainConfiguration:

@@ -134,15 +134,9 @@ def test_the_bindings_read_the_configuration_only() -> None:
 
 
 def test_the_band_constants_agree_with_the_commands() -> None:
-    """Property: the module's three band constants equal the command's three.
-
-    Class: the two constant sets.
-    Why it is required: `submission_band` answers in band numbers and the command defines the same numbers;
-    a renumbering in one module would silently remap a refused submission or a failed run.
-    What kills it: changing one side's number.
-    Second correct implementation: importing the numbers from one module in the other; the values agree.
-    """
+    """Property: the module's four band constants equal the command's four."""
     assert modes.BAND_COMPLETED == cli.EXIT_COMPLETED
+    assert modes.BAND_SUBMITTED == cli.EXIT_SUBMITTED
     assert modes.BAND_REFUSED == cli.EXIT_REFUSED
     assert modes.BAND_FAILED == cli.EXIT_ENGINE_FAILED
 
@@ -191,7 +185,7 @@ def test_each_generated_script_takes_its_values_from_the_configuration_it_is_giv
     assert any("--cores 7 " in line for line in second.splitlines())
 
 
-def test_the_script_writer_targets_the_run_output_and_the_module_writes_nothing_beside_itself() -> None:
+def test_the_script_writer_targets_the_run_output_and_the_module_writes_nothing_beside_itself(tmp_path: Path) -> None:
     """Property: the only write call in the module writes the file under the given run output.
 
     Class: every call whose attribute names a write, and the path the writer constructs.
@@ -209,7 +203,7 @@ def test_the_script_writer_targets_the_run_output_and_the_module_writes_nothing_
     ]
     assert writes == ["write_text"]
 
-    run_output = Path("/tmp") / "modes-review-run"
+    run_output = tmp_path / "modes-review-run"
     run_output.mkdir(parents=True, exist_ok=True)
     written = modes.write_engine_batch_script(
         _configuration("1_job_many_srun_tasks"),
@@ -340,7 +334,8 @@ def toolkit_copy(toolkit_copy: ToolkitCopy) -> ToolkitCopy:
         cli_file.read_text(encoding="utf-8")
         + "\n\n_command_prepare_run = prepare_run\n\n\n"
         + "def prepare_run(configuration, configuration_path, **kwargs):\n"
-        + "    return _command_prepare_run(configuration, configuration_path, stub_graph=True)\n",
+        + "    kwargs['stub_graph'] = True\n"
+        + "    return _command_prepare_run(configuration, configuration_path, **kwargs)\n",
         encoding="utf-8",
     )
     return replace(toolkit, commit=commit_all(toolkit.root, "ask for the stub graph by name"))
@@ -379,19 +374,32 @@ def _allocation_cli_environment(tmp_path, toolkit_copy, estate):
     environment["XDG_CACHE_HOME"] = str(tmp_path / "cache")
     environment["PATH"] = str(Path(__file__).parent / "slurm_shim") + os.pathsep + environment.get("PATH", "")
     environment["SHIM_JOB_OUTPUT"] = str(tmp_path / "allocation.log")
+    environment["SHIM_STATE_DIR"] = str(tmp_path / "slurm_state")
     environment["SHIM_SBATCH_REFUSE"] = "0"
     return environment
 
 
-def test_allocation_command_refuses_without_jobs_then_runs_the_real_graph(tmp_path, toolkit_copy, estate) -> None:
-    """A rejected allocation runs nothing; accepting it runs the actual copied graph.
+def _wait_for_json(path, predicate, timeout=120):
+    import json
+    import time
 
-    Class: refused and accepted allocation requests through the public module entry point.
-    Replacing the generated script with an exit stub cannot prove a graph or report runs.
-    Killed by: executing on the calling host after rejection, or never executing the script.
-    Second correct implementation: any submission driver preserving the refusal, target
-    artifacts and report; it need not use the production handler's helper structure.
-    """
+    deadline = time.monotonic() + timeout
+    value = None
+    while time.monotonic() < deadline:
+        try:
+            value = json.loads(Path(path).read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            value = None
+        if isinstance(value, dict) and predicate(value):
+            return value
+        time.sleep(0.05)
+    raise AssertionError(f"timed out waiting for {path}; last value {value!r}")
+
+
+def test_allocation_command_refuses_without_jobs_then_submits_and_the_job_runs_the_real_graph(
+    tmp_path, toolkit_copy, estate
+) -> None:
+    """A rejected allocation runs nothing; an accepted one returns submitted and its job builds the copied graph."""
     import json
     import subprocess
     import sys
@@ -402,24 +410,22 @@ def test_allocation_command_refuses_without_jobs_then_runs_the_real_graph(tmp_pa
     refused = subprocess.run(command, env=environment, capture_output=True, text=True, timeout=30)
     assert refused.returncode == 2, refused.stderr
     assert not list(estate.run_output.glob("*/implementation_identity.json"))
+    # A refused submission leaves the attempt answered as refused, so a new start is admitted.
     environment["SHIM_SBATCH_REFUSE"] = "0"
-    completed = subprocess.run(command, env=environment, capture_output=True, text=True, timeout=180)
-    log = Path(environment["SHIM_JOB_OUTPUT"]).read_text()
-    assert completed.returncode == 0, completed.stderr + log
-    record = json.loads((estate.run_output / "run_start.json").read_text())
+    submitted = subprocess.run(command, env=environment, capture_output=True, text=True, timeout=30)
+    assert submitted.returncode == 4, submitted.stderr
+    claim = json.loads((estate.run_output / "claims" / "2.json").read_text(encoding="utf-8"))
+    attempt_dir = estate.run_output / "attempts" / claim["identity"]
+    ended = _wait_for_json(attempt_dir / "ended.json", lambda document: document["outcome"] == "completed")
+    assert ended["exit"] == 0
+    record = json.loads((estate.run_output / "run_start.json").read_text(encoding="utf-8"))
     assert record["targets"]
     assert all((estate.run_output / target).exists() for target in record["targets"])
-    assert (estate.run_output / "report.html").is_file()
+    assert (estate.run_output / "report.zip").is_file()
 
 
-def test_allocation_command_maps_an_independent_scheduler_exit_two_to_three(tmp_path, toolkit_copy, estate) -> None:
-    """An accepted job exiting two is a failed run, not a refused submission.
-
-    Class: the recorded scheduler outcome with a job id and job exit two.
-    An external scheduler fixture supplies that outcome without replacing a script builder.
-    Killed by: returning the scheduler's two or treating every nonzero exit as refusal.
-    Second correct implementation: any classifier separating job existence from job result.
-    """
+def test_an_accepted_job_with_a_nonzero_exit_still_returns_submitted(tmp_path, toolkit_copy, estate) -> None:
+    """A scheduler that prints a job id is an accepted submission whatever its own exit code."""
     import os
     import subprocess
     import sys
@@ -438,162 +444,102 @@ def test_allocation_command_maps_an_independent_scheduler_exit_two_to_three(tmp_
         text=True,
         timeout=30,
     )
-    assert completed.returncode == 3, completed.stderr
+    assert completed.returncode == 4, completed.stderr
     assert "9002" in completed.stdout
 
 
-def test_interrupt_during_real_allocation_leaves_no_writer_or_lock(tmp_path, toolkit_copy, estate) -> None:
-    """A signal to the waiting command must shut down the engine inside the allocation.
-
-    Class: real allocation scripts with an active long-running rule when only the caller is interrupted.
-    Reusing an engine seam is insufficient if an intermediate scheduler or shell consumes the signal.
-    Killed by: signalling only the waiting scheduler while its engine or rule keeps running.
-    Second correct implementation: cooperative group shutdown or explicit allocation cancellation,
-    provided all writers are gone and the engine has released its lock before return.
-    """
-    import json
+def test_the_stand_in_answers_by_job_name_cancels_only_the_named_run_and_can_fail_or_delay(tmp_path: Path) -> None:
+    """The stand-in filters status and cancellation by job name, kills the payload, and exposes failure and delay knobs."""
     import os
-    import signal
     import subprocess
-    import sys
     import time
 
-    from tests.workflow.conftest import _git
-
-    environment = _allocation_cli_environment(tmp_path, toolkit_copy, estate)
-    stub = toolkit_copy.package / "workflow" / "stubs.py"
-    stub.write_text(
-        stub.read_text().replace(
-            "    for output in context.outputs:",
-            "    import os, json, time\n"
-            "    Path('allocation_ready.json').write_text(json.dumps([os.getpid(), os.getppid()]))\n"
-            "    time.sleep(20)\n"
-            "    for output in context.outputs:",
-            1,
-        )
-    )
-    _git(toolkit_copy.root, "add", "src/multidriver_swg/workflow/stubs.py")
-    _git(toolkit_copy.root, "commit", "-q", "-m", "slow rule for interruption probe")
-    revision = _git(toolkit_copy.root, "rev-parse", "HEAD")
-    (estate.project_directory / "toolkit_revision.toml").write_text(
-        f'rule = "toolkit-revision:1"\ncommit = "{revision}"\n',
-    )
-    process = subprocess.Popen(
-        [sys.executable, "-m", "multidriver_swg.workflow", str(estate.configuration)],
-        env=environment,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-        start_new_session=True,
-    )
-    ready = estate.run_output / "allocation_ready.json"
-    try:
-        deadline = time.monotonic() + 120
-        while not ready.exists() and process.poll() is None and time.monotonic() < deadline:
-            time.sleep(0.02)
-        assert ready.exists(), "the allocation never reached a running rule"
-        captures = list(estate.run_output.glob("allocation-*.log"))
-        assert captures and any(path.stat().st_size for path in captures), "capture never started before interrupt"
-        process.send_signal(signal.SIGINT)
-        stdout, stderr = process.communicate(timeout=70)
-        assert process.returncode == 3, stdout + stderr
-        assert "interrupted:" in stderr
-        assert not list((estate.run_output / ".snakemake" / "locks").glob("*"))
-        for pid in json.loads(ready.read_text()):
-            stat = Path(f"/proc/{pid}/stat")
-            assert not stat.exists() or stat.read_text().split(") ", 1)[1].startswith("Z"), f"writer {pid} survived"
-    finally:
-        if ready.exists():
-            for pid in json.loads(ready.read_text()):
-                try:
-                    group = os.getpgid(pid)
-                    if group != os.getpgrp():
-                        os.killpg(group, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
-        if process.poll() is None:
-            os.killpg(process.pid, signal.SIGKILL)
-        process.communicate(timeout=10)
-
-
-def test_allocation_lock_refusal_preserves_lock_and_prints_operator_recourse(tmp_path, toolkit_copy, estate) -> None:
-    """A locked allocation run must keep the lock and tell the operator how to recover.
-
-    Class: accepted allocation submissions whose engine meets a pre-existing output lock.
-    Hiding the engine's lock message inside a scheduler log leaves no usable recourse in
-    the command's own output; clearing the lock would risk a concurrent writer.
-    Killed by: classifying submission failure without reporting the engine's unlock recourse.
-    Second correct implementation: relay the job's lock diagnostic or detect the same
-    lock through an authoritative scheduler result, without unlocking automatically.
-    """
-    import subprocess
-    import sys
-
-    environment = _allocation_cli_environment(tmp_path, toolkit_copy, estate)
-    locks = estate.run_output / ".snakemake" / "locks"
-    locks.mkdir(parents=True)
-    lock = locks / "0.output.lock"
-    content = "observed_record_pre_selection/pre_selection.json\n"
-    lock.write_text(content)
-    completed = subprocess.run(
-        [sys.executable, "-m", "multidriver_swg.workflow", str(estate.configuration)],
+    shim = Path(__file__).parent / "slurm_shim"
+    state = tmp_path / "state"
+    record = tmp_path / "calls.txt"
+    environment = {
+        **os.environ,
+        "PATH": str(shim) + os.pathsep + os.environ.get("PATH", ""),
+        "SHIM_STATE_DIR": str(state),
+        "SHIM_CALL_RECORD": str(record),
+    }
+    first = subprocess.run(
+        ["sbatch", "--parsable", "--job-name", "mswg111111111111", "--wrap", "sleep 30"],
         env=environment,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=10,
     )
-    log = Path(environment["SHIM_JOB_OUTPUT"]).read_text()
-    assert "LockException" in log, log
-    assert completed.returncode == 3, completed.stderr + log
-    assert lock.read_text() == content
-    assert "--unlock" in completed.stdout + completed.stderr
-    import shlex
-
-    expected = (
-        f"python -m snakemake --snakefile {shlex.quote(str(toolkit_copy.snakefile))} "
-        f"--directory {shlex.quote(str(estate.run_output))} "
-        "--profile none --workflow-profile none --unlock"
+    second = subprocess.run(
+        ["sbatch", "--parsable", "--job-name", "mswg222222222222", "--wrap", "sleep 30"],
+        env=environment,
+        capture_output=True,
+        text=True,
+        timeout=10,
     )
-    assert expected in completed.stdout + completed.stderr
-
-
-def test_second_attempt_failing_before_engine_never_borrows_first_attempt_recourse(
-    tmp_path, toolkit_copy, estate
-) -> None:
-    """An actual earlier lock refusal must not become a later attempt's diagnosis.
-
-    Class: sequential accepted allocation submissions, first locked and then failing
-    before the engine starts. A fixed or searched capture path would misreport the second.
-    Killed by: reusing a prior attempt's log when a fresh attempt produces none.
-    Second correct implementation: unique log identities or explicit fresh capture
-    initialization tied to the submission; neither borrows historical refusal text.
-    """
-    import os
-    import subprocess
-    import sys
-
-    environment = _allocation_cli_environment(tmp_path, toolkit_copy, estate)
-    locks = estate.run_output / ".snakemake" / "locks"
-    locks.mkdir(parents=True)
-    lock = locks / "0.output.lock"
-    lock.write_text("observed_record_pre_selection/pre_selection.json\n")
-    command = [sys.executable, "-m", "multidriver_swg.workflow", str(estate.configuration)]
-    first = subprocess.run(command, env=environment, capture_output=True, text=True, timeout=30)
-    assert first.returncode == 3, first.stderr
-    assert "--unlock" in first.stderr
-    prior_captures = {path: path.read_bytes() for path in estate.run_output.glob("allocation-*.log")}
-    assert prior_captures
-    assert any(b"LockException" in content for content in prior_captures.values())
-
-    scheduler = tmp_path / "early_failure_scheduler"
-    scheduler.mkdir()
-    sbatch = scheduler / "sbatch"
-    sbatch.write_text("#!/bin/sh\nprintf '9003\\n'\nexit 2\n", encoding="utf-8")
-    sbatch.chmod(0o755)
-    environment["PATH"] = str(scheduler) + os.pathsep + environment["PATH"]
-    second = subprocess.run(command, env=environment, capture_output=True, text=True, timeout=30)
-    assert second.returncode == 3, second.stderr
-    assert "9003" in second.stdout
-    assert "--unlock" not in second.stdout + second.stderr
-    assert all(path.read_bytes() == content for path, content in prior_captures.items())
-    assert lock.exists(), "the command cleared a pre-existing lock"
+    assert first.returncode == second.returncode == 0
+    by_name = subprocess.run(
+        ["squeue", "--format=%i|%T|%j", "--states=all", "--noheader", "--name", "mswg111111111111"],
+        env=environment,
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+    rows = [line for line in by_name.stdout.splitlines() if line.strip()]
+    assert len(rows) == 1 and rows[0].split("|")[2] == "mswg111111111111"
+    cancelled = subprocess.run(
+        ["scancel", "--name", "mswg111111111111"],
+        env=environment,
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+    assert cancelled.returncode == 0
+    deadline = time.monotonic() + 5
+    states = ""
+    while time.monotonic() < deadline:
+        states = subprocess.run(
+            [
+                "sacct",
+                "-X",
+                "--parsable2",
+                "--noheader",
+                "--format=JobIdRaw,State,JobName",
+                "--name",
+                "mswg111111111111",
+            ],
+            env=environment,
+            capture_output=True,
+            text=True,
+            timeout=10,
+        ).stdout
+        if "CANCELLED" in states:
+            break
+        time.sleep(0.05)
+    assert "CANCELLED" in states
+    other = subprocess.run(
+        ["sacct", "-X", "--parsable2", "--noheader", "--format=JobIdRaw,State,JobName", "--name", "mswg222222222222"],
+        env=environment,
+        capture_output=True,
+        text=True,
+        timeout=10,
+    ).stdout
+    assert "RUNNING" in other
+    subprocess.run(["scancel", second.stdout.strip()], env=environment, check=False)
+    failed = subprocess.run(
+        ["squeue", "--format=%i|%T", "--name", "x"],
+        env={**environment, "SHIM_QUERY_FAIL": "1"},
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+    assert failed.returncode != 0
+    delayed = subprocess.run(
+        ["sacct", "-X", "--parsable2", "--noheader", "--format=JobIdRaw,State", "--job", "1"],
+        env={**environment, "SHIM_SACCT_DELAY": "0.05", "SHIM_SACCT_EMPTY": "1"},
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+    assert delayed.returncode == 0 and delayed.stdout == ""
+    assert "scancel --name mswg111111111111" in record.read_text(encoding="utf-8")

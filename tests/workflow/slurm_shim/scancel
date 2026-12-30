@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# A stand-in for `scancel`, cancelling jobs by number and by name and ending their payload processes.
+#
+# Knobs:
+#   SHIM_STATE_DIR     where the job state, name and pid files live
+#   SHIM_CANCEL_FAIL=1 cancel nothing and exit 1
+#   SHIM_CALL_RECORD   file every invocation is appended to
+set -u
+
+if [ -n "${SHIM_CALL_RECORD:-}" ]; then
+    printf 'scancel %s\n' "$*" >>"${SHIM_CALL_RECORD}"
+fi
+if [ "${SHIM_CANCEL_FAIL:-0}" = "1" ]; then
+    echo "scancel: error: the cancellation was refused" >&2
+    exit 1
+fi
+
+job_ids=()
+name_filter=""
+expect=""
+for arg in "$@"; do
+    if [ "$expect" != "" ]; then
+        case "$expect" in
+            name) name_filter="$arg" ;;
+            ids) job_ids+=("$arg") ;;
+        esac
+        expect=""
+        continue
+    fi
+    case "$arg" in
+        --name=*) name_filter="${arg#--name=}" ;;
+        --name) expect="name" ;;
+        -n) expect="name" ;;
+        -n*) name_filter="${arg#-n}" ;;
+        -j | --jobs) expect="ids" ;;
+        --jobs=*) job_ids+=("${arg#--jobs=}") ;;
+        -*) : ;;
+        *) job_ids+=("$arg") ;;
+    esac
+done
+
+state_dir="${SHIM_STATE_DIR:-${TMPDIR:-/tmp}/slurm_shim_state}"
+jobs_dir="$state_dir/jobs"
+names_dir="$state_dir/names"
+pids_dir="$state_dir/pids"
+
+id_requested() {
+    [ "${#job_ids[@]}" -eq 0 ] && [ -z "$name_filter" ] && return 0
+    [ "${#job_ids[@]}" -eq 0 ] && return 1
+    local job="$1" requested item
+    for item in "${job_ids[@]}"; do
+        local IFS=','
+        for requested in $item; do
+            [ "$requested" = "$job" ] && return 0
+        done
+    done
+    return 1
+}
+
+name_requested() {
+    [ -z "$name_filter" ] && return 1
+    [ "$1" = "$name_filter" ]
+}
+
+kill_tree() {
+    local pid="$1" signal="$2" child
+    for child in $(ps -o pid= --ppid "$pid" 2>/dev/null || true); do
+        kill_tree "$child" "$signal"
+    done
+    kill -"$signal" "$pid" 2>/dev/null || true
+}
+
+[ -d "$jobs_dir" ] || exit 0
+for state_file in "$jobs_dir"/*; do
+    [ -f "$state_file" ] || continue
+    job_id="$(basename "$state_file")"
+    job_name="$(cat "$names_dir/$job_id" 2>/dev/null || true)"
+    job_name="${job_name:-shim-job}"
+    if ! id_requested "$job_id" && ! name_requested "$job_name"; then
+        continue
+    fi
+    read -r current_state _job_exit <"$state_file" 2>/dev/null || current_state=""
+    case "$current_state" in
+        COMPLETED | FAILED | CANCELLED | TIMEOUT | OUT_OF_MEMORY | NODE_FAIL | PREEMPTED | BOOT_FAIL | DEADLINE | REVOKED)
+            continue
+            ;;
+    esac
+    if [ -f "$pids_dir/$job_id" ]; then
+        pid="$(cat "$pids_dir/$job_id" 2>/dev/null || true)"
+        if [ -n "$pid" ]; then
+            kill_tree "$pid" TERM
+            sleep 0.05
+            kill_tree "$pid" KILL
+        fi
+        rm -f "$pids_dir/$job_id" 2>/dev/null || true
+    fi
+    printf 'CANCELLED 0\n' >"$state_file"
+done
+exit 0
