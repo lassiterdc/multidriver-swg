@@ -5,7 +5,7 @@ description: Prepare the local synthetic fixture, identify why the generated con
 tags: [workflow, example, fixtures, reproducibility]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-26T05:53:26.385Z
+    at: 2026-12-30T05:40:27.715Z
 sources:
   - id: openwiki-source-41eef8d630cb1b1e04ca943a
     resource: repo://.github/workflows/worked-example-deposit.yml
@@ -29,7 +29,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
   - id: openwiki-source-bf0baac1e6499a4b9ba451d5
     resource: repo://src/multidriver_swg/workflow/run_graph.py
-generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
+generated: { by: "omp", at: "2026-12-30T05:40:27.715Z" }
 ---
 
 # Worked example and input deposit
@@ -67,7 +67,7 @@ The configuration also omits `[observed_record_assembly]`, and the bindings do n
 
 ## Optional versioned deposit
 
-`examples/worked_example/deposit.toml` declares `worked-example-deposit:1` but has no active `[deposit]` table. The fetch command prints `No deposit is recorded` and exits `0` before setup or retrieval in this state. The job configured for `main` pushes and manual dispatch invokes that same command; a green job without a deposit does not demonstrate a working URL or verified bytes.
+`examples/worked_example/deposit.toml` declares `worked-example-deposit:1` but has no active `[deposit]` table. On `main` pushes and manual dispatch, the job sets up Python 3.12, installs hashed runtime requirements, the editable package without dependencies, and the test group, then invokes the fetch command. With the shipped manifest, that command prints `No deposit is recorded` and exits `0` before setup or retrieval. A green job in this state does not demonstrate a working URL, verified bytes, or a completed example run.
 
 A populated manifest requires a DOI and at least one file entry with name, URL and lowercase SHA-256 digest. The command verifies cached files before reuse, fetches an absent or mismatched file, and removes a failed or digest-mismatched download. After all files verify, it runs the example setup, copies the deposit files to `projects/example/deposit/` beside the fixture, and invokes the same main configuration. Staging verified bytes does not add event definitions or assembly product bindings. The fetcher reports a refused run if that command exits nonzero. No live retrieval was performed for this page.
 

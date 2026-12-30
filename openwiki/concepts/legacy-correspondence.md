@@ -5,7 +5,7 @@ description: How frozen stormy source relates to import-time implementation pair
 tags: [legacy, correspondence, provenance, divergence]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-28T14:47:42.981Z
+    at: 2026-12-30T05:40:27.715Z
 sources:
   - id: openwiki-source-191a678c740b0d4e6eb5b163
     resource: repo://.github/workflows/state-check.yml
@@ -37,13 +37,15 @@ sources:
     resource: repo://src/multidriver_swg/event_frequency_assessment/pre_refactor.py
   - id: openwiki-source-3a10c8a620aceddcc9ceacf7
     resource: repo://src/multidriver_swg/method_attribution/resolution.py
+  - id: openwiki-source-fc6372b3c2905a5d03013e30
+    resource: repo://src/multidriver_swg/observed_record_assembly/pooling_licence.py
   - id: openwiki-source-f6a0a9a879630fb79950cd94
     resource: repo://src/multidriver_swg/pairs.py
   - id: openwiki-source-121b7cb515f2d231a10b2fce
     resource: repo://src/multidriver_swg/side_record.py
   - id: openwiki-source-0a1a55ae1a1203be303d69b5
     resource: repo://src/multidriver_swg/workflow/end_of_run.py
-generated: { by: "omp", at: "2026-12-28T14:47:42.981Z" }
+generated: { by: "omp", at: "2026-12-30T05:40:27.715Z" }
 ---
 
 # Legacy corpus, paired implementations, and deliberate divergence
@@ -56,7 +58,7 @@ A second corpus section pins `_old_code_to_refactor_flood_frequency/` to `lassit
 
 ## Correspondence checks and recorded results
 
-Both State check and Whole suite explicitly fetch `legacy-corpus-1`. The committed correspondence reader uses `preserved_commit` to read the original bytes from Git objects rather than from deleted directories. Without that commit in the clone, it reports that the preserved input is absent. Pytest collects from `tests/`; the corpus manifest and installed divergence ledger cannot run correspondence tests in a checkout that lacks the test tree.
+Both State check and Whole suite explicitly fetch `legacy-corpus-1`. The committed correspondence reader uses `preserved_commit` to read the original bytes from Git objects rather than from deleted directories. Without that commit in the clone, it reports that the preserved input is absent. The correspondence harness is tracked at `HEAD` but is not materialized in this checkout. Pytest collects from `tests/`; the corpus manifest and installed divergence ledger cannot run correspondence tests without that harness.
 
 Corpus, extent, and extraction checks establish different things. The committed extraction check does not read the legacy files: it compares stored text with the cutting-rule and copy digests, checks both directions between in-scope ranges and record rows, and rejects stray files other than the required licence. A stored extract or `refactor_reminder` is not a passing comparison, a registered replacement callable, or evidence that an original script runs. The installed multivariate frequency pairs identify specific replacements for parts of the late flood-frequency corpus.
 
@@ -93,9 +95,11 @@ The packaged `divergence_ledger.toml` distinguishes:
 
 The packaged ledger has 49 pair entries and 35 top-level departures. Four pairs mark agreement (`diverges = false`): joint calendar, empirical joint probability, CvM distance, and synthesis attempt reading. The other 45 mark intentional changes. For example, the current gauge adapter keeps a marked missing hour missing rather than replacing it with zero, and nearest surge alignment refuses a reading outside half the target step rather than matching at any distance.
 
+Two licensed resampling departures for `_utils.py:991-1055` record that the current comparison takes first-sample picks and then second-sample picks from the same caller-supplied generator. Equal seeds reproduce each sample's picks; the legacy comparison resamples without a seed.
+
 Duration-based reclassification still has a `new_code = "not yet written"` departure. The partial-overlap merge departure now documents whole-event priority merging: an overlapping added event cannot truncate a preferred event with any valid reading. The ledger also records summing log densities and the chain's log-derivative instead of multiplying densities, upper-tail refitting CvM, seeded copula sampling, and occurrence candidate filtering and seed isolation. Tide shift and tide year retain the placeholder even with a fingerprint. Neither the status text nor a fingerprint alone establishes that a correction runs in the workflow.
 
-The later entries make three boundaries explicit: marginal acceptance matches identifier components and refuses incomplete or duplicate coverage instead of relying on substring matches and warnings; synthesis finalises per attempt and publishes only events that pass the gate rather than finalising and writing all events of a type in one pass; boundary-condition output uses the exact international-foot factor `0.3048` on the current side and the rounded reciprocal on the pre-refactor side. See [Marginal distribution fitting](marginal-distribution-fitting.md), [Timeseries synthesis](timeseries-synthesis.md), and [Boundary-condition publication](../workflows/boundary-condition-publication.md).
+The later entries make three boundaries explicit: marginal acceptance matches identifier components exactly and refuses incomplete or duplicate coverage, naming the class and statistic. The legacy side matches by substring, warns on missing coverage, and does not check duplicates. Synthesis finalises per attempt and publishes only events that pass the gate rather than finalising and writing all events of a type in one pass. Boundary-condition output uses the exact international-foot factor `0.3048` on the current side and the rounded reciprocal on the pre-refactor side. See [Marginal distribution fitting](marginal-distribution-fitting.md), [Timeseries synthesis](timeseries-synthesis.md), and [Boundary-condition publication](../workflows/boundary-condition-publication.md).
 
 Read `new_code` as the status recorded for that legacy site, not as a census of callable library behavior. For example, the simulated reclassification departure still says `not yet written`, while the `simulated-type` pair already documents and implements current typing by the two resolved criteria.
 

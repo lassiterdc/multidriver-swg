@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:4de34328253e9aa3679ad1d92e74d310e4f34be89d2a3c3b834be9aa2521b714",
+  "pageVersion": "sha256:4dfd945ffc92e1c91d18dcdbadc04b2c55f65f6fba95c5ccb6a90d11b3efd1d2",
   "claims": [
     {
       "id": "claim_5db40ea2c5ac4ea5b454069a51692aed",
@@ -44,11 +44,11 @@
     },
     {
       "id": "claim_d38c7677fd64403d94e5f637dce4ebfb",
-      "statement": "The shipped manifest has no deposit; the fetch command used by the main-branch/manual CI job exits successfully before downloading or running setup in this state.",
+      "statement": "On main pushes and manual dispatch, the worked-example deposit job selects Python 3.12 and installs hashed runtime requirements, the editable project without dependencies, and the test group before invoking the fetch command. The shipped manifest has no deposit, so the command exits successfully before downloading or running setup.",
       "evidence": [
         {
           "resource": "repo://.github/workflows/worked-example-deposit.yml#L9-L31",
-          "version": "repo-lines-v1:sha256:3cd282aefbd4a23a8e9ccb1c6e5e852063cbb57c0f357e28194cd42e26085a3f:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY2MDdkNWRhZDZjMTAxZDZlYzljMDg1MDY0ZjA1YTgzNTAyNGY0NmVkNzdiNDZlM2I0YmM5NWYyZjIzMjhkZjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIxMThiMmNkZjMwZWU2YWVlYTdjNmRhZmU4ZTY1NTQzZTgwZjRiMTMxMzNhNjk2ZTNjM2FlZmY4MWY3ZmRkNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJmNjU1ZjZmOTYwY2EwMTZkYzg0MTUyZTczNWI3YmM0ZGRkMzlkNGZlMWZmNjEyZTU3MGE4OWQ0Y2ZhMjQ0ZmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+          "version": "repo-lines-v1:sha256:66cda4870a6baee9a6890bbaf6ccfdcd6762e585c32f2f2ba77053bec2e002ba:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY2MDdkNWRhZDZjMTAxZDZlYzljMDg1MDY0ZjA1YTgzNTAyNGY0NmVkNzdiNDZlM2I0YmM5NWYyZjIzMjhkZjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIxMThiMmNkZjMwZWU2YWVlYTdjNmRhZmU4ZTY1NTQzZTgwZjRiMTMxMzNhNjk2ZTNjM2FlZmY4MWY3ZmRkNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJmNjU1ZjZmOTYwY2EwMTZkYzg0MTUyZTczNWI3YmM0ZGRkMzlkNGZlMWZmNjEyZTU3MGE4OWQ0Y2ZhMjQ0ZmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         },
         {
           "resource": "repo://examples/worked_example/deposit.toml#L8-L23",
@@ -151,7 +151,7 @@
           "version": "repo-lines-v1:sha256:145c7838cd2c395720ea386e3817a91781eb2f9470213e1d8b182add3221bc51:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA4Y2U1MDgyNjBiNTMwMTMzYWQ0NmYzNzMxMTRjMzE0NjMzODM0ZmE2MWY5OWU5YjU0YzgyYWE5MDk5ZWYwN2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ4ZWNlNTQ2NGYxZDc3ZjJkYzFiNGYxNDQ1NDY0YmE2OTIxOGQwNjkyZjU0ZjY5ZjA4ZWQ1MTU1NTQ4ZDI3ZjgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ0MDdlOTQzNjAzYTc5NDgxYjUwYjIwZTJiYzdkNGU1ZDIxMmI5ODI1Yzk1ZGU5NzM2ODE2ZTI0MjQzZTc1YjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRmOGE5YzUzMjVlNDM0ZDY4NTNjNzcxMTEyZjc4N2FmZDQ1Y2RiNTdhNTBhYzMyZDYyMzY0ZWU4Mzc2Y2Q1MjAifQ"
         },
         {
-          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L230-L245",
+          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L242-L257",
           "version": "repo-lines-v1:sha256:36d3bd9544e0da03cd539b770cc3fa864ce57840f4c695553f7952a22bea3d5a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc4MTI0NDgzNjNjYzk5YTJjNjgzMWQ1M2E5NDE5ZjZiY2U4NzMyYWI1Njg0ZTFjNzgzMzJhZDhiZGE4MDk5MzgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVlN2M5NTdiY2I0NGZiNjczYzk4YjAwNTBhNzVkMzgwODJkYjgxZDkxOGRlMzEzYTNmMDdjMTIzNTMwNmQ3ZWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImExOTA1MzMzZjZhNmM1MTNiZGM2ODM2OTI3NmUxNGJlNzRhOTQyZjBhNTBkNzhiNDczMGJkNDFkMzZlOGM0NDEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNhYWYxMmRlOTY4NmRiODkzY2M5YjU0NmMwM2I4NGRmOWJmNDlkMzExMWZmOTk3ZDhmOWUwNDRhMGFiYWNmNDIifQ"
         }
       ]
@@ -191,7 +191,7 @@
           "version": "repo-lines-v1:sha256:f3e7e8a21b997dffcec274244ae21be64d0e39546e42c99d1ad69f726ae3b2ee:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJiMWY2MWJmNjkxYTI5MzZhN2M1MTE2OTY0YzAxZTk1YjRmMWM3YmQzMGE0YjQ3YTQ3Y2U0NzI4NTM1M2JiMWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQzNGNmZWI3NGU1N2NmOTUzNGMyNjIwNTU2YTk0N2ViYTM4ZTNmMzk4MTgwNzZmNWFjZWFiM2JhNDg5ODNlZTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhhMmI3ZDVjNDlkOTZhNGU4ZjliMDExMDVhNTU3NzE5YThmZGU0Y2QzM2Y5N2EyZTYzNzg5ZGNkNjNlMWUyMWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk4MzY0NmE5MDkyOWFhMDkyMzdjNzEyYTIxZTk0NTU1YzU4YzQ0YTY2MTJiNmJlNTNlNzk0NDU2MmM1ZWUwMzkifQ"
         },
         {
-          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L448-L466",
+          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L501-L519",
           "version": "repo-lines-v1:sha256:4f11060b762232634c4315ef84bca7d4fdb451ba8d01c2f0263f70af73772e4f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3NTEzOGZkYWIwZjUyNjM0MDcyMWE0MGE2ZDYwOGVkYzJlYjdmNGZiZmJlYjNiZjQ0ZmFmOGRmMjI5ODEzZjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI0NzM2ZjFmZDc5ZWFjMDJjYTdhODA2YjU5ZTlkN2RmMTkyMDUyNjhmMzM4NWE3ZTk1MjEyMjMzNDE3Mjc0ODEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY4ZDlkY2YyMjQ0YjU2YjYzMzM4ZjMxNmVlZjkxNjE3ODBlZTRhZjkzODk2MzY4ODUyODU1YzFjYTc1NzBlYzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNjZGI1ZTE1Y2NmOTA2OTcyNjc3N2YyMzUwYTFlNThmZGI4YzIwYzI3YjhlN2FkNDIzYmNjOTQ4NmJiZjk2NTIifQ"
         }
       ]
@@ -221,6 +221,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-26T05:53:26.385Z"
+    "at": "2026-12-30T05:40:27.715Z"
   }
 }

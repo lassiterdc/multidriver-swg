@@ -5,7 +5,7 @@ description: How delivered rainfall and water-level records are verified, normal
 tags: [observed-record, rainfall, water-level, time-series]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-28T14:47:42.981Z
+    at: 2026-12-30T05:40:27.715Z
 sources:
   - id: openwiki-source-1df0e69fba6ae1edbac5cb55
     resource: repo://src/multidriver_swg/combined_event_identification/event_set.py
@@ -47,7 +47,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
-generated: { by: "omp", at: "2026-12-28T14:47:42.981Z" }
+generated: { by: "omp", at: "2026-12-30T05:40:27.715Z" }
 ---
 
 # Observed record assembly and pooling
@@ -107,6 +107,8 @@ Pre-selection computes product calendars on normalized readings before aligning 
 The parallel threshold sweep also reads `pre_selection.json`, not the licence or assembled record. It uses the run's event definitions to write `threshold_sweep.json` for the thresholds view, so this evidence is available even when the licence blocks the merge.
 
 For each statistic with values in two or more products of the same variable, the checkpoint compares every unordered pair of products that carries it. Any of the seven full-sample tests can reject a statistic; resample p-values and annual-count tests are evidence, not gate verdicts. `licence.json` records the tests, draws, annual counts and entries requiring a decision. The separate `licence_pairs.json` holds the radar–gridded rain comparison when both products exist, with hourly means by event filtered on radar status and then summed by event.
+
+The licence row supplies one generator derived from the run seed and the rule name. For each comparison it draws the full array of sample A's row indices first, then sample B's array, both with replacement from that same generator. It does not spawn child streams for the samples. The resampled tests keep their p-values in draw order even when they disagree with the full-sample verdict.
 
 For each rejected statistic, the [pooling view](../workflows/decision-views.md) presents `pool` and `do-not-pool` with the statistic's two-sample results. It offers the source scatter for rainfall when paired rates exist; otherwise it gives a reason no figure is available.
 

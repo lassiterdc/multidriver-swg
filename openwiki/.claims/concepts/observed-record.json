@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:5384fb631b6884ce518a0e50bfb65b6f0f53da5f5fd4de35cd5db670ac7b9213",
+  "pageVersion": "sha256:013e6547906376d97901216b78ea58139f540b5210b965247da68f0da8ca847e",
   "claims": [
     {
       "id": "claim_7a9e2560b1854d549d17fbaf917b33e9",
@@ -265,11 +265,11 @@
       "statement": "The licence tests every unordered product pair that carries a statistic. Only full-sample rejections trigger required rulings; resample p-values and annual-count tests are recorded evidence, while radar–gridded hourly and event comparisons are written separately.",
       "evidence": [
         {
-          "resource": "repo://src/multidriver_swg/observed_record_assembly/pooling_licence.py#L177-L219",
-          "version": "repo-lines-v1:sha256:427f7689799dd40d2af96b86fc08c3a359725b7d8a13d7f9a1a1e06e79e0acca:eyJzZWxlY3RlZExpbmVDb3VudCI6NDMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhhNTIyYTM5ZjAxMzk4MjU0OTk3YTVkYzRlMDJmZGU1ZGRhYTQ0NjIwMmVmMGM4NzkwY2Q1YzdmZWJmYTA2OTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM1NTE4Mzk4MzkxZTIyNTE4ZmJmYmVkYzM0NTA0ZTEzYTEyODI5MGVhMjUwNjk5YjE5OWVjMDJkN2YwMzNiYzAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNiNWYwZGMwMWQwNDAyZmYxMjAyNGJhN2U0YWY5ZTNhYzc3NTI3OGI3OTcwNTVmZTg5ODRiZDQxNmQyZDVlZTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFkZjdmYjc0YTMwZWEyYzg2MTY0MTJlMjYyYTU2OWNmOTMxOWQ0N2MyYzk4OTY3MTE0YTgyMTRmNzg5ODZhOWIifQ"
+          "resource": "repo://src/multidriver_swg/observed_record_assembly/pooling_licence.py#L176-L218",
+          "version": "repo-lines-v1:sha256:f787b78e73ed49e86e8fe5c32d19c7fbc412209789d34ce83a1fbb9eb2123244:eyJzZWxlY3RlZExpbmVDb3VudCI6NDMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhhNTIyYTM5ZjAxMzk4MjU0OTk3YTVkYzRlMDJmZGU1ZGRhYTQ0NjIwMmVmMGM4NzkwY2Q1YzdmZWJmYTA2OTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM1NTE4Mzk4MzkxZTIyNTE4ZmJmYmVkYzM0NTA0ZTEzYTEyODI5MGVhMjUwNjk5YjE5OWVjMDJkN2YwMzNiYzAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNiNWYwZGMwMWQwNDAyZmYxMjAyNGJhN2U0YWY5ZTNhYzc3NTI3OGI3OTcwNTVmZTg5ODRiZDQxNmQyZDVlZTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFkZjdmYjc0YTMwZWEyYzg2MTY0MTJlMjYyYTU2OWNmOTMxOWQ0N2MyYzk4OTY3MTE0YTgyMTRmNzg5ODZhOWIifQ"
         },
         {
-          "resource": "repo://src/multidriver_swg/observed_record_assembly/pooling_licence.py#L298-L344",
+          "resource": "repo://src/multidriver_swg/observed_record_assembly/pooling_licence.py#L297-L343",
           "version": "repo-lines-v1:sha256:2595921d4aa8c2ceded9d8ba3efcdda388fb7958f1e7f530e50c39640f0f05d7:eyJzZWxlY3RlZExpbmVDb3VudCI6NDcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ2N2VjODQ3MzJiZjhlMGJmNzIwMzgyOWIwMTUxNmJiZmYxNmIyYWUyNjY3MjMxYTU4ZDViMWNhZGQxOTU1YzkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNmNzhmZTIwNWFjZWViNzQ5MDEwZmM2MGY5YzY2ZTJiZjI1NTc3Mjg2NTEzNzRmMGU1MDhlZWUwY2FlMjg1ZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMwYWFhMTUyNTg3ODNiODQwMTEwMDA0OTQ1OTc5YTc2MWI3ZTA0NjZiMTM2ODU1NzRlNDQ0ZjJlMTA4OTZlMGIifQ"
         },
         {
@@ -287,7 +287,7 @@
       "statement": "Rejected pooling entries cut downstream targets unless the recorded selection explicitly rules pool. The assembly body enforces that condition before reading the pre-selection and per-source event documents.",
       "evidence": [
         {
-          "resource": "repo://src/multidriver_swg/observed_record_assembly/pooling_licence.py#L380-L395",
+          "resource": "repo://src/multidriver_swg/observed_record_assembly/pooling_licence.py#L379-L394",
           "version": "repo-lines-v1:sha256:69449c8be4dc588600ff7d155fe4096194f141408735eb0168cf8f32cb5c9620:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM5YzlkOWFlNmM1OTVkY2ZiOTQxNTgzOGU0MWRmMTAwNjY2Y2UxMDIxYmEwODcyNzhlOGZkY2NhOWIyNTVkMWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYyMzIwMjdiNjBlYjBjMGYyNjg3ZjM5ZGM0ZDQ2YWFlODMwODk5ZWZhYjMxZjY1NWYwYWMzMGYyZDg5NDdkZTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVlNDY1MTM1OWY5ZjM1ZjcxMzgwNzU2Y2UyYTc5YWE3NGJkN2Y2Y2U4NjA3ZTc1MDYxMWI5YmU0ZGEzNThiMzMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         },
         {
@@ -409,10 +409,32 @@
           "version": "repo-lines-v1:sha256:0e5c617ee87ffb76e7f15630e8c04a9e0afcc511d36271c2e3514f7cff82b5cc:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTAzMWU5ZTY3OGI4MjE3MjViYjViMmU4YWNiNDMzNWIwYzc5ZDRiZmIyNmY1N2M1MzIzZGZjZjM2OWUzMGQwOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTA1ZDU1NmM0OGZjNTY1NWM3YWY0NTRhYzYxYmVkYmM3MzNlZDI2ZDA2YmZlNzQwN2I0ZWQxNzVlOGNiNmY0ZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmNkNmU1NDMyMzEzZDBmNzc5NmQ3YzRiYzE2M2NjYjczNzZlMDAxYjM2NThlNmY1NzM4ZDdjOTU3MjkyNjE5NiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTJjZGRlOTllNjZmMTVkYTBhNzQwNDVjZjU2MzNmMDlkNGUyZTFhNTEyY2JkY2ExYjA2ZjUzZmVhNTgxOTU1MyJ9"
         }
       ]
+    },
+    {
+      "id": "claim_eb3cc7f66e3541dfad473e61e910963c",
+      "statement": "The licence comparison draws sample A's full array of resampling indices before sample B's, with replacement from the same run- and rule-derived generator and without spawning child streams; draw p-values are retained in order.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/observed_record_assembly/pooling_licence.py#L142-L153",
+          "version": "repo-lines-v1:sha256:0fe47bffa98dfaa2f17ac6052f243f9efd0fd430a53c78fd68b714ab2e805446:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBmNGU4MzkwZmIxYzMwOTk1MzVjM2Y4ZTcwOTJjNWFlMmMxODAzNjg3MTZiOGIxNWEyNzVjYzBkMmJhYzJhM2UiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwYzFmMTg4ZjE0MmVkN2E4MjQ2ODBiMjA3MTcyYzU1MTliYzYxNGE0OGZkYTdjZjE2N2VkYjhkZGY3OTk1NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIzZGYyYWNmMDZlOGMzZjAzYzcxMzVjNmU4YWM1YTljYTU0MzJhYmUwNmE3NGFjYTBmZGQ5YTUzYTAwOGY5ODciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg1MWE2ZTVmNmIwNDQ4MjRmNjZhMTlhYzI4NTQ0ZDY3MTY2NjRhODA2ZmY1MzkwOWZhMDFjMjczMzMyMWM5OTUifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/observed_record_assembly/pooling_licence.py#L203-L218",
+          "version": "repo-lines-v1:sha256:36dac0874e432f099c3dcbbde90e83b37b75f259cdfe23c398d502431c82f20c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjExNGE4OThlZTU0YmVmODVjZTViZDJkM2EzNDgyNjdkY2ZhYTgzNGRlYzBlMTQ4Y2MwY2I2Mzk5MjE2NTk4OTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM1NTE4Mzk4MzkxZTIyNTE4ZmJmYmVkYzM0NTA0ZTEzYTEyODI5MGVhMjUwNjk5YjE5OWVjMDJkN2YwMzNiYzAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY0MjIzMGZmN2RlZDM3ODEwM2QwYzUzZDI1YjRiZjQ1NWI3MDU1OTQ5ZGQ2NDA5YmRjYTVkZWQ3MzVmNWQ5NzMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFkZjdmYjc0YTMwZWEyYzg2MTY0MTJlMjYyYTU2OWNmOTMxOWQ0N2MyYzk4OTY3MTE0YTgyMTRmNzg5ODZhOWIifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/observed_record_assembly/rules.py#L345-L361",
+          "version": "repo-lines-v1:sha256:e9144f81f58f32249762c123a04dccc481644264f9da5fcd0448f4650dbbe647:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU4NWRjMDBjNTY4ZDlmYWYyN2RhMzE5YzdmNWU1M2QzODcyOTJkMTFmNjQ0ZGUwMmMwMjQ4NzM5NjJlZTg3ZmMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkYjNjNTcyNTQ2ODgxYjg1ZGRmZjVmZGU1MGEyM2JhZjUxNTAyMWU2ZmFkNzQ3M2M0NWZmNzE1YjU0NDg4ZGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJmMGVmN2JjMTM0YzE0MzQ1MWZiNDNiMWY5MTc4ZTIwNWQwY2E0MTIyNGIyMDAxOTA1N2ViMDM1ZmZkODA2NTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjkyMDY1YTFjMzE2ZTNjYmQ3MTg5MjNmYzYyYzM3YzJiZTZjMTgzNmQyZWE3NTM3NGU0MzMxOWQzOGYyZmYyZjUifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/workflow/rule_bodies.py#L551-L558",
+          "version": "repo-lines-v1:sha256:f343dd87cac57386767d0c4fd09b75ba533f30bc07e4ab5ae2dc22c485911065:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTRkZGJkMzM1ZTI4NmQ2NzRlNmIzOTlhMWZkYTBmNWVlM2VmZWRlNTI1OGVhMmFjYTM3YzU3NWRkN2VhMGNlNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTE4N2YwNjg4YjU4NjcwZTAxZWI3ZmRmZTk3YTk2MGYxNzJlOWNmZTgxOTA0OWMyODcyODRkNWU3NjBlYWI4NiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMThkNDljZjBmODEyYmZkZmQ4MjNhNWFiZjViNjAxZmVkY2JiOGRjOWRlN2E2MDk5MWVjOTIzYTMwODYxMGRjMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDQ4N2Q2ZWYwZjQ5MTU4ZGM2ODhjM2NiNjZmYThmMWM5MjdkNTNjNGRkM2U1ZmM2ZWVjNDBkYTAwYTY1YjEzYSJ9"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-28T14:47:42.981Z"
+    "at": "2026-12-30T05:40:27.715Z"
   }
 }

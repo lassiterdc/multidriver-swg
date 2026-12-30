@@ -5,7 +5,7 @@ description: Ordered tag and artifact gates, reproducible lock checks, release-s
 tags: [release, packaging, licensing, provenance]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-28T14:47:42.981Z
+    at: 2026-12-30T05:40:27.715Z
 sources:
   - id: openwiki-source-3c099d9af7cba6b30d6eaf07
     resource: repo://.gitattributes
@@ -77,7 +77,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
-generated: { by: "omp", at: "2026-12-28T14:47:42.981Z" }
+generated: { by: "omp", at: "2026-12-30T05:40:27.715Z" }
 ---
 
 # Release gates, distribution bytes, licensing, and identifiers
@@ -132,15 +132,15 @@ The `Worked example deposit` workflow runs on pushes to `main` and manual dispat
 
 ## Resolution and licensing
 
-The declared resolution cutoff is `2026-11-16T00:00:00Z`. The renderer resolves universally for Python 3.11, constrains against test-group pins, generates hashes, and produces PEP 751 `pylock.toml` plus `requirements.txt` into fresh temporary targets. `--check` compares bytes rather than rewriting committed locks. Moving the cutoff requires intentional regeneration.
+The declared resolution cutoff is `2026-11-16T00:00:00Z`. The renderer resolves universally for Python 3.12 and newer, constrains against test-group pins, generates hashes, and produces PEP 751 `pylock.toml` plus `requirements.txt` into fresh temporary targets. `--check` compares bytes rather than rewriting committed locks. Moving the cutoff requires intentional regeneration.
 
-The runtime declaration pins `pyvinecopulib==1.0.1` and `scipy==1.17.1` for dependence modelling and `scikit-learn==1.9.1` for synthesis donor selection. It also requires `lmoments3` for L-moment fitting and `xarray` and `netCDF4` for netCDF-4 publication. The test group pins all six and adds the test-only `h5netcdf` read-back engine. Zarr publication has its own runtime constraint, `zarr>=3.1.5,<4` on Python 3.12 and later; the test group pins `zarr==3.4.2` under the same condition. This marker does not raise the package minimum from Python 3.11.
+The runtime declaration pins `pyvinecopulib==1.0.1` and `scipy==1.17.1` for dependence modelling and `scikit-learn==1.9.1` for synthesis donor selection. It also requires `lmoments3` for L-moment fitting and `xarray` and `netCDF4` for netCDF-4 publication. The test group pins all six and adds the test-only `h5netcdf` read-back engine. Python 3.12 is the package minimum; neither the runtime Zarr range (`zarr>=3.1.5,<4`) nor the test pin (`zarr==3.4.2`) has a separate Python marker.
 
-Both committed runtime locks contain the three exact runtime pins, `lmoments3==1.0.8`, `xarray==2026.9.0`, `netCDF4==1.7.5.1.post1`, and `zarr==3.4.2` marked for Python 3.12 and later. Whole-suite CI explicitly fetches `legacy-corpus-1` for correspondence tests. It runs on Python 3.12 and installs hashed `requirements.txt`, installs the editable package without dependencies, then installs the test group separately. A whole-suite result is therefore not proof that the runtime locks match a fresh resolution; the release performs a separate lock comparison.
+Both committed runtime locks contain the three exact runtime pins, `lmoments3==1.0.8`, `xarray==2026.9.0`, `netCDF4==1.7.5.1.post1`, and an unconditional `zarr==3.4.2` within the Python 3.12+ resolution. Whole-suite CI explicitly fetches `legacy-corpus-1` for correspondence tests. It runs on Python 3.12 and installs hashed `requirements.txt`, installs the editable package without dependencies, then installs the test group separately. A whole-suite result is therefore not proof that the runtime locks match a fresh resolution; the release performs a separate lock comparison.
 
 Generator validation uses `jsonschema` to validate its results record against the packaged schema. The decision-view `apply` command uses `tomlkit` to preserve configuration comments and layout. Both are direct runtime dependencies, and both committed locks resolve them to `jsonschema==4.26.0` and `tomlkit==0.15.2`. The separate Conda development environment declares both and uses Python 3.12; it is not the hashed installation used by whole-suite CI.
 
-Python 3.11 is the minimum. A library installation can use the released distribution, but workflow execution requires an editable install from the declared clean checkout.
+A library installation can use the released distribution, but workflow execution requires an editable install from the declared clean checkout.
 
 Project metadata and citation declare `AGPL-3.0-or-later`. README scopes the MIT legacy corpora separately: `_old_code_to_refactor/` and `_old_code_to_refactor_flood_frequency/` remain at `legacy-corpus-1`, and copied test extractions retain their separate notice in `tests/correspondence/extractions/LICENSE`. The release licence gate compares artifact `License-Expression`, covering licences, README distribution statements, and citation terms against declared release classes. Source-tree licensing and admissible release contents are distinct questions.
 

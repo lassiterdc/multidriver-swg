@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:b1b8410b13da41c58d9405b43128a6b5c22ed1820f66b228e436a3a7ad1e5192",
+  "pageVersion": "sha256:2c77826dd24fba4e6fd251cc262df81f2b0081c7adb9251ef27c895a43c4d55c",
   "claims": [
     {
       "id": "claim_b6d9106308904b2b96e9d7d3b1ccb750",
@@ -105,8 +105,8 @@
       "statement": "Acceptance requires exactly one selected fit by exact class and statistic components for every statistic in each selected class; it rejects unknown or unavailable fits and does not automatically select candidates when no classes are named.",
       "evidence": [
         {
-          "resource": "repo://src/multidriver_swg/marginal_distribution_fitting/acceptance.py#L274-L303",
-          "version": "repo-lines-v1:sha256:f81e79dfbe2199bed85bf5ea678d60aaba7da2cb488f7a3d990782663322bc3d:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVmZDNmOTkwMGI0ZGE2MjdiMjljNzhhOWNlMDhjMDk4NWM3MDFiYTJhNzhkMTQwMDk3ODc2ZmE3NjRmMjVmMjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA4ZjNiZjM5MTE1NTk3NDUzNTU5YTg1MmUwNzE5NTFlMjExY2JhZDg1YjI4ZjMxNDk2NWFiZGQzYzNiYTljMDUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdjZTIxMzZkZTZiYzcwOTVlYjA5ZmZlZTRlODMyZmNlNjU4MTNjYzZjMzA2NzYxOWVhNjAyMTY1NzFlMDZlY2MiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY1MmMzODIwNmFkNjJhYWVkM2RmZmVhODFiNTliMDllZmE4NTc4OWM3YmU1YjM2MDFlM2UwMmMzMTQ0ZDc3YTQifQ"
+          "resource": "repo://src/multidriver_swg/marginal_distribution_fitting/acceptance.py#L275-L302",
+          "version": "repo-lines-v1:sha256:1af11ea6643bca6a064db49e3627106386dab8e806ef0d43f615556d08c1dc20:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVjOGU4NDhkMGQ0MGUyMjYwYjBlOTk1ZGE2N2QwNDk5YjJmODAyNjkwOTNhODZiY2ViMGJhNTJiZjkyMDlmMTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1MDMyZTk2NGQwOTMyMzUxZTVkMTg1MjY5MjgxYjE3MWEzYTA5YjA4YjI4NmU2NjFlYTQ3MDMyM2M4MmViNGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdmMWQ2OTVmNzllOWY0MDA5MjBmNzI1OWE5MjdlZTIyM2U0OTg3ZmY4NjI2ODI0OTk2ZTA4ZDdmY2NjNTA2OWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ2MjFmYmYzMjVmMTRhYTgyNDA1OTNmOTIyNmFjMmExNWI1YzVkODAyNjQyMzA4NjFiMTFiNjBiNWU4MDgzZGQifQ"
         },
         {
           "resource": "repo://src/multidriver_swg/marginal_distribution_fitting/acceptance.py#L339-L373",
@@ -275,10 +275,24 @@
           "version": "repo-lines-v1:sha256:219debc6a4e9afe0485d8c569aafe8763da7c54b572edf87166b755d69021853:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdkN2ZmNTY3ODZkNjgxYjE0OTNhY2NkOWU2N2M0NTgzYTc5ZDkyMDVhYmY1ZTI4YjQ5MDFlNTA1NjRiNzI5NzAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFlOWIyM2YxNTQyM2NmYmI1ZTFjNzY5N2I0MWIzYTA4OTZjODhkMDRiNzZhZjg2NjMxMDc2MmVkZTRiM2RkNGYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjMzYjQ2MjA5ZTQ3MjVhZTI5ODFmNDg5ZTljZmI0ZDdkNjVlNGVjYTVmYTlhYTM2ZmVlNGRlM2VkYjFhOGRhYzAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA5NmM2ZjFiZmNhYjAwZGZmYTQ2MTVjMGEwYTcyOGM1MjI0NWVhNmIwOTk3NTU4YmUzZjg3MTk0OWQ1ZDFiMTUifQ"
         }
       ]
+    },
+    {
+      "id": "claim_b49c487def624abd8bf5681b18d9e010",
+      "statement": "Coverage refusals use the kind uncovered for zero selected matches and doubly-covered for multiple matches; the Python name UNSELECTED still maps to uncovered.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/marginal_distribution_fitting/acceptance.py#L133-L134",
+          "version": "repo-lines-v1:sha256:b3a963c5699a69d6b594940dff333927e27adc40d472408f0e1f78768bcfc42d:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGE1N2MzZmU2NzkyYmZlZGRmYWMyOWQwMmQ5NzgwNTY3YzRkNGU5ZGNiNGU0OTZkYjcxOWI4Y2I4ZmNmMDliZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZWRjMjFlMzIyZmQwYTE1OTlmNDFhZDhiN2ExZDA4MDg5YjAwOWQ5MmIyNWZmYTY1MWNlYmNlMjJlNTNiZWI3OCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMWRiYjU1NWYyYTlhM2MyNDA0NWE3YmI4MTg0NGE2ZjdkMDRhNjQ1ZjZlN2E4OTQ3NmEwOTY1NDAwZDMxMjcwZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTIyNzU2ZWExMmMzNjRjMjEyMGUwNGEwOWIzMWI1YjM1YWJiMTU4ZTRlMTBlMTg5MTE1NjM1OGFmMmJiZjFiNCJ9"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/marginal_distribution_fitting/acceptance.py#L283-L303",
+          "version": "repo-lines-v1:sha256:73ca2c1c71641bbf27040d1db80a71e3751eb699889e72d18ddb24df4a4d1434:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNmNDhlZTFlZDgwM2JiMWVmMzk0NWFkNDVmMGJiNTFiNzg4YzI5NWFhMjcxYTIzZDU5ZGE3NDAyNWRjYTNlZTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA4ZjNiZjM5MTE1NTk3NDUzNTU5YTg1MmUwNzE5NTFlMjExY2JhZDg1YjI4ZjMxNDk2NWFiZGQzYzNiYTljMDUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg3M2Q4MDcyN2JiZmIzMWQ0ZTgxMDFkNTk0Y2FjNDY5YWNjNjIyOTI5MjczMzhlNTI2ZTQxYTVkZWYyMjk5NWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY1MmMzODIwNmFkNjJhYWVkM2RmZmVhODFiNTliMDllZmE4NTc4OWM3YmU1YjM2MDFlM2UwMmMzMTQ0ZDc3YTQifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-28T14:47:42.981Z"
+    "at": "2026-12-30T05:40:27.715Z"
   }
 }

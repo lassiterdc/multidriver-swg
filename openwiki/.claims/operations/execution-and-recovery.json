@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:5936f2ed00865357449aed2a4f651401d4cbf1b4858c31e635702b68722a50bd",
+  "pageVersion": "sha256:c7c29f9a30404c2c062548d1a9bf9c5c50024bee4281df864e4c1f9c77761615",
   "claims": [
     {
       "id": "claim_1221e6bc8c4e41a3a0d0a7caff5f9882",
@@ -384,7 +384,7 @@
     },
     {
       "id": "claim_db845379f7a649cfaec3ef30198c1dff",
-      "statement": "Zarr commit timeout leaves staging and the finalizing marker in place for already admitted writers; after quiescence, incomplete-region or publication failure removes staging instead.",
+      "statement": "QuiescenceRefusal names active writer files and leaves staging and its finalizing marker in place so already admitted writers can finish and commit can be retried. After quiescence, a missing completion record raises IncompleteRegionRefusal and removes staging, as does a later publication failure.",
       "evidence": [
         {
           "resource": "repo://src/multidriver_swg/boundary_condition_output/zarr_store.py#L16-L30",
@@ -392,7 +392,7 @@
         },
         {
           "resource": "repo://src/multidriver_swg/boundary_condition_output/zarr_store.py#L384-L432",
-          "version": "repo-lines-v1:sha256:2e52581b5ea9ae6c660538795a94a1a9784f798478ea3258309c330d9cdc8d19:eyJzZWxlY3RlZExpbmVDb3VudCI6NDksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBkNGMwMDAyMWNlYzVkZmEwNjRmMzNhODJmMzFjNDFiY2FkNjdhMDQ3YzhiYWQ2OGYxYjNlMGQwZjdhOTAwZGUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEzYjIyMzQzZTljNzU1OTIzM2RjNDZkY2VhNTg5OTY1OGY2Yzg2YTczMTRmYTQ2MjA5OGYyOTI4YWY2YWQzZjUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJiNDBlMTZlNzQ2ZjQzYjEyZmMzNTZhZTcxYzFhNDY5ZTExNGRhZDhhN2JjNmI5NWQ1ZTcwZGEyOTVmZDZjOGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNiMjM2N2JkMGRmMGE2MmRmYzNkMTIxOTkxYjI5OGZlNGU5YzNkMzI2NzUyZTY5ODU1OTQzYjZjZjRiMjQ4M2QifQ"
+          "version": "repo-lines-v1:sha256:dcfb17c03a3ae96f159f6b0a15bb3aa557e20f9bbb3a1ffcea289296face123b:eyJzZWxlY3RlZExpbmVDb3VudCI6NDksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBkNGMwMDAyMWNlYzVkZmEwNjRmMzNhODJmMzFjNDFiY2FkNjdhMDQ3YzhiYWQ2OGYxYjNlMGQwZjdhOTAwZGUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEzYjIyMzQzZTljNzU1OTIzM2RjNDZkY2VhNTg5OTY1OGY2Yzg2YTczMTRmYTQ2MjA5OGYyOTI4YWY2YWQzZjUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJiNDBlMTZlNzQ2ZjQzYjEyZmMzNTZhZTcxYzFhNDY5ZTExNGRhZDhhN2JjNmI5NWQ1ZTcwZGEyOTVmZDZjOGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNiMjM2N2JkMGRmMGE2MmRmYzNkMTIxOTkxYjI5OGZlNGU5YzNkMzI2NzUyZTY5ODU1OTQzYjZjZjRiMjQ4M2QifQ"
         }
       ]
     },
@@ -507,7 +507,7 @@
       "statement": "A do-not-pool ruling does not release a rejected assembly licence entry; the checkpoint requires pool.",
       "evidence": [
         {
-          "resource": "repo://src/multidriver_swg/observed_record_assembly/pooling_licence.py#L380-L395",
+          "resource": "repo://src/multidriver_swg/observed_record_assembly/pooling_licence.py#L379-L394",
           "version": "repo-lines-v1:sha256:69449c8be4dc588600ff7d155fe4096194f141408735eb0168cf8f32cb5c9620:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM5YzlkOWFlNmM1OTVkY2ZiOTQxNTgzOGU0MWRmMTAwNjY2Y2UxMDIxYmEwODcyNzhlOGZkY2NhOWIyNTVkMWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYyMzIwMjdiNjBlYjBjMGYyNjg3ZjM5ZGM0ZDQ2YWFlODMwODk5ZWZhYjMxZjY1NWYwYWMzMGYyZDg5NDdkZTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVlNDY1MTM1OWY5ZjM1ZjcxMzgwNzU2Y2UyYTc5YWE3NGJkN2Y2Y2U4NjA3ZTc1MDYxMWI5YmU0ZGEzNThiMzMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         },
         {
@@ -569,6 +569,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-28T14:47:42.981Z"
+    "at": "2026-12-30T05:40:27.715Z"
   }
 }

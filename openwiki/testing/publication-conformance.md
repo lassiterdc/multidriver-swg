@@ -5,7 +5,7 @@ description: The independent conformance vocabulary, authored nine-class diagnos
 tags: [conformance, mathematics, diagnosis, testing]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-26T05:53:26.385Z
+    at: 2026-12-30T05:40:27.715Z
 sources:
   - id: openwiki-source-05ccef8d4cf1698187f20464
     resource: repo://pyproject.toml
@@ -35,7 +35,7 @@ sources:
     resource: repo://src/multidriver_swg/method_attribution/status_table.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
-generated: { by: "omp", at: "2026-12-26T05:53:26.385Z" }
+generated: { by: "omp", at: "2026-12-30T05:40:27.715Z" }
 ---
 
 # Publication-math status and divergence diagnosis
@@ -92,7 +92,11 @@ For each named method, an absent table or missing equation row contributes `stat
 
 The project registers a `conformance(unit, system, part)` pytest marker. The marker and the vocabulary types do not establish executed equation coverage. Reading a status table also does not establish its completeness, numerical correctness or freshness against the running code.
 
-The checkout contains the conformance vocabulary but no equation-check modules or register files under `tests/conformance/`. Do not infer a populated equation register or a successful publication-math suite from the marker alone.
+The files under `tests/conformance/` are absent from this working tree, but the committed tree contains the intended comparison suite. Its equation register (`register/register.json`) records manuscript spans; `bindings.toml` assigns each equation one of `TEST`, `CROSS-REPO`, `UNREACHABLE`, or `NO-MANUSCRIPT-TEXT`. The binding-coverage test checks that each `TEST` row resolves to its named, marked test. That is a check of the recorded obligations, not of whether those obligations are scientifically correct. The separate register-drift tests check spans against a readable manuscript and skip when they cannot resolve one.
+
+The committed `equation_check.py` takes the equation ID from the calling test’s marker and compares the observed value with a test-supplied expectation under an exact or tolerance rule. Tests can obtain the observed value by running a stored legacy extraction through the lift harness rather than importing the legacy tree. An assertion mismatch produces a `ConformanceFailure` carrying the binding and reachability; it does not assign a divergence class. Known divergences can be recorded as strict expected failures that accept only `ConformanceDivergence`, so unexpected agreement or a different failure is not silently accepted.
+
+These committed checks describe intended coverage, not an observed test result or a refresh of the package-relative attribution status table.
 
 The boundary-condition publication gate checks artifact contracts, not manuscript equations. Generated series check counts, year count, reconciliation, identity and attributes; label tables check keys, identity and attributes. Design-storm catalogs check keys, counts and completeness, parentage, donor provenance and policy before year count, identity and attributes. Those design checks reconcile catalog rows against the carried design and synthesis evidence, not against a manuscript equation or the attribution status table.
 

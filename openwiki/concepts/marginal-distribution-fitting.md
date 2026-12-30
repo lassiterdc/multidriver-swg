@@ -5,7 +5,7 @@ description: How event statistics become candidate fits, explicitly accepted mar
 tags: [marginals, model-selection, copula, bootstrap, lag-support]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-28T14:47:42.981Z
+    at: 2026-12-30T05:40:27.715Z
 sources:
   - id: openwiki-source-1df0e69fba6ae1edbac5cb55
     resource: repo://src/multidriver_swg/combined_event_identification/event_set.py
@@ -35,7 +35,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
-generated: { by: "omp", at: "2026-12-28T14:47:42.981Z" }
+generated: { by: "omp", at: "2026-12-30T05:40:27.715Z" }
 ---
 
 # Marginal fitting, acceptance, and copula inputs
@@ -69,6 +69,8 @@ Applying a choice records the fit identifier under the marginal selection or lag
 ## Accept the recorded choice
 
 For each class named by the selected fits, every statistic in that class's candidate record must have exactly one selected fit by exact class and statistic components. Unknown names, unavailable candidates, uncovered statistics, and multiply covered statistics are refusals, not instructions to fall back. An absent selection models no classes; it does not select the highest-ranked fit.
+
+Missing coverage still has refusal kind `uncovered`; `UNSELECTED` is the Python constant for that value, not a new refusal kind. Multiple selected fits for the same class and statistic still produce `doubly-covered`.
 
 Acceptance rebuilds the chain map from the candidate's parameters and checks that its recomputed `m_out` agrees with the record. `m_out` is the family's probability mass outside the chain's domain; current forward and inverse maps condition on the allowed interval and preserve real-value order even under reflection. For a modelled marginal, acceptance requires `m_out <= m_out_bound_per_n / n` with `n` the fit sample size, plus a calibrated p-value at least as high as the lower recorded threshold. Tail quantiles are written as evidence, not tested. The per-candidate bootstrap does not calibrate the act of choosing among candidates.
 

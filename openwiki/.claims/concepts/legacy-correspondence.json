@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:a0cd4dbdacbd5fb0a2bfd86ad878e1f327c7011404b4588bbe20d8fb7f94713c",
+  "pageVersion": "sha256:30f5e433f09b3e27ce864f8822634b7cbd58bd8756e26668e8f4c62dcfd10266",
   "claims": [
     {
       "id": "claim_d515cb6568914b7ea1753eed744250d3",
@@ -144,7 +144,7 @@
       "evidence": [
         {
           "resource": "repo://src/multidriver_swg/divergence_ledger.toml",
-          "version": "repo-file-v1:sha256:b16b8cb47bac90d7d6d4b9d2575daa601502bba38a7c5b4d09d088d6cd319b89"
+          "version": "repo-file-v1:sha256:e9c47c71960539e0010298719fc035207d523d1e95ffa165072f166adb9b39dd"
         }
       ]
     },
@@ -237,8 +237,8 @@
       "statement": "The installed marginal acceptance pair entries document exact identifier-component matching instead of substring tests and refusal of missing or duplicate fit coverage instead of warning-only handling.",
       "evidence": [
         {
-          "resource": "repo://src/multidriver_swg/divergence_ledger.toml#L740-L756",
-          "version": "repo-lines-v1:sha256:79e61b7d243b2caf24f1a81f53d11f1c4c7a03f71b38875026026dde9db0c340:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFiMThjNTFlYzczMjg2OTcyZTlmN2ZlNmFiYTRjZWFkMDkyN2VmM2U1ZTY4YTVkOTk3MDQ3ZjIzZDhmM2U3MjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY1N2M2ZTczY2FiZDc0ODFhMzZiODgzM2JhMzMwOTIwMDJiMjQ4NGFkYmE4NjFhYWNhNGY1Mjg1OWI3OTc0YjQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjlmMjg2ZWI4NWIwNDFjOWQ5MTYxZmM4OWEyNTEyNTA2NWFiODY0MTFlNDY3OGI4YmFmZDhjN2JiNmU4NWIwMTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+          "resource": "repo://src/multidriver_swg/divergence_ledger.toml#L740-L792",
+          "version": "repo-lines-v1:sha256:42fcd34641aa0dbdf634f8597cf18ed12b8ad66c26be35f7cc08b0cbe185ee60:eyJzZWxlY3RlZExpbmVDb3VudCI6NTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFiMThjNTFlYzczMjg2OTcyZTlmN2ZlNmFiYTRjZWFkMDkyN2VmM2U1ZTY4YTVkOTk3MDQ3ZjIzZDhmM2U3MjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBlMWE2OWJlNmM1MDAxOTdmMjcyZWJkMmRkMGVkMWU1YzI4ZjhiMGJkNTg0OTQzYmE3NjFhOTg5YjAxZjMyZDYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjlmMjg2ZWI4NWIwNDFjOWQ5MTYxZmM4OWEyNTEyNTA2NWFiODY0MTFlNDY3OGI4YmFmZDhjN2JiNmU4NWIwMTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         }
       ]
     },
@@ -373,10 +373,24 @@
           "version": "repo-lines-v1:sha256:9cb3cf7ee9379388c413b144ae214b6c35be81927b6fab5bf1f31d98b5defa54:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU0NDY5ZWIzODk4ZTA2ZWZhNDcxNGFmOTVmNTNkODkzZjc3MmRjODY4MWQyNGJhOWQ4ZTlkOWRjZTE0NmM3NWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4MTEzMzBkYzBkMTJiZjMzY2U3NGJlNGMxNDM0ZWQ1OTgxODc3OTRmNjFkMTkzOGI5ZTUyMGEyN2QxZmY0NDMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVjYjM2MzI5NjBkZjdhYWYwMTg3NmQzZmZhZTk1MjEzNDE3MGVhOTdiMjdiNzkzODMxMmQxYjU2N2JiNjNiOGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZjZGNlYzg3MzI4ODc2YmI3OTIxOTY1YjE3NjQwZWVkMjRkNGFiYzhmMmE1Zjg4ZWFjMTAzNGY5ZmJlZGJkODIifQ"
         }
       ]
+    },
+    {
+      "id": "claim_518983b1b32f4f1795f2407a105b4765",
+      "statement": "The ledger's two licensed resampling departures at _utils.py:991-1055 specify that the current comparison draws both samples' row picks from one caller-supplied generator, first sample before second, rather than resampling without a seed.",
+      "evidence": [
+        {
+          "resource": "repo://src/multidriver_swg/divergence_ledger.toml#L398-L415",
+          "version": "repo-lines-v1:sha256:b68d48d9cc60ee9498dc87391f95f7806a9aab73abef87d5d491507e5a7c0e69:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNhYzliNGJhMmJjMzczNzg0ZjQ3ODc1NmIyOWUzMzJiYWFiZWRiMjUyZjM2OGI4Njk3YzM1NmJmMzNlNWQ0YTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJjMWNjMDk4YjMwODU3YzNhOTlkOGYzMDZhMGE0ZTk5NGE5MjIyODY0ZjRjNTEyNTRlYmVkYjgyYmViZmE0ODUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdjOGUxMTRhZTU0YmU0NDI4YjMwZDllYTIzMTM3ZmIwNGQwZWJkYWJiNWMzZWI5Y2JhNDliYzg1YWUxOWYwZWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNkMWVjNTZkOGE1Y2JiYzhhNTRiYzNhNDRmZmYzOTNhNzVkZTQ4NzYzODBjMDQ1NzYxYmEyNzg0ODBkOTQzMDkifQ"
+        },
+        {
+          "resource": "repo://src/multidriver_swg/observed_record_assembly/pooling_licence.py#L151-L152",
+          "version": "repo-lines-v1:sha256:2d429f83cbe072786aad1d3e4f62037210c776155499cbb88c27a3b71cc307af:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWRiYWJkYmJiYmJjZjY4MmQ4M2U1OTVjZDNiODAzODNjM2RhYTIzMzBmMGNmMjA2ZTcxOWQ0MjI2M2I4NGRmYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZWNmNzk1YTNkYWRjOTg1MDA2MDE4ZTYwZjllMGE1N2VmYWJiYjJkODAwNWQxMzEwNjU3MmJhNmZmMzBmYjRmNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzI5NTcwNGRiNDZlMDhhYWM3MGFkOTI1M2RiNmUyN2RhMzBhNzNlYjIxNGU5OWQ4MzFmYzkyMDJiY2M2MDU0YyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOGNjNGE3ZDFjYzc5NmFiYTNlNDY3MjMzMjdmNTE3ZTlmODExOTgyZDI1MGYwNzAyOTg2ZTRiNTc2NGFkOTU4OSJ9"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-28T14:47:42.981Z"
+    "at": "2026-12-30T05:40:27.715Z"
   }
 }

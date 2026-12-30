@@ -5,8 +5,10 @@ description: The scientific library APIs, the installed workflow's artifact and 
 tags: [architecture, workflow, scientific-computing]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-28T14:47:42.981Z
+    at: 2026-12-30T05:40:27.715Z
 sources:
+  - id: openwiki-source-98b4fef5bee3b5a0d880f16b
+    resource: repo://docs/api.md
   - id: openwiki-source-06d6c722b8b86cdeb7a0d39c
     resource: repo://legacy_corpus_record.toml
   - id: openwiki-source-23775c3de52f3ab95a13cb8b
@@ -63,7 +65,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/Snakefile
   - id: openwiki-source-de9274ba9e42deec3d3631b9
     resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-28T14:47:42.981Z" }
+generated: { by: "omp", at: "2026-12-30T05:40:27.715Z" }
 ---
 
 # System boundaries and scientific workflow graph
@@ -72,7 +74,9 @@ generated: { by: "omp", at: "2026-12-28T14:47:42.981Z" }
 
 The package exposes callable scientific APIs even where the installed workflow does not call them. `observed_record_assembly` adapts delivered rainfall and water-level products, builds coverage calendars, and aligns time steps. `combined_event_identification` exposes event independence, statistics, pairing, event-type predicates, and configurable rain and surge selection. `dependence_modelling` exposes joint-model artifact reading, fitting and refitting, sampling (including conditional sampling), and exceedance queries.
 
-`event_occurrence_modelling` exposes observed occurrence records, count simulation, slot construction, and candidate draws and assignment. `timeseries_synthesis` exposes donor and rescaling tools, timing, tide composition, and sea-level scenario decisions. Library callers can load a design-storm catalog with `read_design_storm_catalog()`, adapt an entry with `design_storm_candidate()`, and pass it to `synthesize()` in return-level mode. The candidate uses the entry's form and arm and calls the shared composition attempt. The package root also lists `generator_validation`, `method_attribution`, `conformance`, `dispatch`, `divergence_ledger`, `divergence_report`, `pairs`, `run_configuration`, `side_record`, and `workflow`.
+`event_occurrence_modelling` exposes observed occurrence records, count simulation, slot construction, and candidate draws and assignment. `timeseries_synthesis` exposes donor and rescaling tools, timing, tide composition, and sea-level scenario decisions. Library callers can load a design-storm catalog with `read_design_storm_catalog()`, adapt an entry with `design_storm_candidate()`, and pass it to `synthesize()` in return-level mode. The candidate uses the entry's form and arm and calls the shared composition attempt.
+
+The package root's `__all__` and the API reference list the same 20 public modules. Besides the packages above, they include `boundary_condition_output`, `conformance`, `dispatch`, `divergence_ledger`, `divergence_report`, `event_frequency_assessment`, `generator_validation`, `interactive_decision_support`, `marginal_distribution_fitting`, `method_attribution`, `monte_carlo_design_storms`, `pairs`, `run_configuration`, `side_record`, and `workflow`. Those exports do not determine which workflow rows run scientific code.
 
 The observed-record spine is registered: pre-selection reads the prepared products and rejects changed digests; per-source selection uses the run-start event definitions; the licence checkpoint writes comparison evidence and paired data. Priority merge requires an explicit `pool` ruling for a rejected statistic, including when the body is called outside Snakemake. It writes the observed record and assembly manifest.
 

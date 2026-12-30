@@ -5,7 +5,7 @@ description: Configured CI checks, pinned test environments, generated documenta
 tags: [testing, ci, environments, evidence]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-28T14:47:42.981Z
+    at: 2026-12-30T05:40:27.715Z
 sources:
   - id: openwiki-source-4cd1f7cdaad0608a7dcfb6b8
     resource: repo://.github/workflows/anonymization-guard.yml
@@ -77,7 +77,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/ruling_stop.py
   - id: openwiki-source-bf0baac1e6499a4b9ba451d5
     resource: repo://src/multidriver_swg/workflow/run_graph.py
-generated: { by: "omp", at: "2026-12-28T14:47:42.981Z" }
+generated: { by: "omp", at: "2026-12-30T05:40:27.715Z" }
 ---
 
 # Verification environments and available evidence
@@ -146,16 +146,16 @@ See [event-frequency assessment](../concepts/event-frequency-assessment.md), [ev
 | Run entry | Load the project-matched `run-entry:1` and compare it with an entry whose run definition or machine binding points at a different project. Composition refuses the mismatch before the revision declaration is read; the revision gate reads the declaration only from the bound project. |
 | Marginal fitting | `candidate_fitting_body` writes `candidate_marginals.json` before selection. `marginal_acceptance_body` uses the recorded selection and writes accepted marginals, copula input and lag supports; a missing or ambiguous passing fit or an unwritable selected lag support refuses all three outputs. |
 | Synthesis acceptance | The linear candidate walk records skips without charging them against the attempt budget. It stops at the first passing composition or the budget limit, so a pass on the last allowed attempt differs from exhaustion. |
-| Zarr publication | After admitted writers finish, region commit requires completion records for every declared region, runs the artifact checks, consolidates metadata and commits without clobbering. A missing completion record refuses; a timeout waiting for an active writer leaves staging intact. |
+| Zarr publication | Region commit marks staging as finalizing, then waits for admitted writers. It requires a completion record for every region before checking the assembled artifact, consolidating metadata and committing without clobbering. A writer timeout leaves staging intact for retry; a missing completion record after writers finish refuses and removes staging. |
 | Validation evidence | The graph declares observed record, event set and boundary conditions as inputs to the validation row. The validation rule composes per-cell evidence with seeded generators, validates the record before writing it, and hands figures to the caller; neither the writer nor a successful schema check issues a run verdict. |
 
 ## Environment declaration
 
-Python support starts at 3.11. Runtime dependencies include `lmoments3` for univariate fitting, `xarray`/`netCDF4` for netCDF-4 publication, and Zarr for Zarr publication on Python 3.12 and later. The optional HPC extra pins the SLURM executor plugin. The separate `test` group pins the scientific stack (including scikit-learn 1.9.1 and Zarr 3.4.2 under the same Python marker), the runner, build and documentation tools. These pins describe a reproduction environment, not verification results.
+Python support starts at 3.12. Runtime dependencies include `lmoments3` for univariate fitting, `xarray`/`netCDF4` for netCDF-4 publication, and `zarr>=3.1.5,<4` for Zarr publication. The optional HPC extra pins the SLURM executor plugin. The separate `test` group pins the scientific stack (including scikit-learn 1.9.1 and Zarr 3.4.2), the runner, build and documentation tools. Neither Zarr requirement has a separate Python marker. These pins describe a reproduction environment, not verification results.
 
 The whole-suite job installs hashed `requirements.txt`, installs the project editable without dependency resolution, then installs the test group. State check installs editable source with the test group directly. They share declarations but not identical installation procedures. Lock generation and release-byte checks are described in [release verification](../operations/release-verification.md).
 
-State check and whole suite now select Python 3.12; the documentation corpus uses Python 3.11 despite sharing the whole-suite installation command.
+State check, whole suite, documentation corpus, and both install-check jobs select Python 3.12. The documentation corpus uses the same pip installation command as whole suite, then runs only `docs_corpus` tests.
 
 Whole suite also provisions Node 24 and installs Chromium with its system dependencies via the test group's Playwright `1.65.3`. The documentation corpus shares the Python pip command, not those browser setup steps. `environment.yaml` is a separate Python 3.12 Conda development environment whose pip subsection pins `pytest-admission==0.7.0`; the CI `test` dependency group does not declare that plugin.
 

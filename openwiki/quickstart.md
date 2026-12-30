@@ -5,7 +5,7 @@ description: Install the current source, prepare external estate inputs, and fin
 tags: [quickstart, installation, workflow, navigation]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-28T14:47:42.981Z
+    at: 2026-12-30T05:40:27.715Z
 sources:
   - id: openwiki-source-133836d39d09110782d86224
     resource: repo://docs/estate-bindings.md
@@ -71,7 +71,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/run_graph.py
   - id: openwiki-source-de9274ba9e42deec3d3631b9
     resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-28T14:47:42.981Z" }
+generated: { by: "omp", at: "2026-12-30T05:40:27.715Z" }
 ---
 
 # Quickstart and task routing
@@ -86,7 +86,7 @@ To sample fitted return levels, configure `[monte_carlo_design_storms]` with an 
 
 For an existing catalog, use the separate Python composition path: read it with `timeseries_synthesis.read_design_storm_catalog`, bind the inputs, and call `timeseries_synthesis.attempt.attempt` for one entry. See [compose and replay a catalog design storm](workflows/design-storm-composition.md).
 
-For already assembled boundary-condition data, the Python library can publish grouped netCDF-4 or a Zarr store. Use `gate.publish` for a complete payload; use the Zarr region protocol when separate workers fill the store before final checks and commit. The CLI's `boundary_condition_output` row still writes a `boundary_conditions.json` stub; it does not call that library.
+For already assembled boundary-condition data, the Python library can publish grouped netCDF-4 or a Zarr store. Use `gate.publish` for a complete payload. When separate workers fill Zarr regions, `commit_regions` waits for active writers to finish (up to its timeout), requires a completion record for every declared region, checks the assembled store, and consolidates metadata before committing without overwriting the destination. The CLI's `boundary_condition_output` row still writes a `boundary_conditions.json` stub; it does not call that library.
 
 The registered [event-frequency labelling](workflows/event-frequency-labelling.md) row writes univariate labels and target intervals when active and can also write multivariate labels when the required joint-model and event inputs are available. An inactive row writes zero rows in both label tables.
 
@@ -98,7 +98,7 @@ The README identifies the older PyPI release as `0.1.0` (MIT); installing it doe
 
 ## Install from the intended checkout
 
-Use Python 3.11 or newer. From the repository root, in an activated environment:
+Use Python 3.12 or newer. To run the workflow from the intended Git checkout, install it in editable mode. From the repository root, in an activated environment:
 
 ```bash
 pip install -e .
@@ -106,9 +106,7 @@ multidriver-swg --help
 multidriver-swg --version
 ```
 
-For docs tools use `pip install -e ".[docs]"`; for the pinned Slurm executor plugin use `pip install -e ".[hpc]"`. Runtime dependencies include Matplotlib, NumPy, pandas, pyvinecopulib, scikit-learn, SciPy and pinned Snakemake, plus `lmoments3` for L-moment fitting and `xarray` and `netCDF4` for boundary-condition publication. See [release verification](operations/release-verification.md) for distribution and environment checks.
-
-The Zarr dependency is declared only on Python 3.12 or newer. Use that interpreter range for the Zarr publication path; Python 3.11 remains supported for the base installation.
+The base install includes the scientific and workflow dependencies, including `lmoments3` for L-moment fitting and `xarray`, `netCDF4`, and `zarr` for boundary-condition publication. The extras add tools: `pip install -e ".[docs]"` adds the documentation build tools, and `pip install -e ".[hpc]"` adds the pinned Slurm executor plugin. Neither extra is required to install the base package. See [release verification](operations/release-verification.md) for distribution and environment checks.
 
 **Installation alone is not run admission.** The imported package must be the source directory of a Git checkout, that checkout must be at the full commit declared by the project, and its working tree must be clean. A copied wheel inside an unrelated clone does not satisfy the source-ownership check. Ignored files do not dirty the gate; tracked edits and non-ignored untracked files do. Reconcile changes without discarding user work. See [estate and revision](configuration/estate-and-revision.md).
 
