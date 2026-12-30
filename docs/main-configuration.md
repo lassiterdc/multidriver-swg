@@ -73,6 +73,7 @@ table the form does not name is refused rather than ignored.
     options:
       members:
         - automatic_selection
+        - review
 
 ::: multidriver_swg.run_configuration.main_configuration.LocalConfiguration
     options:
@@ -336,6 +337,7 @@ so the only safe report is a halt.
 | `[version_stacking] rerun_rules` is not a list of non-empty rule names, or `allow_mixed_versions` is not `true` or `false` | A rule is named by non-empty text, and a flag that is not a boolean names neither choice. |
 | `[dependence_modelling] candidate_grid` is empty, repeats a setting, or holds an entry that is not a table of the four fit controls with an in-set value | An empty grid compares nothing, and a repeated setting would be fitted and tested twice for one model. |
 | `[judgement] automatic_selection` is present but is not non-empty text | It names a procedure, so an empty name names nothing. |
+| `[judgement] review` is present but is not `true` or `false` | It turns the review stop on or off, so a value of another kind selects neither. |
 
 The revision declaration refuses the same two shape defects — a file that is not TOML, and a key or
 `rule` the form does not name — plus a `commit` that is not forty lowercase hexadecimal characters
@@ -435,6 +437,7 @@ count_route = "{a count route name, or omit the key}"
 
 [judgement]
 automatic_selection = "{the procedure name, or omit this table}"
+review = {true or false, default false}
 
 [local]
 cores = {a positive integer, for mode = "local"}

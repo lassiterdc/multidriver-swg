@@ -40,6 +40,7 @@ peak memory beside the row's request and grant in `resource_use.json`.
 """
 
 import sys
+import tomllib
 from pathlib import Path
 
 _SOURCE_ROOT = str(Path(workflow.basedir).parents[1])
@@ -70,7 +71,7 @@ from multidriver_swg.workflow.report_items import DIVERGENCE  # noqa: E402
 from multidriver_swg.workflow.requests import granted_scope  # noqa: E402
 from multidriver_swg.workflow.rule_runner import run_rule  # noqa: E402
 from multidriver_swg.workflow.run_graph import run_graph  # noqa: E402
-from multidriver_swg.workflow.ruling_stop import resolve_reader, stop_targets  # noqa: E402
+from multidriver_swg.workflow.ruling_stop import resolve_reader, review_cut, review_evidence_rows, stop_targets  # noqa: E402
 from multidriver_swg.workflow.run_start import PROCEDURE_OUTCOMES  # noqa: E402
 
 RUN_START = require_graph_start()
@@ -81,6 +82,16 @@ CONFIGURATION = MainConfiguration.load(RUN_START.main_configuration)
 
 # The run's rule table: the fixed rows, and the design-storm branch built from the design its configuration selects.
 GRAPH = run_graph(RUN_START)
+
+# The selection document as its TOML tables, read once per parse for the review stop; `None` when the run records none.
+SELECTION_DOCUMENT = (
+    None
+    if RUN_START.selection is None
+    else tomllib.loads(Path(RUN_START.selection).read_text(encoding="utf-8"))
+)
+
+# The rows rendered as checkpoints while the review is on: the rows that write a judgement's evidence.
+REVIEW_ROWS = review_evidence_rows(GRAPH) if RUN_START.review else frozenset()
 
 # Every artifact name the table declares, mapped to the path its producing rule writes it to.
 PRODUCERS = {output: f"{spec.name}/{output}" for spec in GRAPH for output in spec.outputs}
@@ -93,8 +104,11 @@ def run_targets(wildcards):
     the engine has reached. A reader takes its row's declared output path and the run's selection document,
     and answers the entries the selection lacks; a checkpoint whose answer is non-empty cuts every row
     downstream of it. `resolve_reader` turns the row's import path into the function its owning system
-    publishes, so no reader is named here and a system re-points its own row. `all`, `end_of_run` and the
-    attribution row each derive their inputs from this one list, so the post-checkpoint list is stated once.
+    publishes, so no reader is named here and a system re-points its own row. While the review is on, the
+    rows that write a judgement's evidence are checkpoints too, and `review_cut` compares the evidence the
+    run has just built with the selection's confirmation records and cuts an unconfirmed judgement's
+    `used_by` rows and everything made from them. `all`, `end_of_run` and the attribution row each derive
+    their inputs from this one list, so the post-checkpoint list is stated once.
     """
     selection = None if RUN_START.selection is None else load_selection(RUN_START.selection)
 
@@ -102,7 +116,17 @@ def run_targets(wildcards):
         output = Path(getattr(checkpoints, spec.name).get().output[0])
         return resolve_reader(spec.checkpoint_reader)(output, selection)
 
-    targets = list(stop_targets(RUN_START.targets, lacks, table=GRAPH))
+    def review(spec):
+        output = Path(getattr(checkpoints, spec.name).get().output[0])
+        return review_cut(
+            spec,
+            run_output=output.parent.parent,
+            run_start=RUN_START,
+            selection_document=SELECTION_DOCUMENT,
+            table=GRAPH,
+        )
+
+    targets = list(stop_targets(RUN_START.targets, lacks, table=GRAPH, review=review if RUN_START.review else None))
     if not RUN_START.stub_graph:
         missing = missing_computations(targets, GRAPH)
         if missing:
@@ -211,10 +235,11 @@ rule end_of_run:
 
 for spec in GRAPH:
     # A checkpoint row and every other row carry the same directives; the engine needs the `checkpoint:`
-    # keyword for a row whose output a reader is asked about, and `rule:` for the rest. Both branches call
-    # ONE runner, which looks the row's body up by name; the checkpoint row's body is the licence body, and
+    # keyword for a row whose output a reader is asked about, and `rule:` for the rest. While the review is
+    # on, the rows that write a judgement's evidence are rendered as checkpoints too. Both branches call ONE
+    # runner, which looks the row's body up by name; the checkpoint row's body is the licence body, and
     # every other row's is the stub until its compute system adds one.
-    if spec.checkpoint:
+    if spec.checkpoint or spec.name in REVIEW_ROWS:
         checkpoint:
             name:
                 spec.name

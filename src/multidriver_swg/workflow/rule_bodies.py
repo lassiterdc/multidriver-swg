@@ -452,7 +452,11 @@ def candidate_fitting_body(context: RuleContext) -> SeedOrigin | None:
     run = read_run_start(output.parent.parent / RUN_START_FILE)
     keyring = seed_keyring(run.seed, context.rule_name, {})
     document = fit_candidates(
-        event_set, run.compute_system_tables.marginal_distribution_fitting, run.side_selection, keyring
+        event_set,
+        run.compute_system_tables.marginal_distribution_fitting,
+        run.side_selection,
+        keyring,
+        cpus=context.cpus,
     )
     write_candidate_record(output, document)
     return keyring.origin() if keyring.origin().extensions else None

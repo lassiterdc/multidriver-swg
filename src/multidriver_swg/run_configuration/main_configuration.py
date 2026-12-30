@@ -219,7 +219,7 @@ _RUN_DEFINITION_KEYS = ("rule", *_RUN_VALUE_KEYS)
 
 _MACHINES_DIRECTORY = "machines"
 
-_JUDGEMENT_KEYS = ("automatic_selection",)
+_JUDGEMENT_KEYS = ("automatic_selection", "review")
 
 _LOCAL_KEYS = ("cores",)
 
@@ -532,15 +532,32 @@ class JudgementConfiguration:
     there.
     """
 
+    review: bool = False
+    """Whether a review stop is checked after each judgement's evidence row is built.
+
+    It is OPTIONAL and `False` by default, so a configuration that omits it runs as before: a judgement's
+    recorded choice is consumed without asking for its confirmation on the run's own evidence. When true,
+    the rows that write a judgement's evidence become checkpoints, and the run ends there until every
+    needed address of that judgement carries a record that the choice was applied on that evidence.
+
+    Not established: that a review run has a selection document to confirm choices in; the pre-run step
+    refuses a review with no selection document, because there is no recorded choice to review.
+    """
+
     def __post_init__(self) -> None:
-        """Refuse a procedure name that is not non-empty text."""
-        if self.automatic_selection is None:
-            return
-        if not isinstance(self.automatic_selection, str) or not self.automatic_selection.strip():
+        """Refuse a procedure name that is not non-empty text, and a review flag that is not a boolean."""
+        if self.automatic_selection is not None and (
+            not isinstance(self.automatic_selection, str) or not self.automatic_selection.strip()
+        ):
             raise MainConfigurationError(
                 f"field 'judgement.automatic_selection' is {self.automatic_selection!r}: it names a "
                 "procedure that would choose the models without a human, so it is non-empty text and "
                 "nothing else; omit the field to keep the judgement stage"
+            )
+        if not isinstance(self.review, bool):
+            raise MainConfigurationError(
+                f"field 'judgement.review' is {self.review!r}: it turns the review stop on or off, so it is "
+                "true or false and nothing else; omit it for false"
             )
 
 
@@ -3121,6 +3138,7 @@ def _judgement_configuration(document: Mapping[str, object]) -> JudgementConfigu
     _require_named_keys(declared, _JUDGEMENT_KEYS, label="'judgement' table")
     return JudgementConfiguration(
         automatic_selection=_optional_text(declared, "automatic_selection", "judgement.automatic_selection"),
+        review=_optional_boolean(declared, "review", "judgement.review"),
     )
 
 

@@ -77,6 +77,17 @@ where they are unset: `OPENBLAS_NUM_THREADS=1`, `OMP_NUM_THREADS=1` and `MKL_NUM
 imports `numpy`, which otherwise starts one thread per core, and a login node that limits the process count
 can refuse to start the engine at all.
 
+## Rows on several CPUs
+
+One row is split into units of work and runs its units through `multidriver_swg.workers.map_units`:
+`marginal_distribution_fitting` into one unit per event type, statistic and candidate distribution. With one
+CPU a split row runs the units in its own process in unit order; with several CPUs it runs them in worker
+processes with one numerical-library thread each and returns the results in the same order. A unit that raises
+ends the row, and the row writes its files only after every unit returns. Each unit draws from its own
+generator, so a row gives equal outputs on one and on several CPUs. The CPUs a row is granted come from its
+request (see `[slurm.default]` and `[slurm.rows.{row}]` above) and appear in `{row}/granted.json` and
+`resource_use.json`; every other row runs in one process.
+
 ## Finding, stopping and restarting a run
 
 `multidriver-swg status CONFIG` prints the condition of the current attempt: one of `unknown`, `running`,
@@ -286,6 +297,24 @@ To continue, add the missing ruling to the selection document and run the comman
 the resumed run continues from where the first stopped, building the rows after that stopping point and not
 running the rows up to it again. A run that had no document can start from one holding the rulings alone,
 because a ruling needs no selection beside it.
+
+## Reviewing each judgement before it is consumed
+
+`[judgement] review = true` turns a review stop on; it is off by default. While it is on, the rows that write
+a judgement's evidence are checkpoints as well, and after each has run the workflow compares the sha256 of
+that evidence with the confirmation records the apply command left in the selection document's
+`stamp.inputs`, one per address of that judgement. A missing or different record for any needed address cuts
+the rows that use the judgement's choice and everything made from them, while the judgement's page stays in
+the report. A row that makes a judgement's own evidence is not cut by that judgement, and judgements whose
+evidence is ready together stop together. A judgement chosen by an automatic procedure is not reviewed, and an
+address whose choice the run does not need asks for no confirmation. A run with the review on and no selection
+document is refused before the start.
+
+To confirm a judgement, apply its choice again on the evidence the run has built: the apply command records the
+evidence digests beside the choice, and the next start continues from that judgement. Applying another choice
+changes it. Rebuilding an evidence row during a start changes its digest, so a confirmation made on earlier
+evidence stops the run at that judgement in the same start. The review setting is in the run-start record and
+in no row's fingerprint, so turning it on or off rebuilds nothing.
 
 ## Rebuilding chosen rules at a new toolkit commit
 

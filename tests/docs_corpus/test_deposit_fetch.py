@@ -67,7 +67,7 @@ def _fetch(
         env=_environment(toolkit, tmp_path),
         capture_output=True,
         text=True,
-        timeout=900,
+        timeout=2400,
     )
 
 

@@ -337,7 +337,8 @@ def prepare_run(
 
     Raises `PreRunError` naming the file or field every refusal acts on: a binding document that cannot be
     read or does not bind one of the three keys; a projection whose revision declaration cannot be read; a
-    revision gate refusal; a selection artifact the artifact's own reader refuses; a configuration whose
+    revision gate refusal; a selection artifact the artifact's own reader refuses; a review setting whose run has
+    no selection document; a configuration whose
     `judgement.automatic_selection` names a route the registry does not hold, or a procedure whose preconditions are
     unmet (a document with no marginal selection, an empty diagnostic record, a selection the procedure cannot make);
     a `[slurm]` request table the run's rule table cannot satisfy — a row name the graph does not hold,
@@ -379,6 +380,13 @@ def prepare_run(
     selection_path = keys["selection"]
 
     selection_present = _selection_present(selection_path)
+    if configuration.judgement.review and not selection_present:
+        raise PreRunError(
+            f"the configuration's judgement.review is true and the run has no selection document at "
+            f"{selection_path}: a review stops at each judgement until its choice is confirmed on the evidence "
+            "the run built, so a run with no selection document has no recorded choice to confirm; write the "
+            "selection document or omit the review setting"
+        )
     route_name = configuration.judgement.automatic_selection or DEFAULT_ROUTE
     if route_name not in ROUTES:
         raise PreRunError(
@@ -522,6 +530,7 @@ def prepare_run(
         procedure_outcome={"dependence": outcome},
         known_issues=known_issue_report(selected_routes),
         stub_graph=stub_graph,
+        review=configuration.judgement.review,
     )
     destination = run_output / RUN_START_FILE if record_path is None else Path(record_path)
     try:

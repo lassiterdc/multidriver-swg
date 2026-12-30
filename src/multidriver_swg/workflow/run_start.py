@@ -91,13 +91,14 @@ _FIELDS = (
     "procedure_outcome",
     "known_issues",
     "stub_graph",
+    "review",
 )
 
 # The fields a record may omit. A record written before `known_issues` existed was prepared when no route carried a
 # known issue, so its absence states the empty report; a record written before `procedure_outcome` existed was
-# prepared by a run with no procedure, so its absence states the interactive outcome. Every other absent field is
-# refused.
-_OPTIONAL_FIELDS = ("known_issues", "procedure_outcome", "stub_graph")
+# prepared by a run with no procedure, so its absence states the interactive outcome; `stub_graph` and `review` are
+# written only when true, and their absence states false. Every other absent field is refused.
+_OPTIONAL_FIELDS = ("known_issues", "procedure_outcome", "stub_graph", "review")
 
 
 class RunStartError(Exception):
@@ -150,6 +151,9 @@ class RunStart:
       decision and known issues, built by the preparing step from the same entries it warned on. Last and
       defaulted to the empty report, which is what a record written before the field existed states, because no
       route then carried a known issue; the reader accepts the field's absence for that reason and for no other.
+    - `review` — whether the run checks each judgement's evidence against the choice the apply command confirmed
+      it on. Defaulted to false and written only when true, so a record for a run without review is unchanged;
+      the workflow file reads it to render the evidence rows as checkpoints.
 
     Frozen, so a record a parse holds cannot be edited into one the preparer never wrote. The record is
     written WHOLE and never appended to, so a repeated write replaces the answer rather than accumulating
@@ -170,9 +174,10 @@ class RunStart:
     procedure_outcome: Mapping[str, str] = field(default_factory=dict)
     known_issues: KnownIssueReport = field(default_factory=lambda: KnownIssueReport(routes=()))
     stub_graph: bool = False
+    review: bool = False
 
     def __post_init__(self) -> None:
-        """Refuse a path that is not absolute as the field requires, a target that is not relative, a judgement state outside the four, a compute-system tables value that is not the tables type, a seed that is not a non-negative integer, and a side selection that is not the selector type."""
+        """Refuse a path that is not absolute as the field requires, a target that is not relative, a judgement state outside the four, a compute-system tables value that is not the tables type, a seed that is not a non-negative integer, a side selection that is not the selector type, and a non-boolean stub-graph or review flag."""
         _require_absolute_text("main_configuration", self.main_configuration)
 
         if not isinstance(self.targets, tuple) or not self.targets:
@@ -258,6 +263,12 @@ class RunStart:
                 "absent for every other run"
             )
 
+        if not isinstance(self.review, bool):
+            raise RunStartError(
+                f"field 'review' is {self.review!r}: it turns the review stop on or off, and is true or false "
+                "or absent for false"
+            )
+
     def to_document(self) -> dict[str, object]:
         """Return the record as the one JSON object the file carries, the version literal first."""
         document: dict[str, object] = {
@@ -278,6 +289,8 @@ class RunStart:
         }
         if self.stub_graph:
             document["stub_graph"] = True
+        if self.review:
+            document["review"] = True
         return document
 
     def write(self, path: str | Path) -> None:
@@ -308,17 +321,17 @@ def read_run_start(path: str | Path) -> RunStart:
       array of relative paths, `judgement` is outside its four states, `compute_system_tables` is not a
       table of the compute-system tables the configuration returned, `seed` is not a non-negative integer,
       `side_selection` is not a table of its two parts or names a side the toolkit does not hold,
-      `allow_mixed_versions` is not a boolean, `procedure_outcome` is not a table of decision outcomes, or
-      `known_issues` is not a known-issue report table.
+      `allow_mixed_versions` is not a boolean, `procedure_outcome` is not a table of decision outcomes,
+      `known_issues` is not a known-issue report table, or `review` is not a boolean.
 
     A file that does not exist raises the operating system's error rather than this refusal, so a gate can
     distinguish "the preparer never wrote one" from "it wrote one this form refuses" without parsing a
     message.
 
     Deliberately NOT a `load` that defaults a missing field: every required field is a fact the parse needs, and a
-    default would be a second, silent statement of the preparer's intent. The two fields that may be absent,
-    `known_issues` and `procedure_outcome`, read as the empty report and the interactive outcome, which is what a
-    record written before each field existed states.
+    default would be a second, silent statement of the preparer's intent. The fields that may be absent —
+    `known_issues`, `procedure_outcome`, `stub_graph` and `review` — read as the empty report, the interactive
+    outcome and false, which is what a record written before each field existed states.
     """
     target = Path(path)
 
@@ -384,6 +397,7 @@ def read_run_start(path: str | Path) -> RunStart:
             procedure_outcome=_read_procedure_outcome(document, target),
             known_issues=_read_known_issues(document, target),
             stub_graph=document.get("stub_graph", False),
+            review=document.get("review", False),
         )
     except RunStartError as error:
         raise RunStartError(f"run-start record {target}: {error}") from error
