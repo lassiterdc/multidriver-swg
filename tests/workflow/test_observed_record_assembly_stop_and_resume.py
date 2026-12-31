@@ -43,14 +43,14 @@ def _radar(path: Path, rate: int, *, extra_later_event: bool = False) -> None:
     starts = [6 + 54 * index for index in range(8)]
     if extra_later_event:
         starts[-1] += 54
-    values = [0.0] * (22 * 24 * 12)
+    values = [0.0] * (22 * 24 * 30)
     for index, start in enumerate(starts):
-        values[start * 12 : (start + 24) * 12] = [float(rate + index)] * (24 * 12)
+        values[start * 30 : (start + 24) * 30] = [float(rate + index)] * (24 * 30)
         # Identical, nonconstant peaks isolate the rejection to the 24-hour mean.
-        values[start * 12] = float(100 + index)
+        values[start * 30] = float(100 + index)
     pd.DataFrame(
         {"rain_mean": values, "bias_corrected": 1.0},
-        index=pd.date_range("2020-01-01", periods=len(values), freq="5min", name="time"),
+        index=pd.date_range("2020-01-01", periods=len(values), freq="2min", name="time"),
     ).to_csv(path)
 
 

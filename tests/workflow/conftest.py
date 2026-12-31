@@ -348,8 +348,8 @@ def add_second_rain_product(project_directory: Path, bindings: Path, configurati
     other = project_directory / "products" / "second.csv"
     other.parent.mkdir(parents=True, exist_ok=True)
     pd.DataFrame(
-        {"rain_mean": [value * 2.8 for value in rain for _ in range(12)], "bias_corrected": 1.0},
-        index=pd.date_range(start, periods=len(rain) * 12, freq="5min", name="time"),
+        {"rain_mean": [value * 2.8 for value in rain for _ in range(30)], "bias_corrected": 1.0},
+        index=pd.date_range(start, periods=len(rain) * 30, freq="2min", name="time"),
     ).to_csv(other)
     with bindings.open("a", encoding="utf-8") as handle:
         handle.write(f'"{PROJECT}.second" = "{other}"\n')
@@ -363,7 +363,7 @@ def add_second_rain_product(project_directory: Path, bindings: Path, configurati
 def write_assembly_products(project_directory: Path) -> dict[str, Path]:
     """Write the two legacy product files of the baseline assembly table under `project_directory` and return their paths by product key.
 
-    The radar file holds the shared series' rain on the radar step (twelve rows per hour) with every status present,
+    The radar file holds the shared series' rain on the radar step (thirty rows per hour) with every status present,
     and the water-level file holds the shared series' surge hourly. Writing is idempotent, so a caller that needs the
     paths twice gets the same bytes.
     """
@@ -372,8 +372,8 @@ def write_assembly_products(project_directory: Path) -> dict[str, Path]:
     directory.mkdir(parents=True, exist_ok=True)
     paths = {key: directory / name for key, name in _ASSEMBLY_PRODUCT_FILES.items()}
     radar = pd.DataFrame(
-        {"rain_mean": [value for value in rain for _ in range(12)], "bias_corrected": 1.0},
-        index=pd.date_range(start, periods=len(rain) * 12, freq="5min", name="time"),
+        {"rain_mean": [value for value in rain for _ in range(30)], "bias_corrected": 1.0},
+        index=pd.date_range(start, periods=len(rain) * 30, freq="2min", name="time"),
     )
     radar.to_csv(paths["radar"])
     water_level = pd.DataFrame(

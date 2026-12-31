@@ -56,7 +56,7 @@ def inputs() -> dict:
     """Two products, two operations (one of several steps), a calendar with a gap and a licence with one ruling."""
     return {
         "products": [
-            _declaration("test.radar.rainfall", RADAR_VERSION, pd.Timedelta(minutes=5)),
+            _declaration("test.radar.rainfall", RADAR_VERSION, pd.Timedelta(minutes=2)),
             _declaration("test.gauge.level", LEVEL_VERSION, pd.Timedelta(hours=1)),
         ],
         "operations": [OPERATIONS["A-6"], OPERATIONS["A-1"]],
@@ -69,7 +69,7 @@ def inputs() -> dict:
 def test_products_carry_identity_path_key_and_input_step_in_the_callers_order(inputs):
     manifest = compose_manifest(**inputs)
     assert manifest["products"] == [
-        {"key": "test.radar.rainfall", "version": RADAR_VERSION, "input_step_seconds": 300.0},
+        {"key": "test.radar.rainfall", "version": RADAR_VERSION, "input_step_seconds": 120.0},
         {"key": "test.gauge.level", "version": LEVEL_VERSION, "input_step_seconds": 3600.0},
     ]
 

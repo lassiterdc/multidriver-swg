@@ -59,9 +59,9 @@ path_key = "smoke.run.radar"
 _RADAR = """\
 time,rain_mean,bias_corrected
 2020-01-01 00:00:00,2,True
-2020-01-01 00:05:00,4,False
-2020-01-01 00:10:00,6,
-2020-01-01 00:20:00,8,True
+2020-01-01 00:02:00,4,False
+2020-01-01 00:04:00,6,
+2020-01-01 00:08:00,8,True
 """
 
 _LEVEL = """\
@@ -148,13 +148,13 @@ def test_pre_selection_runs_from_prepared_products_without_configuration_or_bind
 
     document = read_pre_selection(document_path)
     assert document.rain["radar"].values == (2.0, 4.0, 6.0, None, 8.0)
-    assert document.surge["hourly"].step == pd.Timedelta(minutes=5)
-    assert document.surge["hourly"].values[:13] == (3.0,) * 12 + (5.0,)
+    assert document.surge["hourly"].step == pd.Timedelta(minutes=2)
+    assert document.surge["hourly"].values[:31] == (3.0,) * 30 + (5.0,)
     tide = read_observed_tide(tide_path)
     assert tide.start == document.surge["hourly"].start
-    assert tide.step == pd.Timedelta(minutes=5)
+    assert tide.step == pd.Timedelta(minutes=2)
     assert tide.unit == "ft"
-    assert tide.values[:24] == (2.0,) * 24
+    assert tide.values[:60] == (2.0,) * 60
     assert tide.values[-1] == 2.0
     assert None in tide.values
     assert document.covered_day_calendar == (date(2020, 1, 1),)
@@ -244,10 +244,10 @@ def test_licence_writes_comparison_evidence_and_only_scatters_radar_against_grid
     _prepare(configuration, run_directory)
 
     start = pd.Timestamp("2020-01-01")
-    step = pd.Timedelta(minutes=5)
-    radar = SeriesDocument(start, step, "mm/h", (0.5, 1.5) * 6 + (2.5, 3.5) * 6)
-    second = SeriesDocument(start, step, "mm/h", (3.0,) * 12 + (1.0,) * 12)
-    availability = (1.0,) * 12 + ((1.0,) if second_hour_available else (None,)) * 12
+    step = pd.Timedelta(minutes=2)
+    radar = SeriesDocument(start, step, "mm/h", (0.5, 1.5) * 15 + (2.5, 3.5) * 15)
+    second = SeriesDocument(start, step, "mm/h", (3.0,) * 30 + (1.0,) * 30)
+    availability = (1.0,) * 30 + ((1.0,) if second_hour_available else (None,)) * 30
     status = SeriesDocument(start, step, "status", availability)
     rain = {"radar": radar}
     statuses = {"radar": status} if first_kind == "radar_rainfall" else {}
@@ -269,7 +269,7 @@ def test_licence_writes_comparison_evidence_and_only_scatters_radar_against_grid
                 EventEntry(
                     f"{product}-{index}",
                     stamp,
-                    stamp + step * 23,
+                    stamp + step * 59,
                     {"trailing_mean@24h": float(offset + index)},
                 )
             )
@@ -344,7 +344,7 @@ def _merge_inputs(
         )
     _prepare(configuration, run_directory)
 
-    start, step, steps = pd.Timestamp("2020-01-01"), pd.Timedelta(minutes=5), 3 * 288
+    start, step, steps = pd.Timestamp("2020-01-01"), pd.Timedelta(minutes=2), 3 * 720
 
     def span(first: str, last: str) -> tuple[pd.Timestamp, pd.Timestamp]:
         return pd.Timestamp(first), pd.Timestamp(last)
@@ -443,7 +443,7 @@ def test_merge_pools_a_rejected_statistic_on_a_pool_ruling_and_writes_the_record
     assert candidates["rain"].floor == 0.5
     merged = read_observed_record_merged(record_path)
     assert merged.selected_events == {}
-    assert len(merged.rain_series.values) == 3 * 288
+    assert len(merged.rain_series.values) == 3 * 720
     written = json.loads(record_path.read_text(encoding="utf-8"))
     expected_days = ["2020-01-01", "2020-01-02", "2020-01-03"]
     assert written["covered_day_calendar"] == expected_days

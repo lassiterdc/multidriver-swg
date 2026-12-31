@@ -1789,7 +1789,7 @@ def declare_process_ncei_data(fixtures):
         """The rate and depth series for an excluded year and for none."""
         data = {}
         for case, exclude in (("included", []), ("excluded", [2014])):
-            rate, depth = finished["process_ncei_data"](series.copy(), 5, exclude)
+            rate, depth = finished["process_ncei_data"](series.copy(), 2, exclude)
             pack(data, f"{case}__rate", rate)
             pack(data, f"{case}__depth", depth)
         return xarray.Dataset(data)

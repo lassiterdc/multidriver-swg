@@ -48,7 +48,7 @@ current = { function = "multidriver_swg.observed_record_assembly.alignment:bound
 diverges = true
 changed = "A water-level reading is carried forward across the minutes of its own source step only, 59 one-minute values for the hourly record and 5 for the 6-minute record, and a longer gap is left missing; the legacy code carried a reading forward across a gap of any length."
 why = "A value carried across a gap longer than the reading's own source step is a surge no gauge recorded, and it reaches surge event selection as if it were measured."
-judged_correct_when = "Every five-minute step whose minutes all lie beyond the carried minutes of the last reading is missing, every other step equals the legacy value, a record with no gap longer than its source step gives the legacy table, and a run that selects the legacy side reproduces the legacy fill."
+judged_correct_when = "Every radar step whose minutes all lie beyond the carried minutes of the last reading is missing, every other step equals the legacy value, a record with no gap longer than its source step gives the legacy table, and a run that selects the legacy side reproduces the legacy fill."
 
 [[pair]]
 id = "observed-record-assembly.gauge-end-pad"

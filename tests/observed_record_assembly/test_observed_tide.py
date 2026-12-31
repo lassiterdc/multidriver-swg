@@ -29,7 +29,7 @@ from multidriver_swg.run_configuration.main_configuration import (
 from multidriver_swg.run_configuration.path_resolver import PathKey
 
 START = pd.Timestamp("2020-01-01 00:00:00")
-FIVE_MINUTES = pd.Timedelta(minutes=5)
+RADAR_STEP = pd.Timedelta(minutes=2)
 HOUR = pd.Timedelta(hours=1)
 STAMPS = pd.date_range(START, periods=4, freq=HOUR)
 
@@ -74,7 +74,7 @@ def _table() -> ObservedRecordAssemblyConfiguration:
 
 def test_observed_tide_file_round_trips_through_its_reader(tmp_path: Path) -> None:
     """A tide series written through `write_observed_tide` reads back equal through `read_observed_tide`."""
-    tide = SeriesDocument(START, FIVE_MINUTES, "ft", (1.0, None, 2.5))
+    tide = SeriesDocument(START, RADAR_STEP, "ft", (1.0, None, 2.5))
     path = tmp_path / "observed_tide.json"
 
     write_observed_tide(path, tide)
@@ -87,10 +87,10 @@ def test_observed_tide_takes_the_highest_priority_water_level_tide_at_each_step(
     """With two water-level products, each step holds the higher-priority tide that states one, and neither missing."""
     radar_values = pd.DataFrame(
         {"rain_mean": [1.0, 2.0], "bias_corrected": [True, False]},
-        index=pd.DatetimeIndex([START, START + FIVE_MINUTES], name="time"),
+        index=pd.DatetimeIndex([START, START + RADAR_STEP], name="time"),
     )
     radar = DeliveredProduct(
-        _declaration("radar", FIVE_MINUTES, {"rain_mean": "mm/h"}, ("bias_corrected",)),
+        _declaration("radar", RADAR_STEP, {"rain_mean": "mm/h"}, ("bias_corrected",)),
         radar_values,
     )
     products = {
@@ -109,9 +109,9 @@ def test_observed_tide_takes_the_highest_priority_water_level_tide_at_each_step(
     )
 
     assert tide.start == START
-    assert tide.step == FIVE_MINUTES
+    assert tide.step == RADAR_STEP
     assert tide.unit == "ft"
-    assert tide.values == tuple([1.0] * 12 + [8.0] * 12 + [2.0] * 12 + [None])
+    assert tide.values == tuple([1.0] * 30 + [8.0] * 30 + [2.0] * 30 + [None])
     assert document.surge["high"].values[0] == 10.0
     assert document.surge["low"].values[0] == 1.0
 

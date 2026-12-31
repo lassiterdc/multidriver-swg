@@ -20,7 +20,7 @@ def test_the_example_identifies_every_event_class_with_depths_in_millimetres(too
     )
     events = document["events"]
     assert {event["class"] for event in events} == {"rain", "surge", "combined"}
-    # The record's largest 24-hour rain is under 100 mm; a sum of five-minute intensities would be twelve times it.
+    # The record's largest 24-hour rain is under 100 mm; a sum of two-minute intensities would be thirty times it.
     depths = [
         value for event in events for name, value in event["statistics"].items() if name.endswith("window_depth_24h")
     ]

@@ -149,9 +149,9 @@ def _join(columns: list[np.ndarray]) -> np.ndarray:
 def _radar_rainfall(
     rng: np.random.Generator, rain: np.ndarray, surge: np.ndarray, tide: np.ndarray
 ) -> tuple[str, list[str], np.ndarray]:
-    """The five-minute radar rainfall table: the record's rain rate and its bias-correction status."""
-    stamps = np.arange(np.datetime64(START, "m"), np.datetime64(_year_starts()[-1], "m"), np.timedelta64(5, "m"))
-    rates = np.repeat(rain, 12)
+    """The two-minute radar rainfall table: the record's rain rate and its bias-correction status."""
+    stamps = np.arange(np.datetime64(START, "m"), np.datetime64(_year_starts()[-1], "m"), np.timedelta64(2, "m"))
+    rates = np.repeat(rain, 30)
     bias = np.round(1.0 + rng.uniform(-0.05, 0.05, size=len(rates)), 3)
     lines = _join([_stamp_text(stamps, "m"), _format(bias, 3), _format(rates, 3)])
     return "radar_rainfall.csv", ["time", "bias_corrected", "rain_mean"], lines

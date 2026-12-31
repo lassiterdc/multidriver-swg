@@ -33,7 +33,7 @@ def test_the_tide_follows_priority_when_the_lower_priority_product_is_declared_f
         },
     )
     radar = DeliveredProduct(
-        fixture._declaration("radar", fixture.FIVE_MINUTES, {"rain_mean": "mm/h"}, ("bias_corrected",)),
+        fixture._declaration("radar", fixture.RADAR_STEP, {"rain_mean": "mm/h"}, ("bias_corrected",)),
         pd.DataFrame(
             {"rain_mean": [1.0], "bias_corrected": [True]},
             index=pd.DatetimeIndex([fixture.START], name="time"),

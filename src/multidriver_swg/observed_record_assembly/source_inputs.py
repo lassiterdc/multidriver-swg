@@ -258,7 +258,7 @@ _ABSENT = GapRepresentation.ABSENT_ROW
 LEGACY_FORMS: Mapping[LegacyProduct, LegacyForm] = MappingProxyType(
     {
         LegacyProduct.RADAR_RAINFALL: LegacyForm(
-            step=pd.Timedelta(minutes=5),
+            step=pd.Timedelta(minutes=2),
             units={"rain_mean": "mm/h"},
             status_columns=("bias_corrected",),
             time_zone="UTC",

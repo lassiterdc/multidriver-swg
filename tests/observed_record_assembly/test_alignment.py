@@ -44,7 +44,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 ALIGNMENT_SOURCE = REPO_ROOT / "src" / "multidriver_swg" / "observed_record_assembly" / "alignment.py"
 LEGACY_GAUGE_FUNCTION = REPO_ROOT / "tests/correspondence/extractions/stormy/_utils/1990-2016.txt"
 IDENTITY = ProductIdentity(PathKey.parse("test.product.table"), "sha256:" + hashlib.sha256(b"x").hexdigest())
-RADAR = pd.Timedelta(minutes=5)
+RADAR = pd.Timedelta(minutes=2)
 HOUR = pd.Timedelta(hours=1)
 SIX_MINUTES = pd.Timedelta(minutes=6)
 PRE_REFACTOR = dispatch.SideSelection(default_side="pre_refactor")
@@ -199,17 +199,17 @@ def test_the_current_water_level_fill_carries_a_reading_fifty_nine_minutes_and_t
 
     assert current.index.equals(legacy.index)
     assert current.index.freq == RADAR
-    reading_hour = current.loc["2015-06-01 01:00":"2015-06-01 01:55", "waterlevel_ft"]
+    reading_hour = current.loc["2015-06-01 01:00":"2015-06-01 01:58", "waterlevel_ft"]
     assert reading_hour.notna().all() and (reading_hour == 2.0).all()
-    gap_hour = current.loc["2015-06-01 02:00":"2015-06-01 02:55"]
+    gap_hour = current.loc["2015-06-01 02:00":"2015-06-01 02:58"]
     assert gap_hour.isna().all().all()
-    assert (legacy.loc["2015-06-01 02:00":"2015-06-01 02:55", "waterlevel_ft"] == 2.0).all()
+    assert (legacy.loc["2015-06-01 02:00":"2015-06-01 02:58", "waterlevel_ft"] == 2.0).all()
     covered = current.index.difference(gap_hour.index)
     pd.testing.assert_frame_equal(current.loc[covered], legacy.loc[covered])
 
 
 def test_the_six_minute_water_level_is_carried_five_minutes_and_a_longer_gap_is_missing():
-    """A 6-minute record with two readings missing leaves the five-minute step beyond the carried minutes missing.
+    """A 6-minute record with two readings missing leaves the radar step beyond the carried minutes missing.
 
     Class: NEW CAPABILITY -- the bound is one source step less one minute for the 6-minute record, five one-minute values.
     What kills it: using the hourly bound for every product.
@@ -221,8 +221,8 @@ def test_the_six_minute_water_level_is_carried_five_minutes_and_a_longer_gap_is_
 
     assert current.index.equals(legacy.index)
     assert current.loc["2015-06-01 00:10", "waterlevel_ft"] == 2.0
-    assert current.loc["2015-06-01 00:15"].isna().all()
-    assert legacy.loc["2015-06-01 00:15"].notna().all()
+    assert current.loc["2015-06-01 00:12"].isna().all()
+    assert legacy.loc["2015-06-01 00:12"].notna().all()
 
 
 def test_on_a_record_with_no_gap_longer_than_a_step_the_current_and_legacy_fills_agree():
@@ -290,15 +290,15 @@ def test_the_gridded_rainfall_operation_equals_the_legacy_statements_and_leaves_
     table = _gridded(stamps)
     table.iloc[4, 0] = np.nan
 
-    legacy = table.resample("5min").asfreq()
+    legacy = table.resample("2min").asfreq()
     legacy = legacy.groupby(pd.Grouper(level="date_time", freq=HOUR)).ffill()
 
     result = apply(OPERATIONS["A-3"], table)
 
     pd.testing.assert_frame_equal(result, legacy)
-    assert result.loc["2015-06-01 03:00":"2015-06-01 04:55"].isna().all().all()
-    assert result.loc["2015-06-01 06:00":"2015-06-01 06:55"].isna().all().all()
-    assert (result.loc["2015-06-01 02:00":"2015-06-01 02:55", "rain_mean"] == 3.0).all()
+    assert result.loc["2015-06-01 03:00":"2015-06-01 04:58"].isna().all().all()
+    assert result.loc["2015-06-01 06:00":"2015-06-01 06:58"].isna().all().all()
+    assert (result.loc["2015-06-01 02:00":"2015-06-01 02:58", "rain_mean"] == 3.0).all()
 
 
 def _hourly_gauge_inches(stamps) -> pd.DataFrame:
@@ -316,7 +316,7 @@ def test_the_gauge_operation_with_the_pre_refactor_pad_equals_the_legacy_functio
     """
     stamps = pd.date_range("2015-06-01 00:00", periods=30, freq="1h").delete([5, 6, 7])
     frame = _hourly_gauge_inches(stamps)
-    legacy_rate, _ = _legacy_gauge_function()(frame.set_index("DATE")["HPCP"], 5)
+    legacy_rate, _ = _legacy_gauge_function()(frame.set_index("DATE")["HPCP"], 2)
 
     delivered = to_record_units(adapt_gauge_rainfall(frame, IDENTITY))
     result = apply(OPERATIONS["A-4"], delivered.values["HPCP"], end_handler=pad_with_one_zero_step)
@@ -332,7 +332,7 @@ def test_the_gauge_operation_drops_the_years_it_is_told_to_exclude():
     """
     stamps = pd.date_range("2014-12-31 17:00", periods=12, freq="1h")
     frame = _hourly_gauge_inches(stamps)
-    legacy_rate, _ = _legacy_gauge_function()(frame.set_index("DATE")["HPCP"], 5, [2014])
+    legacy_rate, _ = _legacy_gauge_function()(frame.set_index("DATE")["HPCP"], 2, [2014])
 
     delivered = to_record_units(adapt_gauge_rainfall(frame, IDENTITY))
     result = apply(
@@ -355,8 +355,8 @@ def test_the_current_gauge_pad_writes_nothing_after_the_last_source_step_and_the
     current = apply(OPERATIONS["A-4"], series)
     legacy = apply(OPERATIONS["A-4"], series, end_handler=pad_with_one_zero_step)
 
-    assert current.index.max() == pd.Timestamp("2015-06-01 01:55")
-    assert (current.loc["2015-06-01 01:00":] == 4.0).all() and len(current) == 24
+    assert current.index.max() == pd.Timestamp("2015-06-01 01:58")
+    assert (current.loc["2015-06-01 01:00":] == 4.0).all() and len(current) == 60
     assert legacy.index.max() == pd.Timestamp("2015-06-01 02:00")
     assert legacy.iloc[-1] == 0.0 and (legacy.iloc[:-1] == current).all()
 
@@ -371,7 +371,7 @@ def test_a_gauge_series_with_a_missing_last_reading_is_extended_with_missing_val
 
     extended = extend_to_last_source_step(series, HOUR, RADAR)
 
-    assert len(extended) == 2 + 11 and extended.iloc[2:].isna().all()
+    assert len(extended) == 2 + 29 and extended.iloc[2:].isna().all()
     assert extended.name == "HPCP"
     empty = series.iloc[:0]
     assert extend_to_last_source_step(empty, HOUR, RADAR).empty
@@ -593,7 +593,7 @@ def test_a_gauge_hour_with_a_missing_reading_is_not_filled_from_the_hour_before_
     stamps = pd.date_range("2015-06-01 00:00", periods=12, freq="1h")
     frame = _hourly_gauge_inches(stamps)
     frame.loc[7, "HPCP"] = np.nan
-    legacy_rate, _ = _legacy_gauge_function()(frame.set_index("DATE")["HPCP"], 5)
+    legacy_rate, _ = _legacy_gauge_function()(frame.set_index("DATE")["HPCP"], 2)
 
     delivered = to_record_units(adapt_gauge_rainfall(frame, IDENTITY))
     result = apply(OPERATIONS["A-4"], delivered.values["HPCP"], end_handler=pad_with_one_zero_step)

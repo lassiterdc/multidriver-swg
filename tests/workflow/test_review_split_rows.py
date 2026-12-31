@@ -53,13 +53,15 @@ def test_a_failing_candidate_unit_ends_the_fit_before_any_record_is_written(tmp_
         pvalue_thresholds=(0.05, 0.1),
         bootstrap_replicates=2,
     )
-    calls = {"count": 0}
     original = candidate_fitting._fit_candidate
+    first = tmp_path / "first_unit"
 
     def failing(work):
-        calls["count"] += 1
-        if calls["count"] == 2:
-            raise RuntimeError("candidate unit failed")
+        # A file marker, not a counter: workers are separate processes, so exactly one unit passes on any schedule.
+        try:
+            first.touch(exist_ok=False)
+        except FileExistsError:
+            raise RuntimeError("candidate unit failed") from None
         return original(work)
 
     monkeypatch.setattr(candidate_fitting, "_fit_candidate", failing)

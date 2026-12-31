@@ -3,7 +3,7 @@
 The legacy selection script loads rainfall and water-level records from files, finds the dates that hold data,
 compares the rain events each source yields, and counts the events per year. None of the real data may be published,
 so each input below is invented in the form the script holds it after reading: a radar rainfall table indexed by
-time (a short run at a five-minute step), an hourly airport rainfall table with a missing-value sentinel and a
+time (a short run at a two-minute step), an hourly airport rainfall table with a missing-value sentinel and a
 repeated row, an hourly reanalysis rainfall table, the six-minute and the hourly water-level tables, a series that
 has days with no data, and for each of three rainfall sources a table of selected events (start time, depth and the
 largest hourly mean intensity) and the rainfall series the events were drawn from. A generator opens no file and
@@ -22,9 +22,9 @@ START = "2015-06-01 00:00"
 
 @generates_fixture(name="ora_mrms", seed=20262901)
 def ora_mrms(rng):
-    """Six hours of radar rainfall at a five-minute step: a bias-corrected series and a mean rate, indexed by `time`."""
-    index = pd.date_range(START, periods=72, freq="5min", name="time")
-    rate = np.round(rng.gamma(shape=0.6, scale=4.0, size=72), 3)
+    """Six hours of radar rainfall at a two-minute step: a bias-corrected series and a mean rate, indexed by `time`."""
+    index = pd.date_range(START, periods=180, freq="2min", name="time")
+    rate = np.round(rng.gamma(shape=0.6, scale=4.0, size=180), 3)
     return pd.DataFrame({"bias_corrected": np.round(rate * 1.1, 3), "rain_mean": rate}, index=index)
 
 
