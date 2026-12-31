@@ -6,7 +6,7 @@
 The example brings its own inputs, so this step writes everything a run reads from the destination it is given: the
 five generated record tables beneath the project directory (written from the fixed seed and checked against the
 committed `SHA256SUMS`), the binding document that resolves the run's path keys, the main configuration, the
-committed selection, a design-storm target and the revision declaration the run's gate compares with the checkout
+committed selection, the design-storm list and the revision declaration the run's gate compares with the checkout
 that runs it.  Nothing is written inside the clone.
 
 Three inputs are refused rather than half-prepared, each naming what it refused: a destination inside the clone (the
@@ -44,9 +44,10 @@ PROJECT_DIRECTORY: Final = Path("projects") / "example"
 RUN_OUTPUT: Final = Path("run")
 SELECTION: Final = PROJECT_DIRECTORY / "selection.toml"
 FIXTURE_DIRECTORY: Final = PROJECT_DIRECTORY / "fixture"
-DESIGN_TARGET: Final = PROJECT_DIRECTORY / "design_storm_target.toml"
 BINDINGS_DOCUMENT: Final = Path("config") / "paths.toml"
 CONFIGURATION: Final = Path("config") / "run.toml"
+# The storm list the design-storm targets name, beside the configuration, which names it by a relative path.
+STORM_LIST: Final = Path("config") / "design_storm_catalog.json"
 REVISION_DECLARATION: Final = PROJECT_DIRECTORY / "toolkit_revision.toml"
 
 # The one seed the example's configuration names.  Every draw a run makes is derived from it.
@@ -54,6 +55,11 @@ SEED: Final = 1
 
 # The characters a shell or a template would rewrite.
 UNEXPANDABLE_CHARACTERS: Final = ("$", "{")
+
+# The identifiers of the example's two return-level fits, which the run's `exceedance_fits.json` states.  They follow
+# from the generated record and the configuration below, so a change to either gives new ones.
+RAIN_FIT: Final = "f6821de7cde70e2902722ff9a5257af5472c00e8dc5288b4f2cf44822bb86fc2"
+SURGE_FIT: Final = "719e59d7a87b5c9e2643a4528eb03e32860a83a981ebe6ba24030e9cb861909e"
 
 # The product keys bound in the binding document and named by the configuration's assembly table, in priority order.
 PRODUCTS: Final = (
@@ -75,6 +81,7 @@ CONFIGURED_PRODUCTS: Final = (
 EXAMPLE_DIRECTORY: Final = Path(__file__).resolve().parent
 REPOSITORY_FIXTURE: Final = EXAMPLE_DIRECTORY / "fixture"
 SELECTION_SOURCE: Final = EXAMPLE_DIRECTORY / "selection.toml"
+STORM_LIST_SOURCE: Final = EXAMPLE_DIRECTORY / "design_storm_catalog.json"
 GENERATOR: Final = EXAMPLE_DIRECTORY / "generate_fixture.py"
 
 
@@ -191,8 +198,8 @@ def _configuration_text(destination: Path) -> str:
         "draw_limit = 1000000",
         "",
         "[event_frequency_assessment]",
-        "members = { rain = false, surge = false }",
-        'methods = { rain = { 24h = ["annual_maxima"] } }',
+        "members = { rain = true, surge = true }",
+        'methods = { rain = { 24h = ["annual_maxima"] }, surge = { 2min = ["annual_maxima"] } }',
         "plotting_convention = [0.44, 0.44]",
         "min_valid_replicate_share = 0.5",
         "target_return_periods = [2.0, 5.0]",
@@ -202,28 +209,39 @@ def _configuration_text(destination: Path) -> str:
         "joint_query_replicates = 8",
         "joint_query_replicate_points = 10",
         "multivariate_bootstrap_replicates = 5",
-        "multivariate_draw_budget = 10000",
+        "multivariate_draw_budget = 60000",
         "",
         "[combined_event_identification.rain]",
         'separation = "12h"',
         "inactive_level = 0.0",
         'missing_step = "inactive"',
         'long_event = { treatment = "none" }',
-        'method = "single_duration"',
+        'method = "multi_duration_return_period"',
         "",
-        "[combined_event_identification.rain.methods.single_duration]",
-        'threshold_duration = "24h"',
-        "threshold = 40.0",
+        "[combined_event_identification.rain.methods.multi_duration_return_period]",
+        'durations = ["24h"]',
+        "return_period = 1.2",
+        "candidate_floor = 12.7",
+        "",
+        "[combined_event_identification.rain.methods.multi_duration_return_period.threshold_sources]",
+        '"trailing_mean@24h" = "fitted"',
         "",
         "[combined_event_identification.surge]",
         'separation = "12h"',
         "inactive_level = 0.0",
         'missing_step = "inactive"',
         'long_event = { treatment = "none" }',
-        'method = "peak_threshold"',
+        'method = "multi_duration_return_period"',
         "",
-        "[combined_event_identification.surge.methods.peak_threshold]",
-        "threshold = 2.0",
+        "[combined_event_identification.surge.methods.multi_duration_return_period]",
+        # A design target's surge statistic is the peak or a mean over one step of the surge record, which is two
+        # minutes, so surge is selected and fitted over two minutes.
+        'durations = ["2min"]',
+        "return_period = 1.2",
+        "candidate_floor = 0.5",
+        "",
+        "[combined_event_identification.surge.methods.multi_duration_return_period.threshold_sources]",
+        '"trailing_mean@2min" = "fitted"',
         "",
         "[combined_event_identification.combination]",
         'rule = "time_step_overlap"',
@@ -312,21 +330,51 @@ def _configuration_text(destination: Path) -> str:
             "parameters = { attempt_limit = 3, rtol = 0.05, atol = 0.05, max_length_hours = 100.0, outside_event_type = false, lag_out_of_bound = false, lag_bound_hours = 24.0 }",
         ]
     )
+    lines.extend(_design_storm_lines())
     return "\n".join(lines) + "\n"
 
 
-def _design_target_text() -> str:
-    """A valid single design-storm target over the example's fitted rain mean, kept for the design-storm branch."""
-    return (
-        "[monte_carlo_design_storms]\n"
-        'coordinates = [{ statistic = "trailing_mean@24h", unit = "mm h-1", role = "rain_depth", driver = "rain", duration_hours = 24.0 }]\n'
-        "\n[[monte_carlo_design_storms.targets]]\n"
-        'formulation = "MCDS-U"\n'
-        "return_period = 20.0\n"
-        'statistics = ["trailing_mean@24h"]\n'
-        "realizations = 1\n"
-        'fits = { "trailing_mean@24h" = "rain-annual-maxima-genextreme" }\n'
+def _design_storm_lines() -> list[str]:
+    """The design-storm table: rain under a fixed and under a drawn pattern, and rain with surge from a rescaled storm."""
+    rain, surge = "trailing_mean@24h", "trailing_mean@2min"
+    lines = [
+        "",
+        "[monte_carlo_design_storms]",
+        f'composition_catalog = "{STORM_LIST.name}"',
+        "coordinates = [",
+        f'  {{ statistic = "{rain}", unit = "mm/h", role = "rain_mean", driver = "rain", duration_hours = 24.0 }},',
+        f'  {{ statistic = "{surge}", unit = "ft", role = "surge_peak", driver = "ntr", duration_hours = {2 / 60} }},',
+        "]",
+    ]
+    for drawn in (False, True):
+        lines.extend(
+            [
+                "",
+                "[[monte_carlo_design_storms.targets]]",
+                'formulation = "MCDS-U"',
+                *(['temporal_structure = "pattern_draw"'] if drawn else []),
+                "return_period = 5.0",
+                f'statistics = ["{rain}"]',
+                "realizations = 2",
+                f'fits = {{ "{rain}" = "{RAIN_FIT}" }}',
+                'synthesis = { entry = "type_ii" }',
+            ]
+        )
+    lines.extend(
+        [
+            "",
+            "[[monte_carlo_design_storms.targets]]",
+            'formulation = "MCDS-AND"',
+            'target_definition = "componentwise_marginal_levels"',
+            'temporal_structure = "observed_event_rescaling"',
+            'donor_index = "observed_donor_index"',
+            "return_period = 5.0",
+            f'statistics = ["{rain}", "{surge}"]',
+            "realizations = 3",
+            f'fits = {{ "{rain}" = "{RAIN_FIT}", "{surge}" = "{SURGE_FIT}" }}',
+        ]
     )
+    return lines
 
 
 def _revision_text() -> str:
@@ -335,7 +383,7 @@ def _revision_text() -> str:
 
 
 def prepare(destination: Path, generator=None) -> list[Path]:
-    """Write the tables, bindings, run output, fixture copy, selection, design target, revision and configuration."""
+    """Write the tables, bindings, run output, fixture copy, selection, storm list, revision and configuration."""
     module = _generator() if generator is None else generator
     run_output = destination / RUN_OUTPUT
     fixture = destination / FIXTURE_DIRECTORY
@@ -349,7 +397,7 @@ def prepare(destination: Path, generator=None) -> list[Path]:
             _write(destination / BINDINGS_DOCUMENT, _bindings_text(destination)),
             _write(destination / REVISION_DECLARATION, _revision_text()),
             _write(destination / SELECTION, SELECTION_SOURCE.read_text(encoding="utf-8")),
-            _write(destination / DESIGN_TARGET, _design_target_text()),
+            _write(destination / STORM_LIST, STORM_LIST_SOURCE.read_text(encoding="utf-8")),
             _write(destination / CONFIGURATION, _configuration_text(destination)),
         ]
     )

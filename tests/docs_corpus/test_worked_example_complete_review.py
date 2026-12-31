@@ -8,6 +8,9 @@ import os
 from pathlib import Path
 
 import pytest
+import xarray as xr
+
+from multidriver_swg.boundary_condition_output.tables import group_path
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 
@@ -29,6 +32,13 @@ def _identity(run_output: Path, row: str) -> Path:
     return run_output / row / CHECK.IDENTITY_FILE
 
 
+def _write_catalog(run_output: Path, delivered: dict[str, float]) -> None:
+    path = run_output / CHECK.CATALOG
+    path.parent.mkdir(parents=True, exist_ok=True)
+    table = xr.Dataset({"target_id": ("row", list(delivered)), "delivered": ("row", list(delivered.values()))})
+    table.to_netcdf(path, mode="w", group=group_path(CHECK.TARGETS_TABLE), engine="netcdf4")
+
+
 def _run_output(destination: Path, identities: dict[str, str]) -> Path:
     """A run output whose record names `identities`, one implementation per row."""
     run_output = destination / "run"
@@ -39,8 +49,9 @@ def _run_output(destination: Path, identities: dict[str, str]) -> Path:
         encoding="utf-8",
     )
     for row in ROWS:
-        _identity(run_output, row).parent.mkdir(parents=True)
+        _identity(run_output, row).parent.mkdir(parents=True, exist_ok=True)
         _identity(run_output, row).write_text("{}", encoding="utf-8")
+    _write_catalog(run_output, {"tg_a": 2.0, "tg_b": 1.0})
     return run_output
 
 
@@ -99,9 +110,19 @@ def test_a_run_started_with_a_shortened_row_list_is_refused_naming_the_rows_it_l
     assert CHECK.main([str(tmp_path)]) == 1
     error = capsys.readouterr().err
     assert "timeseries_synthesis" in error
-    assert "monte_carlo_design_storms" not in error
+    assert "boundary_condition_output_design" in error
 
 
 def test_a_run_output_with_no_end_of_run_record_is_refused(tmp_path, second_start, capsys):
     assert CHECK.main([str(tmp_path)]) == 1
     assert "end-of-run record" in capsys.readouterr().err
+
+
+def test_a_design_target_with_no_delivered_event_is_refused_naming_it(tmp_path, second_start, capsys):
+    run_output = _run_output(tmp_path, dict.fromkeys(ROWS, "real"))
+    _write_catalog(run_output, {"tg_delivered": 2.0, "tg_empty": 0.0})
+
+    assert CHECK.main([str(tmp_path)]) == 1
+    error = capsys.readouterr().err
+    assert "tg_empty" in error
+    assert "tg_delivered" not in error

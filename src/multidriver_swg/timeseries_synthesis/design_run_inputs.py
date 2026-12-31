@@ -19,9 +19,6 @@ from pathlib import Path
 from multidriver_swg.combined_event_identification.configuration import RAIN as STAT_RAIN
 from multidriver_swg.combined_event_identification.configuration import SURGE as STAT_SURGE
 from multidriver_swg.combined_event_identification.statistics import (
-    PEAK,
-    TRAILING_MEAN,
-    WINDOW_MEAN,
     StatisticKey,
     statistic_unit,
 )
@@ -62,6 +59,7 @@ from multidriver_swg.timeseries_synthesis.rain import RainRoles, rainfall_decisi
 from multidriver_swg.timeseries_synthesis.run_inputs import (
     RunInputsError,
     _declared_statistics,
+    _is_surge_peak,
     _policy,
     _recompute,
     _registry_for,
@@ -164,8 +162,7 @@ def _rescaling_refusals(
     for target in targets:
         for statistic in target.statistics:
             key = statistic.key
-            over_one_step = key.name in (TRAILING_MEAN, WINDOW_MEAN) and key.duration == step
-            if statistic.driver == NTR and key.name != PEAK and not over_one_step:
+            if statistic.driver == NTR and not _is_surge_peak(key, step):
                 problems.append(
                     f"target {target.target_id!r}: the surge statistic {key} is not the peak; it is 'peak' or a mean "
                     f"over one step of the surge record, {step}"

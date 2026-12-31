@@ -4,8 +4,8 @@
     python examples/worked_example/check_complete.py {destination}
 
 The destination is the directory `setup.py` prepared.  The check reads the run's end-of-run record, confirms that the
-record names every row of the toolkit's graph and that no row ran the stub body, then starts the same configuration a
-second time and confirms that the second start ran no computing row.  The three design-storm rows are not required: their bodies are built later.
+record names every row of the toolkit's graph and that no row ran the stub body, confirms that the design-storm catalog
+holds a delivered event for each of its targets, then starts the same configuration a second time and confirms that the second start ran no computing row.
 """
 
 from __future__ import annotations
@@ -22,14 +22,15 @@ _CLONE_SOURCE = Path(__file__).resolve().parents[2] / "src"
 if str(_CLONE_SOURCE) not in sys.path:
     sys.path.insert(0, str(_CLONE_SOURCE))
 
+from multidriver_swg.boundary_condition_output.tables import read_table  # noqa: E402
+from multidriver_swg.monte_carlo_design_storms.catalog_contract import TARGETS_TABLE  # noqa: E402
 from multidriver_swg.workflow.graph import GRAPH  # noqa: E402
 
 END_OF_RUN_RECORD: Final = Path("end_of_run") / "record" / "provenance.json"
 IDENTITY_FILE: Final = "implementation_identity.json"
+CATALOG: Final = Path("boundary_condition_output_design") / "design_storm_catalog.nc"
 STUB_IMPLEMENTATION: Final = "stub"
-# The rows of this system are built later, so a run of the example is complete without them.
-DESIGN_SYSTEM: Final = "monte-carlo-design-storms"
-REQUIRED_ROWS: Final = tuple(rule.name for rule in GRAPH if rule.system != DESIGN_SYSTEM)
+REQUIRED_ROWS: Final = tuple(rule.name for rule in GRAPH)
 
 
 class CompletionError(Exception):
@@ -63,6 +64,18 @@ def _check_record(run_output: Path) -> None:
         raise CompletionError(f"the end-of-run record names stub implementation(s) for row(s) {stubbed}")
 
 
+def _check_catalog(run_output: Path) -> None:
+    path = run_output / CATALOG
+    if not path.is_file():
+        raise CompletionError(f"the run output {run_output} holds no design-storm catalog at {path}")
+    targets = read_table(path, TARGETS_TABLE)
+    if targets.empty:
+        raise CompletionError(f"the design-storm catalog {path} holds no target")
+    undelivered = sorted(targets.loc[~(targets["delivered"] >= 1), "target_id"])
+    if undelivered:
+        raise CompletionError(f"the design-storm catalog holds no delivered event for target(s) {undelivered}")
+
+
 def _second_start(destination: Path) -> None:
     clone = Path(__file__).resolve().parents[2]
     environment = dict(os.environ)
@@ -92,6 +105,7 @@ def _row_writes(run_output: Path) -> dict[str, int]:
 def check(destination: Path) -> None:
     run_output = Path(destination) / "run"
     _check_record(run_output)
+    _check_catalog(run_output)
     before = _row_writes(run_output)
     _second_start(Path(destination))
     after = _row_writes(run_output)

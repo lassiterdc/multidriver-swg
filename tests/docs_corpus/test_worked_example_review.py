@@ -190,7 +190,7 @@ def test_the_prepared_documents_load_through_the_readers_the_run_uses(prepared):
     assert declared.commit == running_revision()
     assert (prepared / "run").is_dir()
     assert (prepared / "projects" / "example" / "selection.toml").is_file()
-    assert (prepared / "projects" / "example" / "design_storm_target.toml").is_file()
+    assert (prepared / "config" / "design_storm_catalog.json").is_file()
     assert configuration.compute_system_tables().observed_record_assembly is not None
     assert configuration.compute_system_tables().timeseries_synthesis is not None
 

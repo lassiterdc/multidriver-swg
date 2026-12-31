@@ -1,25 +1,49 @@
 rule = "modelled-selection:4"
 
-selection = [
-  "rain.window_depth_24h.genpareto_fixed_loc.identity",
-  "rain.surge_peak.norm.identity",
-  "surge.peak.genpareto_fixed_loc.identity",
-  "surge.rain_window_depth_24h.genpareto_fixed_loc.identity",
-  "combined.rain_window_depth_24h.genpareto_fixed_loc.identity",
-  "combined.surge_peak.genpareto_fixed_loc.identity",
-]
-
-[statistics]
-rain = ["window_depth_24h", "surge_peak"]
-surge = ["peak", "rain_window_depth_24h"]
-combined = ["rain_window_depth_24h", "surge_peak"]
+selection = ["rain.trailing_mean_24h.pearson3_fixed_loc.identity", "rain.surge_peak.chi.identity", "surge.trailing_mean_2min.pearson3_fixed_loc.identity", "surge.rain_window_depth_24h.genpareto_fixed_loc.identity", "combined.rain_trailing_mean_24h.genpareto_fixed_loc.boxcox", "combined.surge_trailing_mean_2min.pearson3_fixed_loc.identity"]
 
 [copula_input]
 copula_input_values = "rank"
 
+[stamp.inputs]
+source = "worked-example"
+"selection.rain.trailing_mean_24h" = [{path = "marginal_distribution_fitting/candidate_marginals.json", sha256 = "c7d12c12eb3d5008201fe9d4faf1a14c3c47654f411fe046a7f4eb6a730ab937"}, {path = "combined_event_identification/event_set.json", sha256 = "2b436d5fdbbc1391859f583be85e2b304b3e854a1a0fb90e5242571682697d09"}]
+"selection.rain.surge_peak" = [{path = "marginal_distribution_fitting/candidate_marginals.json", sha256 = "c7d12c12eb3d5008201fe9d4faf1a14c3c47654f411fe046a7f4eb6a730ab937"}, {path = "combined_event_identification/event_set.json", sha256 = "2b436d5fdbbc1391859f583be85e2b304b3e854a1a0fb90e5242571682697d09"}]
+"selection.surge.trailing_mean_2min" = [{path = "marginal_distribution_fitting/candidate_marginals.json", sha256 = "c7d12c12eb3d5008201fe9d4faf1a14c3c47654f411fe046a7f4eb6a730ab937"}, {path = "combined_event_identification/event_set.json", sha256 = "2b436d5fdbbc1391859f583be85e2b304b3e854a1a0fb90e5242571682697d09"}]
+"selection.surge.rain_window_depth_24h" = [{path = "marginal_distribution_fitting/candidate_marginals.json", sha256 = "c7d12c12eb3d5008201fe9d4faf1a14c3c47654f411fe046a7f4eb6a730ab937"}, {path = "combined_event_identification/event_set.json", sha256 = "2b436d5fdbbc1391859f583be85e2b304b3e854a1a0fb90e5242571682697d09"}]
+"selection.combined.rain_trailing_mean_24h" = [{path = "marginal_distribution_fitting/candidate_marginals.json", sha256 = "c7d12c12eb3d5008201fe9d4faf1a14c3c47654f411fe046a7f4eb6a730ab937"}, {path = "combined_event_identification/event_set.json", sha256 = "2b436d5fdbbc1391859f583be85e2b304b3e854a1a0fb90e5242571682697d09"}]
+"selection.combined.surge_trailing_mean_2min" = [{path = "marginal_distribution_fitting/candidate_marginals.json", sha256 = "c7d12c12eb3d5008201fe9d4faf1a14c3c47654f411fe046a7f4eb6a730ab937"}, {path = "combined_event_identification/event_set.json", sha256 = "2b436d5fdbbc1391859f583be85e2b304b3e854a1a0fb90e5242571682697d09"}]
+"statistics.rain" = [{path = "ids_statistic_evidence/statistic_evidence.json", sha256 = "1b12d9660d5fa9cabb2e0528b5a97a0ec393f61507eb5eb6cdfeb5aa37db6b3e"}]
+"statistics.surge" = [{path = "ids_statistic_evidence/statistic_evidence.json", sha256 = "1b12d9660d5fa9cabb2e0528b5a97a0ec393f61507eb5eb6cdfeb5aa37db6b3e"}]
+"statistics.combined" = [{path = "ids_statistic_evidence/statistic_evidence.json", sha256 = "1b12d9660d5fa9cabb2e0528b5a97a0ec393f61507eb5eb6cdfeb5aa37db6b3e"}]
+"frequency.trailing_mean.24h" = [{path = "event_frequency_fit/exceedance_fits.json", sha256 = "b6575723ba0f845398e845b9bbfc048d7cc789da5aac3a261014ebbb719b8aad"}]
+"frequency.trailing_mean.2min" = [{path = "event_frequency_fit/exceedance_fits.json", sha256 = "b6575723ba0f845398e845b9bbfc048d7cc789da5aac3a261014ebbb719b8aad"}]
+"dependence.rain" = [{path = "dependence_diagnostics/dependence_diagnostics.json", sha256 = "4f28aafed1d666847e1c76ca0c5df14c89ccde2d1c2b893261798b7608c6128c"}]
+"dependence.surge" = [{path = "dependence_diagnostics/dependence_diagnostics.json", sha256 = "4f28aafed1d666847e1c76ca0c5df14c89ccde2d1c2b893261798b7608c6128c"}]
+"dependence.combined" = [{path = "dependence_diagnostics/dependence_diagnostics.json", sha256 = "4f28aafed1d666847e1c76ca0c5df14c89ccde2d1c2b893261798b7608c6128c"}]
+
+[stamp.seeds]
+
+[stamp.identities.swg]
+system = "swg"
+implementation = "worked-example"
+code_version = "0"
+package_versions = { numpy = "2.4.6" }
+
+[statistics]
+rain = ["trailing_mean_24h", "surge_peak"]
+surge = ["trailing_mean_2min", "rain_window_depth_24h"]
+combined = ["rain_trailing_mean_24h", "surge_trailing_mean_2min"]
+
+[frequency.trailing_mean.24h]
+family = "genextreme"
+
+[frequency.trailing_mean.2min]
+family = "genextreme"
+
 [[dependence]]
 event_class = "rain"
-marginals = ["rain.window_depth_24h.genpareto_fixed_loc.identity", "rain.surge_peak.norm.identity"]
+marginals = ["rain.trailing_mean_24h.pearson3_fixed_loc.identity", "rain.surge_peak.chi.identity"]
 
 [dependence.fit_setting]
 selection_criterion = "aic"
@@ -29,7 +53,7 @@ select_trunc_lvl = true
 
 [[dependence]]
 event_class = "surge"
-marginals = ["surge.peak.genpareto_fixed_loc.identity", "surge.rain_window_depth_24h.genpareto_fixed_loc.identity"]
+marginals = ["surge.trailing_mean_2min.pearson3_fixed_loc.identity", "surge.rain_window_depth_24h.genpareto_fixed_loc.identity"]
 
 [dependence.fit_setting]
 selection_criterion = "aic"
@@ -39,21 +63,10 @@ select_trunc_lvl = true
 
 [[dependence]]
 event_class = "combined"
-marginals = ["combined.rain_window_depth_24h.genpareto_fixed_loc.identity", "combined.surge_peak.genpareto_fixed_loc.identity"]
+marginals = ["combined.rain_trailing_mean_24h.genpareto_fixed_loc.boxcox", "combined.surge_trailing_mean_2min.pearson3_fixed_loc.identity"]
 
 [dependence.fit_setting]
 selection_criterion = "aic"
 parametric_method = "mle"
 tree_criterion = "tau"
 select_trunc_lvl = true
-
-[stamp.inputs]
-source = "worked-example"
-
-[stamp.seeds]
-
-[stamp.identities.swg]
-system = "swg"
-implementation = "worked-example"
-code_version = "0"
-package_versions = { numpy = "2.4.6" }

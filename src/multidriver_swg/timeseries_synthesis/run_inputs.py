@@ -18,8 +18,10 @@ from multidriver_swg.combined_event_identification.independence import Event
 from multidriver_swg.combined_event_identification.source_documents import read_observed_record_merged
 from multidriver_swg.combined_event_identification.statistics import (
     PEAK,
+    TRAILING_MEAN,
     WINDOW_DEPTH,
     WINDOW_MEAN,
+    StatisticKey,
     event_statistics,
     parse_published_statistic,
     statistic_unit,
@@ -292,6 +294,13 @@ def donor_selections(
     )
 
 
+def _is_surge_peak(key: StatisticKey, step: pandas.Timedelta) -> bool:
+    """Whether a surge statistic is the peak: `peak`, or a mean over exactly one step of the surge record."""
+    if key.name in (TRAILING_MEAN, WINDOW_MEAN):
+        return key.duration == step
+    return key.name == PEAK and key.duration is None
+
+
 def build_run_inputs(
     inputs: Mapping[str, str | Path],
     configuration: TimeseriesSynthesisConfiguration,
@@ -329,6 +338,7 @@ def build_run_inputs(
             if want_sample or want_fit:
                 lag_supports = read_lag_supports(inputs["lag_supports.json"], sample=want_sample, fit=want_fit)
 
+    surge_step = observed.residual.index[1] - observed.residual.index[0]
     units: dict[str, str] = {}
     types: list[StochasticType] = []
     form = arm = None
@@ -342,10 +352,11 @@ def build_run_inputs(
             raise RunInputsError(f"event type {event_type!r} needs the run's rainfall selection")
         rain_stats = [item for item in parsed if item[1] == STAT_RAIN]
         surge_stats = [item for item in parsed if item[1] == STAT_SURGE]
-        if len(surge_stats) != 1 or surge_stats[0][2].name != PEAK or surge_stats[0][2].duration is not None:
+        if len(surge_stats) != 1 or not _is_surge_peak(surge_stats[0][2], surge_step):
             raise RunInputsError(
-                f"event type {event_type!r} models surge statistics {[item[0] for item in surge_stats]}: "
-                "it is refused unless it models peak as its only surge statistic"
+                f"event type {event_type!r} models surge statistics {[item[0] for item in surge_stats]}: it is "
+                f"refused unless its only surge statistic is the peak, 'peak' or a mean over one step of the surge "
+                f"record, {surge_step}"
             )
         roles, single_role = _roles_and_single(event_type, rain_stats, rainfall_route)
         decision = rainfall_decision(roles, single_role)

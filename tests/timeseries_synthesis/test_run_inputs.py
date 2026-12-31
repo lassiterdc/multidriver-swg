@@ -24,7 +24,11 @@ from multidriver_swg.combined_event_identification.source_documents import (
 )
 from multidriver_swg.combined_event_identification.statistics import StatisticKey
 from multidriver_swg.event_occurrence_modelling.candidate_supply import CandidatePool
-from multidriver_swg.event_occurrence_modelling.slot_files import write_candidate_pools, write_slot_table
+from multidriver_swg.event_occurrence_modelling.slot_files import (
+    read_candidate_pools,
+    write_candidate_pools,
+    write_slot_table,
+)
 from multidriver_swg.observed_record_assembly.observed_tide import write_observed_tide
 from multidriver_swg.run_configuration.main_configuration import (
     TimeseriesSynthesisConfiguration,
@@ -198,6 +202,27 @@ def test_from_published_files_every_slot_gets_an_event_of_its_type(tmp_path: Pat
     for key in assigned["emission_identity"]:
         assert f"{key}__rainfall" in result.series.data_vars
         assert f"{key}__storm_tide" in result.series.data_vars
+
+
+def test_a_surge_mean_over_one_step_of_the_record_is_attained_as_the_peak(tmp_path: Path) -> None:
+    paths = _write_published(tmp_path)
+    document = json.loads(paths["event_set.json"].read_text(encoding="utf-8"))
+    for event in document["events"]:
+        statistics = event["statistics"]
+        name, value = next((n, v) for n, v in statistics.items() if n.endswith("peak"))
+        statistics[name.removesuffix("peak") + "trailing_mean_1h"] = value
+    paths["event_set.json"].write_text(json.dumps(document), encoding="utf-8")
+    write_donor_index(paths["observed_donor_index.json"], build_donor_index(paths["event_set.json"]))
+    vectors = read_candidate_pools(paths["candidate_pools.json"])["surge"].vectors
+    pool = CandidatePool("surge", vectors.rename(columns={"peak": "trailing_mean_1h"}), 2, 0, 0)
+    write_candidate_pools({"surge": pool}, paths["candidate_pools.json"])
+    configuration = _configuration()
+    keyring = seed_keyring(7, "timeseries_synthesis", {})
+
+    result = synthesize(build_run_inputs(paths, configuration, keyring), configuration, keyring)
+
+    assigned = result.statistics[result.statistics["candidate_outcome"] == "assigned"]
+    assert sorted(assigned["emission_identity"]) == ["surge_0_1"]
 
 
 def test_a_tide_route_needing_the_separated_series_is_refused_by_name(tmp_path: Path) -> None:
