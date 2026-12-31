@@ -164,6 +164,7 @@ def _recorded_token(run_output: Path, row: str) -> str | None:
 def _write_rebuild_pending(run_output: Path, rows: Mapping[str, str]) -> None:
     path = run_output / REBUILD_PENDING_FILE
     document = {"format": REBUILD_PENDING_RULE, "rows": dict(rows)}
+    run_output.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
     temporary.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
     os.replace(temporary, path)
