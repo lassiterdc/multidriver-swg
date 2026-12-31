@@ -299,29 +299,32 @@ def _duration_hours(rain_intensity_stat: str) -> int:
 
 
 @pair_side(pair="timeseries-synthesis.moving-mean-intensity", side="pre_refactor")
-def legacy_max_mean_rain_intensity(
-    sim_time_series: pd.DataFrame, rain_intensity_stat: str, *, hours: float | None = None
-) -> float:
+def legacy_max_mean_rain_intensity(sim_time_series: pd.DataFrame, rain_intensity_stat: str) -> float:
     """The largest moving-mean intensity of a one-column rain frame, as the legacy statistics function computes it.
 
     The duration is the number of hours the statistic's name states, read as the legacy code reads it, and the window is
     a trailing window of that many minutes over the frame's own time index. The legacy function's unconditional stop,
-    which sits before this computation, is not reproduced. `hours`, when given, replaces the duration the name states.
+    which sits before this computation, is not reproduced.
     """
-    minutes = int((_duration_hours(rain_intensity_stat) if hours is None else hours) * _MINUTES_PER_HOUR)
+    minutes = int(_duration_hours(rain_intensity_stat) * _MINUTES_PER_HOUR)
     return float(sim_time_series.rolling(f"{minutes}min").agg("mean").max().iloc[0])
 
 
 @pair_side(pair="timeseries-synthesis.moving-mean-intensity", side="current")
-def max_mean_rain_intensity(series: pd.Series, duration_hours: float) -> float:
-    """The largest mean of `series` over a trailing window of `duration_hours`, the window holding the steps it has at the start.
+def max_mean_rain_intensity(series: pd.Series, duration_hours: float, *, step_hours: float) -> float:
+    """The largest mean of `series` over a trailing window of `duration_hours`, rain outside the series being zero.
 
-    `series` is indexed by time; the duration is a number, so no statistic name is parsed.
+    `series` is indexed by time on a step of `step_hours`, which the caller states because a series of one step states
+    none. Every window is divided by the number of steps of a full window, at the start of the series too. The duration
+    is a number, so no statistic name is parsed.
     """
-    if not (math.isfinite(duration_hours) and duration_hours > 0):
-        raise RainRescalingError(f"the duration {duration_hours!r} hours is not a finite positive number")
-    window = f"{int(round(duration_hours * _MINUTES_PER_HOUR))}min"
-    return float(series.rolling(window).mean().max())
+    for label, value in (("duration", duration_hours), ("step", step_hours)):
+        if not (math.isfinite(value) and value > 0):
+            raise RainRescalingError(f"the {label} {value!r} hours is not a finite positive number")
+    minutes = int(round(duration_hours * _MINUTES_PER_HOUR))
+    # The tolerance keeps a float residue of the step from adding a step to the window.
+    steps = math.ceil(minutes / (step_hours * _MINUTES_PER_HOUR) - 1e-9)
+    return float(series.rolling(f"{minutes}min").sum().max() / steps)
 
 
 @pair_side(pair="timeseries-synthesis.attempt-read", side="pre_refactor")
@@ -400,7 +403,8 @@ def multiplier_time_stretch(
     passes that reached the depth rescaling have run, or when the series reaches twice `max_obs_strm_duration`; the two
     cut-offs return the series as it stands with a non-empty problem text. The attempt cut-off is counted only on passes
     that reach the depth rescaling, so a series whose intensity never reaches its target is never cut off by it; with
-    `intensity_hours` given, it replaces the duration the intensity statistic's name states, and with
+    `intensity_hours` given, the intensity is `max_mean_rain_intensity` over that many hours in place of the legacy mean
+    over the duration the statistic's name states, and with
     `max_passes` given, the loop also ends, with the same kind of problem text, once that many passes of any kind have run.
     """
     target_tstep_tdelta = tstep_tdelta = pd.Series(obs_tseries_mm_p_h.index.diff()).mode().iloc[0]
@@ -413,6 +417,12 @@ def multiplier_time_stretch(
     sim_max_intensity = float("nan")
     txt_problems = ""
     cols_gridcell = [col for col in sim_time_series.columns if "mm_per_hr" not in col]
+
+    def intensity_of(series: pd.DataFrame) -> float:
+        if intensity_hours is None:
+            return legacy_max_mean_rain_intensity(series[RAIN_COLUMN].to_frame(), rain_intensity_stat)
+        return max_mean_rain_intensity(series[RAIN_COLUMN], intensity_hours, step_hours=tstep_hr)
+
     while threshold_unmet:
         n_attempts += 1
         if max_passes is not None and n_attempts > max_passes:
@@ -422,15 +432,11 @@ def multiplier_time_stretch(
                 f"{target_sim_intensity:.4f} = {sim_max_intensity - target_sim_intensity:.4f})"
             )
             break
-        sim_max_intensity = legacy_max_mean_rain_intensity(
-            sim_time_series[RAIN_COLUMN].to_frame(), rain_intensity_stat, hours=intensity_hours
-        )
+        sim_max_intensity = intensity_of(sim_time_series)
         mltplier = target_sim_intensity / sim_max_intensity
         sim_time_series = sim_time_series * mltplier
         sim_time_series[RAIN_COLUMN] = sim_time_series.loc[:, cols_gridcell].mean(axis=1)
-        sim_max_intensity = legacy_max_mean_rain_intensity(
-            sim_time_series[RAIN_COLUMN].to_frame(), rain_intensity_stat, hours=intensity_hours
-        )
+        sim_max_intensity = intensity_of(sim_time_series)
         if not np.isclose(sim_max_intensity, target_sim_intensity):
             continue
         sim_time_series = legacy_rescale_to_target_depth(sim_time_series, target_sim_depth, target_tstep_tdelta)
@@ -438,9 +444,7 @@ def multiplier_time_stretch(
             raise RainRescalingError("the rescaled series has an irregular time step")
         sim_time_series[RAIN_COLUMN] = sim_time_series.loc[:, cols_gridcell].mean(axis=1)
         sim_precip_depth_mm = (sim_time_series[RAIN_COLUMN] * tstep_hr).sum()
-        sim_max_intensity = legacy_max_mean_rain_intensity(
-            sim_time_series[RAIN_COLUMN].to_frame(), rain_intensity_stat, hours=intensity_hours
-        )
+        sim_max_intensity = intensity_of(sim_time_series)
         if n_attempts == n_cutoff:
             threshold_unmet = False
             txt_problems = (
@@ -466,19 +470,23 @@ def multiplier_time_stretch(
 
 
 @pair_side(pair="timeseries-synthesis.multiplier_time_stretch", side="current")
-def single_multiplier(series: pd.DataFrame, target: float, *, role: str, roles: RainRoles) -> pd.DataFrame:
+def single_multiplier(
+    series: pd.DataFrame, target: float, *, role: str, roles: RainRoles, step_hours: float | None = None
+) -> pd.DataFrame:
     """Return `series` multiplied by the one factor that makes the statistic `role` names equal `target`.
 
     `role` is `roles.depth` (the series' depth over its own step, the sum of `mm_per_hr` times the step in hours) or
-    `roles.intensity` (its largest moving mean over `roles.intensity_hours`). Every column is scaled by the same factor
+    `roles.intensity` (its largest moving mean over `roles.intensity_hours`). The step is `step_hours`, or the series' own
+    where none is given, which a series of one step cannot state. Every column is scaled by the same factor
     and the series passed in is not changed. A series whose statistic is zero cannot be scaled to a positive target and
     raises `RainRescalingError`, as does a role that is neither of `roles`.
     """
+    if step_hours is None:
+        step_hours = pd.Series(series.index).diff().mode().iloc[0] / pd.Timedelta(hours=1)
     if role == roles.depth:
-        step = pd.Series(series.index).diff().mode().iloc[0]
-        observed = float((series[RAIN_COLUMN] * (step / pd.Timedelta(hours=1))).sum())
+        observed = float((series[RAIN_COLUMN] * step_hours).sum())
     elif role == roles.intensity:
-        observed = max_mean_rain_intensity(series[RAIN_COLUMN], roles.intensity_hours)
+        observed = max_mean_rain_intensity(series[RAIN_COLUMN], roles.intensity_hours, step_hours=step_hours)
     else:
         raise RainRescalingError(f"role {role!r} is neither {roles.depth!r} nor {roles.intensity!r}")
     if not (math.isfinite(target) and target > 0):
@@ -541,7 +549,10 @@ def rescale_unit(
     min_rainfall_minutes = depth_target / intensity_target * _MINUTES_PER_HOUR
     if min_rainfall_minutes < step / pd.Timedelta(minutes=1) or series[RAIN_COLUMN].to_numpy().sum() == 0:
         zero = pd.DataFrame(0.0, columns=series.columns, index=series.index - series.index.min())
-        return Rescaled(zero, 0.0, max_mean_rain_intensity(zero[RAIN_COLUMN], roles.intensity_hours), True)
+        intensity = max_mean_rain_intensity(zero[RAIN_COLUMN], roles.intensity_hours, step_hours=step_hr)
+        return Rescaled(zero, 0.0, intensity, True)
+    if len(series) < 2:
+        return RescalingNotConverged("the donor holds one wet step, so it has no time step to stretch")
     rescaled, problems = multiplier_time_stretch(
         pd.Series({roles.depth: depth_target, roles.intensity: intensity_target}),
         series,
@@ -556,7 +567,7 @@ def rescale_unit(
     )
     if problems:
         return RescalingNotConverged(problems)
-    intensity = max_mean_rain_intensity(rescaled[RAIN_COLUMN], roles.intensity_hours)
+    intensity = max_mean_rain_intensity(rescaled[RAIN_COLUMN], roles.intensity_hours, step_hours=step_hr)
     depth = float((rescaled[RAIN_COLUMN] * step_hr).sum())
     found: list[str] = []
     if not np.isclose(intensity, intensity_target, rtol=rtol, atol=atol):
@@ -587,13 +598,13 @@ def _single_unit(
     signature = selection.declaration.role_signature or ()
     (role,) = signature
     try:
-        scaled = single_multiplier(series, float(targets[role]), role=role, roles=roles)
+        scaled = single_multiplier(series, float(targets[role]), role=role, roles=roles, step_hours=step_hr)
     except RainRescalingError as error:
         return RescalingNotConverged(str(error))
     return Rescaled(
         scaled,
         float((scaled[RAIN_COLUMN] * step_hr).sum()),
-        max_mean_rain_intensity(scaled[RAIN_COLUMN], roles.intensity_hours),
+        max_mean_rain_intensity(scaled[RAIN_COLUMN], roles.intensity_hours, step_hours=step_hr),
     )
 
 

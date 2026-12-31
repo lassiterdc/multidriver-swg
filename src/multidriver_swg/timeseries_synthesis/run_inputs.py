@@ -185,14 +185,22 @@ def _recompute(name: str, event_type: str, driver: str, key, form: str):
     stat_variable = STAT_RAIN if driver == STAT_RAIN else STAT_SURGE
 
     def recompute(frame: pandas.DataFrame) -> float:
+        """The statistic of the delivered series: the event ends one step after its last value, and no rain falls outside."""
         series = frame[variable].astype(float)
         index = series.index
         if isinstance(index, pandas.TimedeltaIndex):
             index = pandas.Timestamp("2000-01-01") + index
         base = pandas.Series(series.to_numpy(dtype=float), index=index)
-        if len(base) == 0:
+        if len(base) < 2:
             return math.nan
-        span = Event(base.index[0], base.index[-1])
+        step = (base.index[1:] - base.index[:-1]).min()
+        span = Event(base.index[0], base.index[-1] + step)
+        if driver == STAT_RAIN and key.duration is not None:
+            # Dry steps on both sides, so every window that reaches beyond the storm is a full one.
+            dry = max(key.duration // step - 1, 0)
+            before = pandas.date_range(end=base.index[0] - step, periods=dry, freq=step)
+            after = pandas.date_range(start=span.end, periods=dry, freq=step)
+            base = pandas.concat([pandas.Series(0.0, index=before), base, pandas.Series(0.0, index=after)])
         durations = [key.duration] if key.duration is not None else []
         stats = event_statistics(base, [span], durations, variable=stat_variable, aggregation="mean")
         value = stats.value(span.start, key)

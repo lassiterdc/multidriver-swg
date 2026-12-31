@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from multidriver_swg.combined_event_identification.configuration import RAIN, SURGE
 from multidriver_swg.combined_event_identification.event_set import (
     EventSetDocument,
     EventSetEvent,
@@ -21,6 +22,7 @@ from multidriver_swg.combined_event_identification.source_documents import (
     OBSERVED_RECORD_SCHEMA_VERSION,
     SeriesDocument,
 )
+from multidriver_swg.combined_event_identification.statistics import StatisticKey
 from multidriver_swg.event_occurrence_modelling.candidate_supply import CandidatePool
 from multidriver_swg.event_occurrence_modelling.slot_files import write_candidate_pools, write_slot_table
 from multidriver_swg.observed_record_assembly.observed_tide import write_observed_tide
@@ -30,7 +32,9 @@ from multidriver_swg.run_configuration.main_configuration import (
 )
 from multidriver_swg.run_configuration.seed_propagation import seed_keyring
 from multidriver_swg.timeseries_synthesis.orchestrator import synthesize
-from multidriver_swg.timeseries_synthesis.run_inputs import RunInputsError, build_run_inputs
+from multidriver_swg.timeseries_synthesis.patterns import resample_pattern, shipped_pattern
+from multidriver_swg.timeseries_synthesis.rain import RainRoles, max_mean_rain_intensity, single_multiplier
+from multidriver_swg.timeseries_synthesis.run_inputs import RunInputsError, _recompute, build_run_inputs
 
 START = pd.Timestamp("2000-12-20 00:00")
 HOUR = pd.Timedelta(hours=1)
@@ -234,3 +238,43 @@ def test_a_shortfall_fails_the_row_naming_the_type(tmp_path: Path) -> None:
     run_inputs = build_run_inputs(paths, configuration, keyring)
     with pytest.raises(Exception, match="rain"):
         synthesize(run_inputs, configuration, keyring)
+
+
+def _gate_reading(name: str, values, driver: str = RAIN) -> float:
+    """What the gate reads for statistic `name`, over 24 hours unless it is the peak, of an hourly delivered series."""
+    key = StatisticKey(name) if name == "peak" else StatisticKey(name, "24h")
+    variable = "rainfall" if driver == RAIN else "raw_ntr"
+    frame = pd.DataFrame({variable: values}, index=pd.timedelta_range("0h", periods=len(values), freq="1h"))
+    return _recompute(key.segment, driver, driver, key, "legacy_components")(frame)
+
+
+@pytest.mark.parametrize(
+    ("values", "depth", "mean", "peak"),
+    [
+        pytest.param([1.0] * 12, 12.0, 0.5, 1.0, id="shorter-than-the-window"),
+        pytest.param([1.0] * 60, 24.0, 1.0, 1.0, id="longer-than-the-window"),
+        pytest.param([0.0] * 59 + [24.0], 24.0, 1.0, 24.0, id="all-rain-in-the-last-step"),
+        pytest.param([24.0] + [0.0] * 59, 24.0, 1.0, 24.0, id="all-rain-in-the-first-step"),
+    ],
+)
+def test_a_window_holds_every_step_of_the_storm_and_no_rain_outside_it(values, depth, mean, peak) -> None:
+    assert _gate_reading("window_depth", values) == pytest.approx(depth)
+    assert _gate_reading("window_mean", values) == pytest.approx(mean)
+    assert _gate_reading("trailing_mean", values) == pytest.approx(mean)
+    assert _gate_reading("peak", values) == pytest.approx(peak)
+    series = pd.Series(values, index=pd.timedelta_range("0h", periods=len(values), freq="1h"))
+    assert max_mean_rain_intensity(series, 24, step_hours=1.0) == pytest.approx(mean)
+
+
+def test_a_surge_peak_in_the_last_step_is_read_and_surge_gets_no_added_steps() -> None:
+    assert _gate_reading("peak", [1.0, 2.0, 3.0], SURGE) == 3.0
+    assert np.isnan(_gate_reading("trailing_mean", [1.0, 2.0, 3.0], SURGE))
+
+
+@pytest.mark.parametrize("name", [f"nrcs_24h_type_{kind}" for kind in ("i", "ia", "ii", "iii")])
+def test_a_scaled_standard_storm_reaches_its_24_hour_mean_target(name) -> None:
+    fractions = resample_pattern(shipped_pattern(name), 1.0)
+    series = pd.DataFrame({"mm_per_hr": fractions}, index=pd.timedelta_range("0h", periods=len(fractions), freq="1h"))
+    roles = RainRoles("depth", "mean_24h", 24.0)
+    scaled = single_multiplier(series, 3.048, role="mean_24h", roles=roles)
+    assert _gate_reading("trailing_mean", scaled["mm_per_hr"].to_numpy()) == pytest.approx(3.048)
