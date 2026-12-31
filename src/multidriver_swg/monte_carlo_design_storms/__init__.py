@@ -6,6 +6,9 @@ One flat package holds one module per component. `sampling_config` reads the sam
 companions and emits the envelope of each attempt, and `most_likely` computes the modal product. The route
 implementations register themselves into `routes` when their module is imported, and importing this package imports them
 all, so every shipped route is registered wherever any module of the package is used.
+
+`catalog_set` joins a run's files into the set the catalog publisher takes. It reads the synthesis files, so it is
+imported by name by its caller and not here.
 """
 
 from multidriver_swg.monte_carlo_design_storms import routes  # noqa: I001  (the registries, first)

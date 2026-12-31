@@ -1,9 +1,9 @@
 """The design-storm catalog under the series contract, and the publisher of the design-storm tables.
 
 A design-storm catalog is a publication of this system under the generated series' contract: the container, the attribute
-registry, the binding identifier, the year-count carrier and the gate's refusal on a failed check. `catalog_publication`
-wraps a catalog the producer built as a `Publication` of kind `design_storm_catalog` carrying the run's `GateInputs` (which
-`assembly.gate_inputs` returns), and the caller hands it to `gate.publish`, which runs the kind's required checks from
+registry, the binding identifier and the gate's refusal on a failed check. `catalog_publication`
+wraps a catalog the producer built as a `Publication` of kind `design_storm_catalog` carrying the run's `GateInputs`, and
+the caller hands it to `gate.publish`, which runs the kind's required checks from
 `checks.toml`. It adds nothing to the catalog and checks nothing itself.
 
 THE DESIGN-STORM PUBLISHER. The content of a Monte Carlo design-storm set is defined by `monte_carlo_design_storms`
@@ -33,19 +33,18 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
-from multidriver_swg.boundary_condition_output.assembly import gate_inputs
 from multidriver_swg.boundary_condition_output.gate import publish
 from multidriver_swg.boundary_condition_output.identity import identify
 from multidriver_swg.boundary_condition_output.tables import Table
 from multidriver_swg.boundary_condition_output.writer import GateInputs, Publication, PublicationRefusal
 from multidriver_swg.combined_event_identification.event_set import EventSetError, read_donor_index
 from multidriver_swg.monte_carlo_design_storms import catalog_contract as contract
+from multidriver_swg.pairs import CURRENT
 
 if TYPE_CHECKING:
     from collections.abc import Collection
 
     from multidriver_swg.boundary_condition_output.container import Container
-    from multidriver_swg.run_configuration.main_configuration import MainConfiguration
 
 DESIGN_STORM_CATALOG = "design_storm_catalog"
 DESIGN_TABLES = (contract.TARGETS_TABLE, contract.ATTEMPTS_TABLE, contract.MODAL_TABLE)
@@ -97,25 +96,17 @@ def table_frame(name: str, rows: list[dict[str, Any]]) -> pd.DataFrame:
     return pd.DataFrame(data, columns=list(contract.COLUMNS[name]))
 
 
-def design_storm_publication(
-    design: contract.DesignStormSet,
-    configuration: MainConfiguration,
-    occurrence_record: Any,
-    *,
-    scenario_id: str,
-) -> Publication:
+def design_storm_publication(design: contract.DesignStormSet) -> Publication:
     """The design-storm catalog of `design`: its joined tables under the series contract, carrying the set for the gate.
 
-    The root dataset holds the scenario and the binding identifier of the published content, and the synthetic-year field
-    of every target row holds the typed value `not applicable`. `occurrence_record` is the series contract's record the
-    year-count check reads; the catalog states no synthetic-year count of its own.
+    The root dataset holds the binding identifier of the published content alone. The catalog states no scenario and no
+    synthetic-year count, so it reads no occurrence record; the synthetic-year field of every target row holds the typed
+    value `not applicable`. No conversion pair applies to these tables, so they are published on the current side.
     """
     rows = contract.build_tables(design)
-    base = gate_inputs(configuration, occurrence_record)
-    inputs = DesignStormInputs(base.occurrence_record, base.route_side, base.reconciliation_tolerances, design=design)
     publication = catalog_publication(
-        xr.Dataset(attrs={"scenario_id": scenario_id}),
-        inputs,
+        xr.Dataset(),
+        DesignStormInputs(None, CURRENT, design=design),
         tables={name: table_frame(name, table) for name, table in rows.items()},
         nullable=contract.NULLABLE_COLUMNS,
     )
@@ -124,21 +115,9 @@ def design_storm_publication(
     return replace(publication, dataset=dataset)
 
 
-def publish_design_storm_catalog(
-    design: contract.DesignStormSet,
-    configuration: MainConfiguration,
-    occurrence_record: Any,
-    destination: Path,
-    container: Container,
-    *,
-    scenario_id: str,
-) -> None:
+def publish_design_storm_catalog(design: contract.DesignStormSet, destination: Path, container: Container) -> None:
     """Build the design-storm catalog of `design` and commit it to `destination` through the gate."""
-    publish(
-        design_storm_publication(design, configuration, occurrence_record, scenario_id=scenario_id),
-        Path(destination),
-        container,
-    )
+    publish(design_storm_publication(design), Path(destination), container)
 
 
 def _plain(value: object) -> object:
