@@ -1,12 +1,6 @@
 # Allowed uses of the reserved word, by DR-2.
 # One [[use]] per allowed use on a line: path, sha256 of the exact line (without newline), 0-based character
-# position of the use, and ground. One [[use]]
-path = "tests/combined_event_identification/test_both_driver_statistics.py"
-line_sha256 = "11f06fdb4ba31265d6a35d531cc35db64034fe6344e0475f82ce6c5766e4c784"
-position = 18
-ground = "legacy-name"
-
-[[binary]] per allowed binary file: path, sha256 of its bytes, and ground.
+# position of the use, and ground. One [[binary]] per allowed binary file: path, sha256 of its bytes, and ground.
 # Grounds: legacy-name (DQ-1: old names of old data or old code), quotation (DQ-2: quoted words and old code
 # text), raw-evidence (DQ-2: raw output of finished measurements), manuscript-keyword (DQ-3: the manuscript's
 # search keyword).
@@ -4191,6 +4185,12 @@ ground = "legacy-name"
 path = "tests/workflow/test_review_event_words.py"
 line_sha256 = "1134e980b9e290fcf0d0a268729bd9256a83fcce8ec10a05000abc5d6ff55e56"
 position = 13
+ground = "legacy-name"
+
+[[use]]
+path = "tests/combined_event_identification/test_both_driver_statistics.py"
+line_sha256 = "11f06fdb4ba31265d6a35d531cc35db64034fe6344e0475f82ce6c5766e4c784"
+position = 18
 ground = "legacy-name"
 
 [[binary]]
