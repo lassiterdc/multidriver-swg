@@ -46,14 +46,19 @@ from multidriver_swg.timeseries_synthesis.donor_attempt import (
 )
 from multidriver_swg.timeseries_synthesis.gate import NTR, RAIN, GateInput, StatisticTarget
 from multidriver_swg.timeseries_synthesis.lag_supports import LagSupports, read_lag_supports
-from multidriver_swg.timeseries_synthesis.orchestrator import Candidate, RunInputs, StochasticType
+from multidriver_swg.timeseries_synthesis.orchestrator import (
+    Candidate,
+    PreflightGroup,
+    RunInputs,
+    StochasticType,
+)
 from multidriver_swg.timeseries_synthesis.rain import (
     RAIN_COLUMN,
     RainRoles,
     rainfall_decision,
 )
 
-__all__ = ["RunInputsError", "build_run_inputs"]
+__all__ = ["RunInputsError", "build_run_inputs", "donor_selections", "observed_donors"]
 
 _HOUR = pandas.Timedelta(hours=1)
 _LEGACY_ROUTE = tide.LEGACY_RECENT_YEARS
@@ -237,6 +242,56 @@ def _declared_statistics(configuration: TimeseriesSynthesisConfiguration, event_
             )
 
 
+def observed_donors(inputs: Mapping[str, str | Path]) -> ObservedDonors:
+    """The observed series and event spans donor units read, from the record, the predicted tide and the event set."""
+    record = read_observed_record_merged(inputs["observed_record.json"])
+    tide_document = read_observed_tide(inputs["observed_tide.json"])
+    spans = {}
+    for event in read_event_set(inputs["event_set.json"]).events:
+        if event.start is None or event.end is None:
+            continue
+        spans[event.identifier] = (pandas.Timestamp(event.start), pandas.Timestamp(event.end))
+    return ObservedDonors(
+        rain=record.rain_series.to_series().rename(RAIN_COLUMN),
+        residual=record.surge_series.to_series().rename("surge_ft"),
+        tide=tide_document.to_series().rename("tide_ft"),
+        spans=spans,
+        rain_unit=record.rain_series.unit,
+        water_level_unit=record.surge_series.unit,
+    )
+
+
+def donor_selections(
+    selections: Mapping[str, RouteSelection],
+    roles: RainRoles,
+    observed: ObservedDonors,
+    supports: LagSupports | None,
+    keyring: SeedKeyring,
+    *,
+    label: str,
+    lag_key: str,
+) -> DonorSelections:
+    """What one simulated event's donor units are composed with; `label` keys its own lag and tide streams."""
+    tide_selection = selections["tide"]
+    return DonorSelections(
+        rainfall=selections["rainfall"],
+        rain_roles=roles,
+        ntr=selections["ntr"],
+        lag_sequence=_lag_sequence(selections, supports, keyring.object_generator(f"lag:{label}")),
+        tide_route=tide.TideRoute(
+            tide_selection.entry.name,
+            tide.TideRecord(observed.tide),
+            tide_selection.parameters,
+            keyring.object_generator(f"tide:{label}"),
+        ),
+        window=selections["window"],
+        policy=_policy(selections["acceptance_policy"]),
+        scenario=None,
+        reference_time=None,
+        lag_key=lag_key,
+    )
+
+
 def build_run_inputs(
     inputs: Mapping[str, str | Path],
     configuration: TimeseriesSynthesisConfiguration,
@@ -258,24 +313,10 @@ def build_run_inputs(
     if missing:
         raise RunInputsError(f"build_run_inputs lacks the published files {missing}")
     _declared_statistics(configuration, "")
-    record = read_observed_record_merged(inputs["observed_record.json"])
-    tide_document = read_observed_tide(inputs["observed_tide.json"])
+    observed = observed_donors(inputs)
     event_set = read_event_set(inputs["event_set.json"])
     event_set_digest = hashlib.sha256(Path(inputs["event_set.json"]).read_bytes()).hexdigest()
     donor_index = donors.read_observed_donor_index(inputs["observed_donor_index.json"])
-    spans = {}
-    for event in event_set.events:
-        if event.start is None or event.end is None:
-            continue
-        spans[event.identifier] = (pandas.Timestamp(event.start), pandas.Timestamp(event.end))
-    observed = ObservedDonors(
-        rain=record.rain_series.to_series().rename(RAIN_COLUMN),
-        residual=record.surge_series.to_series().rename("surge_ft"),
-        tide=tide_document.to_series().rename("tide_ft"),
-        spans=spans,
-        rain_unit=record.rain_series.unit,
-        water_level_unit=record.surge_series.unit,
-    )
     pools = read_candidate_pools(inputs["candidate_pools.json"])
     slots = read_slot_table(inputs["event_slots.json"])
     if lag_supports is None and "lag_supports.json" in inputs:
@@ -368,28 +409,17 @@ def build_run_inputs(
                 ntr_peak_target=ntr_target,
                 statistics=targets,
             )
-            tide_selection = selections["tide"]
-            donor_selections = DonorSelections(
-                rainfall=selections["rainfall"],
-                rain_roles=roles,
-                ntr=selections["ntr"],
-                lag_sequence=_lag_sequence(
-                    selections, lag_supports, keyring.object_generator(f"lag:{event_type}:{index}")
-                ),
-                tide_route=tide.TideRoute(
-                    tide_selection.entry.name,
-                    tide.TideRecord(observed.tide),
-                    tide_selection.parameters,
-                    keyring.object_generator(f"tide:{event_type}:{index}"),
-                ),
-                window=selections["window"],
-                policy=_policy(selections["acceptance_policy"]),
-                scenario=None,
-                reference_time=None,
+            composed_with = donor_selections(
+                selections,
+                roles,
+                observed,
+                lag_supports,
+                keyring,
+                label=f"{event_type}:{index}",
                 lag_key=event_type,
             )
             target_frame = pandas.DataFrame([row[list(stats)].to_dict()], dtype=float)
-            compose = lambda unit, outcomes=None, gi=gate_input, ds=donor_selections: donor_attempt(  # noqa: E731
+            compose = lambda unit, outcomes=None, gi=gate_input, ds=composed_with: donor_attempt(  # noqa: E731
                 unit, gi, ds, observed, outcomes
             )
             fields: dict[str, Any] = {
@@ -416,10 +446,10 @@ def build_run_inputs(
                     donors.driver_orders(spaces, target, n, generator=generator)
                 )
                 fields["rescale"] = {
-                    "rain": lambda donor, gi=gate_input, ds=donor_selections: driver_rescale(
+                    "rain": lambda donor, gi=gate_input, ds=composed_with: driver_rescale(
                         "rain", donor, gi, ds, observed
                     ),
-                    "ntr": lambda donor, gi=gate_input, ds=donor_selections: driver_rescale(
+                    "ntr": lambda donor, gi=gate_input, ds=composed_with: driver_rescale(
                         "ntr", donor, gi, ds, observed
                     ),
                 }
@@ -447,7 +477,7 @@ def build_run_inputs(
                     for series, span in zip((observed.rain, observed.residual), spans_of_unit, strict=True)
                 ):
                     continue
-                lag_unit = lag_unit_of(unit, event_type, donor_selections.lag_sequence.peak_definition, observed)
+                lag_unit = lag_unit_of(unit, event_type, composed_with.lag_sequence.peak_definition, observed)
                 lag_cases[key] = timing.LagCase(lag_unit, timing.LagVector())
             candidates.append(Candidate(**fields))
         preflight = PreflightInputs(form, arm, vectors=tuple(vectors))
@@ -460,15 +490,13 @@ def build_run_inputs(
                 pool,
                 slots_of_type,
                 tuple(candidates),
-                preflight_inputs=preflight,
-                decision_registry=registry,
-                preflight_checks=checks,
+                preflight=PreflightGroup(preflight, registry, checks),
             )
         )
     if not types:
         raise RunInputsError("the candidate pools hold no event type, so there is nothing to synthesize")
     # Every type carries its own preflight inputs and registry; the run policy is the first type's.
-    first_policy = _policy(_select(types[0].decision_registry, configuration, "acceptance_policy"))
+    first_policy = _policy(_select(types[0].preflight.decisions, configuration, "acceptance_policy"))
     return RunInputs(
         (),
         first_policy,

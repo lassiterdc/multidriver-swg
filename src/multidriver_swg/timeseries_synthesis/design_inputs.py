@@ -489,12 +489,14 @@ def rescaling_candidate(
     provenance_record_sha256: str,
     attempt_limit: int,
     recorded: Sequence[Mapping[str, str]] | None = None,
+    attributes: Mapping[str, str | int | float] | None = None,
 ) -> Candidate:
     """The return-level candidate of `vector` under `observed_event_rescaling`.
 
     Its units are `donors.RescalingUnit`s: each names the donor index identifier and digest read and, for each trace of
     the vector, the donor event and the role the trace fills (`rain`, and `surge` for an NTR target). `compose(unit)` is
-    the composition of one donor unit, bound by the caller to the run's routes as for any donor unit.
+    the composition of one donor unit, bound by the caller to the run's routes as for any donor unit. `attributes` are
+    what the emitted variables carry beside the donor index, such as the datum, epoch and elevation meaning.
     """
     if vector.temporal_structure != OBSERVED_EVENT_RESCALING:
         raise DesignInputError(
@@ -513,6 +515,7 @@ def rescaling_candidate(
         observed_event_dataset_id=index.identifier,
         units=units,
         attributes={
+            **(attributes or {}),
             TEMPORAL_STRUCTURE: OBSERVED_EVENT_RESCALING,
             "donor_index_identifier": index.identifier,
             "donor_index_digest": index.digest,

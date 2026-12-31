@@ -101,6 +101,7 @@ def _constant(**fields) -> dict:
         "arm": "absolute",
         "elevation_meaning": "absolute",
         "value": 2.0,
+        "value_units": "ft",
         "static_datum": "NAVD88",
         "value_source": "fixture",
     }

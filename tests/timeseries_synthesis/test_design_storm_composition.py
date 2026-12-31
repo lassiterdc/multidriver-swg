@@ -137,6 +137,7 @@ def _rain_constant(identifier: str = "rain_const", **fields) -> dict:
         arm="absolute",
         elevation_meaning="absolute",
         value=2.0,
+        value_units=UNITS,
         static_datum=DATUM,
         value_source="fixture",
     )
@@ -153,6 +154,7 @@ def _coastal(identifier: str = "coastal", **fields) -> dict:
         "arm": "absolute",
         "elevation_meaning": "absolute",
         "value": 3.2,
+        "value_units": UNITS,
         "static_datum": DATUM,
         "value_source": "fixture",
         "step_hours": 1,

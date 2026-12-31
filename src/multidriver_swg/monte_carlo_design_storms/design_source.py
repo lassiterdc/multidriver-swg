@@ -9,7 +9,8 @@ is added by one `register` call in whatever module implements it, and neither th
 sampler row changes, because each looks a source up by the name the table selects.
 
 THE TABLE. `[monte_carlo_design_storms]` holds `source` (the source's name; `inline` when omitted), the keys the selected
-source declares in `inputs`, and, for every source, `coordinates`: the attainable roles of the selected synthesis route
+source declares in `inputs`, and, for every source, `composition_catalog` (the path of the storm list synthesis composes design
+storms from, resolved against the directory of the run configuration) and `coordinates`: the attainable roles of the selected synthesis route
 and the statistic specifications each target coordinate binds to (the identity of the statistic, its unit and its
 duration), which the vector contract needs and no upstream producer states. A key the selected source does not declare is
 refused by name, because a key nothing reads is a setting its writer believes is live.
@@ -34,17 +35,27 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from multidriver_swg.combined_event_identification.configuration import ConfigurationError
+from multidriver_swg.combined_event_identification.statistics import StatisticKey
 from multidriver_swg.monte_carlo_design_storms.routes import Registry, RouteError
 from multidriver_swg.monte_carlo_design_storms.sampling_config import (
     SamplingConfig,
     parse_sampling_design,
 )
-from multidriver_swg.monte_carlo_design_storms.vectors import AttainableRole, StatisticSpec
+from multidriver_swg.monte_carlo_design_storms.vectors import AttainableRole, StatisticSpec, bind_coordinates
+from multidriver_swg.timeseries_synthesis.design_run_inputs import DesignStatistic, DesignTarget
+from multidriver_swg.timeseries_synthesis.design_storms import (
+    DesignStormCatalog,
+    catalog_digests,
+    read_design_storm_catalog,
+)
 
 SOURCE_KEY = "source"
 COORDINATES_KEY = "coordinates"
+COMPOSITION_KEY = "composition_catalog"
+ENTRY_KEY = "entry"
 DEFAULT_SOURCE = "inline"
-COMMON_KEYS = (SOURCE_KEY, COORDINATES_KEY)
+COMMON_KEYS = (SOURCE_KEY, COORDINATES_KEY, COMPOSITION_KEY)
 COORDINATE_KEYS = frozenset({"statistic", "unit", "duration_hours", "quantity", "role", "driver"})
 
 
@@ -153,7 +164,61 @@ def check_table(table: Mapping[str, Any]) -> None:
     problems = source.check(table)
     if problems:
         raise DesignSourceError(f"[monte_carlo_design_storms]: {'; '.join(problems)}")
+    path = table.get(COMPOSITION_KEY)
+    if COMPOSITION_KEY in table and (not isinstance(path, str) or not path):
+        raise DesignSourceError(f"[monte_carlo_design_storms] {COMPOSITION_KEY} is {path!r}: a non-empty path")
     coordinates_of(table)
+
+
+def composition_of(table: Mapping[str, Any] | None, *, base: Path) -> DesignStormCatalog | None:
+    """The storm list the table names, or None when it names none; a list or a file it names that cannot be read is refused."""
+    if table is None or COMPOSITION_KEY not in table:
+        return None
+    path = Path(table[COMPOSITION_KEY])
+    path = path if path.is_absolute() else base / path
+    try:
+        catalog = read_design_storm_catalog(path)
+        catalog_digests(catalog)
+    except (OSError, ValueError) as error:
+        raise DesignSourceError(f"the storm list {str(path)!r} cannot be read: {error}") from error
+    return catalog
+
+
+def synthesis_targets(design: SamplingConfig, table: Mapping[str, Any]) -> tuple[DesignTarget, ...]:
+    """What synthesis reads of each target: its storm-list entry and the statistics bound to synthesis roles.
+
+    A `synthesis` key other than `entry` is refused, every one of every target together.
+    """
+    specs, roles = coordinates_of(table)
+    problems = [
+        f"target {target.target_id!r} synthesis holds the key {key!r}, and it takes only {ENTRY_KEY!r}"
+        for target in design.targets
+        for key, _ in target.synthesis
+        if key != ENTRY_KEY
+    ]
+    if problems:
+        raise DesignSourceError("; ".join(problems))
+    targets = []
+    for target in design.targets:
+        binding = bind_coordinates(
+            (*target.statistics, *target.companions), specs, roles, target.coordinate_scope.value
+        )
+        statistics = []
+        for bound in binding.bound:
+            try:
+                key = StatisticKey.parse(bound.statistic)
+            except ConfigurationError as error:
+                raise DesignSourceError(f"target {target.target_id!r}: {error}") from error
+            statistics.append(DesignStatistic(bound.role.name, bound.role.driver, key, bound.spec.unit))
+        targets.append(
+            DesignTarget(
+                target.target_id,
+                target.temporal_structure.value,
+                dict(target.synthesis).get(ENTRY_KEY),
+                tuple(statistics),
+            )
+        )
+    return tuple(targets)
 
 
 def resolve_design(table: Mapping[str, Any] | None, *, base: Path, seed: int) -> SamplingConfig | None:
@@ -199,6 +264,8 @@ __all__ = [
     "DesignSource",
     "DesignSourceError",
     "check_table",
+    "composition_of",
     "coordinates_of",
     "resolve_design",
+    "synthesis_targets",
 ]

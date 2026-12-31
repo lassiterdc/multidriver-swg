@@ -496,6 +496,7 @@ def _entry(identifier, *, family="rainfall_target", step=1):
             "arm": "absolute",
             "elevation_meaning": "absolute",
             "value": 3.2,
+            "value_units": "ft",
             "static_datum": "NAVD88",
             "value_source": "fixture",
             "step_hours": step,

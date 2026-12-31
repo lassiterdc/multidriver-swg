@@ -126,6 +126,7 @@ def _constant_rain_entry(identifier: str = "rain_const") -> dict:
         arm="absolute",
         elevation_meaning="absolute",
         value=2.0,
+        value_units=UNITS,
         static_datum=DATUM,
         value_source="fixture",
     )
