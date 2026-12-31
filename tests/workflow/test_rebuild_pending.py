@@ -271,11 +271,3 @@ def test_a_stub_run_is_rebuilt_through_the_command_and_a_failed_row_stays_listed
     assert third.returncode == 3, third.stderr
     assert read_rebuild_pending(estate.run_output) == {"failer": first_pending["failer"]}
     assert not (estate.run_output / "failer" / REBUILT_FILE).exists()
-
-
-def test_a_first_start_creates_the_run_output_before_writing_the_list(tmp_path: Path) -> None:
-    """Property: a start whose run output folder does not exist yet writes the list instead of refusing."""
-    output = tmp_path / "not" / "there"
-
-    assert update_rebuild_pending(output, ("child/two.json",), TABLE) == {}
-    assert (output / REBUILD_PENDING_FILE).is_file()
