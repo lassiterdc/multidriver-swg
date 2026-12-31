@@ -159,6 +159,10 @@ from multidriver_swg.run_configuration.selection_artifact import load_selection
 from multidriver_swg.timeseries_synthesis.candidate_table import ASSIGNED
 from multidriver_swg.workflow.bodies.boundary_condition_output import boundary_condition_output_body
 from multidriver_swg.workflow.bodies.dependence_modelling import dependence_modelling_body
+from multidriver_swg.workflow.bodies.design_storms import (
+    boundary_condition_output_design_body,
+    timeseries_synthesis_design_body,
+)
 from multidriver_swg.workflow.bodies.event_occurrence import (
     event_occurrence_candidates_body,
     event_occurrence_counts_body,
@@ -167,7 +171,7 @@ from multidriver_swg.workflow.bodies.event_occurrence import (
 from multidriver_swg.workflow.bodies.generator_validation import generator_validation_body
 from multidriver_swg.workflow.bodies.simulated_event_typing import simulated_event_typing_body
 from multidriver_swg.workflow.bodies.timeseries_synthesis import timeseries_synthesis_body
-from multidriver_swg.workflow.design_graph import DESIGN_SAMPLER_ROW
+from multidriver_swg.workflow.design_graph import DESIGN_PUBLISHER_ROW, DESIGN_SAMPLER_ROW, DESIGN_SYNTHESIS_ROW
 from multidriver_swg.workflow.graph import ENTRY_FILE, GraphLookupError, rule_named
 from multidriver_swg.workflow.run_start import RUN_START_FILE, RunStart, read_run_start
 from multidriver_swg.workflow.selection_summary import write_selection_summary
@@ -1544,6 +1548,8 @@ RULE_BODIES: dict[str, RuleBody] = {
     STATISTIC_EVIDENCE_RULE: RuleBody("view", statistic_evidence_body),
     **{row.rule: RuleBody("view", decision_view_body) for row in JUDGEMENTS},
     DESIGN_SAMPLER_ROW: RuleBody("monte-carlo-design-storms", monte_carlo_design_storms_body),
+    DESIGN_SYNTHESIS_ROW: RuleBody("monte-carlo-design-storms", timeseries_synthesis_design_body),
+    DESIGN_PUBLISHER_ROW: RuleBody("monte-carlo-design-storms", boundary_condition_output_design_body),
 }
 
 

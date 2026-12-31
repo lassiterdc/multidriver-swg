@@ -150,7 +150,7 @@ T_ROWS = {
         "outputs": ("design_storm_catalog.nc",),
         "selection_parts": (),
         "configuration_table": "monte_carlo_design_storms",
-        "optional_tables": ("reconciliation",),
+        "optional_tables": (),
     },
 }
 
@@ -241,7 +241,9 @@ def test_the_design_graph_rows_match_table_t_rows() -> None:
             )
         )
     }
-    assert {"observed_record.json", "observed_donor_index.json"} <= set(rescaled["timeseries_synthesis_design"].reads)
+    assert {"observed_record.json", "observed_tide.json", "observed_donor_index.json", "event_set.json"} <= set(
+        rescaled["timeseries_synthesis_design"].reads
+    )
 
 
 def test_the_simulation_typing_row_stands_after_synthesis_and_its_owner_is_combined_event_identification() -> None:

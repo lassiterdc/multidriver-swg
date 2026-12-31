@@ -976,8 +976,6 @@ GRAPH: tuple[RuleSpec, ...] = (
         ),
         outputs=("design_storm_catalog.nc",),
         configuration_table="monte_carlo_design_storms",
-        optional_configuration_tables=("reconciliation",),
-        side_pairs=("boundary_condition_output.feet_to_metres",),
     ),
     # Empty `reads` by design: its inputs are every declared output of every rule in the run's target
     # list, so the workflow file renders them at render time and a shortened run attributes exactly what

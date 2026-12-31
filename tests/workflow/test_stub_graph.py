@@ -75,6 +75,8 @@ EXPECTED_IMPLEMENTATIONS = {
     "marginal_acceptance": "marginal-fitting",
     "event_frequency_labelling": "frequency-rules",
     "monte_carlo_design_storms": "monte-carlo-design-storms",
+    "timeseries_synthesis_design": "monte-carlo-design-storms",
+    "boundary_condition_output_design": "monte-carlo-design-storms",
     "dependence_diagnostics": "dependence-diagnostics",
     "dependence_modelling": "dependence-diagnostics",
     "ids_statistic_evidence": "view",

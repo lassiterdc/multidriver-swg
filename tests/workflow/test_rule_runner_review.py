@@ -322,6 +322,8 @@ def test_the_table_holds_the_pre_selection_licence_merge_attribution_fit_candida
         "ids_statistic_evidence",
         *IDS_VIEW_RULES,
         "monte_carlo_design_storms",
+        "timeseries_synthesis_design",
+        "boundary_condition_output_design",
     }
     assert RULE_BODIES["event_frequency_fit"].implementation == "frequency-rules"
     assert RULE_BODIES["per_source_event_selection"].implementation == "event-rules"

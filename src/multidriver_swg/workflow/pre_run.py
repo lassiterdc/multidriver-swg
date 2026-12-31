@@ -127,7 +127,7 @@ from multidriver_swg.workflow.missing_computation import (
     update_rebuild_pending,
 )
 from multidriver_swg.workflow.requests import RequestError, resolve_requests
-from multidriver_swg.workflow.run_graph import graph_for_tables
+from multidriver_swg.workflow.run_graph import check_composition_of, graph_for_tables
 from multidriver_swg.workflow.run_start import RUN_START_FILE, RunStart
 
 # The declaration's fixed file name inside the project directory, as the configuration module's contract
@@ -428,7 +428,9 @@ def prepare_run(
             ) from error
 
     try:
-        graph = graph_for_tables(tables, base=Path(configuration_path).resolve().parent, seed=configuration.seed)
+        base = Path(configuration_path).resolve().parent
+        check_composition_of(tables, base=base, seed=configuration.seed)
+        graph = graph_for_tables(tables, base=base, seed=configuration.seed)
     except (DesignSourceError, SamplingConfigError, GraphLookupError) as error:
         raise PreRunError(
             f"the configuration's [monte_carlo_design_storms] table does not give a graph: {error}"

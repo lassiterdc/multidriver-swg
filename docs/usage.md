@@ -199,7 +199,7 @@ selection session.
 
 ## The design-storm table
 
-A run that samples design storms names its design in the run configuration's `[monte_carlo_design_storms]` table, and the run's rule table is built from it: the sampler row reads what the configured targets read (the marginal fits, the occurrence record, the donor index under `observed_event_rescaling`, and one `{identifier}.json` file per copula that `dependence_modelling` publishes), and the synthesis and publisher rows follow it. A configuration without the table builds the design-less graph, whose sampler row reads nothing and writes its three files empty.
+A run that samples design storms names its design in the run configuration's `[monte_carlo_design_storms]` table, and the run's rule table is built from it: the sampler row reads what the configured targets read (the marginal fits, the occurrence record, the donor index under `observed_event_rescaling`, and one `{identifier}.json` file per copula that `dependence_modelling` publishes), and the synthesis and publisher rows follow it. The synthesis row composes a storm for each design vector the sampler hands on and writes `design_storm_forcing.nc` and `design_storm_synthesis_statistics.nc`; under `observed_event_rescaling` it also reads the observed record, the predicted tide, the donor index and the event set. The publisher row writes `design_storm_catalog.nc`. A target that hands on no vector is published as incomplete. A configuration without the table builds the design-less graph, whose sampler row reads nothing and writes its three files empty.
 
 The table's `source` names a registered design source (`inline` when omitted); a key the source does not read is refused at load.
 
@@ -208,7 +208,11 @@ The table's `source` names a registered design source (`inline` when omitted); a
 | `inline` | `selections`, `targets` | the table's own `selections` and `targets` |
 | `file` | `path` | the `selections` and `targets` of a JSON or TOML file; a relative path is read from the configuration's directory |
 
-A change to the design, a design file's content or the coordinates rebuilds the sampler and publisher rows on the next run.
+A change to the design, a design file's content or the coordinates rebuilds the three design rows on the next run. A change to the storm list or to a file it names rebuilds the synthesis row and the catalog, and not the sampler.
+
+`composition_catalog` names the JSON storm list that storms are composed from; a relative path is read from the configuration's directory. A target's `synthesis` table takes one key, `entry`: the storm-list entry its storms are made from. A target that rescales an observed storm names no entry and needs both a rain and a surge statistic. The routes for rain, surge, lag, tide, window and acceptance are those of `[timeseries_synthesis]`, which the run must carry. The start of a run refuses, together and before any job, a storm list or a file it names that cannot be read, a target without the entry it needs, an entry no target names, and an entry that needs a mean-sea-level series (a sampled tide, or a level relative to a sea-level scenario).
+
+A target names its fits by identifier, which is known only after the fit row has run: `exceedance_fits.json` states it.
 
 A further source is added by registering a `DesignSource` (a name, the keys it reads, a check and a load function) in `monte_carlo_design_storms.design_source`; no other module changes.
 
@@ -217,8 +221,6 @@ Every source also accepts `coordinates`: one entry per statistic naming its `uni
 - A univariate target (`MCDS-U`) with no companions is sampled from the stored fit it names in `exceedance_fits.json`. The statistic is written as the fit's own key (`window_mean@24h`, or `peak`), in `statistics`, `fits` and `coordinates`; an identifier that names a fit of another statistic is refused.
 - A joint target (`MCDS-OR`, `MCDS-AND`) or a target with companions is refused by name: it reads a per-event margin, and the stored fits are annual-basis laws. Its copula files are also written empty, because `dependence_modelling` computes nothing yet.
 - A target that reads a timing copula is refused by name: no row writes a lag statistic's fitted quantile function.
-
-The synthesis and publisher rows compute nothing yet, so the run ends with the sampler's three files and no built catalog.
 
 ## The end-of-run record
 

@@ -111,8 +111,13 @@ def _refuse(problems: Sequence[str]) -> None:
         raise DesignInputError("; ".join(problems))
 
 
-def check_composition(targets: Sequence[DesignTarget], catalog: DesignStormCatalog | None) -> None:
-    """Refuse, all together, every target and storm-list entry that cannot make storms."""
+def check_composition(
+    targets: Sequence[DesignTarget], catalog: DesignStormCatalog | None, *, list_unreadable: bool = False
+) -> None:
+    """Refuse, all together, every target and storm-list entry that cannot make storms.
+
+    With `list_unreadable`, the list the run names could not be read, so no entry a target names is looked up.
+    """
     entries = {} if catalog is None else {entry.design_event_id: entry for entry in catalog.entries}
     problems = []
     named = set()
@@ -127,6 +132,8 @@ def check_composition(targets: Sequence[DesignTarget], catalog: DesignStormCatal
                 problems.append(f"{where} rescales an observed storm and lacks a rain or a surge statistic")
         elif target.entry is None:
             problems.append(f"{where} needs a storm-list entry and names none (synthesis = {{ entry = ... }})")
+        elif list_unreadable:
+            continue
         elif target.entry not in entries:
             problems.append(f"{where} names the entry {target.entry!r}, which the storm list lacks")
         else:
