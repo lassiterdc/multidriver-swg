@@ -22,7 +22,7 @@ requires-python = ">= 3.12"
 # container, which `xarray` writes through `zarr` and whose region protocol and metadata consolidation call `zarr`
 # directly. `xarray` is also the test environment's, pinned in the `test` group below.
 # `tomlkit` is declared for the `apply` command of the interactive-decision-support package, which edits a main configuration file in place and must keep its comments and layout (a `tomllib` round trip drops them). `joblib` is declared for the row worker helper `multidriver_swg.workers.map_units` (DR-18), which runs a split row's units in process workers with one library thread each; it was already installed transitively through the pinned `scikit-learn`. `threadpoolctl` is declared for the same helper, which holds the row's own process to one library thread while it runs a one-CPU row's units, so a threaded BLAS reduction returns the same bits as the one-thread worker of another CPU count; it was likewise installed transitively through `scikit-learn`.
-dependencies = ["joblib>=1.6,<2", "jsonschema>=4.26,<5", "lmoments3>=1.0.8,<2", "matplotlib>=3.11.2,<4", "netCDF4>=1.7.5.1.post1,<2", "numpy>=2,<3", "pandas>=2.3.3,<3", "pygments>=2.20,<3", "pyvinecopulib==1.0.1", "scikit-learn==1.9.1", "scipy==1.17.1", "snakemake==9.15.0", "threadpoolctl>=3.8,<4", "tomlkit>=0.13,<1", "xarray>=2026.9.0,<2027", "zarr>=3.1.5,<4"]
+dependencies = ["joblib>=1.6,<2", "jsonschema>=4.26,<5", "lmoments3>=1.0.8,<2", "matplotlib>=3.11.2,<4", "netCDF4>=1.7.5.1.post1,<2", "numpy>=2,<3", "pandas>=2.3.3,<3", "pyvinecopulib==1.0.1", "scikit-learn==1.9.1", "scipy==1.17.1", "snakemake[reports]==9.15.0", "threadpoolctl>=3.8,<4", "tomlkit>=0.13,<1", "xarray>=2026.9.0,<2027", "zarr>=3.1.5,<4"]
 readme = "README.md"
 # NOTE: do NOT add a `License :: ...` trove classifier. With PEP 639
 # `license = "AGPL-3.0-or-later"` + setuptools>=77, a legacy License
@@ -57,8 +57,6 @@ hpc = [
 test = [
     "numpy==2.4.6",
     "pandas==2.3.3",
-    # Imported by the engine's report step, which every run ends with.
-    "pygments==2.21.0",
     "xarray==2026.9.0",
     "scipy==1.17.1",
     "pytest==9.1.1",

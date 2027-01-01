@@ -188,7 +188,7 @@ def test_the_command_never_assigns_into_its_own_environment() -> None:
 
 
 def test_pyproject_declares_the_console_script_and_the_two_exact_pins() -> None:
-    """Property: `pyproject.toml` names `multidriver-swg = "multidriver_swg.workflow.cli:main"`, pins `snakemake==9.15.0`, and carries the `hpc` extra with the slurm plugin pin.
+    """Property: `pyproject.toml` names `multidriver-swg = "multidriver_swg.workflow.cli:main"`, pins `snakemake[reports]==9.15.0`, and carries the `hpc` extra with the slurm plugin pin.
 
     Class: the project's scripts table, its dependencies and its optional-dependencies table.
     Why it is required: an installed package without the script has no command; a range in place of the pin
@@ -201,7 +201,7 @@ def test_pyproject_declares_the_console_script_and_the_two_exact_pins() -> None:
     text = PYPROJECT.read_text(encoding="utf-8")
 
     assert 'multidriver-swg = "multidriver_swg.workflow.cli:main"' in text
-    assert '"snakemake==9.15.0"' in text
+    assert '"snakemake[reports]==9.15.0"' in text
     assert '"snakemake-executor-plugin-slurm==2.8.0"' in text
 
     extra = text.split("hpc = [", 1)[1].split("]", 1)[0]

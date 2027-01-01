@@ -107,4 +107,4 @@
 
 ### Fixed
 
-- `pygments` is now a declared dependency. A run ends by writing the engine's report, which needs it, so an installation from `requirements.txt` completed every row and then failed there.
+- The package now depends on `snakemake[reports]`, which brings `pygments`. A run ends by writing the engine's report, which needs it, so an installation from `requirements.txt` completed every row and then failed there.
