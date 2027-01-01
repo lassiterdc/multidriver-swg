@@ -708,3 +708,66 @@ def test_a_marginal_that_leaves_a_dependence_entry_dangling_is_refused_and_write
     assert "nothing was written" in capsys.readouterr().err
     assert digests(run.configuration, run.selection) == before
     assert not stray_partials(run)
+
+
+def as_run_entry(run: Run, tmp_path: Path) -> tuple[Run, dict[Path, str]]:
+    """Restate `run`'s configuration as a run entry, a machine file and a run definition, and point the run at the entry.
+
+    The returned run's `configuration` is the run definition, which holds the event definitions; the mapping is the text
+    of the entry and of the machine file.
+    """
+    root = tmp_path / "estate"
+    domain, name = PROJECT.split(".")
+    project_directory = root / domain / name
+    (project_directory / "machines").mkdir(parents=True)
+    entry = project_directory / "machines" / "desk.toml"
+    entry.write_text(
+        'rule = "run-entry:1"\nestate = "../../.."\nmachine = "config/desk.toml"\nrun = "../run.toml"\n',
+        encoding="utf-8",
+    )
+    machine = root / "config" / "desk.toml"
+    machine.write_text(
+        'rule = "machine:1"\nmode = "local"\n\n[local]\ncores = 1\n\n'
+        '[bindings]\nrule = "path-bindings:1"\n\n[bindings.paths]\n'
+        f'"{PROJECT}.project_directory" = "{project_directory}"\n'
+        f'"{PROJECT}.run_output" = "{run.directory}"\n'
+        f'"{PROJECT}.selection" = "{run.selection}"\n',
+        encoding="utf-8",
+    )
+    flat = configuration_text(
+        estate_root=root,
+        project=PROJECT,
+        overlay={"local": None, "combined_event_identification": EVENT_DEFINITIONS},
+    )
+    definition = project_directory / "run.toml"
+    definition.write_text(
+        f'rule = "run-definition:1"\nproject = "{PROJECT}"\nseed = 12345\n\n{flat.split(chr(10) * 2, 1)[1]}',
+        encoding="utf-8",
+    )
+    RunStart(
+        main_configuration=str(entry),
+        targets=("report.html",),
+        selection=str(run.selection),
+        judgement="present",
+        compute_system_tables=MainConfiguration.load(entry).compute_system_tables(),
+    ).write(run.directory / RUN_START_FILE)
+    pointers = {path: path.read_text(encoding="utf-8") for path in (entry, machine)}
+    return Run(directory=run.directory, configuration=definition, selection=run.selection), pointers
+
+
+def test_a_run_entry_configuration_has_its_threshold_and_exclusions_applied_to_the_run_definition(
+    tmp_path: Path,
+) -> None:
+    run, pointers = as_run_entry(make_run(tmp_path), tmp_path)
+    before = run.configuration.read_text(encoding="utf-8")
+    sweep(run, 10.0, 20.0)
+    run.evidence("event_set.json", event_set())
+
+    assert threshold(run, "10") == EXIT_COMPLETED
+    assert run.configuration.read_text(encoding="utf-8") == before.replace("threshold = 25.0", "threshold = 10.0")
+
+    assert exclusion(run, RAIN_1) == EXIT_COMPLETED
+    held = tomllib.loads(run.configuration.read_text(encoding="utf-8"))["combined_event_identification"]
+    assert held["exclusions"] == {"events": [RAIN_1]}
+    assert {path: path.read_text(encoding="utf-8") for path in pointers} == pointers
+    assert not list((tmp_path / "estate").rglob("*.partial"))

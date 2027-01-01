@@ -2263,7 +2263,7 @@ class MainConfiguration:
         return tuple(self.path_key(kind) for kind in PATH_KEY_KINDS)
 
     @classmethod
-    def load(cls, path: str | Path) -> MainConfiguration:
+    def load(cls, path: str | Path, *, run_definition: str | Path | None = None) -> MainConfiguration:
         """Read the configuration file at `path` and return it validated.
 
         The argument is REQUIRED and there is no default, for the reason the binding loader gives about
@@ -2282,6 +2282,10 @@ class MainConfiguration:
         path, because the interpreter's `UnicodeDecodeError` names a byte offset and a codec and no
         file — so a caller catching this class would miss it, and the operator would be told where a
         byte sits rather than which configuration to repair.
+
+        `run_definition` is read in place of the file a run entry's `run` pointer names, which is how a
+        proposed run definition is checked before it replaces that file. A `path` that is no run entry
+        has no pointer to replace and ignores it.
         """
         document_path = Path(path)
 
@@ -2301,7 +2305,7 @@ class MainConfiguration:
 
         try:
             if document.get("rule") == RUN_ENTRY_RULE:
-                document = _composed_run_entry(document, document_path)
+                document = _composed_run_entry(document, document_path, run_definition)
             return cls._from_document(document)
         except MainConfigurationError as error:
             raise MainConfigurationError(f"main configuration {document_path}: {error}") from error
@@ -2347,7 +2351,23 @@ class MainConfiguration:
         return configuration
 
 
-def _composed_run_entry(entry: Mapping[str, object], entry_path: Path) -> dict[str, object]:
+def run_values_file(path: str | Path) -> Path:
+    """The file that states the run's values and tables for the configuration `path`.
+
+    A run entry holds only pointers, so its values are in the run definition it names; any other
+    configuration states its own, and `path` is returned. A reader or editor of one table of the
+    resolved configuration as written uses this file.
+    """
+    configuration_path = Path(path)
+    document = tomllib.loads(configuration_path.read_text(encoding="utf-8"))
+    if document.get("rule") != RUN_ENTRY_RULE:
+        return configuration_path
+    return (configuration_path.resolve().parent / _entry_pointer(document, "run")).resolve()
+
+
+def _composed_run_entry(
+    entry: Mapping[str, object], entry_path: Path, run_definition: str | Path | None = None
+) -> dict[str, object]:
     """The `main-configuration:1` mapping a `run-entry:1` document composes, refused if its files disagree.
 
     The entry holds only three relative pointers: `estate`, the estate root relative to the entry's own
@@ -2385,7 +2405,7 @@ def _composed_run_entry(entry: Mapping[str, object], entry_path: Path) -> dict[s
     project_directory = entry_directory.parent
     estate_root = (entry_directory / estate).resolve()
     machine_path = estate_root / machine
-    run_path = (entry_directory / run).resolve()
+    run_path = (entry_directory / run).resolve() if run_definition is None else Path(run_definition)
 
     machine_document = _pointed_document(machine_path, "machine file")
     run_document = _pointed_document(run_path, "run definition")

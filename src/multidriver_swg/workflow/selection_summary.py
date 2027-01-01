@@ -42,7 +42,7 @@ from multidriver_swg.combined_event_identification.configuration import (
 from multidriver_swg.interactive_decision_support.candidates import RUN_CHOICE
 from multidriver_swg.run_configuration.selection_artifact import SelectionArtifact, load_selection
 from multidriver_swg.run_configuration.selection_update import canonical_choice
-from multidriver_swg.workflow.run_start import RunStart
+from multidriver_swg.workflow.run_start import RunStart, run_values_path
 
 # The exclusion row's justification key: the apply command writes it at "exclusion." plus the row's one choice-key value.
 _EXCLUSION_ADDRESS = f"exclusion.{RUN_CHOICE}"
@@ -63,11 +63,12 @@ class SummaryLine:
 def summary_lines(run: RunStart) -> tuple[tuple[SummaryLine, ...], bool]:
     """Return every choice in force of `run` with its matching note, and whether the run records a selection document.
 
-    The configuration is the file the record names. The selection document is the path the record names, which preparation
-    resolved from the configuration's path keys, and it is read only when the record names one.
+    The configuration is the file the record names, read through to its run definition when it is a run entry. The
+    selection document is the path the record names, which preparation resolved from the configuration's path keys, and
+    it is read only when the record names one.
     """
-    configuration_path = Path(run.main_configuration)
-    held = tomllib.loads(configuration_path.read_text(encoding="utf-8")).get(EVENT_DEFINITION_TABLE, {})
+    written = run_values_path(run).read_text(encoding="utf-8")
+    held = tomllib.loads(written).get(EVENT_DEFINITION_TABLE, {})
     lines: list[SummaryLine] = []
     if run.selection is None:
         lines.extend(_configuration_lines(held, None))

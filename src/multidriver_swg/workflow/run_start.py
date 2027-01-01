@@ -54,7 +54,11 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePath
 
 from multidriver_swg.dispatch import SideSelection
-from multidriver_swg.run_configuration.main_configuration import ComputeSystemTables, MainConfigurationError
+from multidriver_swg.run_configuration.main_configuration import (
+    ComputeSystemTables,
+    MainConfigurationError,
+    run_values_file,
+)
 from multidriver_swg.run_configuration.routes import KnownIssueReport
 
 RUN_START_RULE = "run-start:4"
@@ -517,3 +521,8 @@ def _require_absolute_text(field_name: str, value: object) -> None:
             "the run output, so a relative path would resolve inside it rather than naming the file the "
             "preparer meant"
         )
+
+
+def run_values_path(record: RunStart) -> Path:
+    """The file that states the tables of the run's configuration as written: a run entry's run definition."""
+    return run_values_file(record.main_configuration)

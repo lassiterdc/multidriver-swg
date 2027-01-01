@@ -39,7 +39,7 @@ from multidriver_swg.interactive_decision_support.judgements import (
     resolve_renderer,
 )
 from multidriver_swg.workflow.rule_bodies import RuleBody
-from multidriver_swg.workflow.run_start import RUN_START_FILE, RunStartError, read_run_start
+from multidriver_swg.workflow.run_start import RUN_START_FILE, RunStartError, read_run_start, run_values_path
 
 if TYPE_CHECKING:
     from multidriver_swg.workflow.rule_bodies import RuleContext
@@ -669,7 +669,10 @@ def _run_documents(
             record = read_run_start(record_path)
         except (RunStartError, OSError, UnicodeDecodeError):
             continue
-        configuration = _load_toml(Path(record.main_configuration))
+        try:
+            configuration = _load_toml(run_values_path(record))
+        except (OSError, ValueError):
+            configuration = None
         if record.selection is not None:
             selection = _load_toml(Path(record.selection))
         break

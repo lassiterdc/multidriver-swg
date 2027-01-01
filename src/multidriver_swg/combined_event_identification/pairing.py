@@ -52,8 +52,8 @@ from multidriver_swg.combined_event_identification.statistics import (
     EventStatistics,
     StatisticKey,
     event_depth,
-    event_statistics,
     legacy_event_statistics,
+    other_record_statistics,
 )
 from multidriver_swg.pairs import pair_side
 
@@ -609,7 +609,9 @@ def combined_event_statistics(
     """The statistics, summary figures and type of each of `events`, read on the rain and surge records.
 
     The statistics of each event are the event-statistics pair's current side read over the event's own span on the
-    rain record and on the surge record, for each of `durations`, so no buffer is added to the span. The type is
+    rain record and on the surge record, for each of `durations`, so no buffer is added to the span. The two records may
+    cover different periods: where an event reaches outside a record, that record's duration statistics are undefined and
+    reach no threshold, and its peak and depth are read over the readings it holds (`other_record_statistics`). The type is
     `event_type` of two flags: the rain flag is set when a rain event is a member of the event or when `rain_criterion`
     selects the event's rain vector, and the surge flag likewise with `surge_criterion`. A rain-only or surge-only event
     is therefore promoted to combined by the OTHER variable's resolved criterion, read over the event's span, and not by
@@ -617,8 +619,8 @@ def combined_event_statistics(
     no module-level list, and nothing here stops the run.
     """
     spans = [Event(event.start, event.end) for event in events]
-    rain_statistics = event_statistics(rain_series, spans, durations, variable="rain", aggregation="mean")
-    surge_statistics = event_statistics(surge_series, spans, durations, variable="surge", aggregation="mean")
+    rain_statistics = other_record_statistics(rain_series, spans, durations, variable="rain", aggregation="mean")
+    surge_statistics = other_record_statistics(surge_series, spans, durations, variable="surge", aggregation="mean")
     requested = tuple(pd.Timedelta(duration) for duration in durations)
     peak = StatisticKey(PEAK)
     hour = pd.Timedelta(hours=1)

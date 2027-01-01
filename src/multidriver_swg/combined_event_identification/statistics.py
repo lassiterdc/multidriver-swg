@@ -36,6 +36,9 @@ common divisor of the gaps between consecutive stamps, which is the step the rec
 instants an index gap skips; a series of fewer than two stamps states no step and is refused, because no duration is a
 whole number of a step that does not exist.
 
+The rain record and the surge record may cover different periods, so an event of one may reach outside the other.
+`other_record_statistics` reads such an event: the steps outside the record are steps it holds no reading for.
+
 The pre-refactor side is the legacy text. Its frame packs event identity into its own index levels, so it reads the
 event labels and the time stamps from the frame rather than from `spans`, and `spans` is named in its argument list
 because both sides of a pair take one argument list. Its duration unit is the hour the legacy function counted in, its
@@ -74,6 +77,7 @@ __all__ = [
     "event_statistics",
     "frequency_address",
     "legacy_event_statistics",
+    "other_record_statistics",
     "parse_published_statistic",
     "require_whole_steps",
     "statistic_unit",
@@ -502,6 +506,41 @@ def event_statistics(
     return EventStatistics(variable=variable, aggregation=aggregation, keys=keys, events=labels, records=records)
 
 
+def other_record_statistics(
+    series: pd.Series,
+    spans: Sequence[Event],
+    durations: Sequence[pd.Timedelta | str],
+    *,
+    variable: str,
+    aggregation: str,
+) -> EventStatistics:
+    """`event_statistics` for events bounded on another record, which may cover another period than `series` does.
+
+    A step of an event before the record's first stamp or after its last is a step the record holds no reading for, as a
+    gap is: every duration statistic of such an event is undefined, and its peak is the largest reading the record holds
+    inside it, undefined when it holds none. An event the record's period covers is read by `event_statistics`, and a
+    bound that falls between the record's steps is refused wherever it lies.
+    """
+    grid, step = _record_grid(series)
+    covered = [event for event in spans if not _reaches_beyond(grid, event, step)]
+    read = event_statistics(series, covered, durations, variable=variable, aggregation=aggregation)
+    if len(covered) == len(spans):
+        return read
+    labels = _labels(spans)
+    held_labels = set(read.events)
+    records: dict[tuple[object, StatisticKey], _Statistic] = {}
+    for label, event in zip(labels, spans, strict=True):
+        held = None if label in held_labels else grid[(grid.index >= event.start) & (grid.index < event.end)]
+        for key in read.keys:
+            if held is None:
+                records[(label, key)] = read.statistic(label, key)
+            elif key.name == PEAK:
+                records[(label, key)] = _peak(held, step, 0, len(held) - 1)
+            else:
+                records[(label, key)] = _Statistic(None, None)
+    return EventStatistics(variable=variable, aggregation=aggregation, keys=read.keys, events=labels, records=records)
+
+
 @pair_side(pair="combined-event-identification.event-statistics", side="pre_refactor")
 def legacy_event_statistics(
     series: pd.Series | pd.DataFrame,
@@ -702,6 +741,14 @@ def _keys(variable: str, durations: Sequence[pd.Timedelta]) -> tuple[StatisticKe
     """The keys this side computes for `variable`: each duration's statistics in the duration's order, then peak."""
     keys = [StatisticKey(name, duration) for duration in durations for name in _VARIABLE_NAMES[variable]]
     return (*keys, StatisticKey(PEAK))
+
+
+def _reaches_beyond(grid: pd.Series, event: Event, step: pd.Timedelta) -> bool:
+    """Whether the event has a step before the record's first stamp or after its last, both bounds on the record's steps."""
+    bounds = (event.start, event.end - step)
+    if any((bound - grid.index[0]) % step for bound in bounds):
+        return False
+    return bounds[0] < grid.index[0] or bounds[1] > grid.index[-1]
 
 
 def _bounds(grid: pd.Series, event: Event, step: pd.Timedelta) -> tuple[int, int]:

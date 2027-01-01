@@ -98,6 +98,7 @@ from multidriver_swg.combined_event_identification.statistics import (
     event_depth,
     event_statistics,
     frequency_address,
+    other_record_statistics,
 )
 from multidriver_swg.combined_event_identification.surge_selection import (
     SURGE_METHODS,
@@ -809,7 +810,7 @@ def _omitted_depth_section(
     if not rain_outputs:
         return {}
     spans = tuple(Event(output.start, output.end) for output in rain_outputs)
-    statistics = event_statistics(rain_series, spans, rain_durations, variable=RAIN, aggregation="mean")
+    statistics = other_record_statistics(rain_series, spans, rain_durations, variable=RAIN, aggregation="mean")
     omitted: dict[str, dict[str, float]] = {}
     for output in rain_outputs:
         per_duration: dict[str, float] = {}

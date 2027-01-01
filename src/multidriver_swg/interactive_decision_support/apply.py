@@ -67,7 +67,11 @@ from multidriver_swg.interactive_decision_support.candidates import (
 )
 from multidriver_swg.interactive_decision_support.judgements import JUDGEMENTS, Judgement
 from multidriver_swg.interactive_decision_support.views import COMPOSITE_ROWS
-from multidriver_swg.run_configuration.main_configuration import MainConfiguration, MainConfigurationError
+from multidriver_swg.run_configuration.main_configuration import (
+    MainConfiguration,
+    MainConfigurationError,
+    run_values_file,
+)
 from multidriver_swg.run_configuration.path_resolver import PathResolutionError, resolve_path_keys
 from multidriver_swg.run_configuration.selection_artifact import SelectionArtifactError
 from multidriver_swg.run_configuration.selection_update import (
@@ -401,7 +405,8 @@ def _stage_configuration_row(plan: _Plan, staged: list[StagedWrite]) -> None:
     The configuration is staged only when its value differs from the one in force. `staged` is the caller's list, so a
     refusal after the first write is staged still leaves the caller holding it to discard.
     """
-    held = tomllib.loads(plan.configuration_path.read_text(encoding="utf-8")).get(EVENT_DEFINITION_TABLE, {})
+    tables_path = run_values_file(plan.configuration_path)
+    held = tomllib.loads(tables_path.read_text(encoding="utf-8")).get(EVENT_DEFINITION_TABLE, {})
     if plan.row.key == "thresholds":
         variable = plan.key[0]
         value = float(number_text(plan.selected[0]))
@@ -429,7 +434,14 @@ def _stage_configuration_row(plan: _Plan, staged: list[StagedWrite]) -> None:
             "note out"
         )
     if changes:
-        staged.append(stage_event_definition_table(plan.configuration_path, validate=_validate_configuration, **edit))
+
+        def validate(proposed: Path) -> None:
+            if tables_path == plan.configuration_path:
+                _validate_configuration(proposed)
+            else:
+                _validate_configuration(plan.configuration_path, run_definition=proposed)
+
+        staged.append(stage_event_definition_table(tables_path, validate=validate, **edit))
     return staged
 
 
@@ -483,9 +495,10 @@ def _exclusions(selected: Sequence[str]) -> dict[str, object]:
     return {"events": list(selected)}
 
 
-def _validate_configuration(staged: Path) -> None:
+def _validate_configuration(configuration: Path, *, run_definition: Path | None = None) -> None:
     """The proposed configuration loads and its event definitions are read, as the run reads them."""
-    read_event_definitions(MainConfiguration.load(staged).compute_system_tables())
+    loaded = MainConfiguration.load(configuration, run_definition=run_definition)
+    read_event_definitions(loaded.compute_system_tables())
 
 
 def _selection_entry(plan: _Plan) -> tuple[tuple[str, ...], object]:

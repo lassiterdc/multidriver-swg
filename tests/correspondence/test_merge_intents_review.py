@@ -39,14 +39,14 @@ def test_the_marker_regex_is_used_everywhere_the_marker_prefix_was():
     assert "startswith(MARKER)" not in source
 
 
-def test_the_root_names_are_twenty_one_in_every_document_that_lists_them():
-    """Property: `__all__`, the README, the usage page and the API page agree on twenty-one sorted names."""
+def test_the_root_names_are_twenty_two_in_every_document_that_lists_them():
+    """Property: `__all__`, the README, the usage page and the API page agree on twenty-two sorted names."""
     names = list(multidriver_swg.__all__)
-    assert len(names) == 21 and names == sorted(names)
+    assert len(names) == 22 and names == sorted(names)
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     usage = (ROOT / "docs/usage.md").read_text(encoding="utf-8")
     api = (ROOT / "docs/api.md").read_text(encoding="utf-8")
-    assert "twenty-one modules and subpackages" in readme and "twenty-one modules and subpackages" in usage
+    assert "twenty-two modules and subpackages" in readme and "twenty-two modules and subpackages" in usage
     assert re.findall(r"^::: multidriver_swg\.(\w+)$", api, flags=re.M) == names
     for name in names:
         assert f"`{name}`" in readme, name
