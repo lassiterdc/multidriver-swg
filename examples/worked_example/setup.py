@@ -47,7 +47,7 @@ FIXTURE_DIRECTORY: Final = PROJECT_DIRECTORY / "fixture"
 BINDINGS_DOCUMENT: Final = Path("config") / "paths.toml"
 CONFIGURATION: Final = Path("config") / "run.toml"
 # The storm list the design-storm targets name, beside the configuration, which names it by a relative path.
-STORM_LIST: Final = Path("config") / "design_storm_catalog.json"
+STORM_LIST: Final = Path("config") / "design_storm_list.json"
 REVISION_DECLARATION: Final = PROJECT_DIRECTORY / "toolkit_revision.toml"
 
 # The one seed the example's configuration names.  Every draw a run makes is derived from it.
@@ -81,7 +81,7 @@ CONFIGURED_PRODUCTS: Final = (
 EXAMPLE_DIRECTORY: Final = Path(__file__).resolve().parent
 REPOSITORY_FIXTURE: Final = EXAMPLE_DIRECTORY / "fixture"
 SELECTION_SOURCE: Final = EXAMPLE_DIRECTORY / "selection.toml"
-STORM_LIST_SOURCE: Final = EXAMPLE_DIRECTORY / "design_storm_catalog.json"
+STORM_LIST_SOURCE: Final = EXAMPLE_DIRECTORY / "design_storm_list.json"
 GENERATOR: Final = EXAMPLE_DIRECTORY / "generate_fixture.py"
 
 

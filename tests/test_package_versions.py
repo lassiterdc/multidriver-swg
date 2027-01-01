@@ -23,6 +23,7 @@ from __future__ import annotations
 import importlib.metadata
 import json
 from base64 import urlsafe_b64encode
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -52,7 +53,7 @@ from multidriver_swg.workflow.exercised_set import (
     mixed_systems,
 )
 from multidriver_swg.workflow.graph import GRAPH, IDENTITY_FILE
-from multidriver_swg.workflow.run_start import RunStart
+from multidriver_swg.workflow.run_start import RUN_START_FILE, RunStart
 
 # The three rows `observed-record-assembly` owns: one system with several rules is the ordinary case the
 # mixed-version check exists for, and three rows reach it without a fixture row of this test's own.
@@ -346,6 +347,7 @@ def test_the_stub_writes_an_empty_package_set(tmp_path: Path, monkeypatch: pytes
     """
     monkeypatch.setattr(rule_runner, "running_revision", lambda: "0" * 40)
     monkeypatch.chdir(tmp_path)
+    replace(_run_start(("rule/output.json",)), stub_graph=True).write(tmp_path / RUN_START_FILE)
     output = tmp_path / "rule" / "output.json"
 
     rule_runner.run_rule("rule", "observed-record-assembly", [], [str(output)])

@@ -44,7 +44,7 @@ from multidriver_swg.workflow.exercised_set import (
 )
 from multidriver_swg.workflow.graph import GRAPH, IDENTITY_FILE
 from multidriver_swg.workflow.rule_bodies import RULE_BODIES
-from multidriver_swg.workflow.run_start import RunStart
+from multidriver_swg.workflow.run_start import RUN_START_FILE, RunStart
 
 SYSTEM = "observed-record-assembly"
 FIRST = "observed_record_pre_selection"
@@ -431,6 +431,14 @@ def test_a_stub_writes_an_explicit_null_origin_and_the_file_reads_back_as_drawin
     """
     monkeypatch.chdir(tmp_path)
     monkeypatch.delitem(RULE_BODIES, FIRST)
+    RunStart(
+        main_configuration="/estate/run.toml",
+        targets=(f"{FIRST}/{OUTPUT_OF[FIRST]}",),
+        selection=None,
+        judgement="kept-absent",
+        compute_system_tables=_COMPUTE_SYSTEM_TABLES,
+        stub_graph=True,
+    ).write(tmp_path / RUN_START_FILE)
 
     rule_runner.run_rule(FIRST, SYSTEM, [], [f"{FIRST}/{OUTPUT_OF[FIRST]}"])
 

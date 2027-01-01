@@ -141,7 +141,7 @@ def test_the_setup_step_writes_everything_the_run_reads(toolkit, tmp_path):
     ):
         assert table in configuration, table
     assert (destination / "projects" / "example" / "selection.toml").is_file()
-    assert (destination / "config" / "design_storm_catalog.json").is_file()
+    assert (destination / "config" / "design_storm_list.json").is_file()
 
 
 def test_the_prepared_example_runs_to_its_end_of_run_record(toolkit, tmp_path):

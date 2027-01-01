@@ -3,6 +3,7 @@
 __version__ = "0.2.0.dev0"
 
 __all__ = [
+    "archive_form",
     "boundary_condition_output",
     "combined_event_identification",
     "conformance",

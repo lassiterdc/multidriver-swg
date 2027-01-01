@@ -74,6 +74,12 @@ job_id="${SHIM_JOB_ID:-$(date +%s%N)}"
 state_dir="${SHIM_STATE_DIR:-${TMPDIR:-/tmp}/slurm_shim_state}"
 mkdir -p "$state_dir/jobs" "$state_dir/names" "$state_dir/pids" 2>/dev/null
 state_file="$state_dir/jobs/$job_id"
+# Two submissions made together can read the same clock value, and one job's state would then answer for both, so
+# a fresh id is claimed by creating its state file exclusively.
+while [ -z "${SHIM_JOB_ID:-}" ] && ! (set -C && : >"$state_file") 2>/dev/null && [ -e "$state_file" ]; do
+    job_id=$((job_id + 1))
+    state_file="$state_dir/jobs/$job_id"
+done
 printf 'RUNNING 0\n' >"$state_file" 2>/dev/null
 printf '%s\n' "$job_name" >"$state_dir/names/$job_id" 2>/dev/null
 

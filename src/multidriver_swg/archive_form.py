@@ -35,7 +35,7 @@ __all__ = ["ArchiveForm", "ArchiveFormError", "read_archive_form", "run_in_archi
 
 # The archive's word for the combined event type, as an event-type label and as a column of its counts table.
 _OLD_COMBINED = LEGACY_EVENT_TYPE[EventType.COMBINED.value]
-_COUNT_COLUMNS = ("any", "rain", "surge", "combined")
+_COUNT_COLUMNS = ("any", *(member.value for member in EventType))
 _EVENT_LEVELS = ("event_type", "year", "event_id")
 _SERIES_DIMENSIONS = (*_EVENT_LEVELS, "timestep")
 # Published variable of a run file -> the archive's name for it.
@@ -176,19 +176,21 @@ def read_archive_form(outputs: Path, statistics: Sequence[str]) -> ArchiveForm:
     counts_path = outputs / _COUNTS_FILE
     counts = pd.read_csv(counts_path)
     _require(counts_path, list(counts.columns), ("year", "any", "rain", "surge", _OLD_COMBINED))
-    counts = counts.set_index("year").rename(columns={_OLD_COMBINED: "combined"})
+    counts = counts.set_index("year").rename(columns={_OLD_COMBINED: EventType.COMBINED.value})
 
     summaries_path = outputs / _SUMMARIES_FILE
     table = pd.read_csv(summaries_path)
     _require(summaries_path, list(table.columns), (*_EVENT_LEVELS, *statistics))
-    table["event_type"] = table["event_type"].replace(_OLD_COMBINED, "combined")
+    table["event_type"] = table["event_type"].replace(_OLD_COMBINED, EventType.COMBINED.value)
     summaries = table.set_index(list(_EVENT_LEVELS))[list(statistics)]
 
     series_path = outputs / _SERIES_FILE
     with xr.open_dataset(series_path, engine="netcdf4") as opened:
         _require(series_path, list(opened.variables), (*_SERIES_DIMENSIONS, *_SERIES_NAMES.values()))
         series = opened[list(_SERIES_NAMES.values())].load()
-    event_types = ["combined" if value == _OLD_COMBINED else value for value in series["event_type"].to_numpy()]
+    event_types = [
+        EventType.COMBINED.value if value == _OLD_COMBINED else value for value in series["event_type"].to_numpy()
+    ]
     series = series.assign_coords(event_type=np.array(event_types, dtype=object))
 
     return _form(counts, summaries, series)

@@ -40,7 +40,7 @@ from tests.workflow.test_ruling_stop import UNRULED_SELECTION, stubbed_bodies
 BUSY_ROW = "monte_carlo_design_storms"
 WORKER_COUNT = 3
 WORKER_BYTES = 80 * 1024 * 1024
-WORKER_SECONDS = 3.0
+WORKER_SECONDS = 10.0
 
 _BUSY_TABLE = f"""
 [slurm]
@@ -193,7 +193,7 @@ def test_a_row_with_three_busy_workers_reports_their_cpu_seconds_and_peak_memory
     """Property: a row with three busy workers has at least twice as many CPU seconds as seconds in `resource_use.json`, and its peak memory includes the workers' own memory.
 
     Class: `monte_carlo_design_storms`, granted three CPUs, running a body that maps three units through
-    `map_units`; each unit holds 80 MiB resident and burns three CPU seconds while the engine samples.
+    `map_units`; each unit holds 80 MiB resident and burns ten CPU seconds, so the serial start-up of the job is small beside the parallel work, while the engine samples.
     Why it is required: the busy-row acceptance criterion; this is the measurement that chose the engine benchmark over a custom
     row-runner timer (O10) and shows the sampled peak is the row tree's memory and not the parent's alone.
     What kills it: a benchmark record that keeps only the parent's CPU time, or a resource use entry that

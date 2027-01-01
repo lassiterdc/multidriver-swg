@@ -85,22 +85,21 @@ def test_every_stub_checkpoint_rows_body_writes_the_document_the_mapping_holds_f
 def test_a_row_that_is_not_a_checkpoint_runs_the_stub_and_leaves_every_output_empty(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Property: every row that is neither a checkpoint nor a row with a registered body resolves to the stub body, which writes each declared file output as zero bytes and each directory report output as a directory holding its empty index page, even when the mapping names that row.
+    """Property: every row that is not a checkpoint and holds no registered body resolves to the stub body, which writes each declared file output as zero bytes and each directory report output as a directory holding its empty index page, even when the mapping names that row.
 
-    Class: the rows that are not checkpoints and hold no registered body, with a mapping entry for every row.
+    Class: every row that is not a checkpoint, its registered body removed by name, with a mapping entry for every row.
     Why it is required: the checkpoint body is derived from the row's own field, so a derivation that read a
     name list or the mapping would turn a stub into a document writer; and a directory report item's output
     is opened by the engine through its htmlindex, so the stub creates that directory and index page.
     What kills it: choosing the checkpoint body from the mapping's keys, for every row, or writing a
     directory report output as an empty file.
     """
+    assert set(rule_bodies.RULE_BODIES) <= {rule.name for rule in GRAPH}
     for rule in GRAPH:
         monkeypatch.setitem(stubs.STUB_REQUIRED_ENTRIES, rule.name, (ENTRY,))
-    plain = [rule for rule in GRAPH if not rule.checkpoint and rule.name not in rule_bodies.RULE_BODIES]
-    registered = set(rule_bodies.RULE_BODIES)
-    assert registered <= {rule.name for rule in GRAPH}
+        monkeypatch.delitem(rule_bodies.RULE_BODIES, rule.name, raising=False)
+    plain = [rule for rule in GRAPH if not rule.checkpoint]
     assert plain
-    assert len(plain) == len(GRAPH) - len({rule.name for rule in GRAPH if rule.checkpoint} | registered)
 
     for rule in plain:
         assert body_for(rule.name) is rule_bodies.STUB_BODY
