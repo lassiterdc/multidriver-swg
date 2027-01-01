@@ -36,7 +36,6 @@ dependencies:
   - pydantic>=2
   - pyyaml
   - jsonschema>=4.26,<5
-  - pygments>=2.20,<3
   - scikit-learn
   - joblib
   - threadpoolctl
