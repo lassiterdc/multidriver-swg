@@ -104,3 +104,7 @@
 - `rule_for_system` and the pre-run step's private `_rule_for_name` are gone, replaced by `rule_named`, which returns the one row of a rule name and refuses an unknown name listing the names the table holds; a system may now own several rows, so no lookup by system exists. `RuleSpec.local`, a field no renderer read, is gone with them.
 - `stubs.LICENCE_REQUIRED_ENTRIES` and `stubs.write_licence_stub` are gone, replaced by `STUB_REQUIRED_ENTRIES`, the entries each stub checkpoint's document requires keyed by its row, and `write_checkpoint_stub(rule_name, path)`, which writes that row's document; and `RuleSpec.checkpoint`, the boolean field, is gone, replaced by `checkpoint_reader` with the read-only `checkpoint` property.
 - `docs/requirements.txt` is gone: `mkdocs.yml` now builds the site with `strict: true`, so a documentation warning fails the build wherever it runs, and `.readthedocs.yaml` installs the toolkit with its `docs` extra under `fail_on_warning: true`, so Read the Docs builds on the declaration a reader installs and fails on the same warning. The list it held named the same three packages the `test` group pins, so the extra is the one statement of them.
+
+### Fixed
+
+- `pygments` is now a declared dependency. A run ends by writing the engine's report, which needs it, so an installation from `requirements.txt` completed every row and then failed there.
