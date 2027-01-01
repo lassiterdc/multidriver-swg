@@ -103,6 +103,7 @@ from multidriver_swg.run_configuration.seed_propagation import SeedOrigin
 from multidriver_swg.timeseries_synthesis.candidate_table import ASSIGNED
 from multidriver_swg.timeseries_synthesis.orchestrator import slot_key
 from multidriver_swg.timeseries_synthesis.output_files import read_statistics
+from multidriver_swg.workflow.bodies.legacy_typing import legacy_typing
 from multidriver_swg.workflow.bodies.settings import DeclaredSettings, declared_settings
 from multidriver_swg.workflow.graph import rule_named
 from multidriver_swg.workflow.run_start import RUN_START_FILE, read_run_start
@@ -527,6 +528,7 @@ def _type_class(
     statistics: Sequence[str],
     rain_criterion: Criterion,
     surge_criterion: Criterion,
+    legacy_typer: Callable[..., pd.DataFrame] | None = None,
 ) -> dict[str, str]:
     """Type the simulated events of one event class through the selected simulated-type side, keyed by slot key."""
     rain_columns, surge_columns = _statistics_columns(event_class, statistics, rain_criterion, surge_criterion)
@@ -549,7 +551,7 @@ def _type_class(
         rain_columns=rain_columns,
         surge_columns=surge_columns,
     )
-    typed = typing_function(frame, basis)
+    typed = typing_function(frame, basis) if legacy_typer is None else legacy_typer(frame, rain_columns, surge_columns)
     labels = [_label_word(value, key) for key, value in zip(keys, typed["event_type"].tolist(), strict=True)]
     return dict(zip(keys, labels, strict=True))
 
@@ -566,12 +568,6 @@ def simulated_event_typing_body(context: RuleContext) -> SeedOrigin | None:
     # declared-settings method is bound here before it is called.
     selected_side = settings.pair_side
     side = selected_side(SIMULATED_TYPE_PAIR)
-    if side != CURRENT:
-        raise SimulatedTypingRowError(
-            f"pair {SIMULATED_TYPE_PAIR!r}: the run selects its {side!r} side, which cannot run here: that side "
-            "types an event table carrying the legacy 'precip_depth_mm' and 'surge_peak_ft' columns against thresholds "
-            "read from observed event tables, while a simulated event carries the modelled statistic names of its class"
-        )
     typing_function = cast(
         "Callable[[pd.DataFrame, TypingBasis], pd.DataFrame]", settings.function(SIMULATED_TYPE_PAIR)
     )
@@ -580,6 +576,11 @@ def simulated_event_typing_body(context: RuleContext) -> SeedOrigin | None:
     per_source = read_per_source_event_sets(inputs[PER_SOURCE_EVENT_SETS_FILE])
     rain_criterion, surge_criterion = _observed_criteria(event_set, per_source)
     accepted = _read_accepted_statistics(inputs[ACCEPTED_MARGINALS_FILE])
+    legacy_typer = None
+    if side != CURRENT:
+        legacy_typer = legacy_typing(
+            typing_function, event_set.events, rain_criterion, surge_criterion, _statistic_key_and_variable
+        )
 
     slots = _slot_classes(inputs[EVENT_SLOTS_FILE])
     assigned = _assigned_statistics(inputs[SYNTHESIS_STATISTICS_FILE])
@@ -605,13 +606,7 @@ def simulated_event_typing_body(context: RuleContext) -> SeedOrigin | None:
             )
         labels.update(
             _type_class(
-                typing_function,
-                event_class,
-                keys,
-                assigned,
-                statistics,
-                rain_criterion,
-                surge_criterion,
+                typing_function, event_class, keys, assigned, statistics, rain_criterion, surge_criterion, legacy_typer
             )
         )
 

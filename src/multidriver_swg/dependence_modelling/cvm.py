@@ -21,9 +21,10 @@ no p-value, no standard error and no verdict, because a p-value over fewer repli
 different number than the one that was asked for.
 
 A COPULA INPUT BUILT FROM FITTED MARGINALS NEEDS THE MARGINAL FIT. A replicate of a table built from fitted marginals
-must be pushed through the marginal-fitting system's single-sample fit function, which refits each marginal to the
-replicate's values. That function is not available to this package, so each such replicate is refused with its name
-stated and the result is `failed-calibration`; nothing substitutes ranks for it, because ranks are a different table.
+sends the vine's draws through each accepted marginal's inverse, refits each marginal to those values with the
+marginal-fitting system's single-sample fit function, and builds the replicate's table from the refits as the observed
+table was built, clipped or not. A caller that gives no accepted marginals has each such replicate refused, and the
+result is `failed-calibration`; nothing substitutes ranks for it, because ranks are a different table.
 
 THE PER-MARGIN SCREEN asks, for each statistic, whether the vine's margin looks like the observed margin. It draws
 `n_samples` tables from the vine, resamples the observed column with replacement to the table's size for each, and runs
@@ -40,8 +41,9 @@ over (n_null + 1). Under rank pseudo-observations every margin is uniform by con
 from __future__ import annotations
 
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 
@@ -53,6 +55,16 @@ from multidriver_swg.dependence_modelling.seed import vine_seeds
 from multidriver_swg.event_frequency_assessment.empirical import empirical_cdf
 from multidriver_swg.generator_validation.routes import DEFAULT_ROUTES, ValidationRoutes
 from multidriver_swg.generator_validation.shared_tests import FAIL_TO_REJECT, REJECT, TESTED, two_sample_tests
+from multidriver_swg.marginal_distribution_fitting.acceptance import rebuild_chain_map
+from multidriver_swg.marginal_distribution_fitting.candidate_fitting import ChainSpec, refit_function
+from multidriver_swg.marginal_distribution_fitting.chain_maps import ChainMap
+from multidriver_swg.marginal_distribution_fitting.copula_input import CLIP_LEVEL_PER_N
+from multidriver_swg.marginal_distribution_fitting.vocabulary import (
+    STEP_BOXCOX,
+    STEP_REFLECT,
+    STEP_SHIFT,
+    STEP_STANDARDIZE,
+)
 from multidriver_swg.run_configuration import FitSetting
 
 # Every call of the vine library that draws runs on one thread, as the draws and the fit of this package do.
@@ -78,6 +90,36 @@ SINGLE_SAMPLE_FIT_NAME = "the single-sample fit function of the marginal-fitting
 
 class CvmError(ValueError):
     """A test that cannot be run on what it was given, with the reason in its message."""
+
+
+@dataclass(frozen=True)
+class FittedMarginals:
+    """What a replicate of a table built from fitted marginals needs: each statistic's accepted map and refit.
+
+    `fits` maps each statistic to its accepted `ChainMap` and the refit of its family and chain, and `clipped` says
+    whether the observed table's cells were clipped to `[0.5/n, 1 - 0.5/n]`.
+    """
+
+    fits: Mapping[str, tuple[ChainMap, Callable[[np.ndarray], ChainMap | None]]]
+    clipped: bool
+
+
+def fitted_marginals(accepted: Mapping[str, Mapping[str, Any]], clipped: bool) -> FittedMarginals:
+    """The replicate marginals of one class from its entries of `accepted_marginals.json`."""
+    fits = {}
+    for statistic, entry in accepted.items():
+        try:
+            chain, bound = entry["chain"], entry.get("bound")
+            spec = ChainSpec(
+                upper_bound=bound if STEP_REFLECT in chain else None,
+                shift=-bound if STEP_SHIFT in chain else 0.0,
+                standardize=STEP_STANDARDIZE in chain,
+                boxcox=STEP_BOXCOX in chain,
+            )
+            fits[statistic] = (rebuild_chain_map(entry), refit_function(entry["family"], spec))
+        except KeyError as error:
+            raise CvmError(f"the accepted marginal of {statistic!r} states no {error}") from error
+    return FittedMarginals(fits, clipped)
 
 
 @dataclass(frozen=True)
@@ -201,17 +243,42 @@ def _pseudo_observations(drawn: np.ndarray) -> np.ndarray:
     return np.column_stack([empirical_cdf(column, 0.0, 0.0, "average") for column in drawn.T])
 
 
+def _refitted_observations(statistics: tuple[str, ...], drawn: np.ndarray, marginals: FittedMarginals) -> np.ndarray:
+    """The copula input of `drawn`: each column sent to real space, refitted, and sent back through its refit."""
+    rows = drawn.shape[0]
+    cells = np.empty_like(drawn)
+    for column, statistic in enumerate(statistics):
+        accepted, refit_marginal = marginals.fits[statistic]
+        values = accepted.inverse(drawn[:, column])
+        refitted = refit_marginal(values)
+        if refitted is None:
+            raise CvmError(f"the refit of the marginal of {statistic!r} to a replicate's values failed")
+        cells[:, column] = refitted.forward(values)
+    if marginals.clipped:
+        low = CLIP_LEVEL_PER_N / rows
+        np.clip(cells, low, 1.0 - low, out=cells)
+    return cells
+
+
 def _replicate_statistic(
-    artifact: JointModelArtifact, rows: int, route: str, setting: FitSetting, generator: np.random.Generator
+    artifact: JointModelArtifact,
+    rows: int,
+    route: str,
+    setting: FitSetting,
+    generator: np.random.Generator,
+    marginals: FittedMarginals | None,
 ) -> float:
     """The statistic of one parametric-bootstrap replicate; raises when the replicate cannot be made."""
-    if route != RANK_ROUTE:
+    if route != RANK_ROUTE and marginals is None:
         raise CvmError(
-            f"a replicate under the route {route!r} refits each marginal through {SINGLE_SAMPLE_FIT_NAME}, which this "
-            "package cannot import, so the replicate is refused"
+            f"a replicate under the route {route!r} refits each marginal through {SINGLE_SAMPLE_FIT_NAME}, and the "
+            "test was given no accepted marginal, so the replicate is refused"
         )
     drawn = sample(artifact, rows, generator)
-    pseudo = _pseudo_observations(drawn)
+    if route == RANK_ROUTE:
+        pseudo = _pseudo_observations(drawn)
+    else:
+        pseudo = _refitted_observations(tuple(artifact.statistics), drawn, marginals)
     refitted = refit(artifact.event_class, artifact.statistics, pseudo, setting, generator)
     fitted = _vine_cdf(refitted.vinecop(), pseudo, generator)
     return cvm_statistic(empirical_joint_cdf(pseudo), fitted)
@@ -224,11 +291,14 @@ def cvm_test(
     replicates: int,
     alpha: float,
     generator: np.random.Generator,
+    *,
+    marginals: FittedMarginals | None = None,
 ) -> CvmResult:
     """The one-sided Cramér-von Mises test of `artifact`'s vine against `table`, calibrated with `replicates` refits.
 
     `table` is the copula input the vine was fitted to, one column per statistic in the artifact's order; `route` is the
-    route value that built it. `replicates` is B, and `alpha` the level the verdict is read at.
+    route value that built it. `replicates` is B, and `alpha` the level the verdict is read at. `marginals` holds the
+    accepted marginals that a replicate under the `fitted-marginal` route refits.
     """
     data = _check_inputs(artifact, table, route, generator)
     if isinstance(replicates, bool) or not isinstance(replicates, int | np.integer) or replicates < 1:
@@ -245,7 +315,7 @@ def cvm_test(
     failed, first = 0, None
     for _ in range(int(replicates)):
         try:
-            value = _replicate_statistic(artifact, data.shape[0], route, setting, generator)
+            value = _replicate_statistic(artifact, data.shape[0], route, setting, generator, marginals)
         except (CvmError, ValueError, RuntimeError) as error:
             failed, first = failed + 1, first if first is not None else str(error)
             continue
@@ -375,10 +445,12 @@ __all__ = [
     "SELECTED_REPLICATES",
     "CvmError",
     "CvmResult",
+    "FittedMarginals",
     "MarginScreen",
     "MarginTestResult",
     "cvm_statistic",
     "cvm_test",
     "empirical_joint_cdf",
+    "fitted_marginals",
     "margin_screen",
 ]

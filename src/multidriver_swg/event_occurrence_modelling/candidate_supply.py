@@ -153,12 +153,15 @@ def candidate_pool(
     reserve: float,
     draw_limit: int,
     rng: np.random.Generator,
+    *,
+    keep: Callable[[pd.DataFrame, str], pd.DataFrame] | None = None,
 ) -> CandidatePool:
     """The pool of `ceil(slots * (1 + reserve))` kept vectors of `event_type`, drawn from `artifact` through `rng`.
 
     Each batch is one call of the joint model's sampler. A vector is kept when every coordinate is valid under `maps`
     and `predicate` gives it `event_type`. If `draw_limit` vectors are drawn before the target is reached, the supply is
-    refused with `CandidateShortfall`. A type with no slot draws nothing and holds an empty pool.
+    refused with `CandidateShortfall`. A type with no slot draws nothing and holds an empty pool. `keep`, when given,
+    takes a batch and the type and returns the rows kept, in place of `keep_by_predicate`.
     """
     slot_count = _whole("slots", slots, 0)
     limit = _whole("draw_limit", draw_limit, 1)
@@ -185,7 +188,7 @@ def candidate_pool(
         count = min(batch, limit - drawn)
         real = to_real_space(sample(artifact, count, rng), artifact.statistics, maps)
         frame = pd.DataFrame(real.values, columns=statistics)
-        kept_rows = keep_by_predicate(frame, event_type, predicate)
+        kept_rows = keep_by_predicate(frame, event_type, predicate) if keep is None else keep(frame, event_type)
         needed = target - kept
         cut = count if len(kept_rows) < needed else int(kept_rows.index[needed - 1]) + 1
         prefix = frame.iloc[:cut]
@@ -217,6 +220,8 @@ def supply_candidates(
     reserve: float | Mapping[str, float],
     draw_limit: int,
     keyring: SeedKeyring,
+    *,
+    keep: Callable[[pd.DataFrame, str], pd.DataFrame] | None = None,
 ) -> dict[str, CandidatePool]:
     """One pool for each type of `models`, sized from the type's rows of the slot table `slots`.
 
@@ -231,7 +236,7 @@ def supply_candidates(
         generator = keyring.object_generator(f"candidates:{event_type}")
         type_reserve = reserve[event_type] if isinstance(reserve, Mapping) else reserve
         pools[event_type] = candidate_pool(
-            artifact, maps, predicate, event_type, count, type_reserve, draw_limit, generator
+            artifact, maps, predicate, event_type, count, type_reserve, draw_limit, generator, keep=keep
         )
     return pools
 

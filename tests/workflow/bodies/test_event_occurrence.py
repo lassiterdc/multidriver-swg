@@ -58,7 +58,8 @@ from multidriver_swg.workflow.bodies.event_occurrence import (
     OccurrenceRowError,
     _comparison_chart,
     _comparison_figure,
-    _typing_predicate,
+    _label_predicate,
+    _typing_labeller,
 )
 from multidriver_swg.workflow.graph import rule_named
 from multidriver_swg.workflow.rule_bodies import RuleContext, body_for
@@ -545,7 +546,9 @@ def test_changing_one_types_reserve_leaves_the_others_pools_unchanged(tmp_path: 
         for event_type in ("rain", "surge"):
             artifact = models[event_type]
             maps = marginal_maps(accepted, event_type).maps
-            predicate = _typing_predicate(simulated_type, event_type, artifact.statistics, *criteria)
+            predicate = _label_predicate(
+                _typing_labeller(simulated_type, None, event_type, artifact.statistics, *criteria)
+            )
             pools.update(supply_candidates({event_type: artifact}, maps, predicate, slots, reserves, 5000, keyring))
         return pools
 
@@ -624,21 +627,27 @@ def test_the_comparison_chart_marks_the_surge_threshold_of_a_models_surge_peak_c
     assert marked == [2.5]
 
 
-@pytest.mark.parametrize("pair", [CANDIDATE_KEEP_PAIR, SIMULATED_TYPE_PAIR])
-def test_a_pre_refactor_candidates_pair_side_is_refused_naming_the_pair(tmp_path: Path, pair: str) -> None:
-    """A candidates pair whose old side cannot run stops the body naming the pair and the reason, before any output.
+def test_the_legacy_keep_and_typing_label_by_the_smallest_observed_values_and_admit_other_types(tmp_path: Path) -> None:
+    """Both old sides run: the thresholds are the smallest observed rain depth and surge peak, here 1.0 each, and the
+    legacy rain filter drops only the draws typed both.
 
-    Class: DR-5's refusal. Killed by: quietly running the current side, or writing partial outputs first.
+    Class: the pre-refactor sides of the candidates row. Killed by: running the current side under either selection,
+    or keeping only the rain-typed draws.
     """
-    selection = SideSelection(per_pair={pair: pairs.PRE_REFACTOR})
+    selection = SideSelection(
+        per_pair={CANDIDATE_KEEP_PAIR: pairs.PRE_REFACTOR, SIMULATED_TYPE_PAIR: pairs.PRE_REFACTOR}
+    )
     _record(tmp_path, side_selection=selection)
-    context = _context(tmp_path, CANDIDATES_RULE, _candidates_inputs(tmp_path))
 
-    with pytest.raises(OccurrenceRowError, match=pair):
-        body_for(CANDIDATES_RULE).run(context)
+    body_for(CANDIDATES_RULE).run(_context(tmp_path, CANDIDATES_RULE, _candidates_inputs(tmp_path)))
 
-    for name in ("candidate_pools.json", "rejected_draws.json", "candidate_figures.html"):
-        assert not (tmp_path / CANDIDATES_RULE / name).exists(), name
+    pools = read_candidate_pools(tmp_path / CANDIDATES_RULE / "candidate_pools.json")
+    rain = pools["rain"].vectors
+    wet, high = rain["window_depth_24h"] >= 1.0, rain["peak"] >= 1.0
+    assert not (wet & high).any()
+    assert (~wet & ~high).any()
+    combined = pools["combined"].vectors
+    assert (combined["rain_window_depth_24h"] >= 1.0).all() and (combined["surge_peak"] >= 1.0).all()
 
 
 def test_a_zero_byte_candidates_input_leaves_the_declared_outputs_empty(tmp_path: Path) -> None:

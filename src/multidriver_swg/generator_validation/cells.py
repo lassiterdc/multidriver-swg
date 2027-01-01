@@ -22,8 +22,8 @@ from __future__ import annotations
 import copy
 import itertools
 import math
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, replace
 from types import MappingProxyType
 from typing import Any
 
@@ -43,12 +43,23 @@ from multidriver_swg.generator_validation.replication import (
     outcome_from_tau_result,
     summarize_replicates,
 )
-from multidriver_swg.generator_validation.routes import ValidationRoutes, resolve_routes
+from multidriver_swg.generator_validation.routes import (
+    TWO_SAMPLE_BATTERY_ROUTES,
+    ResolvedRoute,
+    ValidationRoutes,
+    resolve_routes,
+)
 from multidriver_swg.generator_validation.shared_tests import (
+    EMPTY_SAMPLE,
+    NOT_TESTED,
+    NOT_TESTED_CONCLUSION,
+    TESTED,
+    UNDEFINED_STATISTIC,
     bootstrap_draw,
     pairwise_tau_test,
     two_sample_tests,
 )
+from multidriver_swg.pairs import PRE_REFACTOR
 
 ALPHA = 0.05
 TAU_SAMPLES = 199
@@ -71,6 +82,7 @@ _BATTERY_REPLICATE_DESIGN = ReplicateDesign(
     conditional_independence=False,
     one_rejection_probability=False,
 )
+LEGACY_BATTERY_ROUTE = "legacy_seven"
 _TAU_REPLICATE_DESIGN = ReplicateDesign(
     description=(
         "one replicate draws a simulated pair table of the observed length with replacement from the pooled "
@@ -316,6 +328,53 @@ def _reuse_qualification(
     return name, descriptive
 
 
+def _battery(
+    first: np.ndarray,
+    second: np.ndarray,
+    alpha: float,
+    routes: ValidationRoutes,
+    generator: np.random.Generator,
+    legacy_battery: Callable[..., pd.DataFrame] | None,
+) -> pd.DataFrame:
+    """The current battery's table, or the pre-refactor battery's carried into the same columns.
+
+    The legacy battery states a p-value and a conclusion and raises on a sample it cannot test, which is read here as
+    `not tested` rows.
+    """
+    if legacy_battery is None:
+        return two_sample_tests(first, second, alpha, routes=routes, generator=generator)
+    names = [spec[0] for spec in TWO_SAMPLE_BATTERY_ROUTES[LEGACY_BATTERY_ROUTE].interface]
+    results: dict[str, tuple[float, str]] = {}
+    reason = EMPTY_SAMPLE
+    if first.size and second.size:
+        reason = UNDEFINED_STATISTIC
+        try:
+            table = legacy_battery(first, second, alpha)
+        except (ValueError, IndexError, ZeroDivisionError, FloatingPointError):
+            pass
+        else:
+            results = {row["Test"]: (float(row["p-value"]), row["Conclusion"]) for _, row in table.iterrows()}
+    rows = []
+    for name in names:
+        p_value, conclusion = results.get(name, (math.nan, NOT_TESTED_CONCLUSION))
+        tested = math.isfinite(p_value)
+        rows.append(
+            {
+                "Test": name,
+                "p-value": p_value,
+                "Conclusion": conclusion if tested else NOT_TESTED_CONCLUSION,
+                "status": TESTED if tested else NOT_TESTED,
+                "reason": None if tested else reason,
+                "n_1": int(first.size),
+                "n_2": int(second.size),
+                "p_value_bound": None,
+                "method": PRE_REFACTOR,
+                "divergences": (),
+            }
+        )
+    return pd.DataFrame(rows)
+
+
 def _replication_summary(
     outcomes: Sequence[ReplicateOutcome],
     *,
@@ -337,7 +396,11 @@ def _battery_cell_rows(
     routes: ValidationRoutes,
     generators: CellGenerators,
     alpha: float,
+    legacy_battery: Callable[..., pd.DataFrame] | None,
 ) -> list[dict[str, object]]:
+    if legacy_battery is not None:
+        legacy_route = ResolvedRoute(TWO_SAMPLE_BATTERY_ROUTES[LEGACY_BATTERY_ROUTE])
+        routes = replace(routes, two_sample_battery=legacy_route)
     if cell.comparison_kind == STATISTIC_DISTRIBUTION:
         observed = _observed_values(inputs, cell.event_class, cell.statistic)
         simulated = _simulated_values(inputs, cell.event_class, cell.statistic)
@@ -353,11 +416,11 @@ def _battery_cell_rows(
         null = f"the observed and simulated yearly counts of event class {cell.event_class!r} share one distribution"
     qualification, descriptive = _reuse_qualification(routes, cell, inputs, generators.inputs)
     statistic_generator = copy.deepcopy(generators.test)
-    primary = two_sample_tests(observed, simulated, alpha, routes=routes, generator=generators.test)
+    primary = _battery(observed, simulated, alpha, routes, generators.test, legacy_battery)
     replicates: list[pd.DataFrame] = []
     for _ in range(CELL_REPLICATES):
         sample = _bootstrap(simulated, int(observed.size), generators.inputs)
-        replicates.append(two_sample_tests(observed, sample, alpha, routes=routes, generator=generators.test))
+        replicates.append(_battery(observed, sample, alpha, routes, generators.test, legacy_battery))
     by_test: list[dict[str, pd.Series]] = []
     for frame in replicates:
         by_test.append({str(row["Test"]): row for _, row in frame.iterrows()})
@@ -475,31 +538,14 @@ def _tau_cell_row(
     sample_sizes: dict[str, int] = {"observed_size": int(result.observed_size)}
     if result.reference_size is not None:
         sample_sizes["reference_size"] = int(result.reference_size)
-    row: dict[str, object] = {
-        "row_kind": "test",
-        "comparison_kind": PAIR_DISTRIBUTION,
-        "event_class": cell.event_class,
-        "statistic": cell.statistic,
-        "paired_statistic": cell.paired_statistic,
-        "cell_id": cell.cell_id,
-        "method_identity": {
-            "side": str(result.method),
-            "divergences": [str(entry) for entry in result.divergences],
-        },
-        "test": "pairwise_tau_test",
-        "null_hypothesis": (
-            f"the observed rank correlation of {cell.statistic!r} and {cell.paired_statistic!r} in event class "
-            f"{cell.event_class!r} is exchangeable with the drawn reference under the null"
-        ),
-        "decision_rule": DECISION_RULE,
-        "reuse_qualification": qualification,
-        "status": status,
-        "statistic_value": statistic_value,
-        "calibration": str(result.calibration),
-        "sample_sizes": sample_sizes,
-        "replicate_count": int(result.replicate_count),
-        "replication_summary": summary,
-    }
+    row = _tau_row(cell, qualification, summary, str(result.method), result.divergences)
+    row.update(
+        status=status,
+        statistic_value=statistic_value,
+        calibration=str(result.calibration),
+        sample_sizes=sample_sizes,
+        replicate_count=int(result.replicate_count),
+    )
     if status == "not tested":
         row["reason"] = str(result.reason or "not tested")
     if result.percentile is not None and math.isfinite(float(result.percentile)):
@@ -514,14 +560,108 @@ def _tau_cell_row(
     return row
 
 
+def _legacy_tau(
+    legacy_tau: Callable[..., tuple], observed: pd.DataFrame, simulated: pd.DataFrame, alpha: float
+) -> tuple[str, float, float] | None:
+    """The pre-refactor tau test of one pair: its result, its score and the observed tau, or `None` when undefined.
+
+    The legacy test resamples `simulated` from numpy's global state, as the legacy code did.
+    """
+    if observed.dropna().shape[0] < 2 or simulated.empty:
+        return None
+    try:
+        result, score, _taus, observed_tau = legacy_tau(
+            observed, 0, 1, df_simulated=simulated, n_samples=TAU_SAMPLES, alpha=alpha
+        )
+    except (ValueError, IndexError, ZeroDivisionError, FloatingPointError):
+        return None
+    if not (math.isfinite(float(score)) and math.isfinite(float(observed_tau))):
+        return None
+    return result, float(score), float(observed_tau)
+
+
+def _legacy_tau_cell_row(
+    cell: Cell,
+    inputs: ValidationInputs,
+    routes: ValidationRoutes,
+    generators: CellGenerators,
+    alpha: float,
+    legacy_tau: Callable[..., tuple],
+) -> dict[str, object]:
+    observed = observed_frame(inputs, cell.event_class)[[cell.statistic, cell.paired_statistic]]
+    simulated = simulated_frame(inputs, cell.event_class)[[cell.statistic, cell.paired_statistic]]
+    qualification, descriptive = _reuse_qualification(routes, cell, inputs, generators.inputs)
+    result = _legacy_tau(legacy_tau, observed, simulated, alpha)
+    outcomes: list[ReplicateOutcome] = []
+    for _ in range(CELL_REPLICATES):
+        replicate = None
+        if len(simulated) and len(observed):
+            indices = generators.inputs.integers(0, len(simulated), size=len(observed))
+            replicate = _legacy_tau(legacy_tau, observed, simulated.iloc[indices].reset_index(drop=True), alpha)
+        outcomes.append(
+            ReplicateOutcome(status="not tested", rejected=None)
+            if replicate is None
+            else ReplicateOutcome(status="tested", rejected=replicate[0] == "reject")
+        )
+    summary = _replication_summary(
+        outcomes,
+        reuse_qualification=DESCRIPTIVE if descriptive else qualification,
+        design=_TAU_REPLICATE_DESIGN,
+    )
+    row = _tau_row(cell, qualification, summary, PRE_REFACTOR, ())
+    row["sample_sizes"] = {"observed_size": int(len(observed.dropna())), "reference_size": int(len(simulated))}
+    row["replicate_count"] = TAU_SAMPLES
+    if result is None:
+        row.update(status="not tested", statistic_value=None, reason=UNDEFINED_STATISTIC)
+        return row
+    decision, score, observed_tau = result
+    row.update(status="tested", statistic_value=observed_tau, legacy_score=score)
+    if not descriptive:
+        row["level"] = float(alpha)
+        row["decision"] = decision
+    return row
+
+
+def _tau_row(
+    cell: Cell,
+    qualification: str,
+    summary: Mapping[str, object],
+    side: str,
+    divergences: Sequence[str],
+) -> dict[str, object]:
+    """The keys of a pair cell's row that both sides of the tau test state alike."""
+    return {
+        "row_kind": "test",
+        "comparison_kind": PAIR_DISTRIBUTION,
+        "event_class": cell.event_class,
+        "statistic": cell.statistic,
+        "paired_statistic": cell.paired_statistic,
+        "cell_id": cell.cell_id,
+        "method_identity": {"side": side, "divergences": [str(entry) for entry in divergences]},
+        "test": "pairwise_tau_test",
+        "null_hypothesis": (
+            f"the observed rank correlation of {cell.statistic!r} and {cell.paired_statistic!r} in event class "
+            f"{cell.event_class!r} is exchangeable with the drawn reference under the null"
+        ),
+        "decision_rule": DECISION_RULE,
+        "reuse_qualification": qualification,
+        "replication_summary": summary,
+    }
+
+
 def rows_for_cells(
     inputs: ValidationInputs,
     routes: ValidationRoutes,
     generators: Mapping[str, CellGenerators],
     *,
     alpha: float = ALPHA,
+    legacy_tau: Callable[..., tuple] | None = None,
+    legacy_battery: Callable[..., pd.DataFrame] | None = None,
 ) -> list[dict[str, object]]:
-    """Build the test rows of every comparison cell, in deterministic cell order."""
+    """Build the test rows of every comparison cell, in deterministic cell order.
+
+    `legacy_tau` and `legacy_battery` are the pre-refactor functions of the two pairs, given by a run that selects them.
+    """
     if not isinstance(routes, ValidationRoutes):
         raise CellError(f"routes {routes!r} is a {type(routes).__name__}: it is a ValidationRoutes record")
     if not 0.0 <= alpha <= 1.0:
@@ -537,9 +677,12 @@ def rows_for_cells(
                 f"cell {cell.cell_id!r} carries generators {cell_generator!r}: a CellGenerators value"
             )
         if cell.comparison_kind == PAIR_DISTRIBUTION:
-            rows.append(_tau_cell_row(cell, inputs, routes, cell_generator, alpha))
+            if legacy_tau is None:
+                rows.append(_tau_cell_row(cell, inputs, routes, cell_generator, alpha))
+            else:
+                rows.append(_legacy_tau_cell_row(cell, inputs, routes, cell_generator, alpha, legacy_tau))
         else:
-            rows.extend(_battery_cell_rows(cell, inputs, routes, cell_generator, alpha))
+            rows.extend(_battery_cell_rows(cell, inputs, routes, cell_generator, alpha, legacy_battery))
     return rows
 
 
@@ -558,7 +701,17 @@ class ComparisonCellsContributor:
             routes = resolve_routes()
         if not isinstance(routes, ValidationRoutes):
             raise CellError(f"routes {routes!r} is a {type(routes).__name__}: it is a ValidationRoutes record")
-        return rows_for_cells(loaded, routes, generators, alpha=float(alpha)), ()
+        return (
+            rows_for_cells(
+                loaded,
+                routes,
+                generators,
+                alpha=float(alpha),
+                legacy_tau=getattr(inputs, "legacy_tau", None),
+                legacy_battery=getattr(inputs, "legacy_battery", None),
+            ),
+            (),
+        )
 
 
 COMPARISON_CELLS_CONTRIBUTOR = ComparisonCellsContributor()

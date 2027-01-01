@@ -22,11 +22,9 @@ every plotted statistic has a sample, the observed-versus-simulated comparison c
 the surge threshold on (`surge_peak_ft`), no rain statistic is the event's rain depth the rain threshold is measured
 on, and the chart draws the threshold row as a vertical line and each two-sample test's result as panel text.
 
-A pair whose selected side cannot run raises `OccurrenceRowError` naming the pair and the reason, before any output
-is written. The pre-refactor side of `event-occurrence-modelling.candidate-keep` cannot run through
-`candidate_supply.candidate_pool`, which keeps draws through `keep_by_predicate` and takes no keep function; and the
-pre-refactor side of `combined-event-identification.simulated-type` reads a frame carrying the legacy
-`precip_depth_mm` and `surge_peak_ft` columns, where the candidate vector carries the joint model's statistic names.
+The pre-refactor side of `combined-event-identification.simulated-type` is fed through `legacy_typing`, and the
+pre-refactor side of `event-occurrence-modelling.candidate-keep` filters the labelled draws through the supply's
+`keep` argument.
 
 `rejected_draws.json` carries the per-type counts `supply_candidates` returns (`drawn`, `invalid`, `other_type`) and
 the vectors it rejected: the invalid vectors and the valid vectors of another type, in draw order. The counts add up:
@@ -86,6 +84,7 @@ from multidriver_swg.event_occurrence_modelling.occurrence_record import COUNT_C
 from multidriver_swg.event_occurrence_modelling.record_years import CALENDAR_COLUMNS
 from multidriver_swg.pairs import CURRENT, PRE_REFACTOR
 from multidriver_swg.run_configuration.seed_propagation import SeedOrigin, seed_keyring
+from multidriver_swg.workflow.bodies.legacy_typing import legacy_typing
 from multidriver_swg.workflow.bodies.settings import DeclaredSettings, declared_settings
 from multidriver_swg.workflow.stubs import run_stub_body
 
@@ -549,14 +548,15 @@ def _typing_columns(
     return rain_columns, surge_columns
 
 
-def _typing_predicate(
+def _typing_labeller(
     typing_function: Any,
+    legacy_typer: Any,
     event_class: str,
     statistics: Sequence[str],
     rain_criterion: CRITERION,
     surge_criterion: CRITERION,
 ) -> Any:
-    """A predicate that types one class's real-space draw frame with the simulated-side typing function."""
+    """A function that labels one class's real-space draw frame with the selected simulated-side typing function."""
     rain_columns, surge_columns = _typing_columns(event_class, statistics, rain_criterion, surge_criterion)
     basis = TypingBasis(
         rain_criterion=rain_criterion,
@@ -566,15 +566,37 @@ def _typing_predicate(
     )
     needed = tuple(dict.fromkeys([*rain_columns, *surge_columns]))
 
-    def predicate(draws: pd.DataFrame) -> list[object]:
+    def labelled(draws: pd.DataFrame) -> pd.DataFrame:
         frame = draws.copy()
         for column in needed:
             if column not in frame.columns:
                 frame[column] = float("nan")
-        labelled = typing_function(frame, basis)
-        return labelled["event_type"].tolist()
+        if legacy_typer is not None:
+            return legacy_typer(frame, rain_columns, surge_columns)
+        return typing_function(frame, basis)
 
-    return predicate
+    return labelled
+
+
+def _label_predicate(labelled: Any) -> Any:
+    """The predicate of the current keep: one type label per row."""
+    return lambda draws: labelled(draws)["event_type"].tolist()
+
+
+def _legacy_keep_rows(keep_function: Any, labelled: Any) -> Any:
+    """The legacy keep over a draw batch: label the valid rows, apply the legacy filter, return those draws."""
+
+    def keep(draws: pd.DataFrame, event_type: str) -> pd.DataFrame:
+        valid = draws[~draws.isna().any(axis=1)]
+        if valid.empty:
+            return valid
+        table = labelled(valid)
+        if "compound_event" not in table.columns:
+            table = table.assign(compound_event=table["combined_event"])  # legacy column name
+        flags = table[["surge_event", "rain_event", "compound_event"]]
+        return valid.loc[keep_function(flags, event_type).index]
+
+    return keep
 
 
 def _event_set_criteria(document: EventSetDocument) -> tuple[CRITERION, CRITERION]:
@@ -691,18 +713,10 @@ def event_occurrence_candidates_body(context: RuleContext) -> SeedOrigin | None:
     # `tests/correspondence/pair_scan.py` reads any call written `pair_side(...)` as a decorator registration, so the
     # declared-settings method is bound here before it is called.
     selected_side = settings.pair_side
-    if selected_side(CANDIDATE_KEEP_PAIR) != CURRENT:
-        raise OccurrenceRowError(
-            f"pair {CANDIDATE_KEEP_PAIR!r}: the run selects its pre_refactor side, which cannot run here: "
-            "candidate_supply.candidate_pool keeps draws through keep_by_predicate alone and takes no keep function"
-        )
+    keep_side = selected_side(CANDIDATE_KEEP_PAIR)
+    keep_function = settings.function(CANDIDATE_KEEP_PAIR)
+    typing_side = selected_side(SIMULATED_TYPE_PAIR)
     typing_function = settings.function(SIMULATED_TYPE_PAIR)
-    if selected_side(SIMULATED_TYPE_PAIR) != CURRENT:
-        raise OccurrenceRowError(
-            f"pair {SIMULATED_TYPE_PAIR!r}: the run selects its pre_refactor side, which cannot run here: the "
-            "legacy side types a frame carrying the legacy 'precip_depth_mm' and 'surge_peak_ft' columns, and a "
-            "candidate vector carries the joint model's statistic names"
-        )
 
     slots = read_slot_table(inputs[EVENT_SLOTS_FILE])
     models = read_joint_models(inputs[JOINT_MODEL_FILE])
@@ -716,13 +730,33 @@ def event_occurrence_candidates_body(context: RuleContext) -> SeedOrigin | None:
     event_document = read_event_set(inputs[EVENT_SET_FILE])
     rain_criterion, surge_criterion = _event_set_criteria(event_document)
 
+    legacy_typer = None
+    if typing_side != CURRENT:
+        legacy_typer = legacy_typing(
+            typing_function, event_document.events, rain_criterion, surge_criterion, statistic_key_and_variable
+        )
+
     keyring = seed_keyring(settings.seed, context.rule_name, {})
     pools: dict[str, CandidatePool] = {}
     for event_type in sorted(models):
         artifact = models[event_type]
         maps = marginal_maps(accepted_document, event_type).maps
-        predicate = _typing_predicate(typing_function, event_type, artifact.statistics, rain_criterion, surge_criterion)
-        pools.update(supply_candidates({event_type: artifact}, maps, predicate, slots, reserve, draw_limit, keyring))
+        labelled = _typing_labeller(
+            typing_function, legacy_typer, event_type, artifact.statistics, rain_criterion, surge_criterion
+        )
+        keep = None if keep_side == CURRENT else _legacy_keep_rows(keep_function, labelled)
+        pools.update(
+            supply_candidates(
+                {event_type: artifact},
+                maps,
+                _label_predicate(labelled),
+                slots,
+                reserve,
+                draw_limit,
+                keyring,
+                keep=keep,
+            )
+        )
 
     rejected = {
         event_type: RejectedDraws(event_type, pool.drawn, pool.invalid, pool.other_type, pool.rejected_vectors)

@@ -3,11 +3,9 @@
 from __future__ import annotations
 
 import dataclasses
-import json
 from pathlib import Path
 
 import pandas as pd
-import pytest
 
 from multidriver_swg.combined_event_identification import rules
 from multidriver_swg.combined_event_identification.configuration import RAIN, SURGE
@@ -22,23 +20,6 @@ _registered_pairs = rows._registered_pairs
 _small_battery = rows._small_battery
 published = rows.published
 run_dir = rows.run_dir
-
-
-@pytest.mark.parametrize("pair", ["generator-validation.pairwise-tau-test", "generator-validation.two-sample-tests"])
-def test_the_validation_row_refuses_a_pre_refactor_side_it_cannot_run(run_dir: Path, pair: str) -> None:
-    """DR-5: a side the row cannot run is refused naming the pair; it is never replaced by the current side.
-
-    Killed by: the body calling `run_validation` without reading the run's side selection, which writes a record from
-    the current tests for a run that asked for the pre-refactor ones.
-    """
-    start = run_dir / RUN_START_FILE
-    document = json.loads(start.read_text(encoding="utf-8"))
-    document["side_selection"] = {"default_side": "current", "per_pair": {pair: "pre_refactor"}}
-    start.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
-
-    with pytest.raises(ValueError, match=pair):
-        rows._run_validation(run_dir)
-    assert not (run_dir / rows.VALIDATION_RULE / "validation_results.json").exists()
 
 
 def test_the_observed_agreement_is_the_one_the_event_set_states(run_dir: Path) -> None:

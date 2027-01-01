@@ -706,31 +706,49 @@ def test_an_event_set_with_no_commensurability_section_is_refused(run_dir: Path)
         _run_typing(tmp_path)
 
 
-def test_a_pre_refactor_side_selection_is_refused_naming_the_pair_and_reason(run_dir: Path) -> None:
-    """DR-5: the typing row honours the side selection and refuses a side that cannot run here, naming the pair."""
-    tmp_path = run_dir
-    labels_path = tmp_path / TYPING_RULE / SIMULATED_LABELS_FILE
-    before = labels_path.read_bytes()
-    document = json.loads((tmp_path / RUN_START_FILE).read_text(encoding="utf-8"))
-    document["side_selection"] = {"default_side": "current", "per_pair": {SIMULATED_TYPE_PAIR: "pre_refactor"}}
-    (tmp_path / RUN_START_FILE).write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
-    inputs = tmp_path / "inputs"
-    context = _context(
-        tmp_path,
-        TYPING_RULE,
-        (
-            inputs / "event_set.json",
-            inputs / "per_source_event_sets.json",
-            inputs / "event_slots.json",
-            inputs / "synthesis_statistics.nc",
-            tmp_path / ACCEPTANCE_RULE / "accepted_marginals.json",
-        ),
-    )
+def _select_pre_refactor(root: Path, *pair_names: str) -> None:
+    document = json.loads((root / RUN_START_FILE).read_text(encoding="utf-8"))
+    document["side_selection"] = {"default_side": "current", "per_pair": dict.fromkeys(pair_names, "pre_refactor")}
+    (root / RUN_START_FILE).write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
 
-    with pytest.raises(SimulatedTypingRowError, match=SIMULATED_TYPE_PAIR) as refused:
-        body_for(TYPING_RULE).run(context)
-    assert "pre_refactor" in str(refused.value)
-    assert labels_path.read_bytes() == before
+
+def test_the_pre_refactor_typing_labels_by_the_smallest_observed_depth_and_peak(run_dir: Path) -> None:
+    """The old side types each simulated event against 41.0 mm and 3.2 ft, the smallest of the rain and surge events."""
+    _select_pre_refactor(run_dir, SIMULATED_TYPE_PAIR)
+
+    labels_path, _evidence = _run_typing(run_dir)
+
+    expected = {}
+    taken: dict[str, int] = {}
+    for event_class, year, number in _SLOTS:
+        position = taken.get(event_class, 0)
+        taken[event_class] = position + 1
+        values = _SIMULATED[event_class][position]
+        wet = any(value >= 41.0 for name, value in values.items() if name.endswith("window_depth_24h"))
+        high = any(value >= 3.2 for name, value in values.items() if name.endswith("peak"))
+        label = "combined" if wet and high else "surge" if high else "rain" if wet else NONE
+        expected[_slot_key(event_class, year, number)] = label
+    assert dict(read_simulated_labels(labels_path)) == expected
+
+
+def test_the_pre_refactor_tau_test_and_battery_are_carried_into_the_record(run_dir: Path) -> None:
+    """Both old validation sides run and their rows state the pre-refactor method, seven battery tests a cell."""
+    _select_pre_refactor(run_dir, "generator-validation.pairwise-tau-test", "generator-validation.two-sample-tests")
+
+    record = json.loads(_run_validation(run_dir).read_text(encoding="utf-8"))
+
+    validate_record(record)
+    rows = [
+        row for row in record["rows"] if row["row_kind"] == "test" and row["comparison_kind"] != "synthesized_series"
+    ]
+    assert rows and {row["method_identity"]["side"] for row in rows} == {"pre_refactor"}
+    tau = [row for row in rows if row["test"] == "pairwise_tau_test"]
+    assert any(row["status"] == "tested" and 0.0 < row["legacy_score"] <= 1.0 for row in tau)
+    cells: dict[str, list[str]] = {}
+    for row in rows:
+        if row["test"] != "pairwise_tau_test":
+            cells.setdefault(row["cell_id"], []).append(row["test"])
+    assert cells and all(len(tests) == 7 for tests in cells.values())
 
 
 def test_a_zero_byte_input_writes_the_declared_outputs_empty_and_returns_none(run_dir: Path) -> None:

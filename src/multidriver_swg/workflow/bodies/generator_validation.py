@@ -9,10 +9,8 @@ the schema accepts. The body returns the `SeedOrigin` `run_validation` returns, 
 identity.
 
 THE SIDE SELECTION. The row declares the pairs `generator-validation.pairwise-tau-test` and
-`generator-validation.two-sample-tests`; `generator_validation.cells` calls the current side's `pairwise_tau_test`
-and `two_sample_tests` directly, so a run that selects a pre-refactor side for either pair is refused before any
-record is written, naming the pair, the selected side and the reason, as DR-5 requires of a pair whose old side the
-row cannot run.
+`generator-validation.two-sample-tests`. A pair whose pre-refactor side the run selects has that function handed to
+`run_validation`, which carries its results into the record under the `pre_refactor` method identity.
 
 The row's one declared output is `validation_results.json`; `rule_spec.report_items` names none of the report figures
 `run_validation`'s contributors draw, so the body supplies the save those contributors require and writes no file
@@ -29,7 +27,7 @@ runner records beside the identity.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -45,10 +43,8 @@ if TYPE_CHECKING:
     from multidriver_swg.workflow.rule_bodies import RuleContext
 
 GENERATOR_VALIDATION_TABLE = "generator_validation"
-
-
-class GeneratorValidationRowError(ValueError):
-    """A `generator_validation` row whose settings or selected pair sides it cannot honour."""
+TAU_PAIR = "generator-validation.pairwise-tau-test"
+BATTERY_PAIR = "generator-validation.two-sample-tests"
 
 
 def _upstream_is_stub(inputs: Mapping[str, Path]) -> bool:
@@ -56,20 +52,12 @@ def _upstream_is_stub(inputs: Mapping[str, Path]) -> bool:
     return any(Path(path).stat().st_size == 0 for path in inputs.values())
 
 
-def _refuse_pre_refactor_sides(settings: DeclaredSettings) -> None:
-    """Refuse a declared pair whose selected side this row cannot run, naming the pair, the side and the reason."""
+def _pre_refactor_function(settings: DeclaredSettings, pair: str) -> Callable[..., object] | None:
+    """The registered pre-refactor function of `pair` when the run selects that side, else `None`."""
     # `tests/correspondence/pair_scan.py` reads any call written `pair_side(...)` as a decorator registration, so the
     # declared-settings method is bound here before it is called.
     selected_side = settings.pair_side
-    for pair in settings.rule.side_pairs:
-        side = selected_side(pair)
-        if side != CURRENT:
-            raise GeneratorValidationRowError(
-                f"pair {pair!r}: the run selects its {side!r} side, which cannot run here: the validation cells call "
-                "the current sides of the pairwise tau test and of the two-sample battery directly "
-                "(`generator_validation.shared_tests.pairwise_tau_test` and `two_sample_tests`), and the pre-refactor "
-                "functions take another signature this rule does not call"
-            )
+    return None if selected_side(pair) == CURRENT else settings.function(pair)
 
 
 def _discard_report_item(figure: object, name: str) -> None:
@@ -86,13 +74,22 @@ def generator_validation_body(context: RuleContext) -> SeedOrigin | None:
     if _upstream_is_stub(inputs):
         run_stub_body(context)
         return None
-    _refuse_pre_refactor_sides(settings)
+    legacy_tau = _pre_refactor_function(settings, TAU_PAIR)
+    legacy_battery = _pre_refactor_function(settings, BATTERY_PAIR)
 
     routes = resolve_routes(settings.table(GENERATOR_VALIDATION_TABLE))
     keyring = seed_keyring(settings.seed, context.rule_name, {})
     record_path = outputs[RECORD_FILENAME]
     record_path.parent.mkdir(parents=True, exist_ok=True)
-    return run_validation(inputs, record_path, routes, keyring, save=_discard_report_item)
+    return run_validation(
+        inputs,
+        record_path,
+        routes,
+        keyring,
+        save=_discard_report_item,
+        legacy_tau=legacy_tau,
+        legacy_battery=legacy_battery,
+    )
 
 
-__all__ = ["GENERATOR_VALIDATION_TABLE", "GeneratorValidationRowError", "generator_validation_body"]
+__all__ = ["GENERATOR_VALIDATION_TABLE", "generator_validation_body"]
