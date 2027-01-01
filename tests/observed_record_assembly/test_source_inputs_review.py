@@ -320,7 +320,9 @@ def test_the_runtime_declaration_names_the_expected_runtime_distributions():
         "zarr",
     ]
     project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
-    names = sorted(entry.split(">")[0].split("=")[0].split("<")[0].strip() for entry in project["dependencies"])
+    names = sorted(
+        entry.split("[")[0].split(">")[0].split("=")[0].split("<")[0].strip() for entry in project["dependencies"]
+    )
     assert names == expected
     assert len(names) == len(project["dependencies"])
     assert pairs.EXPECTED_PAIR_COUNT >= 1

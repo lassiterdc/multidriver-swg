@@ -497,7 +497,7 @@ def test_the_runtime_declaration_names_the_imports_and_the_test_group_pins_the_v
         "pyvinecopulib==1.0.1",
         "scikit-learn==1.9.1",
         "scipy==1.17.1",
-        "snakemake==9.15.0",
+        "snakemake[reports]==9.15.0",
         "threadpoolctl>=3.8,<4",
         "tomlkit>=0.13,<1",
         "xarray>=2026.9.0,<2027",

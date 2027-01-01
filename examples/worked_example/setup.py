@@ -188,7 +188,10 @@ def _configuration_text(destination: Path) -> str:
         'gof_pvalue_calibration = "parametric-bootstrap"',
         "pvalue_thresholds = [0.05, 0.1]",
         "bootstrap_replicates = 19",
-        "calibration_finalists = 3",
+        # Only this many candidates of lowest BIC are calibrated.  Several of the generated record's likelihoods are
+        # unbounded, and which of those fits converge differs between processors, so a selected fit's BIC rank does
+        # too: the count stays well above the ranks the committed selection's fits take.
+        "calibration_finalists = 8",
         "",
         "[event_occurrence_modelling]",
         'year_start = "01-01"',
