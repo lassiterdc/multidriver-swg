@@ -31,3 +31,9 @@ jobs:
         run: python -m multidriver_swg.workflow "$RUNNER_TEMP/worked-example/config/run.toml"
       - name: Check the worked example completed
         run: python examples/worked_example/check_complete.py "$RUNNER_TEMP/worked-example"
+      - name: Keep the candidate record
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: candidates
+          path: ${{ runner.temp }}/worked-example/run/marginal_distribution_fitting/candidate_marginals.json
