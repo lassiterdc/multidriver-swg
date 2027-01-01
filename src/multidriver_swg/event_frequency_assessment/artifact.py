@@ -81,6 +81,12 @@ ASSEMBLED_CANDIDATES = "assembled_candidates"
 COVERED_DAY_CALENDAR = "covered_day_calendar"
 """The field `observed_record.json` carries the days its joint calendar covers in (decision G9): a list of ISO dates."""
 
+RAINFALL_DAY_CALENDAR = "rainfall_day_calendar"
+"""The field `observed_record.json` carries the days its rainfall calendar covers in: a list of ISO dates."""
+
+WATER_LEVEL_DAY_CALENDAR = "water_level_day_calendar"
+"""The field `observed_record.json` carries the days its water-level calendar covers in: a list of ISO dates."""
+
 VARIABLES = (RAIN, SURGE)
 """The variables a record states candidates for, in the order a reader that names none reads them."""
 
@@ -453,17 +459,40 @@ def covered_day_calendar(record_path: Path | str) -> tuple[datetime.date, ...]:
     record year is counted over the days the record covers, and a calendar the record does not state is no calendar a
     record year may be counted over.
     """
+    return _day_calendar(record_path, COVERED_DAY_CALENDAR, "joint")
+
+
+def rainfall_day_calendar(record_path: Path | str) -> tuple[datetime.date, ...]:
+    """The days the record at `record_path` states its rainfall calendar covers, in date order.
+
+    The field is `rainfall_day_calendar`, in the same list-of-ISO-dates form as `covered_day_calendar`, and is refused
+    naming the field when absent or malformed.
+    """
+    return _day_calendar(record_path, RAINFALL_DAY_CALENDAR, "rainfall")
+
+
+def water_level_day_calendar(record_path: Path | str) -> tuple[datetime.date, ...]:
+    """The days the record at `record_path` states its water-level calendar covers, in date order.
+
+    The field is `water_level_day_calendar`, in the same list-of-ISO-dates form as `covered_day_calendar`, and is refused
+    naming the field when absent or malformed.
+    """
+    return _day_calendar(record_path, WATER_LEVEL_DAY_CALENDAR, "water-level")
+
+
+def _day_calendar(record_path: Path | str, name: str, subject: str) -> tuple[datetime.date, ...]:
+    """The days the named calendar field of the record at `record_path` lists, in date order."""
     label = f"the record at {str(record_path)!r}"
     document = _document(record_path)
     if not isinstance(document, Mapping):
         raise ArtifactError(f"{label} is a {type(document).__name__}: a record is one JSON object")
-    field = document.get(COVERED_DAY_CALENDAR)
+    field = document.get(name)
     if field is None:
         raise ArtifactError(
-            f"{label} states no field {COVERED_DAY_CALENDAR!r}: the field lists the days its joint calendar covers, and "
-            "record years are counted over those days"
+            f"{label} states no field {name!r}: the field lists the days its {subject} calendar covers, and record "
+            "years are counted over those days"
         )
-    where = f"the {COVERED_DAY_CALENDAR!r} field of {label}"
+    where = f"the {name!r} field of {label}"
     if not isinstance(field, Sequence) or isinstance(field, str):
         raise ArtifactError(f"{where} is a {type(field).__name__}: it is a list of ISO dates")
     if not field:

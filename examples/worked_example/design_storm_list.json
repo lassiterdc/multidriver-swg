@@ -1,0 +1,22 @@
+{
+  "patterns": [
+    {"name": "nrcs_24h_type_ii", "source_kind": "shipped", "manifest_name": "nrcs_24h_type_ii"},
+    {"name": "nrcs_24h_type_iii", "source_kind": "shipped", "manifest_name": "nrcs_24h_type_iii"}
+  ],
+  "entries": [
+    {
+      "design_event_id": "type_ii",
+      "target_family": "rainfall_target",
+      "coastal_method": "constant_boundary",
+      "arm": "absolute",
+      "duration_hours": 24,
+      "step_hours": 1,
+      "placements": [{"pattern": "nrcs_24h_type_ii", "weight": 1, "offset_hours": 0}],
+      "value": 3.0,
+      "value_units": "ft",
+      "static_datum": "NAVD88",
+      "elevation_meaning": "absolute",
+      "value_source": "an invented constant water level for the worked example"
+    }
+  ]
+}

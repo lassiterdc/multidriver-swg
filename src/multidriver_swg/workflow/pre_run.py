@@ -94,6 +94,7 @@ from multidriver_swg.run_configuration.path_resolver import (
     resolve,
     resolve_path_keys,
 )
+from multidriver_swg.run_configuration.provenance import ProvenanceError
 from multidriver_swg.run_configuration.revision_gate import (
     DeclaredRevision,
     RevisionGateError,
@@ -108,6 +109,7 @@ from multidriver_swg.run_configuration.selection_artifact import (
     load_selection,
 )
 from multidriver_swg.run_configuration.selection_update import update_selection
+from multidriver_swg.workflow.design_graph import DESIGN_ROWS
 from multidriver_swg.workflow.end_of_run import END_OF_RUN_RECORD
 from multidriver_swg.workflow.graph import (
     GRAPH,
@@ -117,7 +119,15 @@ from multidriver_swg.workflow.graph import (
     downstream_of,
     rule_named,
 )
-from multidriver_swg.workflow.run_graph import graph_for_tables
+from multidriver_swg.workflow.missing_computation import (
+    MissingComputationError,
+    RebuildPendingError,
+    missing_computations,
+    targets_no_stop_can_cut,
+    update_rebuild_pending,
+)
+from multidriver_swg.workflow.requests import RequestError, resolve_requests
+from multidriver_swg.workflow.run_graph import check_composition_of, graph_for_tables
 from multidriver_swg.workflow.run_start import RUN_START_FILE, RunStart
 
 # The declaration's fixed file name inside the project directory, as the configuration module's contract
@@ -172,7 +182,8 @@ def compute_targets(readiness: str, delegated: bool) -> tuple[str, ...]:
             f"readiness is {readiness!r}: the selection document's readiness is one of "
             f"{', '.join(repr(stage) for stage in SELECTION_STAGES)}"
         )
-    return _targets_of(GRAPH, readiness, delegated)
+    rows = tuple(rule for rule in GRAPH if rule.name not in DESIGN_ROWS)
+    return _targets_of(rows, readiness, delegated)
 
 
 def _targets_of(rows: tuple[RuleSpec, ...], readiness: str, delegated: bool) -> tuple[str, ...]:
@@ -304,8 +315,20 @@ def _rerun_additions(
     return _rerun_plan(names, targets, GRAPH if table is None else table).additions
 
 
-def prepare_run(configuration: MainConfiguration, configuration_path: str | Path) -> RunStart:
+def prepare_run(
+    configuration: MainConfiguration,
+    configuration_path: str | Path,
+    *,
+    stub_graph: bool = False,
+    record_path: str | Path | None = None,
+    update_pending: bool = True,
+) -> RunStart:
     """Run the step: checks, one target list, one record; return the record it wrote.
+
+    `record_path` places the run-start record somewhere other than the run output's fixed file name, and
+    `update_pending=False` leaves the rebuild list for the engine job to bring up to date after it wins its
+    run fence. A cluster start uses both so its checks only read shared files and its private writes stay
+    inside the attempt's own folder.
 
     `configuration` is the validated configuration the command was given, and `configuration_path` is the
     path it was given at, resolved here to the absolute path the record carries. The run output, the
@@ -314,9 +337,14 @@ def prepare_run(configuration: MainConfiguration, configuration_path: str | Path
 
     Raises `PreRunError` naming the file or field every refusal acts on: a binding document that cannot be
     read or does not bind one of the three keys; a projection whose revision declaration cannot be read; a
-    revision gate refusal; a selection artifact the artifact's own reader refuses; a configuration whose
+    revision gate refusal; a selection artifact the artifact's own reader refuses; a review setting whose run has
+    no selection document; a configuration whose
     `judgement.automatic_selection` names a route the registry does not hold, or a procedure whose preconditions are
     unmet (a document with no marginal selection, an empty diagnostic record, a selection the procedure cannot make);
+    a `[slurm]` request table the run's rule table cannot satisfy — a row name the graph does not hold,
+    several CPUs for a row that cannot use them, or a request the one-allocation job leaves no room
+    for after the engine's share — which `requests.resolve_requests` refuses and this step re-raises
+    under its own class so the command reports one band;
     a configuration whose `[event_occurrence_modelling].count_route` names a count route the occurrence system's
     registry does not hold, and an `[event_frequency_assessment]` multivariate selector that names no entry of the
     event-frequency-assessment system's own registry, naming the field, the value and the registered names;
@@ -352,6 +380,13 @@ def prepare_run(configuration: MainConfiguration, configuration_path: str | Path
     selection_path = keys["selection"]
 
     selection_present = _selection_present(selection_path)
+    if configuration.judgement.review and not selection_present:
+        raise PreRunError(
+            f"the configuration's judgement.review is true and the run has no selection document at "
+            f"{selection_path}: a review stops at each judgement until its choice is confirmed on the evidence "
+            "the run built, so a run with no selection document has no recorded choice to confirm; write the "
+            "selection document or omit the review setting"
+        )
     route_name = configuration.judgement.automatic_selection or DEFAULT_ROUTE
     if route_name not in ROUTES:
         raise PreRunError(
@@ -393,11 +428,18 @@ def prepare_run(configuration: MainConfiguration, configuration_path: str | Path
             ) from error
 
     try:
-        graph = graph_for_tables(tables, base=Path(configuration_path).resolve().parent, seed=configuration.seed)
+        base = Path(configuration_path).resolve().parent
+        check_composition_of(tables, base=base, seed=configuration.seed)
+        graph = graph_for_tables(tables, base=base, seed=configuration.seed)
     except (DesignSourceError, SamplingConfigError, GraphLookupError) as error:
         raise PreRunError(
             f"the configuration's [monte_carlo_design_storms] table does not give a graph: {error}"
         ) from error
+
+    try:
+        resolve_requests(configuration, graph)
+    except RequestError as error:
+        raise PreRunError(str(error)) from error
 
     for name in configuration.version_stacking.rerun_rules:
         try:
@@ -432,7 +474,12 @@ def prepare_run(configuration: MainConfiguration, configuration_path: str | Path
         )
     except ChainMapsError as error:
         raise PreRunError(str(error)) from error
-    targets = _targets_of(graph, readiness, delegated)
+    rows_for_run = (
+        graph
+        if tables.monte_carlo_design_storms is not None or stub_graph
+        else tuple(rule for rule in graph if rule.name not in DESIGN_ROWS)
+    )
+    targets = _targets_of(rows_for_run, readiness, delegated)
     if event_definitions is None and any(target.split("/", 1)[-1] in _EVENT_RULE_OUTPUTS for target in targets):
         raise PreRunError(
             "the configuration has no [combined_event_identification] table: the run's target list builds "
@@ -452,6 +499,27 @@ def prepare_run(configuration: MainConfiguration, configuration_path: str | Path
             f"outputs and exit 0; add {', '.join(rows_to_add)} to version_stacking.rerun_rules"
         )
 
+    if not isinstance(stub_graph, bool):
+        raise PreRunError(
+            f"prepare_run's stub_graph is {stub_graph!r}: it is true only when a test asks for the stub graph "
+            "by name, and false for every other run"
+        )
+    if not stub_graph:
+        uncut = targets_no_stop_can_cut(targets, graph)
+        missing_now = missing_computations(uncut, graph)
+        if missing_now:
+            raise PreRunError(str(MissingComputationError(missing_now)))
+        below_stop = tuple(name for name in missing_computations(targets, graph) if name not in set(missing_now))
+        if below_stop:
+            print("rows without a computation lie below a stop and may never run: " + ", ".join(below_stop))
+        if update_pending:
+            try:
+                update_rebuild_pending(run_output, targets, graph)
+            except (OSError, RebuildPendingError, ProvenanceError) as error:
+                raise PreRunError(
+                    f"the rebuild list cannot be written into the run output {run_output}: {error}"
+                ) from error
+
     record = RunStart(
         main_configuration=str(Path(configuration_path).resolve()),
         targets=targets,
@@ -463,13 +531,14 @@ def prepare_run(configuration: MainConfiguration, configuration_path: str | Path
         allow_mixed_versions=configuration.version_stacking.allow_mixed_versions,
         procedure_outcome={"dependence": outcome},
         known_issues=known_issue_report(selected_routes),
+        stub_graph=stub_graph,
+        review=configuration.judgement.review,
     )
+    destination = run_output / RUN_START_FILE if record_path is None else Path(record_path)
     try:
-        record.write(run_output / RUN_START_FILE)
+        record.write(destination)
     except OSError as error:
-        raise PreRunError(
-            f"the run-start record cannot be written into the run output {run_output}: {error}"
-        ) from error
+        raise PreRunError(f"the run-start record cannot be written to {destination}: {error}") from error
     return record
 
 

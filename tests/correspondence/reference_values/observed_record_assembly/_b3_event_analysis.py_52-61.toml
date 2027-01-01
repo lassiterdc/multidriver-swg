@@ -2,7 +2,7 @@ unit = "_b3_event_analysis.py:52-61"
 
 [key]
 cuts = ["cut-lines:1:37fa07e5f6e100f128fefc5f09db9457a5a3bccdfc51b81042ab43baf1831cd8"]
-fixtures = ["ora_mrms=npz-bytes:1:e6fae89c8ba7fd595a00147a9d989f4f420cd1ea0e41719f4a4595f673d6a3b3"]
+fixtures = ["ora_mrms=npz-bytes:1:52d49fc99ec5d4e1f6f1e087d2680b13b650104b8f1e7f56379f97f701b3ad09"]
 lift = "lift:1:3960ad15b40b7297eadaef7d68c4e464554a8876bc358f42e8dd0cbcd16cdc26"
 environment = "UNCHARACTERIZED"
 
@@ -16,4 +16,4 @@ pyvinecopulib = "1.0.1"
 
 [payload]
 file = "_b3_event_analysis.py_52-61.npz"
-digest = "npz-bytes:1:1927bb9be0fe568c3f63d16fa3b79724360e7e702dd6b1bd0d9a569de9ef6642"
+digest = "npz-bytes:1:58cf466d46911aaae6775330e5bd891e6ce21e7e73c0de71d7c758fec4c30a06"

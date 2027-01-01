@@ -7,7 +7,8 @@ events and `current_generated` rows for the generated events `generated.assigned
 value is its realised statistic, recomputed from its series by `combined_event_identification.statistics.event_statistics`
 (a single-sample event or a window longer than the event gets no row and a reason in `unlabelled`, with the event,
 statistic, duration and reason in key order). An observed event's value is the statistic the observed event set
-states for it.
+states for it. A value below the level the law states a period from (the censoring level of a censored or mixture
+annual-maxima law, the threshold of a peaks-over-threshold law) gets no row and a reason in `unlabelled`.
 
 A row's `return_period` is the selected point fit's annual return period at the event's value; a value at or above the
 fit's upper endpoint states an infinite period, never NaN. The interval is the `INTERVAL_LEVEL` bounds of the valid
@@ -60,6 +61,7 @@ __all__ = [
     "CURRENT_GENERATED",
     "CURRENT_OBSERVED",
     "PAIR_ASSIGNMENT",
+    "REASON_BELOW_FIT_LEVEL",
     "REASON_MISSING_STATISTIC",
     "REASON_NO_SERIES",
     "REASON_SINGLE_SAMPLE",
@@ -86,6 +88,7 @@ REASON_SINGLE_SAMPLE = "single sample"
 REASON_WINDOW_EXCEEDS = "window exceeds event"
 REASON_NO_SERIES = "no series"
 REASON_MISSING_STATISTIC = "missing statistic"
+REASON_BELOW_FIT_LEVEL = "below the fit's lowest level"
 
 _SELECTION_METHODS = {
     "annual-maxima": "annual_maxima",
@@ -332,6 +335,10 @@ def _row(
     }
 
 
+def _below_fit_level(fit: SelectedFit, value: float) -> bool:
+    return not fit.record.fit.states_period_at(float(value))
+
+
 def _series_for(series: Mapping[str, pd.Series], variable: str) -> pd.Series | None:
     names = _RAIN_SERIES if variable == RAIN else _SURGE_SERIES
     for name in names:
@@ -502,6 +509,9 @@ def univariate_labels(
             if value is None:
                 unlabelled.append((event.identity, fit.statistic, fit.duration, REASON_WINDOW_EXCEEDS))
                 continue
+            if _below_fit_level(fit, value):
+                unlabelled.append((event.identity, fit.statistic, fit.duration, REASON_BELOW_FIT_LEVEL))
+                continue
             rows.append(
                 _row(
                     event=event.identity,
@@ -522,6 +532,9 @@ def univariate_labels(
             value = _observed_value(values, fit)
             if value is None:
                 unlabelled.append((identifier, fit.statistic, fit.duration, REASON_MISSING_STATISTIC))
+                continue
+            if _below_fit_level(fit, value):
+                unlabelled.append((identifier, fit.statistic, fit.duration, REASON_BELOW_FIT_LEVEL))
                 continue
             rows.append(
                 _row(

@@ -318,7 +318,7 @@ def ids_wlevels_hrly(rng: np.random.Generator) -> pd.DataFrame:
 # ---- the combined event summaries the legacy event-analysis cells read ----
 #
 # The legacy event analysis reads the table of combined (rain and surge) event summaries that the pairing step wrote,
-# keeps the surge-only, rain-only and compound events apart, computes the correlations of the events' plotting
+# keeps the surge-only, rain-only and combined events apart, computes the correlations of the events' plotting
 # positions, and picks the strongest relationships between a rain statistic and a surge statistic by name. None of the
 # real data may be published, so the table is invented in that form: 18 events of each type, the flag and source
 # columns the cells drop, and twelve numeric statistics named as the cells name them (a rain depth and intensities, a
@@ -443,9 +443,9 @@ def ids_marg_summary_rain(rng: np.random.Generator) -> pd.DataFrame:
     return _marginal_summary(rng, "rain_events")
 
 
-@generates_fixture(name="ids_marg_summary_compound", seed=5303)
-def ids_marg_summary_compound(rng: np.random.Generator) -> pd.DataFrame:
-    """The statistics of the compound events."""
+@generates_fixture(name="ids_marg_summary_combined", seed=5303)
+def ids_marg_summary_combined(rng: np.random.Generator) -> pd.DataFrame:
+    """The statistics of the combined events."""
     return _marginal_summary(rng, "compound_events")
 
 
@@ -517,9 +517,9 @@ def ids_marg_perf_rain(rng: np.random.Generator) -> pd.DataFrame:
     return _performance("rain_events")
 
 
-@generates_fixture(name="ids_marg_perf_compound", seed=5306)
-def ids_marg_perf_compound(rng: np.random.Generator) -> pd.DataFrame:
-    """The candidate fits of the compound events."""
+@generates_fixture(name="ids_marg_perf_combined", seed=5306)
+def ids_marg_perf_combined(rng: np.random.Generator) -> pd.DataFrame:
+    """The candidate fits of the combined events."""
     return _performance("compound_events")
 
 
@@ -568,9 +568,9 @@ def ids_cdf_long_rain(rng: np.random.Generator) -> pd.DataFrame:
     return _long_table(rng, True)
 
 
-@generates_fixture(name="ids_cdf_long_compound", seed=5403)
-def ids_cdf_long_compound(rng: np.random.Generator) -> pd.DataFrame:
-    """The fitted probabilities of the compound events."""
+@generates_fixture(name="ids_cdf_long_combined", seed=5403)
+def ids_cdf_long_combined(rng: np.random.Generator) -> pd.DataFrame:
+    """The fitted probabilities of the combined events."""
     return _long_table(rng, False)
 
 

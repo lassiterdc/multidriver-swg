@@ -26,6 +26,7 @@ from multidriver_swg.workflow.graph import ENTRY_FILE, IDENTITY_FILE
 from multidriver_swg.workflow.rule_bodies import RuleBody, RuleContext
 from multidriver_swg.workflow.rule_runner import run_rule
 from multidriver_swg.workflow.ruling_stop import REQUIRED_ENTRIES_KEY
+from tests.workflow.conftest import write_stub_graph_record
 
 
 def _writes_only(context: RuleContext) -> None:
@@ -128,6 +129,7 @@ def test_the_stub_writes_an_empty_entry_file_and_records_that_it_is_the_stub(
     directory would read as a job that never ran. Killed by: a table that refuses an unlisted name, or a
     runner that writes the entry file only when the scope recorded something.
     """
+    write_stub_graph_record(tmp_path)
     directory = _run(tmp_path, monkeypatch, "no_such_row")
 
     assert read_entries(directory / ENTRY_FILE) == ()
@@ -170,6 +172,7 @@ def test_the_licence_row_writes_the_licence_document_through_the_runner(
     calls.
     """
     monkeypatch.chdir(tmp_path)
+    write_stub_graph_record(tmp_path)
     monkeypatch.delitem(rule_bodies.RULE_BODIES, "observed_record_licence")
 
     run_rule("observed_record_licence", "observed-record-assembly", [], ["observed_record_licence/licence.json"])

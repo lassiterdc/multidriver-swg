@@ -24,7 +24,7 @@ The arms:
 - `checkpoint-resume` — add that entry to the fixture and launch the checkpoint workflow again on the same
   output;
 - `graph-checkpoint-noruling` — launch the probe over the toolkit's own graph with a licence that requires
-  `compound.rainfall_depth`, which the run's selection lacks, so the run ends after the licence. It requires
+  `combined.rainfall_depth`, which the run's selection lacks, so the run ends after the licence. It requires
   the configuration's selection file to be absent, and writes `measurement/licence_required.json`, which the
   probe reads at every parse;
 - `graph-checkpoint-resume` — copy the file named by `--selection-from` to the configuration's selection
@@ -75,7 +75,7 @@ FIXTURE_NAME = "selection_fixture.json"
 
 # The statistic the checkpoint workflow's licence rejects pooling for. It is written into the fixture's
 # `rejected` key, and the licence copies it, so the fixture is the one statement of it.
-REJECTED_STATISTIC = "compound.rainfall_depth"
+REJECTED_STATISTIC = "combined.rainfall_depth"
 
 # The rule whose directory the `fail` arm makes read-only: the merge row, which the shortened target list
 # builds, so the failure happens in either target list.
@@ -87,7 +87,7 @@ _CHECKPOINT_ARMS = ("checkpoint-noruling", "checkpoint-resume")
 LICENCE_REQUIRED_NAME = "licence_required.json"
 
 # The one entry the graph arms' licence requires: a fit the first launch's selection lacks.
-REQUIRED_ENTRY = "compound.rainfall_depth"
+REQUIRED_ENTRY = "combined.rainfall_depth"
 
 
 def snakefile_for(arm: str, directory: Path = MATERIAL_DIRECTORY) -> Path:
@@ -178,6 +178,7 @@ def launch(
     selection_from: Path | None = None,
     directory: Path = MATERIAL_DIRECTORY,
     environ: Mapping[str, str] | None = None,
+    stub_graph: bool = False,
 ) -> int:
     """Run the pre-run step, prepare the arm, launch the probe the command's way, and return the exit status.
 
@@ -191,7 +192,7 @@ def launch(
     configuration = MainConfiguration.load(configuration_path)
     run_output = run_output_directory(configuration)
     _prepare_selection(arm, configuration, selection_from)
-    prepare_run(configuration, configuration_path)
+    prepare_run(configuration, configuration_path, stub_graph=stub_graph)
     _prepare_arm(arm, run_output)
 
     dry_run = arm == "dryrun"

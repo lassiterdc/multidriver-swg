@@ -150,12 +150,12 @@ def test_a_flow_form_members_list_is_the_same_fact(tmp_path: Path, monkeypatch: 
     Killed by: a reader that only understands the block form.
     Second correct implementation: any reader of the YAML option.
     """
-    block = "        - partition\n        - account\n        - time_minutes\n        - jobs\n        - cpus_per_task\n"
+    block = "        - partition\n        - account\n        - jobs\n        - default\n        - rows\n        - allocation\n        - engine\n"
     _page(
         tmp_path,
         monkeypatch,
         "      members:\n" + block,
-        "      members: [partition, account, time_minutes, jobs, cpus_per_task]\n",
+        "      members: [partition, account, jobs, default, rows, allocation, engine]\n",
     )
     FIELDS.test_each_rendered_class_lists_exactly_the_fields_it_declares()
 
@@ -243,7 +243,7 @@ def test_a_documented_listed_field_the_loader_does_not_read_is_refused(tmp_path:
     cls = FIELDS.TREE["SlurmConfiguration"]
     extra = griffe.Attribute("extra_key", docstring=griffe.Docstring("A documented field the loader does not read."))
     monkeypatch.setitem(cls.members, "extra_key", extra)
-    _page(tmp_path, monkeypatch, "        - cpus_per_task\n", "        - cpus_per_task\n        - extra_key\n")
+    _page(tmp_path, monkeypatch, "        - engine\n", "        - engine\n        - extra_key\n")
     assert _red()
 
 

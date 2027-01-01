@@ -472,7 +472,7 @@ def _overlap_tables() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.Data
 
     The first pair overlaps in time while the surge peak lies outside the rain event, which the legacy pairing treats
     as an event of its own beside both inputs, so the events it returns overlap and its merging loop runs. The second
-    pair is an ordinary compound pair (the surge peak lies inside the rain event).
+    pair is an ordinary combined pair (the surge peak lies inside the rain event).
     """
     step = pd.Timedelta(minutes=6)
     surge_rows, surge_parts, rain_rows, rain_parts = [], [], [], []

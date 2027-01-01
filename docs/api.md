@@ -1,5 +1,7 @@
 # API Reference
 
+::: multidriver_swg.archive_form
+
 ::: multidriver_swg.boundary_condition_output
 
 ::: multidriver_swg.combined_event_identification
@@ -37,5 +39,7 @@
 ::: multidriver_swg.side_record
 
 ::: multidriver_swg.timeseries_synthesis
+
+::: multidriver_swg.workers
 
 ::: multidriver_swg.workflow

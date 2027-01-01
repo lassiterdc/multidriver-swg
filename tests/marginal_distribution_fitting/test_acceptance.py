@@ -427,3 +427,97 @@ def test_the_pre_refactor_sides_reproduce_the_legacy_match_and_warning_where_the
 
     warning = legacy_coverage_warning(CLASS, ["rain", LONG], names)
     assert warning is not None and "rain" in warning and "Non-modeled variables" in warning
+
+
+def _selection_with_statistics(fits: Sequence[str], statistics: dict[str, Sequence[str]]) -> SelectionArtifact:
+    document: dict[str, Any] = {
+        "rule": "modelled-selection:4",
+        "stamp": {"inputs": {}, "seeds": {}, "identities": {"swg": copy.deepcopy(IDENTITY)}},
+        "statistics": {name: list(values) for name, values in statistics.items()},
+    }
+    if fits:
+        document["selection"] = list(fits)
+        document["copula_input"] = {"copula_input_values": FITTED, "m_out_bound_per_n": 0.5}
+    return SelectionArtifact(document)
+
+
+def test_the_selection_statistics_table_restricts_the_modelled_statistics_and_their_record_order(
+    fitted: tuple[Path, dict[str, Any]],
+) -> None:
+    """Property: a selection naming only `peak_lag` accepts only it, and a list naming both in reverse order keeps the record's order."""
+    path, record = fitted
+    record = _calibrated(record)
+
+    only_long = accept_marginals(
+        _selection_with_statistics([LAG_NORM], {CLASS: [LONG]}), record, read_events(path), SideSelection()
+    )
+    assert list(only_long.accepted["classes"][CLASS]["accepted"]) == [LONG]
+    assert list(only_long.copula_input["classes"][CLASS]["columns"]) == [LONG]
+
+    both = accept_marginals(
+        _selection_with_statistics([PEAK_GAMMA, LAG_NORM], {CLASS: [LONG, SHORT]}),
+        record,
+        read_events(path),
+        SideSelection(),
+    )
+    assert list(both.accepted["classes"][CLASS]["accepted"]) == [SHORT, LONG]
+
+
+def test_modelled_statistics_lists_only_the_named_statistics(
+    fitted: tuple[Path, dict[str, Any]], tmp_path: Path
+) -> None:
+    """Property: `modelled_statistics.json` names the statistics the selection's table chose and no other."""
+    path, record = fitted
+    selection = tmp_path / "selection.toml"
+    named = ", ".join(f'"{fit}"' for fit in [LAG_NORM])
+    selection.write_text(
+        f'rule = "modelled-selection:4"\nselection = [{named}]\n[copula_input]\ncopula_input_values = "{FITTED}"\n'
+        + f'[statistics]\n{CLASS} = ["{LONG}"]\n'
+        + _TOML_STAMP,
+        encoding="utf-8",
+    )
+    record_path = tmp_path / "record.json"
+    record_path.write_text(json.dumps(_calibrated(record)), encoding="utf-8")
+    modelled_path = tmp_path / "modelled.json"
+
+    run_acceptance(
+        record_path,
+        path,
+        selection,
+        SideSelection(),
+        tmp_path / "accepted.json",
+        tmp_path / "copula.json",
+        modelled_statistics_path=modelled_path,
+    )
+
+    assert json.loads(modelled_path.read_text(encoding="utf-8")) == {CLASS: [LONG]}
+
+
+def test_a_named_statistic_the_record_lacks_is_refused(fitted: tuple[Path, dict[str, Any]]) -> None:
+    """Property: a selection naming `ghost` in its statistics table is refused naming `ghost`, even when every fit is covered."""
+    path, record = fitted
+
+    refusals = _refusals_for(
+        _selection_with_statistics([PEAK_GAMMA], {CLASS: [SHORT, "ghost"]}), _calibrated(record), path
+    )
+
+    assert [(r.kind, r.statistic) for r in refusals] == [(UNKNOWN, "ghost")]
+    assert "no such statistic" in refusals[0].reason
+
+
+def test_a_selected_fit_outside_the_statistics_table_is_refused(fitted: tuple[Path, dict[str, Any]]) -> None:
+    """Property: a fit for `peak_lag` is refused when the statistics table names only `peak`."""
+    path, record = fitted
+
+    refusals = _refusals_for(
+        _selection_with_statistics([PEAK_GAMMA, LAG_GAMMA], {CLASS: [SHORT]}), _calibrated(record), path
+    )
+
+    assert [(r.kind, r.statistic) for r in refusals] == [(UNKNOWN, LONG)]
+    assert "statistics table names no such modelled statistic" in refusals[0].reason
+
+
+def _refusals_for(selection: SelectionArtifact, record: dict[str, Any], path: Path) -> list[Any]:
+    with pytest.raises(AcceptanceError) as raised:
+        accept_marginals(selection, record, read_events(path), SideSelection())
+    return list(raised.value.refusals)

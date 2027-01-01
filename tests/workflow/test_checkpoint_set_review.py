@@ -31,7 +31,7 @@ def test_a_checkpoint_whose_only_kept_row_an_earlier_stop_cut_is_not_asked() -> 
 
     def lacks(rule: RuleSpec) -> tuple[str, ...]:
         asked.append(rule.name)
-        return ("compound.rainfall_depth",)
+        return ("combined.rainfall_depth",)
 
     rows = _join()
     stopped = stop_targets(["j/j.json"], lacks, table=rows)
@@ -51,7 +51,7 @@ def test_a_second_checkpoint_is_asked_when_the_first_reports_nothing_and_the_joi
 
     def lacks(rule: RuleSpec) -> tuple[str, ...]:
         asked.append(rule.name)
-        return () if rule.name == "cp1" else ("compound.rainfall_depth",)
+        return () if rule.name == "cp1" else ("combined.rainfall_depth",)
 
     rows = _join()
     stopped = stop_targets(["j/j.json", "a/a.json"], lacks, table=rows)
@@ -72,6 +72,7 @@ import multidriver_swg.workflow.stubs as stubs  # noqa: E402
 from multidriver_swg.run_configuration.provenance import ImplementationIdentity  # noqa: E402
 from multidriver_swg.workflow.rule_bodies import LICENCE_RULE, RULE_BODIES, RuleContext, body_for  # noqa: E402
 from multidriver_swg.workflow.ruling_stop import REQUIRED_ENTRIES_KEY  # noqa: E402
+from tests.workflow.conftest import write_stub_graph_record  # noqa: E402
 
 
 def _licence_context(tmp_path: Path) -> RuleContext:
@@ -95,6 +96,8 @@ def test_the_licence_body_writes_the_document_the_mapping_holds_for_its_own_row(
     What kills it: writing from a module constant, keying on another name, or writing to another output path.
     """
     monkeypatch.delitem(RULE_BODIES, LICENCE_RULE)
+    monkeypatch.chdir(tmp_path)
+    write_stub_graph_record(tmp_path)
     context = _licence_context(tmp_path)
     body = body_for(LICENCE_RULE).run
     target = context.outputs[0]
@@ -102,12 +105,12 @@ def test_the_licence_body_writes_the_document_the_mapping_holds_for_its_own_row(
     body(context)
     assert json.loads(target.read_text(encoding="utf-8")) == {REQUIRED_ENTRIES_KEY: []}
 
-    monkeypatch.setitem(stubs.STUB_REQUIRED_ENTRIES, LICENCE_RULE, ("compound.rainfall_depth",))
+    monkeypatch.setitem(stubs.STUB_REQUIRED_ENTRIES, LICENCE_RULE, ("combined.rainfall_depth",))
     body(context)
-    assert json.loads(target.read_text(encoding="utf-8")) == {REQUIRED_ENTRIES_KEY: ["compound.rainfall_depth"]}
+    assert json.loads(target.read_text(encoding="utf-8")) == {REQUIRED_ENTRIES_KEY: ["combined.rainfall_depth"]}
 
     monkeypatch.delitem(stubs.STUB_REQUIRED_ENTRIES, LICENCE_RULE)
-    monkeypatch.setitem(stubs.STUB_REQUIRED_ENTRIES, "event_frequency_fit", ("compound.rainfall_depth",))
+    monkeypatch.setitem(stubs.STUB_REQUIRED_ENTRIES, "event_frequency_fit", ("combined.rainfall_depth",))
     body(context)
     assert json.loads(target.read_text(encoding="utf-8")) == {REQUIRED_ENTRIES_KEY: []}
 

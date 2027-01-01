@@ -16,12 +16,14 @@ import pytest
 import xarray as xr
 
 from multidriver_swg.generator_validation.inputs import (
+    CANDIDATE_POOLS,
     COMMENSURABILITY,
     EVENT_SET,
     EVENT_SLOTS,
     MODELLED_STATISTICS,
     OBSERVED_OCCURRENCE,
     OBSERVED_RECORD,
+    REJECTED_DRAWS,
     REQUIRED_INPUTS,
     SIMULATED_LABELS,
     SIMULATED_OCCURRENCE,
@@ -74,7 +76,7 @@ def test_the_reader_loads_every_published_input_and_only_assigned_simulated_even
         event_class: [event for event in loaded.observed_events if event.event_class == event_class]
         for event_class in loaded.classes
     }
-    assert {name: len(events) for name, events in observed_by_class.items()} == {"rain": 8, "surge": 6, "compound": 5}
+    assert {name: len(events) for name, events in observed_by_class.items()} == {"rain": 8, "surge": 6, "combined": 5}
     # A published null statistic stays null: the reader neither fills it nor drops the event.
     assert observed_by_class["rain"][-1].statistics["peak_intensity"] is None
     assert {event.slot_key: event.event_class for event in loaded.simulated_events} == COMPLETE_RUN_LABELS
@@ -82,9 +84,12 @@ def test_the_reader_loads_every_published_input_and_only_assigned_simulated_even
     first_rain = next(event for event in loaded.simulated_events if event.slot_key == "rain_0_1")
     assert first_rain.statistics["rainfall_depth"] == pytest.approx(2.4)
     assert loaded.observed_occurrence.values("rain") == (2, 2, 1, 2)
-    assert loaded.simulated_occurrence.values("compound") == (1, 2, 1, 1)
+    assert loaded.simulated_occurrence.values("combined") == (1, 2, 1, 1)
     assert loaded.observed_occurrence.values("not_a_column") == ()
     assert len(loaded.slots) == len(COMPLETE_RUN_LABELS)
+    assert set(loaded.candidate_pools) == {"rain", "surge", "combined"}
+    assert [len(pool.vectors) for pool in loaded.candidate_pools.values()] == [0, 0, 0]
+    assert dict(loaded.rejected_draws) == {}
     assert len(loaded.synthetic_forcing.data_vars) > 0
 
 
@@ -100,9 +105,9 @@ def test_the_three_input_forms_read_the_same_run(base_run: Path) -> None:
 
 def test_the_reader_opens_only_the_declared_inputs(run: Path) -> None:
     """A file beside the inputs that the rule does not declare, such as the model-format output, is never read."""
-    (run / "boundary_conditions.json").write_text("{ this is not JSON", encoding="utf-8")
+    (run / "boundary_conditions.nc").write_text("{ this is not JSON", encoding="utf-8")
     loaded = read_inputs(run)
-    assert "boundary_conditions.json" not in loaded.paths
+    assert "boundary_conditions.nc" not in loaded.paths
     assert set(loaded.paths) == set(REQUIRED_INPUTS)
 
 
@@ -164,8 +169,8 @@ def _drop_first_rain_label(document: dict[str, Any]) -> None:
     del document["labels"]["rain_0_1"]
 
 
-def _drop_assembled(document: dict[str, Any]) -> None:
-    del document["assembled_candidates"]
+def _drop_rain_series(document: dict[str, Any]) -> None:
+    del document["rain_series"]
 
 
 def _repeat_event(document: dict[str, Any]) -> None:
@@ -220,19 +225,41 @@ def _no_intervals(document: dict[str, Any]) -> None:
     del document["intervals"]
 
 
+def _drop_pool_drawn(document: dict[str, Any]) -> None:
+    del document["pools"]["rain"]["drawn"]
+
+
+def _unknown_pool_type(document: dict[str, Any]) -> None:
+    document["pools"]["hail"] = document["pools"]["rain"]
+
+
+def _pool_vector_lacks_statistic(document: dict[str, Any]) -> None:
+    pool = document["pools"]["rain"]
+    pool["statistics"] = ["peak"]
+    pool["vectors"] = [{"other": 1.0}]
+
+
+def _unknown_rejected_type(document: dict[str, Any]) -> None:
+    document["rejected"].append({"event_type": "hail", "drawn": 1, "invalid": 0, "other_type": 0, "vectors": []})
+
+
 @pytest.mark.parametrize(
     ("name", "damage", "expected"),
     [
-        (OBSERVED_RECORD, _drop_assembled, r"observed_record\.json.*assembled_candidates"),
+        (OBSERVED_RECORD, _drop_rain_series, r"observed_record\.json.*rain_series"),
         (EVENT_SET, _repeat_event, r"event_set\.json.*more than once"),
         (EVENT_SET, _event_without_statistics, r"event_set\.json.*statistics"),
         (EVENT_SET, _text_statistic, r"event_set\.json.*neither a number nor null"),
         (OBSERVED_OCCURRENCE, _wrong_kind, r"observed_occurrence\.json.*kind"),
         (SIMULATED_OCCURRENCE, _short_rows, r"simulated_occurrence\.json.*year_count"),
-        (OBSERVED_OCCURRENCE, _any_mismatch, r"observed_occurrence\.json.*'any'"),
+        (OBSERVED_OCCURRENCE, _any_mismatch, r"observed_occurrence\.json.*rows\[0\]\.any"),
         (OBSERVED_OCCURRENCE, _fractional_count, r"observed_occurrence\.json.*whole number"),
         (EVENT_SLOTS, _repeat_slot, r"event_slots\.json.*repeats"),
         (EVENT_SLOTS, _zero_number_slot, r"event_slots\.json.*whole number"),
+        (CANDIDATE_POOLS, _drop_pool_drawn, r"candidate_pools\.json.*drawn"),
+        (CANDIDATE_POOLS, _unknown_pool_type, r"candidate_pools\.json.*hail"),
+        (CANDIDATE_POOLS, _pool_vector_lacks_statistic, r"candidate_pools\.json.*vectors\[0\].*'other'"),
+        (REJECTED_DRAWS, _unknown_rejected_type, r"rejected_draws\.json.*hail"),
         (MODELLED_STATISTICS, _double_underscore_statistic, r"modelled_statistics\.json.*'__'"),
         (MODELLED_STATISTICS, _repeat_statistic, r"modelled_statistics\.json.*repeats"),
         (MODELLED_STATISTICS, _empty_statistics, r"modelled_statistics\.json.*non-empty list"),
@@ -253,6 +280,16 @@ def test_a_malformed_document_is_refused_naming_the_input_and_the_field(
 def test_a_json_input_that_is_not_json_is_refused_naming_it(run: Path, name: str) -> None:
     (run / name).write_text("{ not json", encoding="utf-8")
     with pytest.raises(InputError, match=_named(name) + ".*not JSON"):
+        read_inputs(run)
+
+
+@pytest.mark.parametrize(
+    "name", [name for name in REQUIRED_INPUTS if name not in (SYNTHESIS_STATISTICS, SYNTHETIC_FORCING)]
+)
+def test_a_json_input_that_is_not_utf8_is_refused_naming_it(run: Path, name: str) -> None:
+    """Bytes that are not UTF-8 text are refused naming the input, never a bare decoding error."""
+    (run / name).write_bytes(b"\xff\xfe\x00")
+    with pytest.raises(InputError, match=_named(name) + ".*cannot be read"):
         read_inputs(run)
 
 
@@ -278,7 +315,7 @@ def test_a_statistics_table_naming_an_assigned_event_twice_is_refused(run: Path)
     damaged = run / "damaged.nc"
     table.to_netcdf(damaged, group="tables/statistics", engine="netcdf4")
     damaged.replace(path)
-    with pytest.raises(InputError, match=r"synthesis_statistics\.json.*repeats assigned emission_identity"):
+    with pytest.raises(InputError, match=r"synthesis_statistics\.nc.*repeats assigned emission_identity"):
         read_inputs(run)
 
 

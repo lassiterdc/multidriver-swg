@@ -73,7 +73,7 @@ def calibration(monkeypatch):
     def refit(name, statistics, table, setting, generator):
         return (name, setting)
 
-    def cvm_test(fitted, table, route, replicates, alpha, generator):
+    def cvm_test(fitted, table, route, replicates, alpha, generator, *, marginals=None):
         name, setting = fitted
         position = GRID.index(setting)
         state["calls"].append((name, position))

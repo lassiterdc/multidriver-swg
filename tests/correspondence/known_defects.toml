@@ -73,7 +73,7 @@ reason = "A distance between fitted and empirical probabilities measures lack of
 [[entry]]
 key = "_b6_simulate_from_vincop.py:489-489,493-521,556-596"
 line = 564
-defect = "The filter meant to keep the surge copula's draws that are surge events and not compound events applies the bitwise and before the comparison, so it keeps every draw that is not a compound event, including draws below the surge threshold, as surge-only events."
+defect = "The filter meant to keep the surge copula's draws that are surge events and not combined events applies the bitwise and before the comparison, so it keeps every draw that is not a combined event, including draws below the surge threshold, as surge-only events."
 kind = "found by reading"
 ruling = "LICENSED"
 reason = "A draw below the surge threshold is not a surge event; the new code keeps as surge-only only the draws that meet the surge threshold and not the rain threshold."
@@ -89,7 +89,7 @@ reason = "A simulation that cannot be repeated from its seed cannot be checked o
 [[entry]]
 key = "_b6_simulate_from_vincop.py:489-489,493-521,556-596"
 line = 567
-defect = "The filter meant to keep the rain copula's draws that are rain events and not compound events applies the bitwise and before the comparison, so it keeps every draw that is not a compound event, including draws below the rain threshold, as rain-only events."
+defect = "The filter meant to keep the rain copula's draws that are rain events and not combined events applies the bitwise and before the comparison, so it keeps every draw that is not a combined event, including draws below the rain threshold, as rain-only events."
 kind = "found by reading"
 ruling = "LICENSED"
 reason = "A draw below the rain threshold is not a rain event; the new code keeps as rain-only only the draws that meet the rain threshold and not the surge threshold."
@@ -105,7 +105,7 @@ reason = "A simulation that cannot be repeated from its seed cannot be checked o
 [[entry]]
 key = "_b6_simulate_from_vincop.py:489-489,493-521,556-596"
 line = 571
-defect = "The compound events kept from the copula draws are a random choice among the valid draws made with no seed, so a run given the same seed keeps different events."
+defect = "The combined events kept from the copula draws are a random choice among the valid draws made with no seed, so a run given the same seed keeps different events."
 kind = "unseeded draw"
 ruling = "LICENSED"
 reason = "A simulation that cannot be repeated from its seed cannot be checked or reproduced; the new code makes this choice with the run's seeded random generator."
@@ -137,10 +137,10 @@ reason = "The new code reproduces the legacy result on every event the original 
 [[entry]]
 key = "_b7_generate_time_series_from_event_stats.py:381-890"
 line = 763
-defect = "A finished rain-only or surge-only event longer than the longest observed event of its type plus three times the settings file's buffer around peaks halts the script with the message what's going on here, with no event named; a compound event is stopped at line 761 only beyond one and a half times the longest observed compound event plus the buffers around peaks and before the first rain."
+defect = "A finished rain-only or surge-only event longer than the longest observed event of its type plus three times the settings file's buffer around peaks halts the script with the message what's going on here, with no event named; a combined event is stopped at line 761 only beyond one and a half times the longest observed combined event plus the buffers around peaks and before the first rain."
 kind = "found by reading"
 ruling = "OBLIGED"
-reason = "For rain-only events the new code drops this stop, which never fired in the original application, and adds no computation, leaving their lengths to the generator's goodness-of-fit checks; surge-only and compound events keep their legacy length checks."
+reason = "For rain-only events the new code drops this stop, which never fired in the original application, and adds no computation, leaving their lengths to the generator's goodness-of-fit checks; surge-only and combined events keep their legacy length checks."
 
 [[entry]]
 key = "_b7_generate_time_series_from_event_stats.py:381-890"
@@ -321,10 +321,10 @@ reason = "The new code computes the statistics and reports each at the window's 
 [[entry]]
 key = "_utils.py:1613-1785"
 line = 1633
-defect = "A rain event and a surge event become one compound event whenever their spans overlap, where the methods supplement, and the function's own docstring, make them compound only when the surge peak falls during the rain event."
+defect = "A rain event and a surge event become one combined event whenever their spans overlap, where the methods supplement, and the function's own docstring, make them combined only when the surge peak falls during the rain event."
 kind = "differs from the manuscript"
 ruling = "OBLIGED"
-reason = "The new code combines on any overlap as the legacy code does, so that it finds the same compound events; combining only on a surge peak within the rain event is a change of method for a later decision."
+reason = "The new code combines on any overlap as the legacy code does, so that it finds the same combined events; combining only on a surge peak within the rain event is a change of method for a later decision."
 
 [[entry]]
 key = "_utils.py:1613-1785"

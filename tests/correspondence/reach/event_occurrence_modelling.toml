@@ -2,7 +2,7 @@
 # They were measured in process on the estate's real intersection of the rainfall and water-level records: the
 # day table carries a `valid` flag, the two event tables are the per-source rain and surge summaries (the legacy
 # function is called once per table, so the declaration binds them separately), the observed events are the kept
-# compound-event summaries, and the occurrence counts are those events grouped by year and type. No input was
+# combined-event summaries, and the occurrence counts are those events grouped by year and type. No input was
 # invented. The declarations changed here: `_b2_event_selection.py:95-108` now takes the two event tables
 # its two calls need instead of one table carrying both columns. The other four already ran unchanged; the earlier withdrawal's
 # "cannot run" for them was a wrong-input symptom.
@@ -39,7 +39,7 @@ lines = [480, 481, 482, 483, 484, 486]
 [[entry]]
 unit = "_b6_simulate_from_vincop.py:627-745"
 cuts = ["cut-lines:1:e592a5297835c72cc5ada5158d695c956d3fabe71761ef67bde4029cfba72e53"]
-lift = "lift:1:8df62627da3668067b2546f128caf5e3c74f3910172ea9835be78bc57f29cb5b"
+lift = "lift:1:f76af453024a5c1a1566735e204a82ab7f5b51039e5433c0e1e6c4b4a76bdf51"
 measured = "2026-10-29"
 lines = [628, 629, 630, 631, 632, 633, 634, 635, 636, 637, 638, 639, 640, 641, 642, 643, 644, 645, 646, 647, 650, 651, 652, 653, 655, 656, 658, 659, 662, 663, 664, 665, 669, 670, 673, 674, 675, 676, 677, 678, 679, 683, 684]
 
@@ -96,7 +96,7 @@ lines = [494, 495, 496, 497, 499, 500, 501, 503, 504, 505, 507, 508, 509, 510, 5
 unit = "_b6_simulate_from_vincop.py:489-489,493-521,556-596"
 part = "draw-law"
 cuts = ["cut-lines:1:d493cce278bd98ec526871ecce9ebb14411f2c15cc89b4720703ed9ed44704c0", "cut-lines:1:aeb831e3bd5897b4b2eb647a635c5013f13c398998507b6b2d4bee797c5bb3e2", "cut-lines:1:9c10ac0546916b4c8bdd83a5b64f87c11ababc4ee436e888e34e49b95ed8bc64"]
-lift = "lift:1:e6afed23135d9860d32ccec365f570e14fad2c024b3d098c807d4c547de3e918"
+lift = "lift:1:aa1d7f91132fa5f4dd673aeab60fec1b3f6087370327a32809e0424d8d7eb5de"
 measured = "2026-10-30"
 lines = [494, 495, 496, 497, 499, 500, 501, 503, 504, 505, 507, 508, 509, 510, 512, 514, 515, 516, 517, 519, 520, 556, 557, 558, 560, 561, 562, 563, 566, 569, 570, 571, 576, 580, 582, 583, 588, 589, 590, 591, 593, 594]
 

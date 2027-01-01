@@ -72,7 +72,7 @@ CELL_CUTOFF = 50
 CELL_TOLERANCES = (0.01, 0.1)
 CELL_MAX_STORM = pandas.Timedelta(48, "hours")
 CELL_BUFFER_HOURS = 3
-CELL_COMPOUND_MULTIPLIER = 1.5
+CELL_COMBINED_MULTIPLIER = 1.5
 CELL_NON_EVENT_COLUMNS = ["rain_event", "surge_event", "compound_event", "copula_source", "year", "event_id"]
 CELL_WLEVEL_SOURCE = "6min_surge_data"
 CELL_RAIN_SOURCE = "mrms"
@@ -246,7 +246,7 @@ def _modelled_statistics(table):
 def storm_rescaling_cell_function(part, inputs):
     """What the storm-rescaling cell's draw cannot change, through the legacy side of the cell pair.
 
-    The cell runs over the compound events of the fixtures with no event type skipped, writing its series and summary
+    The cell runs over the combined events of the fixtures with no event type skipped, writing its series and summary
     files under a folder of its own that is removed afterwards. The value holds the last event type's modelled and
     rain-intensity statistics, the observed event ids each source filter kept, the renamed target columns, the neighbour
     column names, the files written, the summary file's columns, the number of events processed and the number of
@@ -278,13 +278,13 @@ def storm_rescaling_cell_function(part, inputs):
             observed_rain_depth=lambda start, end: (
                 observed.sel(date_time=slice(start, end))["mm"].reset_coords(drop=True).to_dataframe()
             ),
-            modelled_statistics=_modelled_statistics(inputs["tss_cdf_long_compound"]),
+            modelled_statistics=_modelled_statistics(inputs["tss_cdf_long_combined"]),
             neighbour_table=_legacy_neighbour_table,
             store=_FolderStore(folder),
             non_event_data_cols=CELL_NON_EVENT_COLUMNS,
             max_storm_length=CELL_MAX_STORM,
             buffer_hours=CELL_BUFFER_HOURS,
-            compound_window_multiplier=CELL_COMPOUND_MULTIPLIER,
+            combined_window_multiplier=CELL_COMBINED_MULTIPLIER,
             wlevel_source=CELL_WLEVEL_SOURCE,
             rain_source=CELL_RAIN_SOURCE,
             resume=False,
@@ -591,7 +591,7 @@ def _legacy_statistics(
 def finalising_cell_function(part, inputs):
     """What the finalising cell writes that its tide draw cannot change, through the legacy side of the cell pair.
 
-    The cell runs over the compound events of the fixtures, writing its series and summary files under a folder of its
+    The cell runs over the combined events of the fixtures, writing its series and summary files under a folder of its
     own that is removed afterwards. The value holds the files written, the final series' columns, index levels, row
     count and its surge and rainfall values, and the final summary's columns and every column except the two the tide
     sets.
@@ -605,7 +605,7 @@ def finalising_cell_function(part, inputs):
         runs = cell(
             event_summaries={"compound_events": inputs["tss_obs_summaries"].copy()},
             simulations={"compound_events": pandas.DataFrame({"year": [1], "event_id": [1]})},
-            modelled_statistics=_modelled_statistics(inputs["tss_cdf_long_compound"]),
+            modelled_statistics=_modelled_statistics(inputs["tss_cdf_long_combined"]),
             event_counts=inputs["tss_event_counts"].copy(),
             observed_record=observed,
             store=_FinalisingStore(workdir, inputs["tss_rescaled_summaries"], simulated),

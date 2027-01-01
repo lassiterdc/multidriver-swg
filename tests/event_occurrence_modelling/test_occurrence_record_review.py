@@ -20,7 +20,7 @@ from multidriver_swg.event_occurrence_modelling import (
 
 
 def _observed(n: int = 2) -> OccurrenceRecord:
-    frame = pd.DataFrame({"rain": [1] * n, "surge": [0] * n, "compound": [0] * n})
+    frame = pd.DataFrame({"rain": [1] * n, "surge": [0] * n, "combined": [0] * n})
     frame["any"] = 1
     frame["first_day"] = pd.to_datetime([f"{2001 + i}-07-01" for i in range(n)])
     frame["uncovered_days"] = 0

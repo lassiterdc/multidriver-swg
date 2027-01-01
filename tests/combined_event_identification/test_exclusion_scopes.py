@@ -25,10 +25,13 @@ from tests.combined_event_identification import test_rules as fixture
 def _two_radars() -> PreSelectionDocument:
     """Rain products `radar` and `gauge`, each holding the same series and so selecting the same events."""
     series = fixture._document(fixture._rain_values(), "mm/hr")
+    days = fixture._calendar_days()
     return PreSelectionDocument(
         rain={"radar": series, "gauge": series},
         surge={"buoy": fixture._document(fixture._surge_values(), "ft")},
-        covered_day_calendar=fixture._calendar_days(),
+        covered_day_calendar=days,
+        rainfall_day_calendar=days,
+        water_level_day_calendar=days,
     )
 
 

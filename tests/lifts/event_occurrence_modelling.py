@@ -695,13 +695,13 @@ def declare_bootstrap_law_parameters(fixtures):
         "sim_occurrences",
         "sim_obs_surge",
         "sim_obs_rain",
-        "sim_obs_compound",
+        "sim_obs_combined",
         "sim_sim_surge",
         "sim_sim_rain",
-        "sim_sim_compound",
+        "sim_sim_combined",
         "sim_cdf_surge",
         "sim_cdf_rain",
-        "sim_cdf_compound",
+        "sim_cdf_combined",
     ],
 )
 def declare_simulated_event_distribution_cell(fixtures):
@@ -817,7 +817,7 @@ def declare_simulated_event_distribution_cell(fixtures):
             table = {
                 "surge_events": "sim_cdf_surge",
                 "rain_events": "sim_cdf_rain",
-                "compound_events": "sim_cdf_compound",
+                "compound_events": "sim_cdf_combined",
             }
             return fixtures[table[name[: -len("_empirical_vs_fitted.csv")]]].copy()
 
@@ -845,12 +845,12 @@ def declare_simulated_event_distribution_cell(fixtures):
         "dic_event_summaries": {
             "surge_events": fixtures["sim_obs_surge"].copy(),
             "rain_events": fixtures["sim_obs_rain"].copy(),
-            "compound_events": fixtures["sim_obs_compound"].copy(),
+            "compound_events": fixtures["sim_obs_combined"].copy(),
         },
         "dic_simulations": {
             "surge_events": fixtures["sim_sim_surge"].copy(),
             "rain_events": fixtures["sim_sim_rain"].copy(),
-            "compound_events": fixtures["sim_sim_compound"].copy(),
+            "compound_events": fixtures["sim_sim_combined"].copy(),
         },
         "dir_plot": "plots/",
         "format_fitted_cdf_values_for_fitting_copula": reading_namespace["format_fitted_cdf_values_for_fitting_copula"],
@@ -1066,23 +1066,23 @@ def declare_event_counts_and_kept_samples(fixtures):
     fixtures=["b6_occurrences", "b6_labelled_draws"],
 )
 def declare_event_sampling_law(fixtures):
-    """Run the adapted header, counting and sampling ranges over the compound type's labelled draws alone; reduce to the parameters of the law the kept-sample draw follows."""
+    """Run the adapted header, counting and sampling ranges over the combined type's labelled draws alone; reduce to the parameters of the law the kept-sample draw follows."""
     import pandas
 
     occurrences = fixtures["b6_occurrences"]
     draws = fixtures["b6_labelled_draws"]
-    compound = draws[draws["event_type"] == "compound_events"].drop(columns="event_type").reset_index(drop=True)
+    combined = draws[draws["event_type"] == "compound_events"].drop(columns="event_type").reset_index(drop=True)
     bindings = {
         "df_occurences_sim": occurrences,
         "n_years_to_simulate": len(occurrences),
         "dir_fitting_maringals": "marginals/",
         "dic_copulas": {"compound_events": None},
-        "dic_labelled_draws": {"compound_events": compound},
+        "dic_labelled_draws": {"compound_events": combined},
         "pd": pandas,
     }
 
     def reduce(finished):
-        """The rows the compound sampling draws from, after the filter, and the rows it draws."""
+        """The rows the combined sampling draws from, after the filter, and the rows it draws."""
         return pandas.Series(
             {"pool": len(finished["df_realspace_valid"]), "k": int(finished["dic_n_to_simulate"]["compound_events"])}
         )

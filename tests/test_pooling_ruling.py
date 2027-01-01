@@ -49,8 +49,8 @@ from tests.workflow.conftest import PROJECT, Estate, ToolkitCopy, bind_three_key
 # there because a fit identifier names one; the ruling is keyed by the statistic alone, which is the fact
 # the last test below exercises from the other side.
 STATISTIC = "rainfall_depth"
-MARGINAL = "compound.rainfall_depth.gamma.identity"
-OTHER_MARGINAL = "compound.surge_height.lognormal.identity"
+MARGINAL = "combined.rainfall_depth.gamma.identity"
+OTHER_MARGINAL = "combined.surge_height.lognormal.identity"
 DECISION = "pooled over the events of one instrument record"
 
 _SELECTION_HALVES = f"""selection = ["{MARGINAL}", "{OTHER_MARGINAL}"]
@@ -59,7 +59,7 @@ _SELECTION_HALVES = f"""selection = ["{MARGINAL}", "{OTHER_MARGINAL}"]
 copula_input_values = "rank"
 
 [[dependence]]
-event_class = "compound"
+event_class = "combined"
 marginals = ["{MARGINAL}", "{OTHER_MARGINAL}"]
 
 [dependence.fit_setting]
@@ -177,7 +177,7 @@ def _selection_document(**overrides: object) -> dict[str, object]:
         "selection": [MARGINAL, OTHER_MARGINAL],
         "dependence": [
             {
-                "event_class": "compound",
+                "event_class": "combined",
                 "marginals": [MARGINAL, OTHER_MARGINAL],
                 "fit_setting": {
                     "selection_criterion": "aic",
@@ -441,7 +441,7 @@ def test_the_rulings_are_read_only_at_the_table_and_at_the_ruling():
 
 
 def test_missing_entries_is_met_by_a_ruling_and_not_by_a_fit():
-    """Property: `missing_entries(["compound.rainfall_depth"], document)` is empty when the document rules `rainfall_depth`, is the entry itself when the document holds the fit and no ruling, and reports every entry when the document is absent.
+    """Property: `missing_entries(["combined.rainfall_depth"], document)` is empty when the document rules `rainfall_depth`, is the entry itself when the document holds the fit and no ruling, and reports every entry when the document is absent.
 
     Class: the three states the stop distinguishes — ruled, selected but unruled, and no document at all.
     Why it is required: the licence gates whether the stage's samples may be pooled, so a fit says which
@@ -460,10 +460,10 @@ def test_missing_entries_is_met_by_a_ruling_and_not_by_a_fit():
     unruled = SelectionArtifact(_selection_document())
     ruled = SelectionArtifact(_selection_document(pooling={STATISTIC: _ruling()}))
 
-    assert missing_entries(("compound.rainfall_depth",), unruled) == ("compound.rainfall_depth",)
-    assert missing_entries(("compound.rainfall_depth",), ruled) == ()
-    assert missing_entries(("compound.rainfall_depth", "compound.surge_height"), ruled) == ("compound.surge_height",)
-    assert missing_entries(("compound.rainfall_depth",), None) == ("compound.rainfall_depth",)
+    assert missing_entries(("combined.rainfall_depth",), unruled) == ("combined.rainfall_depth",)
+    assert missing_entries(("combined.rainfall_depth",), ruled) == ()
+    assert missing_entries(("combined.rainfall_depth", "combined.surge_height"), ruled) == ("combined.surge_height",)
+    assert missing_entries(("combined.rainfall_depth",), None) == ("combined.rainfall_depth",)
 
 
 def test_a_ruling_alone_meets_an_entry_that_names_no_fit_the_document_holds():
@@ -483,9 +483,9 @@ def test_a_ruling_alone_meets_an_entry_that_names_no_fit_the_document_holds():
 
     artifact = SelectionArtifact(_rulings_only_document())
 
-    assert missing_entries(("compound.rainfall_depth",), artifact) == ()
+    assert missing_entries(("combined.rainfall_depth",), artifact) == ()
     assert missing_entries(("rain_only.rainfall_depth",), artifact) == ()
-    assert missing_entries(("compound.surge_height",), artifact) == ("compound.surge_height",)
+    assert missing_entries(("combined.surge_height",), artifact) == ("combined.surge_height",)
 
 
 def test_the_preparation_records_a_rulings_only_document_path_with_the_kept_absent_state_and_the_shortened_list(

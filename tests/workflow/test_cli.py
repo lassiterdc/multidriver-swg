@@ -13,8 +13,6 @@ first three bands are exactly the checks that step runs.
 from __future__ import annotations
 
 import os
-import re
-import shlex
 import signal
 import subprocess
 from dataclasses import dataclass
@@ -35,6 +33,7 @@ from multidriver_swg.workflow.cli import (
     EXIT_COMPLETED,
     EXIT_ENGINE_FAILED,
     EXIT_REFUSED,
+    EXIT_SUBMITTED,
     engine_command,
     engine_environment,
     main,
@@ -93,9 +92,18 @@ def _estate(
     if mode == "local":
         mode_text = "[local]\ncores = 1\n"
     elif mode == "1_job_many_srun_tasks":
-        mode_text = '[slurm]\npartition = "compute"\naccount = "allocation"\ntime_minutes = 60\ncpus_per_task = 4\n'
+        mode_text = (
+            '[slurm]\npartition = "compute"\naccount = "allocation"\n\n'
+            "[slurm.default]\ncpus = 1\nmemory_mb = 1000\ntime_minutes = 60\n\n"
+            "[slurm.allocation]\ncpus = 4\nmemory_mb = 4000\ntime_minutes = 60\n"
+            "engine_cpus = 1\nengine_memory_mb = 1000\n"
+        )
     else:
-        mode_text = '[slurm]\npartition = "compute"\naccount = "allocation"\ntime_minutes = 60\njobs = 4\n'
+        mode_text = (
+            '[slurm]\npartition = "compute"\naccount = "allocation"\njobs = 4\n\n'
+            "[slurm.default]\ncpus = 1\nmemory_mb = 1000\ntime_minutes = 60\n\n"
+            "[slurm.engine]\ncpus = 1\nmemory_mb = 1000\ntime_minutes = 30\n"
+        )
 
     configuration = root / "config" / "run.toml"
     configuration.write_text(
@@ -279,7 +287,7 @@ def test_a_completed_run_returns_zero_and_the_engine_was_given_the_constructed_e
     assert "--report-after-run" in command
     assert "--rerun-incomplete" in command
     assert command[command.index("--directory") + 1] == str(estate.run_output)
-    assert "--report" in command and command[command.index("--report") + 1] == str(estate.run_output / "report.html")
+    assert "--report" in command and command[command.index("--report") + 1] == str(estate.run_output / "report.zip")
     assert call["cwd"] == estate.run_output
     environment = call["environment"]
     assert not any(name.startswith("SNAKEMAKE_") for name in environment)
@@ -350,7 +358,11 @@ def _allocation_estate(tmp_path: Path, toolkit: ToolkitCopy) -> _Estate:
 
 def _artifact_directories(estate: _Estate) -> set[str]:
     """The rule directories an allocation's script would have produced, if it ran."""
-    return {path.name for path in estate.run_output.iterdir() if path.is_dir() and not path.name.startswith(".")}
+    return {
+        path.name
+        for path in estate.run_output.iterdir()
+        if path.is_dir() and not path.name.startswith(".") and path.name not in ("attempts", "claims")
+    }
 
 
 def test_a_refused_submission_is_the_refusal_band_and_nothing_ran(
@@ -385,14 +397,9 @@ def test_a_refused_submission_is_the_refusal_band_and_nothing_ran(
 def test_the_script_the_command_writes_is_the_one_the_mode_table_produced(
     tmp_path: Path, toolkit_copy: ToolkitCopy, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Property: the file the command submits is byte-for-byte the text `launch_plan` handed it.
+    """Property: the file the command submits is byte-for-byte the text `attempt_batch_script` produced."""
+    import json
 
-    Class: a refused submission, after which the written script exists and nothing ran.
-    Why it is required: the command must not re-render the script it submits; a second rendering is a second
-    source that can disagree with the plan the mode table answered.
-    What kills it: building the script inside `_submit` instead of writing the plan's text.
-    Second correct implementation: the plan's text written at the plan's path; the equality decides.
-    """
     import multidriver_swg.workflow.modes as modes
 
     estate = _allocation_estate(tmp_path, toolkit_copy)
@@ -402,52 +409,50 @@ def test_the_script_the_command_writes_is_the_one_the_mode_table_produced(
 
     assert main([str(estate.configuration)]) == EXIT_REFUSED
 
-    written = estate.run_output / modes.BATCH_SCRIPT_NAME
+    claim = json.loads((estate.run_output / "claims" / "1.json").read_text(encoding="utf-8"))
+    written = estate.run_output / "attempts" / claim["identity"] / "engine_batch.sh"
     text = written.read_text(encoding="utf-8")
-    log_token = re.search(r"exec > >\(tee -a (.*?)\) 2>&1", text)
-    assert log_token is not None
-    log_path = Path(shlex.split(log_token.group(1))[0])
-    expected = modes.engine_batch_script(
+    expected = modes.attempt_batch_script(
         MainConfiguration.load(estate.configuration),
+        identity=claim["identity"],
+        number=claim["number"],
         snakefile=cli.SNAKEFILE,
         run_output=estate.run_output,
-        log_path=log_path,
+        log_path=estate.run_output / "attempts" / claim["identity"] / "engine.log",
     )
     assert text == expected
 
 
-@pytest.mark.parametrize(
-    ("script_exit", "expected"), [(0, EXIT_COMPLETED), (2, EXIT_ENGINE_FAILED)], ids=["exit-0", "exit-2"]
-)
-def test_an_accepted_submission_takes_its_band_from_the_job_id_and_the_exit(
-    tmp_path: Path,
-    toolkit_copy: ToolkitCopy,
-    monkeypatch: pytest.MonkeyPatch,
-    script_exit: int,
-    expected: int,
+def test_an_accepted_submission_is_the_submitted_band_and_prints_the_identity_job_log_and_status(
+    tmp_path: Path, toolkit_copy: ToolkitCopy, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Property: an accepted submission returns 0 when the job exits 0 and 3 when it exits non-zero, 2 included.
-
-    Class: the shim's accepted arm with the script exiting 0 and 2, over the command's real submission path.
-    Why it is required: a job id means a job existed, so a non-zero exit is a run that did not complete; the
-    exit-2 case is the one that must not read as the refusal band.
-    What kills it: mapping every non-zero exit to the refusal band, or returning the job's exit code as the
-    command's.
-    Second correct implementation: the classifier's own mapping; the band decides.
-    """
-    import multidriver_swg.workflow.modes as modes
+    """Property: an accepted submission returns band 4 and prints the attempt's identity, job number, log and status command."""
+    import json
 
     estate = _allocation_estate(tmp_path, toolkit_copy)
     _prepare_environment(monkeypatch, toolkit_copy, estate)
     _allocation_environment(monkeypatch)
-    monkeypatch.setattr(
-        modes,
-        "engine_batch_script",
-        lambda configuration, *, snakefile, run_output, log_path=None: f"#!/bin/bash\nexit {script_exit}\n",
-    )
+    fake_bin = tmp_path / "fake_bin"
+    fake_bin.mkdir()
+    sbatch = fake_bin / "sbatch"
+    sbatch.write_text("#!/bin/bash\nprintf '23045000\\n'\nexit 0\n", encoding="utf-8")
+    sbatch.chmod(0o755)
+    monkeypatch.setenv("PATH", str(fake_bin) + os.pathsep + os.environ.get("PATH", ""))
 
-    assert main([str(estate.configuration)]) == expected
-    assert (estate.run_output / modes.BATCH_SCRIPT_NAME).read_text(encoding="utf-8").endswith(f"exit {script_exit}\n")
+    assert main([str(estate.configuration)]) == EXIT_SUBMITTED
+
+    captured = capsys.readouterr()
+    claim = json.loads((estate.run_output / "claims" / "1.json").read_text(encoding="utf-8"))
+    assert claim["identity"] in captured.out
+    assert "23045000" in captured.out
+    assert str(estate.run_output / "attempts" / claim["identity"] / "engine.log") in captured.out
+    assert "multidriver-swg status" in captured.out
+    assert "command-line" not in captured.out
+    submitted = json.loads(
+        (estate.run_output / "attempts" / claim["identity"] / "submission.json").read_text(encoding="utf-8")
+    )
+    assert submitted["answer"] == "job"
+    assert submitted["job_id"] == "23045000"
 
 
 def test_the_engine_environment_is_built_not_inherited() -> None:
@@ -540,7 +545,7 @@ def test_the_engine_command_passes_no_target_and_asks_for_the_report() -> None:
 
     assert command[:3] == [cli.sys.executable, "-m", "snakemake"]
     assert command[command.index("--snakefile") + 1] == str(cli.SNAKEFILE)
-    assert command[-3:] == ["--report", str(run_output / "report.html"), "--report-after-run"]
+    assert command[-3:] == ["--report", str(run_output / "report.zip"), "--report-after-run"]
     assert "all" not in command
 
 
@@ -755,80 +760,3 @@ def test_a_signal_that_reaches_only_the_command_ends_at_band_3_within_the_bound(
     assert process.timeouts[1] == cli._INTERRUPT_SHUTDOWN_SECONDS
     assert process.timeouts[2] == cli._INTERRUPT_TERMINATE_SECONDS
     assert signals == [signal.SIGINT, signal.SIGTERM] + ([signal.SIGKILL] if killed else [])
-
-
-def test_an_allocation_lock_refusal_is_band_3_with_the_unlock_recourse(
-    tmp_path: Path, toolkit_copy: ToolkitCopy, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """Property: an accepted allocation whose engine meets a pre-existing lock returns 3, prints the unlock invocation, and leaves the lock in place.
-
-    Class: the real generated allocation script run through the shim, over a run output that already holds
-    `.snakemake/locks`.
-    Why it is required: DR-15 says the operator decides whether a stale lock is clear; the command's whole
-    remedy is the same sentence the engine path prints, and without it the operator sees a job id and nothing
-    else while the refusal sits in a log nobody named.
-    What kills it: classifying the submission failure without reading the attempt's log, or unlocking here.
-    Second correct implementation: any capture whose path the plan fixes and the command reads; the band,
-    the invocation and the lock's survival decide.
-    """
-    import shlex
-
-    import multidriver_swg.workflow.modes as modes
-
-    estate = _allocation_estate(tmp_path, toolkit_copy)
-    _prepare_environment(monkeypatch, toolkit_copy, estate)
-    _allocation_environment(monkeypatch)
-    locks = estate.run_output / ".snakemake" / "locks"
-    locks.mkdir(parents=True)
-    lock = locks / "0.output.lock"
-    lock.write_text("observed_record_pre_selection/pre_selection.json\n")
-    # The allocation's payload writes the engine's refusal into the log the plan chose, then exits 2 — the
-    # exit an accepted submission gives when its job failed. The real engine's own refusal is captured the
-    # same way; the reviewer's node drives it end to end.
-    monkeypatch.setattr(
-        modes,
-        "engine_batch_script",
-        lambda configuration, *, snakefile, run_output, log_path=None: (
-            "#!/bin/bash\n"
-            f"printf '%s\\n' 'LockException: Directory cannot be locked' > {shlex.quote(str(log_path))}\n"
-            "exit 2\n"
-        ),
-    )
-
-    assert main([str(estate.configuration)]) == EXIT_ENGINE_FAILED
-
-    err = capsys.readouterr().err
-    assert unlock_command(estate.run_output) in err
-    assert "--unlock" in err
-    assert lock.read_text() == "observed_record_pre_selection/pre_selection.json\n"
-
-
-def test_a_previous_attempts_log_never_supplies_a_fresh_attempts_recourse(
-    tmp_path: Path, toolkit_copy: ToolkitCopy, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """Property: an accepted allocation that fails without its engine starting reports band 3 and NO unlock recourse, even with an old lock-log in the run output.
-
-    Class: a submission whose script exits 2 before reaching the engine, beside a log a previous attempt left.
-    Why it is required: the plan's log path is per-attempt; reading by pattern would quote another run's lock
-    refusal as this run's, handing the operator an instruction for a lock this run never met.
-    What kills it: globbing the run output for a log, or falling back to a fixed name.
-    Second correct implementation: read only the plan's path; its absence decides.
-    """
-    import multidriver_swg.workflow.modes as modes
-
-    estate = _allocation_estate(tmp_path, toolkit_copy)
-    _prepare_environment(monkeypatch, toolkit_copy, estate)
-    _allocation_environment(monkeypatch)
-    stale = estate.run_output / f"allocation-{'0' * 32}.log"
-    stale.write_text("LockException: Directory cannot be locked\n", encoding="utf-8")
-    monkeypatch.setattr(
-        modes,
-        "engine_batch_script",
-        lambda configuration, *, snakefile, run_output, log_path=None: "#!/bin/bash\nexit 2\n",
-    )
-
-    assert main([str(estate.configuration)]) == EXIT_ENGINE_FAILED
-
-    err = capsys.readouterr().err
-    assert "release it with" not in err
-    assert stale.read_text(encoding="utf-8") == "LockException: Directory cannot be locked\n"

@@ -1,71 +1,80 @@
 #!/usr/bin/env bash
-# A stand-in for the executor's `sacct` status query. The plugin asks for
-#   sacct -X --parsable2 --noheader --format=JobIdRaw,State --starttime ...
-# and reads the pipe-separated columns positionally, so this shim HONOURS the requested format list
-# instead of always printing one diagnostic row: a fixed six-column row puts the job name where the
-# consumer reads the state, and a real driver then never recognizes completion.
-#
-# When `SHIM_STATE_DIR` is set, the answer is the RECORDED job states in it: one row per job `sbatch` wrote,
-# carrying that job's state and its payload's exit code as `<code>:0`, so a payload that exited 2 reads
-# `FAILED 2:0` — the spike's exit-2 arm, reached through the submission path rather than through a knob. The
-# knob row below is the fixed arm a test uses when it wants no recorded state (and is what the allocation
-# binding's own submission leaves behind).
+# A stand-in for `sacct`, answering the executor's and lifecycle's accounting queries.
 #
 # Knobs:
-#   SHIM_CALL_RECORD  file every invocation is appended to, as `sacct <arguments>`
-#   SHIM_STATE_DIR    the directory holding the recorded job states; unset means the fixed arm below
-#   SHIM_SACCT_STATE=FAILED SHIM_SACCT_EXIT=2:0   the spike's exit-2 row
+#   SHIM_CALL_RECORD  file every invocation is appended to
+#   SHIM_STATE_DIR    the directory holding the recorded job states; set means only recorded jobs answer
+#   SHIM_SACCT_STATE=FAILED SHIM_SACCT_EXIT=2:0   the spike's exit-2 row (fixed arm when no state dir is set)
 #   SHIM_SACCT_EMPTY=1                            no row at all
+#   SHIM_SACCT_FAIL=1 or SHIM_QUERY_FAIL=1        fail the query
+#   SHIM_SACCT_DELAY                              seconds to wait before answering
 #   SHIM_JOB_ID                                   the id reported when the query names none
 set -u
 
 if [ -n "${SHIM_CALL_RECORD:-}" ]; then
     printf 'sacct %s\n' "$*" >>"${SHIM_CALL_RECORD}"
 fi
+if [ "${SHIM_SACCT_FAIL:-0}" = "1" ] || [ "${SHIM_QUERY_FAIL:-0}" = "1" ]; then
+    echo "sacct: error: the accounting query failed" >&2
+    exit 1
+fi
+if [ -n "${SHIM_SACCT_DELAY:-}" ]; then
+    sleep "$SHIM_SACCT_DELAY"
+fi
 if [ "${SHIM_SACCT_EMPTY:-0}" = "1" ]; then
     exit 0
 fi
 
-job_id=""
+job_ids=()
+name_filter=""
 format=""
-previous=""
+expect=""
 for arg in "$@"; do
-    # `-j ID` shares its value as the next argument.
-    if [ "$previous" = "-j" ]; then
-        job_id="$arg"
+    if [ "$expect" != "" ]; then
+        case "$expect" in
+            format) format="$arg" ;;
+            jobs) job_ids+=("$arg") ;;
+            name) name_filter="$arg" ;;
+        esac
+        expect=""
+        continue
     fi
     case "$arg" in
-        -j*) job_id="${arg#-j}" ;;
         --format=*) format="${arg#--format=}" ;;
-        --format) : ;;
+        --format) expect="format" ;;
         -o=*) format="${arg#-o=}" ;;
-        -o*) format="${arg#-o}" ;;
+        -o) expect="format" ;;
+        -ojobs=*) : ;;
+        --jobs=*) job_ids+=("${arg#--jobs=}") ;;
+        --jobs) expect="jobs" ;;
+        -j) expect="jobs" ;;
+        -j*) job_ids+=("${arg#-j}") ;;
+        --name=*) name_filter="${arg#--name=}" ;;
+        --name) expect="name" ;;
+        *) : ;;
     esac
-    # A format may be given as its OWN argument: `--format VALUE` or `-o VALUE`. The equals forms are read
-    # above; these two read the value that follows the bare option.
-    if [ "$previous" = "--format" ] || [ "$previous" = "-o" ]; then
-        format="$arg"
-    fi
-    previous="$arg"
 done
 
+state_dir="${SHIM_STATE_DIR:-${TMPDIR:-/tmp}/slurm_shim_state}"
+
 emit_row() {
-    # One row for one job: the requested columns when a format was asked, the diagnostic six otherwise.
     row_id="$1"
     row_state="$2"
     row_exit="$3"
+    row_name="$4"
     if [ -z "$format" ]; then
-        printf '%s|h1-job|%s|%s|shim-node|00:00:00\n' "$row_id" "$row_state" "$row_exit"
+        printf '%s|%s|%s|%s|shim-node|00:00:00\n' "$row_id" "$row_name" "$row_state" "$row_exit"
         return 0
     fi
     row=""
+    local column value
     IFS=',' read -r -a columns <<<"$format"
     for column in "${columns[@]}"; do
         value=""
         case "$column" in
             JobIdRaw | JobID | JobId) value="$row_id" ;;
             State | JobState) value="$row_state" ;;
-            JobName) value="h1-job" ;;
+            JobName | Name) value="$row_name" ;;
             ExitCode) value="$row_exit" ;;
             NodeList) value="shim-node" ;;
             Elapsed) value="00:00:00" ;;
@@ -80,27 +89,48 @@ emit_row() {
     printf '%s\n' "$row"
 }
 
-if [ -n "${SHIM_STATE_DIR:-}" ] && [ -d "$SHIM_STATE_DIR/jobs" ] && [ -n "$(ls -A "$SHIM_STATE_DIR/jobs" 2>/dev/null)" ]; then
-    found=0
-    for state_file in "$SHIM_STATE_DIR/jobs"/*; do
-        [ -f "$state_file" ] || continue
-        recorded_id="$(basename "$state_file")"
-        if [ -n "$job_id" ] && [ "$recorded_id" != "$job_id" ]; then
-            continue
-        fi
-        read -r recorded_state recorded_exit <"$state_file" 2>/dev/null || recorded_state=""
-        recorded_state="${SHIM_SACCT_STATE:-${recorded_state:-COMPLETED}}"
-        recorded_exit="${SHIM_SACCT_EXIT:-${recorded_exit:-0}:0}"
-        case "$recorded_exit" in
-            *:*) : ;;
-            *) recorded_exit="$recorded_exit:0" ;;
-        esac
-        emit_row "$recorded_id" "$recorded_state" "$recorded_exit"
-        found=1
+id_requested() {
+    [ "${#job_ids[@]}" -eq 0 ] && return 0
+    local job="$1" requested item
+    for item in "${job_ids[@]}"; do
+        local IFS=','
+        for requested in $item; do
+            [ "$requested" = "$job" ] && return 0
+        done
     done
-    if [ "$found" = "1" ]; then
-        exit 0
+    return 1
+}
+
+name_requested() {
+    [ -z "$name_filter" ] && return 0
+    [ "$1" = "$name_filter" ]
+}
+
+if [ -n "${SHIM_STATE_DIR:-}" ]; then
+    if [ -d "$state_dir/jobs" ]; then
+        for state_file in "$state_dir/jobs"/*; do
+            [ -f "$state_file" ] || continue
+            recorded_id="$(basename "$state_file")"
+            id_requested "$recorded_id" || continue
+            recorded_name="$(cat "$state_dir/names/$recorded_id" 2>/dev/null || true)"
+            recorded_name="${recorded_name:-shim-job}"
+            name_requested "$recorded_name" || continue
+            read -r recorded_state recorded_exit <"$state_file" 2>/dev/null || recorded_state=""
+            recorded_state="${SHIM_SACCT_STATE:-${recorded_state:-COMPLETED}}"
+            recorded_exit="${SHIM_SACCT_EXIT:-${recorded_exit:-0}:0}"
+            case "$recorded_exit" in
+                *:*) : ;;
+                *) recorded_exit="$recorded_exit:0" ;;
+            esac
+            emit_row "$recorded_id" "$recorded_state" "$recorded_exit" "$recorded_name"
+        done
     fi
+    exit 0
 fi
 
-emit_row "${job_id:-${SHIM_JOB_ID:-23045000}}" "${SHIM_SACCT_STATE:-COMPLETED}" "${SHIM_SACCT_EXIT:-0:0}"
+requested_id="${SHIM_JOB_ID:-23045000}"
+if [ "${#job_ids[@]}" -gt 0 ]; then
+    first_ids="${job_ids[0]}"
+    requested_id="${first_ids%%,*}"
+fi
+emit_row "$requested_id" "${SHIM_SACCT_STATE:-COMPLETED}" "${SHIM_SACCT_EXIT:-0:0}" "h1-job"

@@ -158,7 +158,7 @@ def test_to_record_units_converts_a_gauge_depth_and_its_zone():
 
 
 def test_to_record_units_leaves_a_rate_a_level_and_a_status_column_alone():
-    index = pd.DatetimeIndex(["2015-06-01 00:00", "2015-06-01 00:05"], name="date_time")
+    index = pd.DatetimeIndex(["2015-06-01 00:00", "2015-06-01 00:02"], name="date_time")
     radar = adapt_radar_rainfall(
         pd.DataFrame({"rain_mean": [1.0, 2.0], "bias_corrected": [True, True]}, index=index), IDENTITY
     )
@@ -176,11 +176,11 @@ def test_a_missing_gauge_reading_stays_missing_through_the_conversion():
 
 def test_the_version_of_a_read_product_is_the_sha256_of_the_bytes_read(tmp_path):
     path = tmp_path / "radar.csv"
-    path.write_text("time,rain_mean,bias_corrected\n2015-06-01 00:00,1.0,True\n2015-06-01 00:05,2.0,True\n")
+    path.write_text("time,rain_mean,bias_corrected\n2015-06-01 00:00,1.0,True\n2015-06-01 00:02,2.0,True\n")
     product = read_legacy_product(LegacyProduct.RADAR_RAINFALL, path, KEY)
     assert product.declaration.identity.version == "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
     assert product.declaration.identity.key == KEY
-    path.write_text(path.read_text() + "2015-06-01 00:10,3.0,True\n")
+    path.write_text(path.read_text() + "2015-06-01 00:04,3.0,True\n")
     again = read_legacy_product(LegacyProduct.RADAR_RAINFALL, path, KEY)
     assert again.declaration.identity.version != product.declaration.identity.version
 
@@ -195,7 +195,7 @@ def test_a_product_identity_refuses_a_literal_key_and_a_malformed_version():
 
 
 def test_the_radar_figure_draws_the_rate_by_default_and_the_depth_per_step_on_request():
-    stamps = pd.date_range("2015-06-01", periods=4, freq="5min", name="date_time")
+    stamps = pd.date_range("2015-06-01", periods=4, freq="2min", name="date_time")
     frame = pd.DataFrame({"rain_mean": [12.0, 24.0, 36.0, 48.0], "bias_corrected": [True] * 4}, index=stamps)
     product = adapt_radar_rainfall(frame, IDENTITY)
     rate = radar_rainfall_figure(product)
@@ -206,7 +206,7 @@ def test_the_radar_figure_draws_the_rate_by_default_and_the_depth_per_step_on_re
     depth = radar_rainfall_figure(product, quantity=RainQuantity.DEPTH)
     assert depth.axes[0].get_ylabel() == "precipitation depth"
     np.testing.assert_allclose(
-        np.asarray(depth.axes[0].lines[0].get_ydata(), dtype=float), frame["rain_mean"].to_numpy() * 5 / 60
+        np.asarray(depth.axes[0].lines[0].get_ydata(), dtype=float), frame["rain_mean"].to_numpy() * 2 / 60
     )
     assert [member.name for member in RainQuantity] == ["RATE", "DEPTH"]
     with pytest.raises(ValueError):
@@ -214,9 +214,9 @@ def test_the_radar_figure_draws_the_rate_by_default_and_the_depth_per_step_on_re
 
 
 def test_the_depth_per_step_is_the_rate_times_the_declared_step_in_hours_and_is_named_mm():
-    stamps = pd.date_range("2015-06-01", periods=3, freq="5min", name="date_time")
+    stamps = pd.date_range("2015-06-01", periods=3, freq="2min", name="date_time")
     radar = adapt_radar_rainfall(
-        pd.DataFrame({"rain_mean": [12.0, 0.0, 6.0], "bias_corrected": [True] * 3}, index=stamps), IDENTITY
+        pd.DataFrame({"rain_mean": [30.0, 0.0, 15.0], "bias_corrected": [True] * 3}, index=stamps), IDENTITY
     )
     depth = rain_depth_per_step(radar)
     assert depth.name == "mm"
@@ -236,7 +236,7 @@ def test_a_gauge_delivery_holding_a_marked_hour_and_an_absent_row_is_refused():
 def test_the_radar_figure_returns_a_figure_and_registers_nothing_with_pyplot():
     import sys
 
-    stamps = pd.date_range("2015-06-01", periods=3, freq="5min", name="date_time")
+    stamps = pd.date_range("2015-06-01", periods=3, freq="2min", name="date_time")
     frame = pd.DataFrame({"rain_mean": [1.0, 2.0, 3.0], "bias_corrected": [True] * 3}, index=stamps)
     before = set(sys.modules["matplotlib.pyplot"].get_fignums()) if "matplotlib.pyplot" in sys.modules else set()
     figure = radar_rainfall_figure(adapt_radar_rainfall(frame, IDENTITY))
@@ -248,15 +248,15 @@ def test_the_radar_figure_returns_a_figure_and_registers_nothing_with_pyplot():
 def test_every_module_importing_a_plotting_library_is_a_drawing_module():
     """Every module that imports a plotting library is one of the drawing modules the design names.
 
-    The seventeen are the record's figure module, the combined-event package's two chart modules, the three modules of
+    The eighteen are the record's figure module, the combined-event package's two chart modules, the three modules of
     the dependence-modelling package that draw (the legacy fit checks' figures, the legacy source comparison's figures
     and the current source comparison's), the generator-validation package's three figure modules (the battery helper,
-    the pairwise comparison figures and the series figures), and the interactive decision support package's eight
-    modules under `figures/` (the shared SVG helper and the frequency, marginal, missing-fraction, source-scatter,
-    statistic-pair, threshold-sweep and vine goodness-of-fit figures), and each is named by its path under the package,
-    which tells two modules of one basename apart. A module of another name importing a plotting library is refused,
-    and the scan asserts it reached at least one drawing module so a path or parse that found nothing cannot pass as
-    agreement.
+    the pairwise comparison figures and the series figures), the event-occurrence row bodies' page module, and the
+    interactive decision support package's eight modules under `figures/` (the shared SVG helper and the frequency,
+    marginal, missing-fraction, source-scatter, statistic-pair, threshold-sweep and vine goodness-of-fit figures), and
+    each is named by its path under the package, which tells two modules of one basename apart. A module of another
+    name importing a plotting library is refused, and the scan asserts it reached at least one drawing module so a path
+    or parse that found nothing cannot pass as agreement.
     """
     importers = set()
     package = ROOT / "src" / "multidriver_swg"
@@ -280,6 +280,7 @@ def test_every_module_importing_a_plotting_library_is_a_drawing_module():
         "generator_validation/figures.py",
         "generator_validation/comparison_figures.py",
         "generator_validation/series_figures.py",
+        "workflow/bodies/event_occurrence.py",
         "interactive_decision_support/figures/_svg.py",
         "interactive_decision_support/figures/frequency.py",
         "interactive_decision_support/figures/marginal.py",
@@ -302,6 +303,7 @@ def test_no_computing_module_of_the_subpackage_imports_dispatch_or_a_star():
 
 def test_the_runtime_declaration_names_the_expected_runtime_distributions():
     expected = [
+        "joblib",
         "jsonschema",
         "lmoments3",
         "matplotlib",
@@ -312,6 +314,7 @@ def test_the_runtime_declaration_names_the_expected_runtime_distributions():
         "scikit-learn",
         "scipy",
         "snakemake",
+        "threadpoolctl",
         "tomlkit",
         "xarray",
         "zarr",

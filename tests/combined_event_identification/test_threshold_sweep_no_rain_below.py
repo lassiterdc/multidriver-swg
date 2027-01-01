@@ -57,10 +57,13 @@ def _series(pulses: dict[int, float], unit: str, hours: int = 200) -> SeriesDocu
 
 
 def _pre_selection(rain: dict[str, dict[int, float]], hours: int = 200) -> PreSelectionDocument:
+    days = (datetime.date(2001, 1, 1),)
     return PreSelectionDocument(
         rain={source: _series(pulses, "mm/hr", hours) for source, pulses in rain.items()},
         surge={"gauge": _series({100: 3.0}, "ft")},
-        covered_day_calendar=(datetime.date(2001, 1, 1),),
+        covered_day_calendar=days,
+        rainfall_day_calendar=days,
+        water_level_day_calendar=days,
     )
 
 

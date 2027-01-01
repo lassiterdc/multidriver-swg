@@ -3,6 +3,7 @@
 __version__ = "0.2.0.dev0"
 
 __all__ = [
+    "archive_form",
     "boundary_condition_output",
     "combined_event_identification",
     "conformance",
@@ -22,5 +23,6 @@ __all__ = [
     "run_configuration",
     "side_record",
     "timeseries_synthesis",
+    "workers",
     "workflow",
 ]

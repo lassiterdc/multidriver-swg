@@ -33,9 +33,14 @@ built, and waiting on the record would wait on the rule that waits on it.
 
 A read the table marks as REACHED (`RuleSpec.reached_reads`) is an input only when its predicate holds for the
 run-start record's compute-system tables, so a row reads an artifact the run's configuration reaches and no other.
+
+Every rendered row declares the engine's `benchmark` file at `{row}/benchmark.tsv` (DR-19), in both
+rendering branches, so the end-of-run step records each row's measured seconds, CPU seconds and sampled
+peak memory beside the row's request and grant in `resource_use.json`.
 """
 
 import sys
+import tomllib
 from pathlib import Path
 
 _SOURCE_ROOT = str(Path(workflow.basedir).parents[1])
@@ -47,25 +52,46 @@ while _SOURCE_ROOT in sys.path:
     sys.path.remove(_SOURCE_ROOT)
 sys.path.insert(0, _SOURCE_ROOT)
 
+from multidriver_swg.run_configuration.main_configuration import MainConfiguration  # noqa: E402
 from multidriver_swg.run_configuration.selection_artifact import load_selection  # noqa: E402
 from multidriver_swg.workflow.fingerprint import row_fingerprint  # noqa: E402
 from multidriver_swg.workflow.end_of_run import (  # noqa: E402
+    BENCHMARK_FILE,
     END_OF_RUN_RECORD,
     run_side_record,
     write_end_of_run_record,
 )
 from multidriver_swg.workflow.graph import reached_artifacts  # noqa: E402
 from multidriver_swg.workflow.graph_start import require_graph_start  # noqa: E402
+from multidriver_swg.workflow.missing_computation import (  # noqa: E402
+    MissingComputationError,
+    missing_computations,
+)
 from multidriver_swg.workflow.report_items import DIVERGENCE  # noqa: E402
+from multidriver_swg.workflow.requests import granted_scope  # noqa: E402
 from multidriver_swg.workflow.rule_runner import run_rule  # noqa: E402
 from multidriver_swg.workflow.run_graph import run_graph  # noqa: E402
-from multidriver_swg.workflow.ruling_stop import resolve_reader, stop_targets  # noqa: E402
+from multidriver_swg.workflow.ruling_stop import resolve_reader, review_cut, review_evidence_rows, stop_targets  # noqa: E402
 from multidriver_swg.workflow.run_start import PROCEDURE_OUTCOMES  # noqa: E402
 
 RUN_START = require_graph_start()
 
+# The configuration the gate admitted, read for the launch mode the job scope records and the one-allocation
+# watcher reads; the gate has already loaded and refused a configuration it cannot read.
+CONFIGURATION = MainConfiguration.load(RUN_START.main_configuration)
+
 # The run's rule table: the fixed rows, and the design-storm branch built from the design its configuration selects.
 GRAPH = run_graph(RUN_START)
+
+# The selection document as its TOML tables, read once per parse for the review stop; `None` when the run records none.
+SELECTION_DOCUMENT = (
+    None
+    if RUN_START.selection is None
+    else tomllib.loads(Path(RUN_START.selection).read_text(encoding="utf-8"))
+)
+
+# The rows rendered as checkpoints while the review is on: the rows that write a judgement's evidence.
+REVIEW_ROWS = review_evidence_rows(GRAPH) if RUN_START.review else frozenset()
 
 # Every artifact name the table declares, mapped to the path its producing rule writes it to.
 PRODUCERS = {output: f"{spec.name}/{output}" for spec in GRAPH for output in spec.outputs}
@@ -78,8 +104,11 @@ def run_targets(wildcards):
     the engine has reached. A reader takes its row's declared output path and the run's selection document,
     and answers the entries the selection lacks; a checkpoint whose answer is non-empty cuts every row
     downstream of it. `resolve_reader` turns the row's import path into the function its owning system
-    publishes, so no reader is named here and a system re-points its own row. `all`, `end_of_run` and the
-    attribution row each derive their inputs from this one list, so the post-checkpoint list is stated once.
+    publishes, so no reader is named here and a system re-points its own row. While the review is on, the
+    rows that write a judgement's evidence are checkpoints too, and `review_cut` compares the evidence the
+    run has just built with the selection's confirmation records and cuts an unconfirmed judgement's
+    `used_by` rows and everything made from them. `all`, `end_of_run` and the attribution row each derive
+    their inputs from this one list, so the post-checkpoint list is stated once.
     """
     selection = None if RUN_START.selection is None else load_selection(RUN_START.selection)
 
@@ -87,7 +116,22 @@ def run_targets(wildcards):
         output = Path(getattr(checkpoints, spec.name).get().output[0])
         return resolve_reader(spec.checkpoint_reader)(output, selection)
 
-    return list(stop_targets(RUN_START.targets, lacks, table=GRAPH))
+    def review(spec):
+        output = Path(getattr(checkpoints, spec.name).get().output[0])
+        return review_cut(
+            spec,
+            run_output=output.parent.parent,
+            run_start=RUN_START,
+            selection_document=SELECTION_DOCUMENT,
+            table=GRAPH,
+        )
+
+    targets = list(stop_targets(RUN_START.targets, lacks, table=GRAPH, review=review if RUN_START.review else None))
+    if not RUN_START.stub_graph:
+        missing = missing_computations(targets, GRAPH)
+        if missing:
+            raise MissingComputationError(missing)
+    return targets
 
 
 def attribution_inputs(spec):
@@ -191,10 +235,11 @@ rule end_of_run:
 
 for spec in GRAPH:
     # A checkpoint row and every other row carry the same directives; the engine needs the `checkpoint:`
-    # keyword for a row whose output a reader is asked about, and `rule:` for the rest. Both branches call
-    # ONE runner, which looks the row's body up by name; the checkpoint row's body is the licence body, and
+    # keyword for a row whose output a reader is asked about, and `rule:` for the rest. While the review is
+    # on, the rows that write a judgement's evidence are rendered as checkpoints too. Both branches call ONE
+    # runner, which looks the row's body up by name; the checkpoint row's body is the licence body, and
     # every other row's is the stub until its compute system adds one.
-    if spec.checkpoint:
+    if spec.checkpoint or spec.name in REVIEW_ROWS:
         checkpoint:
             name:
                 spec.name
@@ -202,13 +247,16 @@ for spec in GRAPH:
                 rendered_inputs(spec)
             output:
                 rendered_outputs(spec)
+            benchmark:
+                f"{spec.name}/{BENCHMARK_FILE}"
             params:
                 system=spec.system,
                 rule_name=spec.name,
                 fingerprint=row_fingerprint(spec, RUN_START),
                 display=rendered_display(spec),
             run:
-                run_rule(params.rule_name, params.system, list(input), list(output), params.display)
+                with granted_scope(threads=threads, resources=resources, mode=CONFIGURATION.mode):
+                    run_rule(params.rule_name, params.system, list(input), list(output), params.display)
     else:
         rule:
             name:
@@ -217,10 +265,13 @@ for spec in GRAPH:
                 rendered_inputs(spec)
             output:
                 rendered_outputs(spec)
+            benchmark:
+                f"{spec.name}/{BENCHMARK_FILE}"
             params:
                 system=spec.system,
                 rule_name=spec.name,
                 fingerprint=row_fingerprint(spec, RUN_START),
                 display=rendered_display(spec),
             run:
-                run_rule(params.rule_name, params.system, list(input), list(output), params.display)
+                with granted_scope(threads=threads, resources=resources, mode=CONFIGURATION.mode):
+                    run_rule(params.rule_name, params.system, list(input), list(output), params.display)

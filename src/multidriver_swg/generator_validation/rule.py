@@ -62,6 +62,8 @@ class ValidationJob:
     inputs: ValidationInputs
     routes: ValidationRoutes
     alpha: float = ALPHA
+    legacy_tau: Callable[..., tuple] | None = None
+    legacy_battery: Callable[..., object] | None = None
 
 
 def _output_path(outputs: object) -> Path:
@@ -135,6 +137,8 @@ def run_validation(
     keyring: SeedKeyring,
     *,
     save: Callable[[object, str], None] | None = None,
+    legacy_tau: Callable[..., tuple] | None = None,
+    legacy_battery: Callable[..., object] | None = None,
 ) -> SeedOrigin:
     """Run one validation job over `inputs`, write `outputs`' validation record, and return the keyring's origin.
 
@@ -142,7 +146,8 @@ def run_validation(
     `outputs` is a mapping naming `validation_results.json` or its path; `routes` is the resolved `ValidationRoutes`
     record or a run table the one resolver accepts; and `keyring` is the run's `SeedKeyring`. `save` is the
     caller-supplied `save(figure, name)` every report item a contributor declares reaches; a run whose contributors
-    declare report items with no save supplied is refused. The record is written through
+    declare report items with no save supplied is refused. `legacy_tau` and `legacy_battery` are the pre-refactor
+    functions of the two method pairs when the run selects them. The record is written through
     `record.write_validation_results`, the one writer, and nothing is written when validation refuses it; an absent
     output directory is created only after the writer admits the record.
     """
@@ -155,7 +160,7 @@ def run_validation(
         generators = build_cell_generators(seed_keyring, cells)
     except CellGeneratorError as error:
         raise ValidationRuleError(str(error)) from error
-    job = ValidationJob(loaded, resolved_routes)
+    job = ValidationJob(loaded, resolved_routes, legacy_tau=legacy_tau, legacy_battery=legacy_battery)
     rows, report_items = compose_contributions(CONTRIBUTORS, job, generators)
     figures = _report_figures(report_items, save)
     try:

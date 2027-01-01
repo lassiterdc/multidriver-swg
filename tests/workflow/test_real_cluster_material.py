@@ -18,6 +18,7 @@ import re
 import shutil
 import time
 from pathlib import Path
+from zipfile import ZipFile
 
 import pytest
 
@@ -75,18 +76,18 @@ _COMPUTE_SYSTEM_TABLES = ComputeSystemTables(
     ),
 )
 
-# A selection document the artifact's own reader admits, holding the fit `compound.rainfall_depth` and the
+# A selection document the artifact's own reader admits, holding the fit `combined.rainfall_depth` and the
 # pooling ruling the resume arm's licence requirement waits on. The ruling is part of the document because
 # a resumed run continues on a DECISION, not on the fit the modelling step had already written.
 SELECTION = """rule = "modelled-selection:4"
-selection = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]
+selection = ["combined.rainfall_depth.gamma.identity", "combined.surge_height.lognormal.identity"]
 
 [copula_input]
 copula_input_values = "rank"
 
 [[dependence]]
-event_class = "compound"
-marginals = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]
+event_class = "combined"
+marginals = ["combined.rainfall_depth.gamma.identity", "combined.surge_height.lognormal.identity"]
 
 [dependence.fit_setting]
 selection_criterion = "aic"
@@ -175,7 +176,12 @@ def _estate(tmp_path: Path, toolkit: ToolkitCopy, *, mode: str = "local") -> _Es
     section = (
         "[local]\ncores = 1\n"
         if mode == "local"
-        else '[slurm]\npartition = "standard"\naccount = "allocation"\ntime_minutes = 30\ncpus_per_task = 1\n'
+        else (
+            '[slurm]\npartition = "standard"\naccount = "allocation"\n\n'
+            "[slurm.default]\ncpus = 1\nmemory_mb = 1000\ntime_minutes = 30\n\n"
+            "[slurm.allocation]\ncpus = 2\nmemory_mb = 4000\ntime_minutes = 30\n"
+            "engine_cpus = 1\nengine_memory_mb = 1000\n"
+        )
     )
     configuration = root / "config" / "run.toml"
     configuration.write_text(
@@ -221,6 +227,7 @@ def _launch(
         selection_from=selection_from,
         directory=toolkit.root / "tests" / "workflow" / "real_cluster",
         environ=_environment(tmp_path, shim=shim),
+        stub_graph=True,
     )
 
 
@@ -232,8 +239,9 @@ def _lines(run_output: Path, name: str) -> list[dict[str, object]]:
 
 
 def _report_categories(report: Path) -> dict[str, dict[str, list[str]]]:
-    """Return the category table the report page carries, read from the page's own data."""
-    text = report.read_text(encoding="utf-8")
+    """Return the category table the zip report's page carries, read from the page's own data."""
+    with ZipFile(report) as archive:
+        text = archive.read(f"{report.stem}/report.html").decode("utf-8")
     prefix = "var categories = "
     line = next(candidate for candidate in text.splitlines() if candidate.strip().startswith(prefix))
     return json.loads(line.strip().removeprefix(prefix).removesuffix(";"))
@@ -371,7 +379,12 @@ def test_the_launchers_argument_list_is_the_commands_apart_from_the_workflow_fil
     probe = tmp_path / "probe.smk"
     for mode, section in (
         ("local", "[local]\ncores = 2\n"),
-        ("batch_job", '[slurm]\npartition = "standard"\naccount = "allocation"\ntime_minutes = 30\njobs = 4\n'),
+        (
+            "batch_job",
+            '[slurm]\npartition = "standard"\naccount = "allocation"\njobs = 4\n\n'
+            "[slurm.default]\ncpus = 1\nmemory_mb = 1000\ntime_minutes = 30\n\n"
+            "[slurm.engine]\ncpus = 1\nmemory_mb = 1000\ntime_minutes = 30\n",
+        ),
     ):
         configuration_path = tmp_path / f"{mode}.toml"
         configuration_path.write_text(
@@ -471,7 +484,7 @@ def test_a_checkpoint_launch_without_a_ruling_stops_after_the_licence_and_the_re
     final = output / "closing" / "record.txt"
     assert final.is_file()
     assert "merge/merge.json" not in final.read_text(encoding="utf-8")
-    categories = _report_categories(output / "report.html")
+    categories = _report_categories(output / "report.zip")
     assert set(categories) == {"Licence"}
     assert [path for paths in categories["Licence"].values() for path in paths] == ["licence/licence.html"]
     licence_time = (output / "licence" / "licence.json").stat().st_mtime_ns
@@ -488,7 +501,7 @@ def test_a_checkpoint_launch_without_a_ruling_stops_after_the_licence_and_the_re
     assert (output / "consumer" / "consumer.json").is_file()
     assert "merge/merge.json" in final.read_text(encoding="utf-8")
     assert (output / "licence" / "licence.json").stat().st_mtime_ns == licence_time
-    assert set(_report_categories(output / "report.html")) == {"Licence", "Merge"}
+    assert set(_report_categories(output / "report.zip")) == {"Licence", "Merge"}
     assert True in {line["covered"] for line in _lines(output, "checkpoint_evaluations.jsonl")}
     assert len(_lines(output, "checkpoint_parses.jsonl")) > parses_after_first
 
@@ -529,7 +542,7 @@ def test_the_graph_checkpoint_arms_stop_the_real_graph_after_the_licence_and_res
 
     assert first == 0
     assert json.loads((output / "measurement" / "licence_required.json").read_text(encoding="utf-8")) == [
-        "compound.rainfall_depth"
+        "combined.rainfall_depth"
     ]
     licence = output / "observed_record_licence" / "licence.json"
     assert sorted(read_licence(licence)["required_entries"]) == sorted(f"rain.{key}" for key in POOLING_KEYS)

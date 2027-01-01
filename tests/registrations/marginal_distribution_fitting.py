@@ -170,7 +170,7 @@ FAILED_FIT_FIELDS = (
 STATISTIC_FILES = (
     ("stats/rain_event_pairs.csv", "msel_stats_rain"),
     ("stats/other_pairs.csv", "msel_stats_other"),
-    ("stats/compound_events_pairs.csv", "msel_stats_compound"),
+    ("stats/compound_events_pairs.csv", "msel_stats_combined"),
     ("stats/surge_event_pairs.csv", "msel_stats_surge"),
 )
 
@@ -586,7 +586,9 @@ def event_statistics_loading_cell(part, inputs):
     summaries = inputs["msel_combined_events"]
     tables = {key: summaries[summaries["event_type"] == key.removesuffix("_events")] for key in EVENT_KEYS}
     thresholds = {
-        statistic: sample_minimum_bound(tables[key][statistic].to_numpy(dtype=float), cls, statistic, None, LOWER).value
+        statistic: sample_minimum_bound(
+            {cls: {statistic: tables[key][statistic].to_numpy(dtype=float)}}, cls, statistic, None, LOWER
+        ).value
         for key, cls, statistic in (
             ("surge_events", "surge", SURGE_STATISTIC),
             ("rain_events", "rain", RAIN_STATISTIC),
@@ -654,7 +656,13 @@ def all_marginal_fits_cell(part, inputs):
     kinds = {"": "none", REJECTED_TEXT: "returned none"}
     data = {}
     for key in EVENT_KEYS:
-        summary = inputs[f"msel_{key}"]
+        summary = inputs[
+            {
+                "surge_events": "msel_surge_events",
+                "rain_events": "msel_rain_events",
+                "compound_events": "msel_combo_events",
+            }[key]
+        ]
         fits = []
         failures = []
         for variable in ALL_FITS_STATISTICS:
@@ -883,8 +891,20 @@ def _final_selection(inputs, keys, chosen, *, announce):
     saved = []
     data = {}
     for key in keys:
-        summary = inputs[f"msel_{key}"]
-        performance = inputs[f"msel_perf_{key}"]
+        summary = inputs[
+            {
+                "surge_events": "msel_surge_events",
+                "rain_events": "msel_rain_events",
+                "compound_events": "msel_combo_events",
+            }[key]
+        ]
+        performance = inputs[
+            {
+                "surge_events": "msel_perf_surge_events",
+                "rain_events": "msel_perf_rain_events",
+                "compound_events": "msel_perf_combined_events",
+            }[key]
+        ]
         if announce:
             printed.append(f"Plotting {key} distributions.")
         fits = []

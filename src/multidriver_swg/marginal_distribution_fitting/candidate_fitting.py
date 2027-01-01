@@ -15,9 +15,11 @@ THE SAMPLES. A statistic is fitted to every event of its class whose `statistics
 null and an unlisted statistic are both missing. Each candidate and each statistic publishes the sample size.
 
 THE BOUNDS. A shifted or reflected candidate reads one bound for its class and statistic, through the registered pair
-`marginal-distribution-fitting.fit-bounds`. The pre-refactor side, `sample_minimum_bound`, reads the class sample's
-minimum as the legacy cell does (`_b4_selecting_marginals.py:31-32`) and offers a lower bound only: the legacy upper
-bound was another class's threshold, which the event set does not carry. The current side, `guaranteed_bound`, reads
+`marginal-distribution-fitting.fit-bounds`. The pre-refactor side, `sample_minimum_bound`, reads sample minima as the
+legacy cell does (`_b4_selecting_marginals.py:31-32` and `:105-134`): the lower bound is the minimum of the class's own
+sample, except that a combined event's rain window depth and surge peak read the minimum of that statistic in the rain
+and the surge class; the upper bound, which the legacy cell offered only for the other driver's thresholded statistic, is
+the minimum of that statistic in the other single-driver class. The current side, `guaranteed_bound`, reads
 the number the event set publishes under `guaranteed_lower_bounds[class][statistic]`, and refuses before fitting,
 naming the class and the statistic, when the event set publishes no such table, none for the class and statistic, or a
 bound the sample violates (a shift needs every value at or above it, a reflection every value at or below it). A refused
@@ -103,6 +105,7 @@ from multidriver_swg.pairs import pair_side
 from multidriver_swg.run_configuration.main_configuration import MarginalDistributionFittingConfiguration
 from multidriver_swg.run_configuration.seed_propagation import SeedKeyring
 from multidriver_swg.run_configuration.selection_artifact import FitIdentifier
+from multidriver_swg.workers import map_units
 
 CANDIDATE_RECORD_FORMAT = "candidate-marginals:1"
 FIT_BOUNDS_PAIR = "marginal-distribution-fitting.fit-bounds"
@@ -347,28 +350,48 @@ class Bound:
 
 @pair_side(pair="marginal-distribution-fitting.fit-bounds", side="pre_refactor")
 def sample_minimum_bound(
-    sample: np.ndarray,
+    samples: Mapping[str, Mapping[str, np.ndarray]],
     event_class: str,
     statistic: str,
     guaranteed_bounds: Mapping[str, Mapping[str, float]] | None,
     direction: str,
 ) -> Bound:
-    """Return the legacy bound: the minimum of the class sample of the statistic, as a lower bound only.
+    """Return the legacy bound, the smallest value of a class sample.
 
-    `guaranteed_bounds` is ignored, because the legacy cell read the sample. An upper bound is refused: the legacy
-    upper bound was another class's threshold, which the event set does not carry.
+    `guaranteed_bounds` is ignored, because the legacy cell read the samples. The legacy cell took each driver's threshold
+    as the smallest value of its thresholded statistic among that driver's own events: the surge class's `peak` and the
+    rain class's `window_depth_<d>`. A combined event's `surge_peak` and `rain_window_depth_<d>` are shifted by those
+    thresholds, and every other lower bound is the minimum of the class's own sample. A rain event's `surge_peak` and a
+    surge event's `rain_window_depth_<d>` reflect about them, and every other class and statistic has no upper bound and
+    is refused. A threshold whose class holds no value is refused.
     """
-    if direction != LOWER:
+    where = f"class {event_class!r} statistic {statistic!r}"
+    driver: tuple[str, str] | None = None
+    if statistic == "surge_peak":
+        driver = ("surge", "peak")
+    elif statistic.startswith("rain_window_depth_"):
+        driver = ("rain", statistic.removeprefix("rain_"))
+    if direction == LOWER:
+        if event_class != "combined" or driver is None:
+            return Bound(float(np.min(samples[event_class][statistic])), SAMPLE_MINIMUM)
+    elif driver is None or {event_class, driver[0]} != {"rain", "surge"}:
         raise CandidateBoundError(
-            f"class {event_class!r} statistic {statistic!r}: the pre-refactor side reads the class sample's minimum "
-            "and offers no upper bound, because the legacy upper bound is another class's threshold"
+            f"{where}: the pre-refactor side offers an upper bound only for the other driver's thresholded statistic "
+            "of a rain or a surge event"
         )
-    return Bound(float(np.min(sample)), SAMPLE_MINIMUM)
+    driver_class, driver_statistic = driver
+    values = samples.get(driver_class, {}).get(driver_statistic)
+    if values is None or values.size == 0:
+        raise CandidateBoundError(
+            f"{where}: the {direction} bound is the smallest {driver_statistic!r} of the {driver_class!r} events, and "
+            "the event set holds none"
+        )
+    return Bound(float(np.min(values)), SAMPLE_MINIMUM)
 
 
 @pair_side(pair="marginal-distribution-fitting.fit-bounds", side="current")
 def guaranteed_bound(
-    sample: np.ndarray,
+    samples: Mapping[str, Mapping[str, np.ndarray]],
     event_class: str,
     statistic: str,
     guaranteed_bounds: Mapping[str, Mapping[str, float]] | None,
@@ -381,6 +404,7 @@ def guaranteed_bound(
     above an upper one).
     """
     where = f"class {event_class!r} statistic {statistic!r}"
+    sample = samples[event_class][statistic]
     if guaranteed_bounds is None:
         raise CandidateBoundError(
             f"{where}: the event set publishes no guaranteed bounds, so no shifted or reflected fit is read"
@@ -562,23 +586,49 @@ class _Candidate:
     document: dict[str, Any] = field(default_factory=dict)
 
 
-def _fit_statistic(
+@dataclass(frozen=True)
+class _CandidateWork:
+    """One candidate distribution to fit: one event class, one statistic and one family over one chain."""
+
+    event_class: str
+    statistic: str
+    sample: np.ndarray
+    family: str
+    spec: ChainSpec
+    bound: Bound | None
+    metric_route: str
+
+
+@dataclass(frozen=True)
+class _CalibrationWork:
+    """One candidate to calibrate, with its own generator and the key the generator's extension is read from."""
+
+    candidate: _Candidate
+    sample: np.ndarray
+    quantizer: Quantizer | None
+    table: MarginalDistributionFittingConfiguration
+    generator: np.random.Generator | None
+    origin_key: tuple[Any, ...] | None
+
+
+def _candidate_works(
     sample: np.ndarray,
     event_class: str,
     statistic: str,
     events: EventSet,
     bound_function: Callable[..., Bound],
     metric_route: str,
-) -> tuple[list[_Candidate], list[dict[str, Any]], list[dict[str, Any]]]:
-    """Fit every candidate of the grid to one statistic: the fitted candidates, the refused chains and the failed fits."""
-    candidates: list[_Candidate] = []
+) -> tuple[list[_CandidateWork], list[dict[str, Any]]]:
+    """The candidate distributions of one statistic's grid and the chains their bounds refuse."""
+    works: list[_CandidateWork] = []
     refused: list[dict[str, Any]] = []
-    failed: list[dict[str, Any]] = []
     for kind in CHAIN_KINDS:
         bound: Bound | None = None
         if kind.bound is not None:
             try:
-                bound = bound_function(sample, event_class, statistic, events.guaranteed_lower_bounds, kind.bound)
+                bound = bound_function(
+                    events.samples, event_class, statistic, events.guaranteed_lower_bounds, kind.bound
+                )
             except CandidateBoundError as error:
                 refused.append({"chain": list(_chain_spec(kind, Bound(1.0, "")).steps), "reason": str(error)})
                 continue
@@ -593,55 +643,52 @@ def _fit_statistic(
                 }
             )
             continue
-        for family, entry in FAMILY_VOCABULARY.items():
-            identifier = FitIdentifier(event_class, statistic, family, spec.steps)
-            try:
-                fit = fit_single_sample(sample, family, spec)
-            except CandidateFitError as error:
-                failed.append({"fit_identifier": str(identifier), "problem": str(error)})
-                continue
-            fixed = entry.location_policy is LocationPolicy.FIXED_AT_SAMPLE_MINIMUM
-            real_space = real_space_metrics(fit.chain_map, sample, fixed_location=fixed)
-            if metric_route == LEGACY_SCALES:
-                try:
-                    row = legacy_fit_row(sample, family, spec)
-                except CandidateFitError:
-                    row = None
-                metrics: FitMetrics | LegacyMetrics | None = None if row is None else legacy_metrics(row)
-            else:
-                metrics = real_space
-            candidates.append(_Candidate(identifier, fit, spec, bound, metrics, real_space.bic))
-    return candidates, refused, failed
+        for family in FAMILY_VOCABULARY:
+            works.append(_CandidateWork(event_class, statistic, sample, family, spec, bound, metric_route))
+    return works, refused
 
 
-def _calibration(
-    candidate: _Candidate,
-    sample: np.ndarray,
-    quantizer: Quantizer | None,
-    table: MarginalDistributionFittingConfiguration,
-    keyring: SeedKeyring,
-) -> dict[str, Any]:
+def _fit_candidate(work: _CandidateWork) -> _Candidate | dict[str, Any]:
+    """Fit one candidate distribution and return its fitted candidate, or the failed fit's record."""
+    identifier = FitIdentifier(work.event_class, work.statistic, work.family, work.spec.steps)
+    try:
+        fit = fit_single_sample(work.sample, work.family, work.spec)
+    except CandidateFitError as error:
+        return {"fit_identifier": str(identifier), "problem": str(error)}
+    fixed = family_entry(work.family).location_policy is LocationPolicy.FIXED_AT_SAMPLE_MINIMUM
+    real_space = real_space_metrics(fit.chain_map, work.sample, fixed_location=fixed)
+    if work.metric_route == LEGACY_SCALES:
+        try:
+            row = legacy_fit_row(work.sample, work.family, work.spec)
+        except CandidateFitError:
+            row = None
+        metrics: FitMetrics | LegacyMetrics | None = None if row is None else legacy_metrics(row)
+    else:
+        metrics = real_space
+    return _Candidate(identifier, fit, work.spec, work.bound, metrics, real_space.bic)
+
+
+def _calibration(work: _CalibrationWork) -> dict[str, Any]:
     """The p-value block of one candidate under the table's route, with the thresholds beside it."""
+    candidate = work.candidate
+    table = work.table
     thresholds = list(table.pvalue_thresholds)
     if table.gof_pvalue_calibration == LEGACY_SCREEN_ROUTE:
-        row = legacy_fit_row(sample, candidate.fit.family, candidate.spec)
+        row = legacy_fit_row(work.sample, candidate.fit.family, candidate.spec)
         if row is None:
             return {"route": LEGACY_SCREEN_ROUTE, "p_values": None, "pvalue_thresholds": thresholds}
         return _json(
             {"route": LEGACY_SCREEN_ROUTE, "p_values": legacy_screen_pvalues(row), "pvalue_thresholds": thresholds}
         )
-    identifier = str(candidate.identifier)
-    generator = keyring.object_generator(identifier)
-    origin = keyring.origin()
-    digest = dict(origin.extensions)[identifier]
+    assert work.generator is not None and work.origin_key is not None
     calibrated = calibrate_pvalue(
         candidate.fit.chain_map,
-        sample,
+        work.sample,
         refit_function(candidate.fit.family, candidate.spec),
-        generator,
-        (origin.run_seed, *origin.spawn_key, digest),
+        work.generator,
+        work.origin_key,
         replicates=table.bootstrap_replicates,
-        quantizer=quantizer,
+        quantizer=work.quantizer,
     )
     return _json({"route": PARAMETRIC_BOOTSTRAP_ROUTE, **calibrated.to_document(), "pvalue_thresholds": thresholds})
 
@@ -667,16 +714,37 @@ def _candidate_document(candidate: _Candidate, sample_size: int, calibration: di
     }
 
 
+@dataclass
+class _StatisticPlan:
+    """One statistic's block of the record while its candidates are fitted and calibrated."""
+
+    event_class: str
+    statistic: str
+    sample: np.ndarray
+    quantizer: Quantizer | None
+    size: int
+    refused: list[dict[str, Any]]
+    works: list[_CandidateWork]
+    candidates: list[_Candidate] = field(default_factory=list)
+    failed: list[dict[str, Any]] = field(default_factory=list)
+    chosen: list[_Candidate] = field(default_factory=list)
+    documents: list[dict[str, Any]] = field(default_factory=list)
+
+
 def fit_candidates(
     event_set_path: str | Path,
     table: MarginalDistributionFittingConfiguration,
     side_selection: SideSelection,
     keyring: SeedKeyring,
+    *,
+    cpus: int = 1,
 ) -> dict[str, Any]:
     """Return the candidate fit record of the event set at `event_set_path` under the run's table, side selection and keyring.
 
-    Every statistic of every class the event set publishes is fitted to every candidate of the grid. The generators of
-    the calibrations are built from `keyring`, so the caller reads `keyring.origin()` for what was drawn.
+    Every statistic of every class the event set publishes is fitted to every candidate of the grid. The unit of work
+    is one event type, statistic and candidate distribution; `map_units` fits and calibrates them over `cpus` workers
+    and the results are joined in the record's order. The generators of the calibrations are built from `keyring` in
+    the caller's process before any unit runs, so the caller reads `keyring.origin()` for what was drawn.
     """
     events = read_event_set(event_set_path)
     select_metric_set(table.fit_metric_set)
@@ -685,24 +753,16 @@ def fit_candidates(
             f"gof_pvalue_calibration is {table.gof_pvalue_calibration!r}: it is a registered route"
         )
     bound_function = function_for(FIT_BOUNDS_PAIR, side_selection)
-    classes: dict[str, Any] = {}
+    plans: list[_StatisticPlan] = []
+    all_works: list[_CandidateWork] = []
     for event_class, by_statistic in events.samples.items():
-        statistics: dict[str, Any] = {}
         for statistic, sample in by_statistic.items():
-            quantizer = events.quantizers.get(event_class, {}).get(statistic)
             size = int(sample.size)
             if size == 0:
-                statistics[statistic] = {
-                    "sample_size": 0,
-                    "choice_calibrated": CHOICE_NOT_CALIBRATED,
-                    "calibration_scope": ALL_CANDIDATES_SCOPE,
-                    "candidates": [],
-                    "refused_chains": [],
-                    "failed_fits": [],
-                    "note": "no event of the class holds a value for this statistic, so nothing is fitted",
-                }
+                plans.append(_StatisticPlan(event_class, statistic, sample, None, 0, [], []))
                 continue
-            candidates, refused, failed = _fit_statistic(
+            quantizer = events.quantizers.get(event_class, {}).get(statistic)
+            works, refused = _candidate_works(
                 sample,
                 event_class,
                 statistic,
@@ -710,27 +770,93 @@ def fit_candidates(
                 bound_function,
                 table.fit_metric_set,  # type: ignore[arg-type]
             )
-            chosen = _calibrated(candidates, table.calibration_finalists)
-            documents = []
-            for candidate in candidates:
-                calibration = (
-                    _calibration(candidate, sample, quantizer, table, keyring) if candidate in chosen else None
+            plans.append(_StatisticPlan(event_class, statistic, sample, quantizer, size, refused, works))
+            all_works.extend(works)
+    fitted = map_units(_fit_candidate, all_works, cpus)
+    position = 0
+    for plan in plans:
+        for _ in plan.works:
+            result = fitted[position]
+            position += 1
+            if isinstance(result, _Candidate):
+                plan.candidates.append(result)
+            else:
+                assert isinstance(result, dict)
+                plan.failed.append(result)
+        plan.chosen = _calibrated(plan.candidates, table.calibration_finalists)
+    calibration_plans: list[tuple[_StatisticPlan, list[int | None]]] = []
+    calibration_works: list[_CalibrationWork] = []
+    parametric = table.gof_pvalue_calibration == PARAMETRIC_BOOTSTRAP_ROUTE
+    for plan in plans:
+        chosen_identities = {id(candidate) for candidate in plan.chosen}
+        positions: list[int | None] = []
+        for candidate in plan.candidates:
+            if id(candidate) not in chosen_identities:
+                positions.append(None)
+                continue
+            if parametric:
+                identifier = str(candidate.identifier)
+                generator = keyring.object_generator(identifier)
+                positions.append(len(calibration_works))
+                calibration_works.append(
+                    _CalibrationWork(candidate, plan.sample, plan.quantizer, table, generator, None)
                 )
-                documents.append(_candidate_document(candidate, size, calibration))
-            statistics[statistic] = {
-                "sample_size": size,
+            else:
+                positions.append(len(calibration_works))
+                calibration_works.append(_CalibrationWork(candidate, plan.sample, plan.quantizer, table, None, None))
+        calibration_plans.append((plan, positions))
+    calibrated: list[dict[str, Any]] = []
+    if calibration_works:
+        origin = keyring.origin() if parametric else None
+        origin_key = None if origin is None else (origin.run_seed, *origin.spawn_key)
+        if origin_key is not None:
+            digests = dict(origin.extensions)  # type: ignore[union-attr]
+            calibration_works = [
+                _CalibrationWork(
+                    work.candidate,
+                    work.sample,
+                    work.quantizer,
+                    work.table,
+                    work.generator,
+                    (*origin_key, digests[str(work.candidate.identifier)]),
+                )
+                for work in calibration_works
+            ]
+        calibrated = map_units(_calibration, calibration_works, cpus)
+    for plan, positions in calibration_plans:
+        plan.documents = [
+            _candidate_document(
+                candidate,
+                plan.size,
+                None if position is None else calibrated[position],
+            )
+            for candidate, position in zip(plan.candidates, positions, strict=True)
+        ]
+    classes: dict[str, Any] = {
+        event_class: {"events": events.events[event_class], "statistics": {}} for event_class in events.samples
+    }
+    for plan in plans:
+        statistics = classes[plan.event_class]["statistics"]
+        if plan.size == 0:
+            statistics[plan.statistic] = {
+                "sample_size": 0,
                 "choice_calibrated": CHOICE_NOT_CALIBRATED,
-                "calibration_scope": ALL_CANDIDATES_SCOPE if table.calibration_finalists is None else FINALISTS_SCOPE,
-                **(
-                    {}
-                    if table.calibration_finalists is None
-                    else {"calibration_finalists": table.calibration_finalists}
-                ),
-                "candidates": documents,
-                "refused_chains": refused,
-                "failed_fits": failed,
+                "calibration_scope": ALL_CANDIDATES_SCOPE,
+                "candidates": [],
+                "refused_chains": [],
+                "failed_fits": [],
+                "note": "no event of the class holds a value for this statistic, so nothing is fitted",
             }
-        classes[event_class] = {"events": events.events[event_class], "statistics": statistics}
+            continue
+        statistics[plan.statistic] = {
+            "sample_size": plan.size,
+            "choice_calibrated": CHOICE_NOT_CALIBRATED,
+            "calibration_scope": ALL_CANDIDATES_SCOPE if table.calibration_finalists is None else FINALISTS_SCOPE,
+            **({} if table.calibration_finalists is None else {"calibration_finalists": table.calibration_finalists}),
+            "candidates": plan.documents,
+            "refused_chains": plan.refused,
+            "failed_fits": plan.failed,
+        }
     return {
         "format": CANDIDATE_RECORD_FORMAT,
         "routes": {

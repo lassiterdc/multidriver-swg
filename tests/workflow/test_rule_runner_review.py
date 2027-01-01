@@ -19,6 +19,7 @@ from pathlib import Path
 import pytest
 
 import multidriver_swg.workflow.graph as graph
+import multidriver_swg.workflow.stubs as stubs
 from multidriver_swg.method_attribution import (
     RecordingScopeError,
     implements_method,
@@ -43,7 +44,7 @@ from multidriver_swg.workflow.rule_bodies import (
     body_for,
 )
 from multidriver_swg.workflow.rule_runner import run_rule
-from multidriver_swg.workflow.stubs import write_stub_outputs
+from multidriver_swg.workflow.stubs import run_stub_body, write_stub_outputs
 
 SNAKEFILE = Path(rule_runner.__file__).with_name("Snakefile")
 
@@ -151,7 +152,7 @@ def test_run_rule_hands_the_rows_display_outcomes_to_the_context(tmp_path: Path,
 
 
 def test_the_context_and_the_body_record_are_frozen_with_the_designs_fields():
-    """Property: `RuleContext` and `RuleBody` are frozen dataclasses with exactly the fields DR-10 and DR-7 name."""
+    """Property: `RuleContext` and `RuleBody` are frozen dataclasses with exactly the fields DR-10, DR-7 and DR-18 name."""
     assert [f.name for f in dataclasses.fields(RuleContext)] == [
         "rule_name",
         "system",
@@ -159,6 +160,7 @@ def test_the_context_and_the_body_record_are_frozen_with_the_designs_fields():
         "outputs",
         "identity",
         "display",
+        "cpus",
     ]
     assert [f.name for f in dataclasses.fields(RuleBody)] == ["implementation", "run"]
     assert RuleContext.__dataclass_params__.frozen and RuleBody.__dataclass_params__.frozen  # type: ignore[attr-defined]
@@ -294,8 +296,8 @@ IDS_VIEW_RULES = (
 )
 
 
-def test_the_table_holds_the_pre_selection_licence_merge_attribution_fit_candidate_fitting_acceptance_dependence_diagnostics_labelling_summary_and_decision_view_rows_and_every_other_name_is_the_stub():
-    """Property: the table's keys are the pre-selection, licence, merge, attribution, fit, per-source, combined-event, candidate-fitting, acceptance, dependence-diagnostics, labelling, selection-summary, statistic-evidence, the eight decision-view rows and design-sampler rows, and a name it does not hold answers the stub itself."""
+def test_the_table_holds_the_pre_selection_licence_merge_attribution_fit_candidate_fitting_acceptance_dependence_diagnostics_labelling_summary_event_occurrence_typing_validation_and_decision_view_rows_and_every_other_name_is_the_stub():
+    """Property: the table's keys are the pre-selection, licence, merge, attribution, fit, per-source, combined-event, candidate-fitting, acceptance, dependence-diagnostics, labelling, summary, event-occurrence, simulated-event-typing, generator-validation, statistic-evidence, the eight decision-view rows and design-sampler rows, and a name it does not hold answers the stub itself."""
     assert set(RULE_BODIES) == {
         PRE_SELECTION_RULE,
         LICENCE_RULE,
@@ -307,23 +309,39 @@ def test_the_table_holds_the_pre_selection_licence_merge_attribution_fit_candida
         "marginal_distribution_fitting",
         "marginal_acceptance",
         "dependence_diagnostics",
+        "dependence_modelling",
         ASSEMBLY_RULE,
         LABELLING_RULE,
         "selection_summary",
+        "event_occurrence_counts",
+        "event_occurrence_candidates",
+        "simulated_event_typing",
+        "generator_validation",
+        "boundary_condition_output",
+        "timeseries_synthesis",
         "ids_statistic_evidence",
         *IDS_VIEW_RULES,
         "monte_carlo_design_storms",
+        "timeseries_synthesis_design",
+        "boundary_condition_output_design",
     }
-    assert RULE_BODIES["event_frequency_fit"].implementation == "exceedance-fit"
+    assert RULE_BODIES["event_frequency_fit"].implementation == "frequency-rules"
     assert RULE_BODIES["per_source_event_selection"].implementation == "event-rules"
     assert RULE_BODIES["threshold_sweep"].implementation == "event-rules"
     assert RULE_BODIES["combined_event_identification"].implementation == "event-rules"
     assert RULE_BODIES["marginal_distribution_fitting"].implementation == "marginal-fitting"
     assert RULE_BODIES["marginal_acceptance"].implementation == "marginal-fitting"
     assert RULE_BODIES["dependence_diagnostics"].implementation == "dependence-diagnostics"
-    assert RULE_BODIES[LABELLING_RULE].implementation == "labelling"
+    assert RULE_BODIES["dependence_modelling"].implementation == "dependence-diagnostics"
+    assert RULE_BODIES[LABELLING_RULE].implementation == "frequency-rules"
     assert RULE_BODIES["selection_summary"].implementation == "selection-summary"
-    assert RULE_BODIES["ids_statistic_evidence"].implementation == "statistic-evidence"
+    assert RULE_BODIES["event_occurrence_counts"].implementation == "event-occurrence-modelling"
+    assert RULE_BODIES["event_occurrence_candidates"].implementation == "event-occurrence-modelling"
+    assert RULE_BODIES["simulated_event_typing"].implementation == "event-rules"
+    assert RULE_BODIES["generator_validation"].implementation == "validation-rule"
+    assert RULE_BODIES["boundary_condition_output"].implementation == "boundary-condition-output"
+    assert RULE_BODIES["timeseries_synthesis"].implementation == "timeseries-synthesis"
+    assert RULE_BODIES["ids_statistic_evidence"].implementation == "view"
     for rule in IDS_VIEW_RULES:
         assert RULE_BODIES[rule].implementation == "view", rule
     assert LICENCE_RULE == "observed_record_licence"
@@ -340,7 +358,7 @@ def test_the_table_holds_the_pre_selection_licence_merge_attribution_fit_candida
     assert body_for(LICENCE_RULE) is RULE_BODIES[LICENCE_RULE]
     assert body_for(ATTRIBUTION_RULE) is RULE_BODIES[ATTRIBUTION_RULE]
     assert body_for(LICENCE_RULE).run is not write_stub_outputs
-    assert RuleBody("stub", write_stub_outputs) == STUB_BODY
+    assert RuleBody("stub", run_stub_body) == STUB_BODY
 
 
 def test_every_row_of_the_graph_resolves_to_a_body_naming_an_implementation():
@@ -352,6 +370,7 @@ def test_every_row_of_the_graph_resolves_to_a_body_naming_an_implementation():
 def test_the_stub_writes_only_empty_outputs_and_no_record(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """Property: `write_stub_outputs` creates each output empty, with its parent directory, and writes no identity or entry file."""
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(stubs, "_require_stub_graph", lambda *args, **kwargs: None)
     context = RuleContext(
         "stubbed",
         "probe-system",
@@ -448,3 +467,13 @@ def test_the_reader_takes_a_string_path_and_returns_entries_in_file_order(tmp_pa
     path.write_text('{"entries": ["b-work", "a-work"], "format": "method-entries:1"}', encoding="utf-8")
 
     assert read_entries(str(path)) == ("b-work", "a-work")
+
+
+def test_the_rows_of_one_system_name_one_implementation():
+    """A run is refused as mixed when two rows of one system persist unequal implementation names."""
+    names: dict[str, set[str]] = {}
+    for row in graph.GRAPH:
+        if row.name in RULE_BODIES:
+            names.setdefault(row.system, set()).add(RULE_BODIES[row.name].implementation)
+
+    assert {system: found for system, found in names.items() if len(found) > 1} == {}

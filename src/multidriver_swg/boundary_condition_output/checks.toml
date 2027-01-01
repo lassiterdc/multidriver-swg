@@ -32,7 +32,7 @@ required = ["label_keys", "identity", "attributes"]
 function = "multidriver_swg.boundary_condition_output.label_tables:check_label_keys"
 
 [kinds.design_storm_catalog]
-required = ["design_keys", "design_counts", "design_parentage", "design_donor_provenance", "design_policy", "year_count", "identity", "attributes"]
+required = ["design_keys", "design_counts", "design_parentage", "design_donor_provenance", "design_policy", "identity", "attributes"]
 
 [checks.design_keys]
 function = "multidriver_swg.boundary_condition_output.catalog:check_design_keys"

@@ -223,7 +223,7 @@ def _write_event_set(path: Path, events: list[dict[str, object]]) -> None:
 
 
 def _write_occurrence(path: Path, year_count: int = 1000) -> None:
-    rows = [{"rain": 0, "surge": 0, "compound": 0, "any": 0, "source_year": 0} for _ in range(year_count)]
+    rows = [{"rain": 0, "surge": 0, "combined": 0, "any": 0, "source_year": 0} for _ in range(year_count)]
     document = {
         "kind": "simulated",
         "year_count": year_count,
@@ -315,7 +315,7 @@ def _prepare(
         outputs=tuple(outputs[name] for name in row.outputs),
         identity=ImplementationIdentity(
             system="event-frequency-assessment",
-            implementation="labelling",
+            implementation="frequency-rules",
             code_version="0",
             package_versions=(),
         ),
@@ -351,8 +351,8 @@ def _active_fixture(
         ],
     )
     _write_synthesis(
-        inputs["synthesis_statistics.json"],
-        inputs["synthetic_forcing.json"],
+        inputs["synthesis_statistics.nc"],
+        inputs["synthetic_forcing.nc"],
         [_candidate_row(0), _candidate_row(1), _candidate_row(2, REJECTED)],
         [_published_event("rain_3_0", [1.0, 2.0, 3.0, 4.0]), _published_event("rain_3_1", [5.0])],
     )
@@ -362,11 +362,11 @@ def _active_fixture(
 
 def test_the_labelling_row_is_registered_under_its_own_implementation() -> None:
     """T-19/DR-4: the graph row runs a real body whose identity names `labelling`."""
-    assert RULE_BODIES[LABELLING_RULE].implementation == "labelling"
+    assert RULE_BODIES[LABELLING_RULE].implementation == "frequency-rules"
     assert rule_bodies.body_for(LABELLING_RULE).run is event_frequency_labelling_body
     row = rule_named(LABELLING_RULE)
     assert row.outputs == ("univariate_labels.nc", "multivariate_labels.nc", "univariate_target_intervals.json")
-    assert "synthesis_statistics.json" in row.reads
+    assert "synthesis_statistics.nc" in row.reads
 
 
 @pytest.mark.parametrize(
@@ -504,7 +504,7 @@ def test_a_label_table_that_drops_a_row_without_an_entry_is_refused_before_writi
 def test_the_published_row_matches_the_assigned_events_reader(tmp_path: Path) -> None:
     """T-20: the row's generated events are the assigned rows, read through the producer's builders."""
     _, inputs, _, _ = _active_fixture(tmp_path)
-    events = assigned_events(inputs["synthesis_statistics.json"], inputs["synthetic_forcing.json"])
+    events = assigned_events(inputs["synthesis_statistics.nc"], inputs["synthetic_forcing.nc"])
     assert [event.identity for event in events] == ["rain_3_0", "rain_3_1"]
     assert events[0].step == HOUR and events[1].step is None
 
@@ -578,7 +578,7 @@ def _write_mv_inputs(inputs: dict[str, Path], observed: dict[str, float], classe
         {
             "rain": [1, 1],
             "surge": [1, 1],
-            "compound": [1, 1],
+            "combined": [1, 1],
             "any": [3, 3],
             "first_day": [pd.Timestamp("2000-01-01"), pd.Timestamp("2001-01-01")],
             "uncovered_days": [0, 0],
@@ -641,7 +641,7 @@ def test_rows_of_all_three_classes_carry_exactly_their_contract_columns(
 ) -> None:
     """an observed row of each class carries the contract's columns, its rate and no synthetic-year count."""
     context, inputs, outputs, _ = _active_fixture(tmp_path, table=_mv_table())
-    _write_mv_inputs(inputs, {"a": CERTIFIED_PEAK}, classes=("rain", "surge", "compound"))
+    _write_mv_inputs(inputs, {"a": CERTIFIED_PEAK}, classes=("rain", "surge", "combined"))
     monkeypatch.setattr(multivariate, "exceedance", _all_n_exceedance)
 
     event_frequency_labelling_body(context)
@@ -649,8 +649,8 @@ def test_rows_of_all_three_classes_carry_exactly_their_contract_columns(
     contract = load_label_contracts()["labels_multivariate"]
     frame = read_label_table(outputs["multivariate_labels.nc"], "labels_multivariate")
     assert list(frame.columns) == [*contract.key, *contract.columns]
-    observed = frame.loc[frame["event"].isin({"obs-rain-a", "obs-surge-a", "obs-compound-a"})]
-    assert set(observed["event"]) == {"obs-rain-a", "obs-surge-a", "obs-compound-a"}
+    observed = frame.loc[frame["event"].isin({"obs-rain-a", "obs-surge-a", "obs-combined-a"})]
+    assert set(observed["event"]) == {"obs-rain-a", "obs-surge-a", "obs-combined-a"}
     assert set(observed["kind"]) == {"AND", "OR"}
     assert set(observed["method"]) == {"joint_exceedance"}
     assert observed["event_rate"].notna().all() and observed["n_event_rate_years"].notna().all()

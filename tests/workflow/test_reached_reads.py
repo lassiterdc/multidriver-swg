@@ -151,7 +151,7 @@ def test_the_artifacts_follow_the_rows_order_and_skip_a_predicate_that_fails() -
         ),
         lambda: dataclasses.replace(_synthesis_row(), reached_reads=("x.json",)),
         lambda: dataclasses.replace(
-            _synthesis_row(), reached_reads=(ReachedRead("synthetic_forcing.json", "pkg.mod:fn"),)
+            _synthesis_row(), reached_reads=(ReachedRead("synthetic_forcing.nc", "pkg.mod:fn"),)
         ),
     ],
     ids=["blank-name", "bad-path", "two-colons", "also-fixed", "repeated", "not-a-read", "own-output"],

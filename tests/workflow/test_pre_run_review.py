@@ -25,6 +25,14 @@ from multidriver_swg.workflow.end_of_run import END_OF_RUN_RECORD
 from multidriver_swg.workflow.graph import IDENTITY_FILE
 from multidriver_swg.workflow.pre_run import PreRunError, prepare_run
 from tests.workflow.conftest import Estate, ToolkitCopy, assembly_binding_lines, run_engine
+from tests.workflow.test_ruling_stop import stubbed_merge_row
+
+
+@pytest.fixture
+def toolkit_copy(toolkit_copy: ToolkitCopy) -> ToolkitCopy:
+    """The committed copy with the merge row's registered body removed, so the fit samples the shared stub record's candidates."""
+    return stubbed_merge_row(toolkit_copy)
+
 
 SOURCE = Path(pre_run.__file__).resolve()
 
@@ -154,18 +162,20 @@ def test_the_step_imports_the_other_systems_mechanisms_it_exists_to_run() -> Non
 
 
 def test_the_step_takes_no_machine_state_and_prompts_for_nothing() -> None:
-    """Property: `prepare_run`'s parameters are the configuration and its path, and the module reads no environment, working directory or home directory and calls no prompt or sleep.
+    """Property: `prepare_run`'s parameters are the configuration, its path and what the caller places or skips, and the module reads no environment, working directory or home directory and calls no prompt or sleep.
 
     Class: the entry function's signature and every call node in the module.
     Why it is required: the record must be a function of the configuration and the estate alone; a path
     taken from the process's working directory or an environment variable would make the record describe a
     machine the run's configuration never named. Prompting or sleeping would block a command.
     Killed by: `Path.cwd()` for the run output, `os.environ` for a path, or an `input()` prompt.
-    Second correct implementation: the same two parameters and the resolver for every path; the checks are
+    Second correct implementation: the same parameters and the resolver for every path; the checks are
     structural and admit any such implementation.
     """
     parameters = inspect.signature(pre_run.prepare_run).parameters
-    assert tuple(parameters) == ("configuration", "configuration_path")
+    assert tuple(parameters) == ("configuration", "configuration_path", "stub_graph", "record_path", "update_pending")
+    assert parameters["stub_graph"].default is False
+    assert parameters["stub_graph"].kind is inspect.Parameter.KEYWORD_ONLY
 
     source = SOURCE.read_text(encoding="utf-8")
     for forbidden in ("os.environ", "getcwd", "cwd()", "expanduser", "home()"):
@@ -216,7 +226,7 @@ def test_a_selection_path_the_filesystem_cannot_inspect_never_leaves_the_step_as
     monkeypatch.setattr(pre_run, "running_package_directory", lambda: toolkit_copy.package)
 
     try:
-        prepare_run(MainConfiguration.load(estate.configuration), estate.configuration)
+        prepare_run(MainConfiguration.load(estate.configuration), estate.configuration, stub_graph=True)
     except PreRunError as refusal:
         assert "a" * 300 in str(refusal)
 
@@ -241,16 +251,15 @@ def test_the_record_the_step_writes_for_an_absent_selection_is_accepted_at_parse
     """
     _bind_all_three_keys(estate, estate.project_directory / "selection.toml")
     monkeypatch.setattr(pre_run, "running_package_directory", lambda: toolkit_copy.package)
-    record = prepare_run(MainConfiguration.load(estate.configuration), estate.configuration)
+    record = prepare_run(MainConfiguration.load(estate.configuration), estate.configuration, stub_graph=True)
 
     completed = run_engine(toolkit_copy, estate, cache_root=tmp_path / "cache")
 
     assert completed.returncode == 0, completed.stderr
     built = {path.name for path in estate.run_output.iterdir() if path.is_dir() and (path / IDENTITY_FILE).is_file()}
-    # The fit row is the second checkpoint and an absent selection holds no frequency ruling, so the engine stops
-    # the one row that reads the fits' artifact: `ids_frequency`. Every other compute target is built.
-    stopped_after_the_fit_checkpoint = {"ids_frequency"}
+    # The fit row is the second checkpoint and an absent selection holds no frequency ruling, so the engine
+    # stops the rows downstream of it; the decision view that reads only the fits it has already written,
+    # `ids_frequency`, is retained under the retained-row contract and built with every other target.
     expected = {target.split("/", 1)[0] for target in record.targets if target != END_OF_RUN_RECORD}
-    assert stopped_after_the_fit_checkpoint <= expected
-    assert built == expected - stopped_after_the_fit_checkpoint
+    assert built == expected
     assert (estate.run_output / END_OF_RUN_RECORD).is_dir()

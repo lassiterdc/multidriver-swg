@@ -141,7 +141,7 @@ def test_the_current_depth_rescaling_refuses_a_depth_that_is_not_positive(depth)
 @pytest.mark.parametrize("hours", [0, -2, float("nan"), float("inf")])
 def test_the_current_moving_mean_refuses_a_duration_that_is_not_a_positive_number_of_hours(hours):
     with pytest.raises(ValueError):
-        max_mean_rain_intensity(_observed()["mm_per_hr"], hours)
+        max_mean_rain_intensity(_observed()["mm_per_hr"], hours, step_hours=1.0)
 
 
 @pytest.mark.parametrize("hours", [float("inf"), float("-inf")])

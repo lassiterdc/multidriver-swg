@@ -22,7 +22,6 @@ from multidriver_swg.boundary_condition_output.gate import load_check_table, pub
 from multidriver_swg.boundary_condition_output.identity import IdentityRefusal, identify
 from multidriver_swg.boundary_condition_output.registry import AttributeRefusal
 from multidriver_swg.boundary_condition_output.writer import Publication
-from multidriver_swg.boundary_condition_output.year_count import YearCountRefusal
 from multidriver_swg.dispatch import SideSelection
 
 CONTAINER = NetCDF4Container()
@@ -41,7 +40,7 @@ class Configuration:
 
 
 def catalog(**attrs: object) -> xr.Dataset:
-    """A design-storm catalog of three storms with the year count and scenario the gate's checks read."""
+    """A catalog of three storms that states a year count and a scenario."""
     return xr.Dataset(
         {"depth": (("storm",), np.arange(3, dtype="float64"), {"units": "mm"})},
         attrs={"scenario_id": "s1", "n_synthetic_years": np.int64(2), **attrs},
@@ -65,7 +64,7 @@ def test_a_catalog_built_from_the_run_inputs_passes_the_gate_and_is_written(tmp_
     """A catalog publication from `gate_inputs` is checked under the series contract and committed to its destination.
 
     Killed by: a publication kind the check table does not list (the gate refuses it), or one that does not carry the
-    run's inputs (the year-count check cannot read the occurrence record).
+    run's inputs.
     """
     destination = tmp_path / "catalog.nc"
 
@@ -95,30 +94,17 @@ def test_the_catalog_carries_the_inputs_the_caller_passed_and_its_own_kind() -> 
     assert tuple(publication.nullable) == ("note",)
 
 
-def test_the_shipped_table_requires_the_series_contract_checks_of_a_catalog_but_not_the_slot_count() -> None:
-    """The catalog kind requires year count, identity and attributes, and not the series-only count check.
+def test_the_shipped_table_requires_identity_and_attributes_of_a_catalog_but_no_count_of_years_or_slots() -> None:
+    """The catalog kind requires identity and attributes, and neither the year count nor the series-only count check.
 
-    Killed by: a catalog row that omits one of the three (so a bad catalog is published) or requires `count`, which
-    needs the slot and statistics tables a catalog does not carry.
+    Killed by: a catalog row that omits one of the two (so a bad catalog is published), requires `count`, which needs
+    the slot and statistics tables a catalog does not carry, or requires `year_count`, which a catalog with no
+    synthetic years cannot state.
     """
     required = set(load_check_table().required[DESIGN_STORM_CATALOG])
 
-    assert {"year_count", "identity", "attributes"} <= required
-    assert "count" not in required
-
-
-def test_a_catalog_whose_year_count_differs_from_the_occurrence_record_is_refused(tmp_path: Path) -> None:
-    """The year count a catalog carries is checked against the run's occurrence record by the gate.
-
-    Killed by: a catalog kind that does not run the year-count check.
-    """
-    inputs = gate_inputs(Configuration(), {"n_synthetic_years": 3})
-    destination = tmp_path / "catalog.nc"
-
-    with pytest.raises(YearCountRefusal):
-        publish(catalog_publication(identified(catalog()), inputs), destination, CONTAINER)
-
-    assert list(tmp_path.iterdir()) == []
+    assert {"identity", "attributes"} <= required
+    assert not {"count", "year_count"} & required
 
 
 def test_a_catalog_with_a_stale_identifier_is_refused(tmp_path: Path) -> None:

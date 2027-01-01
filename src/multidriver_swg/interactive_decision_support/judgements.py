@@ -37,6 +37,7 @@ class Judgement:
     choice_key: tuple[str, ...]
     address: str
     figure_inputs: tuple[str, ...]
+    used_by: tuple[str, ...] = ()
     adapter: str | None = None
     renderer: str | None = None
 
@@ -96,6 +97,13 @@ JUDGEMENTS: tuple[Judgement, ...] = (
         choice_key=("variable",),
         address="the variable's threshold field",
         figure_inputs=("source", "threshold", "events", "events_per_year"),
+        used_by=(
+            "per_source_event_selection",
+            "event_frequency_fit",
+            "combined_event_identification",
+            "event_occurrence_candidates",
+            "simulated_event_typing",
+        ),
         adapter="multidriver_swg.interactive_decision_support.adapters.thresholds:ADAPTER",
         renderer="multidriver_swg.interactive_decision_support.figures.threshold_sweep:render_threshold_sweep",
     ),
@@ -110,6 +118,7 @@ JUDGEMENTS: tuple[Judgement, ...] = (
         choice_key=("statistic",),
         address="pooling.{statistic}",
         figure_inputs=("source", "hourly_rain_rate", "event_rain_rate"),
+        used_by=("observed_record_assembly",),
         adapter="multidriver_swg.interactive_decision_support.adapters.pooling:ADAPTER",
         renderer="multidriver_swg.interactive_decision_support.figures.source_scatter:render_pooling",
     ),
@@ -124,6 +133,15 @@ JUDGEMENTS: tuple[Judgement, ...] = (
         choice_key=("run",),
         address="the whole exclusions table",
         figure_inputs=("event", "variable", "missing_fraction"),
+        used_by=(
+            "marginal_distribution_fitting",
+            "event_occurrence_counts",
+            "marginal_acceptance",
+            "dependence_modelling",
+            "event_occurrence_candidates",
+            "event_frequency_labelling",
+            "generator_validation",
+        ),
         adapter="multidriver_swg.interactive_decision_support.adapters.exclusion:ADAPTER",
         renderer="multidriver_swg.interactive_decision_support.figures.missing_fraction:render_missing_fraction",
     ),
@@ -141,6 +159,7 @@ JUDGEMENTS: tuple[Judgement, ...] = (
         choice_key=("event class",),
         address="statistics.{event class}, a table owed by run-configuration-and-provenance",
         figure_inputs=("plotting_positions", "values"),
+        used_by=("marginal_acceptance",),
         adapter="multidriver_swg.interactive_decision_support.adapters.statistics:ADAPTER",
         renderer="multidriver_swg.interactive_decision_support.figures.statistic_pair:render_statistics",
     ),
@@ -155,6 +174,7 @@ JUDGEMENTS: tuple[Judgement, ...] = (
         choice_key=("event class", "statistic"),
         address="the selection identifier whose event class and statistic components equal the choice key",
         figure_inputs=("observations", "family", "chain", "parameters", "bound"),
+        used_by=("marginal_acceptance",),
         adapter="multidriver_swg.interactive_decision_support.adapters.fits:MARGINALS",
         renderer="multidriver_swg.interactive_decision_support.figures.marginal:render_marginals",
     ),
@@ -169,6 +189,7 @@ JUDGEMENTS: tuple[Judgement, ...] = (
         choice_key=("event class", "lag statistic"),
         address="lag_supports entry keyed by event class and lag statistic",
         figure_inputs=("observations", "family", "chain", "parameters", "bound"),
+        used_by=("marginal_acceptance",),
         adapter="multidriver_swg.interactive_decision_support.adapters.fits:LAG_SUPPORTS",
         renderer="multidriver_swg.interactive_decision_support.figures.marginal:render_lag_supports",
     ),
@@ -183,6 +204,7 @@ JUDGEMENTS: tuple[Judgement, ...] = (
         choice_key=("event class",),
         address="dependence entry of the event class",
         figure_inputs=("simulated_sample", "observed_pseudo_observations"),
+        used_by=("dependence_modelling",),
         adapter="multidriver_swg.interactive_decision_support.adapters.dependence:ADAPTER",
         renderer="multidriver_swg.interactive_decision_support.figures.vine_gof:render_vine_gof",
     ),
@@ -197,6 +219,7 @@ JUDGEMENTS: tuple[Judgement, ...] = (
         choice_key=("statistic", "duration"),
         address="frequency.{statistic}.{duration}",
         figure_inputs=("family", "parameters", "fitted_sample"),
+        used_by=("combined_event_identification", "event_frequency_labelling"),
         adapter="multidriver_swg.interactive_decision_support.adapters.frequency:ADAPTER",
         renderer="multidriver_swg.interactive_decision_support.figures.frequency:render_frequency",
     ),

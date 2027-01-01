@@ -44,6 +44,16 @@ A READ THE CONFIGURATION DOES NOT CARRY IS REFUSED, naming the row, the read and
 does carry. The alternative — digesting a missing value as `None` — would make a renamed field a row that
 never reruns again, silently, which is the failure the digest exists to prevent.
 
+THE SELECTION'S CHOICES AND THE PAIRS' SIDES ARE DIGESTED TOO (DR-6). A row that declares
+`selection_parts` digests the value of each named part of the run's selection document, read from the
+absolute path the record states (`RunStart.selection`), with its notes, stamps and writers removed, so a
+changed marginal or joint-model choice rebuilds the row while a changed note or writer rebuilds nothing.
+A run with no recorded selection (or a configuration value that states no selection path) digests `None`
+for each declared part. A row that declares `side_pairs` digests the side the run selected for each named
+pair, resolved through the same selector the row's body reads (`side_selection` field or accessor), so a
+run that switches one of the row's pairs rebuilds it. A row declaring neither carries neither entry, so
+its digest is the one it always was.
+
 Not established: that the row's body reads exactly the settings the row declares. The digest covers what
 the table states; a body that read an undeclared setting would rerun on nothing, and the declaration is
 the row's own to keep true.
@@ -53,9 +63,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+import tomllib
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Protocol, runtime_checkable
 
+from multidriver_swg.dispatch import SideSelection, side_for
 from multidriver_swg.workflow.graph import RuleSpec
 from multidriver_swg.workflow.run_start import PROCEDURE_OUTCOMES
 
@@ -117,10 +130,64 @@ def row_fingerprint(spec: RuleSpec, configuration: Recorded | Loaded) -> str:
             else {}
         ),
         **({"display": _display_outcomes(configuration, spec)} if spec.display_inputs else {}),
+        **({"selection": _selection_values(configuration, spec)} if spec.selection_parts else {}),
+        **({"sides": _pair_sides(configuration, spec)} if spec.side_pairs else {}),
         **({"resolved": spec.resolved_settings} if spec.resolved_settings is not None else {}),
     }
     text = json.dumps(payload, sort_keys=True, separators=(",", ":"))
     return f"{DIGEST_NAME}:{hashlib.sha256(text.encode('utf-8')).hexdigest()}"
+
+
+# The keys of a selection-document value that are provenance rather than choice: a ruling's writer, its
+# note, a justification's note, and a nested stamp. They are dropped wherever they occur so a changed
+# note, stamp or writer rebuilds no row (DR-6).
+_PROVENANCE_KEYS = frozenset({"stamp", "writer", "justification", "note", "notes"})
+
+
+def _selection_values(configuration: Recorded | Loaded, spec: RuleSpec) -> dict[str, object]:
+    """Return each selection part `spec` declares, with its notes, stamps and writers removed, or `None` per part when the run records none."""
+    path = getattr(configuration, "selection", None)
+    if path is None:
+        return dict.fromkeys(spec.selection_parts)
+    document = _selection_document(path, spec.name)
+    return {part: _without_provenance(document.get(part)) for part in spec.selection_parts}
+
+
+def _selection_document(path: Path | str, rule: str) -> dict[str, object]:
+    """Read the selection document at `path` as its TOML table, refusing one that cannot be read or parsed."""
+    target = Path(path)
+    try:
+        return tomllib.loads(target.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError) as error:
+        raise FingerprintError(
+            f"rule {rule!r} reads the selection document {str(target)!r}, which cannot be read as TOML: {error}"
+        ) from error
+
+
+def _without_provenance(value: object) -> object:
+    """Return `value` with each mapping entry keyed by a provenance key removed, at every depth."""
+    if isinstance(value, Mapping):
+        return {key: _without_provenance(item) for key, item in value.items() if key not in _PROVENANCE_KEYS}
+    if isinstance(value, list | tuple):
+        return [_without_provenance(item) for item in value]
+    return value
+
+
+def _pair_sides(configuration: Recorded | Loaded, spec: RuleSpec) -> dict[str, str]:
+    """Return the side the run selected for each pair `spec` declares, resolved through the run's own selector.
+
+    A configuration value that carries no selector (a test stand-in, or a loaded configuration that names
+    none) resolves on the selector's default: every pair on its current side.
+    """
+    selection = _side_selection(configuration)
+    return {pair: side_for(pair, selection) for pair in spec.side_pairs}
+
+
+def _side_selection(configuration: Recorded | Loaded) -> SideSelection:
+    """Return the run's side selector from the record's field or the loaded configuration's accessor, or the empty selector."""
+    stated = getattr(configuration, "side_selection", None)
+    selection = stated() if callable(stated) else stated
+    return selection if isinstance(selection, SideSelection) else SideSelection()
 
 
 def _display_outcomes(configuration: Recorded | Loaded, spec: RuleSpec) -> dict[str, str]:

@@ -38,13 +38,21 @@ def test_t5_rows_match_the_approved_table() -> None:
 def test_repointed_readers_and_no_retired_name() -> None:
     """Property: the two readers read the T5 files, and no row names the retired row or artifact."""
     ts = rule_named("timeseries_synthesis")
-    assert set(ts.reads) == {"joint_model.json", "event_slots.json", "candidate_pools.json", "observed_record.json"}
+    assert set(ts.reads) == {
+        "joint_model.json",
+        "event_slots.json",
+        "candidate_pools.json",
+        "observed_record.json",
+        "observed_tide.json",
+        "observed_donor_index.json",
+        "event_set.json",
+    }
     fl = rule_named("event_frequency_labelling")
     assert set(fl.reads) == {
         "exceedance_fits.json",
         "event_set.json",
-        "synthetic_forcing.json",
-        "synthesis_statistics.json",
+        "synthetic_forcing.nc",
+        "synthesis_statistics.nc",
         "joint_model.json",
         "accepted_marginals.json",
         "observed_occurrence.json",
@@ -54,8 +62,8 @@ def test_repointed_readers_and_no_retired_name() -> None:
     assert not any("occurrence_model." in f for r in GRAPH for f in (*r.reads, *r.outputs))
 
 
-def test_placement_staging_and_no_body() -> None:
-    """Property: candidates follow dependence_modelling and feed synthesis; counts are built at `marginals`, candidates only at `complete`; neither has a body."""
+def test_placement_staging_and_registered_bodies() -> None:
+    """Property: candidates follow dependence_modelling and feed synthesis; counts are built at `marginals`, candidates only at `complete`; both have their bodies."""
     names = [r.name for r in GRAPH]
     assert names.index("event_occurrence_candidates") > names.index("dependence_modelling")
     assert names.index("event_occurrence_candidates") < names.index("timeseries_synthesis")
@@ -73,4 +81,5 @@ def test_placement_staging_and_no_body() -> None:
     assert "event_occurrence_counts" in built("marginals")
     assert "event_occurrence_candidates" not in built("marginals")
     assert "event_occurrence_candidates" in built("complete")
-    assert not {"event_occurrence_counts", "event_occurrence_candidates"} & set(RULE_BODIES)
+    for name in ("event_occurrence_counts", "event_occurrence_candidates"):
+        assert RULE_BODIES[name].implementation == "event-occurrence-modelling"

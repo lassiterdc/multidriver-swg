@@ -107,7 +107,7 @@ def test_an_equal_total_with_the_wrong_keys_is_refused() -> None:
 
     Killed by: comparing `len(events) == len(slots)`.
     """
-    swapped = [("rain", 0, 1), ("rain", 0, 2), ("compound", 0, 1)]
+    swapped = [("rain", 0, 1), ("rain", 0, 2), ("combined", 0, 1)]
     with pytest.raises(CountRefusal, match="slot with no event: surge year 0 number 1"):
         assert_counts(build(series=swapped, statistics=SLOTS), keys(SLOTS))
 

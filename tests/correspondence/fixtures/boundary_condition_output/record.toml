@@ -8,9 +8,9 @@ seed = 20261001
 numpy = "2.4.6"
 
 [[fixture]]
-name = "series_compound"
+name = "series_combined"
 digest = "npz-bytes:1:42be9357b8af77fb9ae6a31f1613c4f6585c3b0187e0498c681aeeaad1e2e8d7"
-generator = "series_compound"
+generator = "series_combined"
 seed = 20261004
 numpy = "2.4.6"
 
@@ -29,9 +29,9 @@ seed = 20261003
 numpy = "2.4.6"
 
 [[fixture]]
-name = "summaries_compound"
+name = "summaries_combined"
 digest = "npz-bytes:1:f5379ad3b9770b8ce0c272497612f8144a321050e63f6da90e2a67709dae67ce"
-generator = "summaries_compound"
+generator = "summaries_combined"
 seed = 20261004
 numpy = "2.4.6"
 

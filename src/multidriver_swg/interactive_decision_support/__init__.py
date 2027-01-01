@@ -2,7 +2,8 @@
 
 `judgements` holds the frozen `Judgement` rows, the `Candidate` and `ComparisonUnit` records, the `CandidateAdapter`
 Protocol and `resolve_adapter`; it and the page engine use only the standard library. `statistic_evidence` imports numpy
-and scipy, and `figures` imports matplotlib; `THIRD_PARTY_PACKAGES` declares those three distributions.
+and scipy, `figures` imports matplotlib, and `apply` imports tomlkit; `THIRD_PARTY_PACKAGES` declares those four
+distributions.
 """
 
 from multidriver_swg.interactive_decision_support.judgements import (
@@ -14,7 +15,7 @@ from multidriver_swg.interactive_decision_support.judgements import (
     resolve_adapter,
 )
 
-THIRD_PARTY_PACKAGES: tuple[str, ...] = ("matplotlib", "numpy", "scipy")
+THIRD_PARTY_PACKAGES: tuple[str, ...] = ("matplotlib", "numpy", "scipy", "tomlkit")
 
 __all__ = [
     "JUDGEMENTS",

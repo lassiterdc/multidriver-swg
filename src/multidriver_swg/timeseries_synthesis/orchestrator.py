@@ -1,7 +1,7 @@
 """The candidate orchestrator: one attempt loop over every candidate of a run, in two input modes, and the join of the sibling's slot assignment.
 
 `synthesize(run_inputs, configuration, keyring)` is the run. It first calls `admission.preflight` once for each form and
-arm the inputs declare, before any computation or draw. Each candidate (the stochastic mode: each type's pool in pool
+arm the inputs declare and once for each `PreflightGroup` a type or candidate carries, before any computation or draw. Each candidate (the stochastic mode: each type's pool in pool
 order; the return-level mode: each vector or configured entry in catalog order) is then admitted by `admission.admit`,
 the only admission implementation, and walks its unit sequence.
 
@@ -53,8 +53,11 @@ from multidriver_swg.pairs import pair_side
 from multidriver_swg.timeseries_synthesis import donors, forms
 from multidriver_swg.timeseries_synthesis.acceptance import LEGACY_ATTAINMENT_ONLY, AcceptancePolicy
 from multidriver_swg.timeseries_synthesis.admission import (
+    CONTRIBUTIONS,
     Admitted,
+    ContributionRegistry,
     PreflightContext,
+    PreflightError,
     PreflightInputs,
     PreflightMode,
     Refusal,
@@ -80,7 +83,7 @@ from multidriver_swg.timeseries_synthesis.candidate_table import (
     ReplayToken,
     StatisticRecord,
 )
-from multidriver_swg.timeseries_synthesis.decisions import DECISIONS
+from multidriver_swg.timeseries_synthesis.decisions import DECISIONS, DecisionRegistry
 from multidriver_swg.timeseries_synthesis.design_storms import DesignStormEntry
 from multidriver_swg.timeseries_synthesis.gate import NTR, RAIN, GateInput
 from multidriver_swg.timeseries_synthesis.publisher import (
@@ -102,6 +105,7 @@ __all__ = [
     "Candidate",
     "CandidateOutcome",
     "FailureRecord",
+    "PreflightGroup",
     "RunInputs",
     "SnapshotGuardReached",
     "Skipped",
@@ -169,6 +173,15 @@ Compose = Callable[[Any], "AttemptResult | Skipped"]
 
 
 @dataclass(frozen=True)
+class PreflightGroup:
+    """What one set of candidates is preflighted with and resolves its selections from: its inputs, decisions and checks."""
+
+    inputs: PreflightInputs
+    decisions: DecisionRegistry = DECISIONS
+    contributions: ContributionRegistry = CONTRIBUTIONS
+
+
+@dataclass(frozen=True)
 class Candidate:
     """One candidate to evaluate: the form and arm it composes under, its gate input, its provenance and its units.
 
@@ -178,7 +191,7 @@ class Candidate:
     candidate (`route` is `legacy_two_search`) states `orders` (a mapping from `rain` and `ntr` to the driver's donor
     order, or a callable that takes the candidate's generator and returns it) and `rescale`, each driver's own rescaling
     of a donor, and `compose` is given the paired `donors.DonorUnit`. `attributes` are the variable attributes the
-    emitted event carries.
+    emitted event carries. A candidate whose decisions differ from the module-wide ones carries its own `preflight`.
     """
 
     form: str
@@ -196,6 +209,7 @@ class Candidate:
     ) = None
     rescale: Mapping[str, Callable[[str | int], donors.Attempt]] | None = None
     attributes: Mapping[str, str | int | float] = field(default_factory=dict)
+    preflight: PreflightGroup | None = None
 
     @property
     def split(self) -> bool:
@@ -211,6 +225,7 @@ class StochasticType:
     pool: CandidatePool
     slots: pandas.DataFrame
     candidates: Sequence[Candidate]
+    preflight: PreflightGroup | None = None
 
 
 @dataclass(frozen=True)
@@ -239,7 +254,9 @@ class RunInputs:
             raise ValueError(
                 "a run holds the candidates of exactly one input mode: stochastic types or return-level inputs"
             )
-        if not self.preflight:
+        if not self.preflight and not all(
+            holder.preflight is not None for holder in (*self.stochastic, *self.return_level)
+        ):
             raise ValueError("a run states the preflight inputs of every form and arm its candidates compose under")
 
 
@@ -649,16 +666,6 @@ def _failure_outcomes(evaluations: Sequence[_Evaluation]) -> tuple[CandidateOutc
     )
 
 
-def _selections_by_form(
-    run_inputs: RunInputs, configuration: TimeseriesSynthesisConfiguration | None
-) -> dict[tuple[str, str], Mapping[str, Any]]:
-    by_form = {}
-    for inputs in run_inputs.preflight:
-        context = PreflightContext(configuration, inputs, run_inputs.preflight_mode, DECISIONS)
-        by_form[(inputs.form, inputs.arm)] = _resolve(context)[0]
-    return by_form
-
-
 @pair_side(pair="timeseries-synthesis.fill_and_extend", side="current")
 @pair_side(pair="timeseries-synthesis.finalising_cell", side="current")
 def synthesize(
@@ -671,14 +678,40 @@ def synthesize(
     """
     if not isinstance(run_inputs, RunInputs):
         raise TypeError(f"run_inputs is a RunInputs, not {type(run_inputs).__name__}")
-    for inputs in run_inputs.preflight:
-        preflight(configuration, inputs, run_inputs.preflight_mode)
-    selections = _selections_by_form(run_inputs, configuration)
+    module_wide = [PreflightGroup(inputs) for inputs in run_inputs.preflight]
+    groups = {
+        id(group): group
+        for group in (
+            *module_wide,
+            *(holder.preflight for holder in (*run_inputs.stochastic, *run_inputs.return_level)),
+        )
+        if group is not None
+    }
+    refusals = []
+    for group in groups.values():
+        try:
+            preflight(
+                configuration,
+                group.inputs,
+                run_inputs.preflight_mode,
+                decisions=group.decisions,
+                contributions=group.contributions,
+            )
+        except PreflightError as error:
+            refusals.extend(error.refusals)
+    if refusals:
+        raise PreflightError(refusals)
+    resolved = {
+        key: _resolve(PreflightContext(configuration, group.inputs, run_inputs.preflight_mode, group.decisions))[0]
+        for key, group in groups.items()
+    }
+    by_form = {(group.inputs.form, group.inputs.arm): resolved[id(group)] for group in module_wide}
     policy = run_inputs.policy
 
-    def selected(candidate: Candidate) -> Mapping[str, Any]:
+    def selected(candidate: Candidate, group: PreflightGroup | None) -> Mapping[str, Any]:
+        chosen = by_form if group is None else {(group.inputs.form, group.inputs.arm): resolved[id(group)]}
         try:
-            return selections[(candidate.form, candidate.arm)]
+            return chosen[(candidate.form, candidate.arm)]
         except KeyError:
             raise ValueError(
                 f"a candidate composes under form {candidate.form!r} arm {candidate.arm!r}, which no preflight input states"
@@ -696,7 +729,7 @@ def synthesize(
             _evaluate(
                 candidate,
                 {"event_type": group.event_type, "candidate_index": index},
-                selected(candidate),
+                selected(candidate, candidate.preflight or group.preflight),
                 policy,
                 keyring,
             )
@@ -723,7 +756,11 @@ def synthesize(
         if candidate.design_event_id is None:
             raise ValueError("a return-level candidate is keyed by its design-event identifier")
         result = _evaluate(
-            candidate, {"design_event_id": candidate.design_event_id}, selected(candidate), policy, keyring
+            candidate,
+            {"design_event_id": candidate.design_event_id},
+            selected(candidate, candidate.preflight),
+            policy,
+            keyring,
         )
         evaluations.append(result)
         if result.admissible:

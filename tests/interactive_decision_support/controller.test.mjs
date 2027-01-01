@@ -217,6 +217,23 @@ test("procedure state marks only a matching digest and states the three outcome 
   assert.deepEqual(interactive.markedIdentifiers, []);
 });
 
+test("the shared choice-in-force state marks recorded choices with writer and confirmation", () => {
+  const page = pageData({
+    choice_in_force: [
+      { key: ["rain"], identifier: "10", value: "10.0", writer: "interactive", confirmed: true },
+      { key: ["surge"], identifier: "1", value: "1.5", writer: null, confirmed: false },
+    ],
+  });
+  const state = ids.choiceInForceState(page);
+  assert.deepEqual(state.markedIdentifiers, ["10", "1"]);
+  assert.match(state.statusText, /rain = 10\.0 \(writer: interactive; confirmed on the evidence shown\)/);
+  assert.match(state.statusText, /surge = 1\.5 \(writer: not recorded; not confirmed on the evidence shown\)/);
+  assert.equal(ids.candidateInForce(page.candidates[0], state), true);
+  assert.equal(ids.candidateInForce(page.candidates[1], state), false);
+  assert.equal(ids.candidateInForce(page.candidates[2], state), true);
+  assert.deepEqual(ids.choiceInForceState(pageData()).markedIdentifiers, []);
+});
+
 test("comparison selection and copy fields commit nothing and building is pure", () => {
   const data = pageData();
   const before = JSON.stringify(data);

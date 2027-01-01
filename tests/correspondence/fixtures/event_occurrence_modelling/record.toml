@@ -64,9 +64,9 @@ seed = 3020
 numpy = "2.4.6"
 
 [[fixture]]
-name = "sim_cdf_compound"
+name = "sim_cdf_combined"
 digest = "npz-bytes:1:532cf011b042327b7f3a426ac7e559dbcb7557320660c7e17d4c525d7ea4d921"
-generator = "sim_cdf_compound"
+generator = "sim_cdf_combined"
 seed = 3019
 numpy = "2.4.6"
 
@@ -99,9 +99,9 @@ seed = 3007
 numpy = "2.4.6"
 
 [[fixture]]
-name = "sim_obs_compound"
+name = "sim_obs_combined"
 digest = "npz-bytes:1:861c6d9eccd5ccb1369c113c0c85789d2de8ff94c29f0dbd96fbe76158c5974d"
-generator = "sim_obs_compound"
+generator = "sim_obs_combined"
 seed = 3013
 numpy = "2.4.6"
 
@@ -134,9 +134,9 @@ seed = 3010
 numpy = "2.4.6"
 
 [[fixture]]
-name = "sim_sim_compound"
+name = "sim_sim_combined"
 digest = "npz-bytes:1:d1877e9ac19341737a5e74a7ee07a1f487cf9eb933cf87c332f591dd885c9869"
-generator = "sim_sim_compound"
+generator = "sim_sim_combined"
 seed = 3016
 numpy = "2.4.6"
 

@@ -97,6 +97,7 @@ from multidriver_swg.marginal_distribution_fitting.lag_supports import (
     sample_entry,
     sample_identity,
 )
+from multidriver_swg.marginal_distribution_fitting.modelled_statistics import write_modelled_statistics
 from multidriver_swg.marginal_distribution_fitting.vocabulary import (
     STEP_BOXCOX,
     STEP_IDENTITY,
@@ -475,7 +476,13 @@ def _modelled_classes(fits: Sequence[FitIdentifier]) -> list[str]:
 def _resolve_class(
     event_class: str, record: Mapping[str, Any], selection: SelectionArtifact
 ) -> tuple[dict[str, AcceptedFit], list[Refusal]]:
-    """Resolve one accepted fit for each statistic the record holds for `event_class`, and every refusal on the way."""
+    """Resolve one accepted fit for each modelled statistic of `event_class`, and every refusal on the way.
+
+    When the selection's `statistics` table names the statistics of this class, that list is the coverage set, in
+    the candidate record's order: a named statistic the record lacks is refused, a selected fit naming a statistic
+    outside the list is refused, and the accepted document holds only the named statistics.  A class the selection
+    names no statistics for keeps every statistic the record holds, as before.
+    """
     chosen = [fit for fit in selection.fits if fit.event_class == event_class]
     class_entry = record["classes"].get(event_class)
     if class_entry is None:
@@ -483,12 +490,29 @@ def _resolve_class(
             Refusal(UNKNOWN, event_class, fit.statistic, str(fit), "the candidate fit record holds no such event class")
             for fit in chosen
         ]
-    statistics = list(class_entry["statistics"])
-    refusals = [
-        Refusal(UNKNOWN, event_class, fit.statistic, str(fit), "the candidate fit record holds no such statistic")
+    record_statistics = list(class_entry["statistics"])
+    named = selection.statistics(event_class)
+    refusals: list[Refusal] = []
+    if named is None:
+        statistics = record_statistics
+    else:
+        named_set = set(named)
+        statistics = [name for name in record_statistics if name in named_set]
+        refusals.extend(
+            Refusal(UNKNOWN, event_class, name, None, "the candidate fit record holds no such statistic")
+            for name in named
+            if name not in record_statistics
+        )
+    statistic_refusal = (
+        "the candidate fit record holds no such statistic"
+        if named is None
+        else "the selection's statistics table names no such modelled statistic"
+    )
+    refusals.extend(
+        Refusal(UNKNOWN, event_class, fit.statistic, str(fit), statistic_refusal)
         for fit in chosen
         if fit.statistic not in statistics
-    ]
+    )
     accepted: dict[str, AcceptedFit] = {}
     refusals += coverage_refusals(event_class, statistics, selection.fits)
     for statistic in statistics:
@@ -743,18 +767,32 @@ def _plain(value: Any) -> Any:
     return value
 
 
+def modelled_statistics(acceptance: Acceptance) -> dict[str, list[str]]:
+    """The modelled-statistics table `acceptance` states: each event class's accepted statistic names, in order.
+
+    The table is `modelled_statistics.json`: one entry per event class the accepted document covers, with the
+    statistic names in the order the accepted document states them (`accepted_marginals.json` `classes` table).
+    `write_acceptance` writes it through `write_modelled_statistics` when it is handed a path for it.
+    """
+    classes = acceptance.accepted["classes"]
+    return {event_class: list(entry["accepted"]) for event_class, entry in classes.items()}
+
+
 def write_acceptance(
     acceptance: Acceptance,
     accepted_path: str | Path,
     copula_input_path: str | Path,
     lag_supports_path: str | Path | None = None,
+    modelled_statistics_path: str | Path | None = None,
 ) -> None:
-    """Write the documents, `accepted_marginals.json` and `copula_input.json` and, where a path is given, `lag_supports.json`, with no NaN or infinity in them."""
+    """Write the documents, `accepted_marginals.json` and `copula_input.json` and, where a path is given, `lag_supports.json` and `modelled_statistics.json`, with no NaN or infinity in them."""
     outputs = [(acceptance.accepted, accepted_path), (acceptance.copula_input, copula_input_path)]
     if lag_supports_path is not None:
         outputs.append((acceptance.lag_supports, lag_supports_path))
     for document, path in outputs:
         Path(path).write_text(json.dumps(_plain(document), indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    if modelled_statistics_path is not None:
+        write_modelled_statistics(modelled_statistics(acceptance), modelled_statistics_path)
 
 
 def run_acceptance(
@@ -765,12 +803,14 @@ def run_acceptance(
     accepted_path: str | Path,
     copula_input_path: str | Path,
     lag_supports_path: str | Path | None = None,
+    modelled_statistics_path: str | Path | None = None,
 ) -> Acceptance:
     """Run the rule over its three inputs and write its outputs, or raise `AcceptanceError` and write none.
 
     `selection_path` is the run's recorded selection, read through the run-configuration loader; `None` is a run that
     records none and models nothing. `lag_supports_path` is where the third output goes; a caller that passes none
-    builds the lag supports and writes no file for them.
+    builds the lag supports and writes no file for them. `modelled_statistics_path` is where the class-to-statistics
+    table goes; a caller that passes none writes no file for it.
     """
     record = read_candidate_record(candidate_record_path)
     events = read_events(event_set_path)
@@ -783,5 +823,11 @@ def run_acceptance(
     except SelectionArtifactError as error:
         raise AcceptanceError(f"the selection document {str(selection_path)!r} cannot be read: {error}") from error
     acceptance = accept_marginals(selection, record, events, side_selection, lag_declarations)
-    write_acceptance(acceptance, accepted_path, copula_input_path, lag_supports_path)
+    write_acceptance(
+        acceptance,
+        accepted_path,
+        copula_input_path,
+        lag_supports_path,
+        modelled_statistics_path,
+    )
     return acceptance

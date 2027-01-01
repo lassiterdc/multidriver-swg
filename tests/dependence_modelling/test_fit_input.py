@@ -202,8 +202,8 @@ def test_a_class_a_file_does_not_hold_or_the_statistics_do_not_hold_is_refused(t
         _read(tmp_path, copula=copula)
     (tmp_path / "x").mkdir()
     accepted_path, copula_path = _files(tmp_path / "x")
-    with pytest.raises(FitInputError, match="class 'wind', which the modelled statistics do not hold"):
-        read_fit_input(accepted_path, copula_path, _load("modelled_statistics.json"), [_entry("wind", ["a", "b"])])
+    with pytest.raises(FitInputError, match="class 'combined', which the modelled statistics do not hold"):
+        read_fit_input(accepted_path, copula_path, _load("modelled_statistics.json"), [_entry("combined", ["a", "b"])])
 
 
 def test_the_selection_names_a_class_once(tmp_path):

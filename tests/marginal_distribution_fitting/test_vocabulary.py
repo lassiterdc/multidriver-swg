@@ -55,10 +55,10 @@ LEGACY_FINAL_NAMES = (
     ("rain", "precip_depth_mm_cvm-0.96_notrns_dist-weibull_min_fixed_loc"),
     ("rain", "max_mean_1hrsurge_peak_after_16hrrain_peak_h_cvm-0.98_notrns_dist-t"),
     ("rain", "max_4hr_mean_mm_per_hr_cvm-0.96_notrns_dist-chi"),
-    ("compound", "surge_peak_ft_cvm-0.94_notrns_dist-weibull_min_fixed_loc"),
-    ("compound", "precip_depth_mm_cvm-0.86_notrns_dist-genpareto"),
-    ("compound", "max_mean_16hrsurge_peak_after_24hrrain_peak_h_cvm-0.94_notrns_dist-weibull_min"),
-    ("compound", "max_4hr_mean_mm_per_hr_cvm-0.97_trns_1_bxcx_dist-t"),
+    ("combined", "surge_peak_ft_cvm-0.94_notrns_dist-weibull_min_fixed_loc"),
+    ("combined", "precip_depth_mm_cvm-0.86_notrns_dist-genpareto"),
+    ("combined", "max_mean_16hrsurge_peak_after_24hrrain_peak_h_cvm-0.94_notrns_dist-weibull_min"),
+    ("combined", "max_4hr_mean_mm_per_hr_cvm-0.97_trns_1_bxcx_dist-t"),
 )
 
 EXPECTED_LEGACY_IDENTIFIERS = (
@@ -70,10 +70,10 @@ EXPECTED_LEGACY_IDENTIFIERS = (
     "rain.precip_depth_mm.weibull_min_fixed_loc.identity",
     "rain.max_mean_1hrsurge_peak_after_16hrrain_peak_h.t.identity",
     "rain.max_4hr_mean_mm_per_hr.chi.identity",
-    "compound.surge_peak_ft.weibull_min_fixed_loc.identity",
-    "compound.precip_depth_mm.genpareto.identity",
-    "compound.max_mean_16hrsurge_peak_after_24hrrain_peak_h.weibull_min.identity",
-    "compound.max_4hr_mean_mm_per_hr.t.boxcox",
+    "combined.surge_peak_ft.weibull_min_fixed_loc.identity",
+    "combined.precip_depth_mm.genpareto.identity",
+    "combined.max_mean_16hrsurge_peak_after_24hrrain_peak_h.weibull_min.identity",
+    "combined.max_4hr_mean_mm_per_hr.t.boxcox",
 )
 
 
@@ -221,8 +221,8 @@ def test_the_goodness_of_fit_value_is_dropped_and_the_family_token_and_suffix_ca
 def test_the_class_comes_from_the_caller_not_from_the_name() -> None:
     name = "precip_depth_mm_cvm-0.86_notrns_dist-genpareto"
     assert legacy_fit_identifier(name, "surge").event_class == "surge"
-    assert legacy_fit_identifier(name, "compound").event_class == "compound"
-    assert LEGACY_EVENT_KEY_CLASS == {"surge_events": "surge", "rain_events": "rain", "compound_events": "compound"}
+    assert legacy_fit_identifier(name, "combined").event_class == "combined"
+    assert LEGACY_EVENT_KEY_CLASS == {"surge_events": "surge", "rain_events": "rain", "compound_events": "combined"}
 
 
 def test_a_chain_lists_its_steps_in_the_order_the_legacy_name_writes_them() -> None:

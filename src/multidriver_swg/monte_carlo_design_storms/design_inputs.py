@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from multidriver_swg.dependence_modelling import regular_exceedance
 from multidriver_swg.dependence_modelling.artifact import (
@@ -39,6 +39,13 @@ from multidriver_swg.dependence_modelling.artifact import (
 from multidriver_swg.dependence_modelling.sampling import admissible_sets
 from multidriver_swg.event_frequency_assessment import conversions
 from multidriver_swg.event_frequency_assessment.fit import AnnualMaximaFit, FittedStatistic
+from multidriver_swg.event_occurrence_modelling.observed_occurrence import ALL_EVENTS
+from multidriver_swg.event_occurrence_modelling.occurrence_record import (
+    EVENT_TYPES,
+    OccurrenceRecord,
+    OccurrenceRecordError,
+)
+from multidriver_swg.event_occurrence_modelling.occurrence_record import rate as occurrence_rate
 from multidriver_swg.monte_carlo_design_storms import routes
 from multidriver_swg.monte_carlo_design_storms.sampling_config import TargetConfig
 
@@ -123,26 +130,54 @@ def margin_from_fitted_statistic(fitted: FittedStatistic, *, population: str | N
     )
 
 
+EVENTS_SUFFIX = "_events"
+
+
+def _event_type_of(population: str | None) -> str | None:
+    """The event type a `{type}_events` population label names, or `None` for another label."""
+    if population is None or not population.endswith(EVENTS_SUFFIX):
+        return None
+    event_type = population[: -len(EVENTS_SUFFIX)]
+    return event_type if event_type in EVENT_TYPES else None
+
+
 @dataclass(frozen=True)
 class OccurrenceBasis:
-    """The occurrence model an observed record declares, with the year count and rate that annualise a joint target."""
+    """The occurrence model an observed record declares, with the year count and rate that annualise a joint target.
+
+    `rate` is the record's rate over every event type; `type_rates` holds each type's own rate where the record was
+    read from counts and can state one.
+    """
 
     identifier: str
     model: str | None
     record_year_count: int
     rate: float | None
     population: str | None
+    type_rates: Mapping[str, float | None] = field(default_factory=dict)
 
     @classmethod
-    def from_record(cls, identifier: str, record: object) -> OccurrenceBasis:
-        """The basis an `OccurrenceRecord` declares: its occurrence model, record-year count, rate and population."""
+    def from_record(cls, identifier: str, record: OccurrenceRecord) -> OccurrenceBasis:
+        """The basis an `OccurrenceRecord` declares: its model, record-year count, overall and per-type rates and population."""
+        try:
+            type_rates = {event_type: occurrence_rate(record, event_type) for event_type in EVENT_TYPES}
+        except OccurrenceRecordError:
+            type_rates = dict.fromkeys(EVENT_TYPES)
         return cls(
             identifier=identifier,
-            model=getattr(record, "occurrence_model", None),
+            model=record.occurrence_model,
             record_year_count=int(record.record_year_count),
-            rate=getattr(record, "event_rate", None),
-            population=getattr(record, "population", None),
+            rate=record.event_rate,
+            population=record.population,
+            type_rates=type_rates,
         )
+
+    def rate_for(self, population: str | None) -> float | None:
+        """The yearly rate of the events `population` names: a type's own rate for `{type}_events`, else the overall rate."""
+        event_type = _event_type_of(population)
+        if event_type is not None and event_type in self.type_rates:
+            return self.type_rates[event_type]
+        return self.rate
 
 
 @dataclass(frozen=True)
@@ -258,9 +293,8 @@ def admit_target(target: TargetConfig, inputs: DesignInputs, *, evaluator: str |
         margins[name] = margin
 
     occurrence = conversion = None
-    scale = None
     if target.occurrence_conversion is not None:
-        occurrence, conversion, scale = _occurrence(target, inputs, where)
+        occurrence, conversion = _occurrence(target, inputs, where)
 
     populations = {
         f"margin {margin.identifier!r}": margin.population
@@ -272,10 +306,11 @@ def admit_target(target: TargetConfig, inputs: DesignInputs, *, evaluator: str |
             populations[f"{label} {target.copula if artifact is copula else target.timing_copula!r}"] = (
                 artifact.population
             )
-    if occurrence is not None and occurrence.population is not None:
-        populations[f"occurrence record {occurrence.identifier!r}"] = occurrence.population
-    if len(set(populations.values())) > 1:
-        raise MixedPopulationError(f"{where} reads more than one eligible-event population: {populations}")
+    population = _eligible_population(populations, occurrence, where)
+    scale = None
+    if occurrence is not None:
+        assert conversion is not None
+        scale = _occurrence_scale(target, occurrence, conversion, population, where)
 
     joint_level = formulation.level_read == routes.JOINT and routes.DESIGN_STORM_COPULA in read_kinds
     if joint_level:
@@ -315,10 +350,41 @@ def admit_target(target: TargetConfig, inputs: DesignInputs, *, evaluator: str |
     )
 
 
+def _eligible_population(populations: Mapping[str, str], occurrence: OccurrenceBasis | None, where: str) -> str | None:
+    """The one eligible-event population the target reads, or the refusal naming every population its inputs declare.
+
+    An occurrence record drawn from `all_events` counts every type, so paired with a `{type}_events` input it supplies
+    that type's own rate and describes the same events. Any other pair of distinct labels mixes populations.
+    """
+    labels = set(populations.values())
+    occurrence_label = occurrence.population if occurrence is not None else None
+    if len(labels) > 1:
+        raise _mixed_population(populations, occurrence, where)
+    label = next(iter(labels), None)
+    if occurrence_label is None:
+        return label
+    if label is None:
+        return occurrence_label
+    if occurrence_label == label:
+        return label
+    if occurrence_label == ALL_EVENTS and _event_type_of(label) is not None:
+        return label
+    raise _mixed_population(populations, occurrence, where)
+
+
+def _mixed_population(
+    populations: Mapping[str, str], occurrence: OccurrenceBasis | None, where: str
+) -> MixedPopulationError:
+    declared = dict(populations)
+    if occurrence is not None and occurrence.population is not None:
+        declared[f"occurrence record {occurrence.identifier!r}"] = occurrence.population
+    return MixedPopulationError(f"{where} reads more than one eligible-event population: {declared}")
+
+
 def _occurrence(
     target: TargetConfig, inputs: DesignInputs, where: str
-) -> tuple[OccurrenceBasis, conversions.Conversion, float]:
-    """The occurrence record, the selected conversion and the scale it annualises with, each checked."""
+) -> tuple[OccurrenceBasis, conversions.Conversion]:
+    """The occurrence record and the selected conversion, each checked."""
     assert target.occurrence_record is not None and target.occurrence_conversion is not None
     record = _lookup(inputs.occurrence_records, target.occurrence_record, "occurrence record", where)
     assert isinstance(record, OccurrenceBasis)
@@ -338,23 +404,33 @@ def _occurrence(
             f"selects the conversion {selected!r}: the two annualise on different bases"
         )
     conversion = conversions.require_target(selected, target.return_period_scale.value)
-    if conversion.inputs == ("rate",):
-        if record.rate is None or not math.isfinite(record.rate):
-            raise UnregisteredOccurrenceModelError(
-                f"{where}: the occurrence record {record.identifier!r} states no event rate"
-            )
-        scale = float(record.rate)
-    elif conversion.inputs == ("count",):
-        if target.occurrence_count is None:
-            raise DesignInputError(
-                f"{where}: the conversion {selected!r} annualises with a count, and the target names no occurrence_count"
-            )
-        scale = float(target.occurrence_count)
-    else:
+    if conversion.inputs not in (("rate",), ("count",)):
         raise DesignInputError(
             f"{where}: the conversion {selected!r} reads the inputs {list(conversion.inputs)}, which the sampler cannot supply"
         )
-    return record, conversion, scale
+    return record, conversion
+
+
+def _occurrence_scale(
+    target: TargetConfig,
+    record: OccurrenceBasis,
+    conversion: conversions.Conversion,
+    population: str | None,
+    where: str,
+) -> float:
+    """The rate or count the selected conversion annualises with, read for the target's own population."""
+    if conversion.inputs == ("rate",):
+        rate = record.rate_for(population)
+        if rate is None or not math.isfinite(rate):
+            raise UnregisteredOccurrenceModelError(
+                f"{where}: the occurrence record {record.identifier!r} states no event rate"
+            )
+        return float(rate)
+    if target.occurrence_count is None:
+        raise DesignInputError(
+            f"{where}: the conversion {conversion.name!r} annualises with a count, and the target names no occurrence_count"
+        )
+    return float(target.occurrence_count)
 
 
 __all__ = [

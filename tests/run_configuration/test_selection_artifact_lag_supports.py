@@ -41,7 +41,7 @@ def _document(*entries: object, rule: str = "modelled-selection:4") -> dict:
 
 
 def _entry(**fields: object) -> dict:
-    return {"key": "rain", "class": "compound", "statistic": "rain_depth", **fields}
+    return {"key": "rain", "class": "combined", "statistic": "rain_depth", **fields}
 
 
 def test_absent_table_requests_no_support():
@@ -51,15 +51,15 @@ def test_absent_table_requests_no_support():
 def test_entry_is_read_with_its_key_form_and_no_fit_unless_requested():
     (request,) = SelectionArtifact(_document(_entry())).lag_supports
     assert request.key == "rain"
-    assert request.event_class == "compound"
+    assert request.event_class == "combined"
     assert request.statistic == "rain_depth"
     assert request.fit_identifier is None
 
 
 def test_requested_fit_is_parsed_to_a_fit_identifier():
-    entry = _entry(fit_identifier="compound.rain_depth.gamma.identity")
+    entry = _entry(fit_identifier="combined.rain_depth.gamma.identity")
     (request,) = SelectionArtifact(_document(entry)).lag_supports
-    assert request.fit_identifier == FitIdentifier.parse("compound.rain_depth.gamma.identity")
+    assert request.fit_identifier == FitIdentifier.parse("combined.rain_depth.gamma.identity")
 
 
 def test_scalar_key_and_one_element_array_key_are_two_keys():
@@ -97,7 +97,7 @@ def test_key_of_another_type_is_refused_by_entry_and_field(key):
 
 
 @pytest.mark.parametrize("field", ["class", "statistic"])
-@pytest.mark.parametrize("value", [1, None, "", "  ", ["compound"]])
+@pytest.mark.parametrize("value", [1, None, "", "  ", ["combined"]])
 def test_class_and_statistic_must_be_non_empty_strings(field, value):
     with pytest.raises(SelectionArtifactError, match=rf"entry 0 field '{field}'"):
         SelectionArtifact(_document(_entry(**{field: value})))
@@ -113,7 +113,7 @@ def test_repeated_tuple_key_is_refused():
         SelectionArtifact(_document(_entry(key=["a", "b"]), _entry(key=["a", "b"])))
 
 
-@pytest.mark.parametrize("spelling", [1, None, ["compound.rain_depth.gamma.identity"], "gamma", "", "a..c.d"])
+@pytest.mark.parametrize("spelling", [1, None, ["combined.rain_depth.gamma.identity"], "gamma", "", "a..c.d"])
 def test_unparsable_fit_identifier_is_refused_by_entry_and_field(spelling):
     with pytest.raises(SelectionArtifactError, match=r"entry 0 field 'fit_identifier'"):
         SelectionArtifact(_document(_entry(fit_identifier=spelling)))
@@ -122,8 +122,8 @@ def test_unparsable_fit_identifier_is_refused_by_entry_and_field(spelling):
 @pytest.mark.parametrize(
     ("spelling", "component"),
     [
-        ("other.rain_depth.gamma.identity", "class"),
-        ("compound.surge.gamma.identity", "statistic"),
+        ("rain.rain_depth.gamma.identity", "class"),
+        ("combined.surge.gamma.identity", "statistic"),
     ],
 )
 def test_fit_identifier_naming_another_class_or_statistic_is_refused(spelling, component):
@@ -139,10 +139,10 @@ def test_table_that_is_not_an_array_of_tables_is_refused(declared):
         SelectionArtifact(document)
 
 
-def test_undeclared_class_statistic_or_fit_is_not_this_documents_refusal():
-    entry = _entry(**{"class": "atlantis"}, statistic="junk", fit_identifier="atlantis.junk.gamma.identity")
+def test_undeclared_statistic_or_fit_is_not_this_documents_refusal():
+    entry = _entry(statistic="junk", fit_identifier="combined.junk.atlantis.identity")
     (request,) = SelectionArtifact(_document(entry)).lag_supports
-    assert request.event_class == "atlantis"
+    assert request.statistic == "junk"
 
 
 def test_second_form_does_not_name_the_table():
@@ -154,9 +154,9 @@ def test_array_of_tables_in_a_toml_file_keeps_scalar_and_array_keys_apart(tmp_pa
     path = tmp_path / "selection.toml"
     path.write_text(
         _TOML_HEADER
-        + '[[lag_supports]]\nkey = "rain"\nclass = "compound"\nstatistic = "rain_depth"\n'
-        + '[[lag_supports]]\nkey = ["rain"]\nclass = "compound"\nstatistic = "rain_depth"\n'
-        + 'fit_identifier = "compound.rain_depth.gamma.identity"\n',
+        + '[[lag_supports]]\nkey = "rain"\nclass = "combined"\nstatistic = "rain_depth"\n'
+        + '[[lag_supports]]\nkey = ["rain"]\nclass = "combined"\nstatistic = "rain_depth"\n'
+        + 'fit_identifier = "combined.rain_depth.gamma.identity"\n',
         encoding="utf-8",
     )
     first, second = load_selection(path).lag_supports
@@ -168,8 +168,8 @@ def test_toml_repeated_key_error_carries_the_path(tmp_path: Path):
     path = tmp_path / "selection.toml"
     path.write_text(
         _TOML_HEADER
-        + '[[lag_supports]]\nkey = "rain"\nclass = "c"\nstatistic = "s"\n'
-        + '[[lag_supports]]\nkey = "rain"\nclass = "c"\nstatistic = "s"\n',
+        + '[[lag_supports]]\nkey = "rain"\nclass = "rain"\nstatistic = "s"\n'
+        + '[[lag_supports]]\nkey = "rain"\nclass = "rain"\nstatistic = "s"\n',
         encoding="utf-8",
     )
     with pytest.raises(SelectionArtifactError, match=r"selection\.toml.*entry 1 repeats"):
@@ -183,19 +183,19 @@ def _written_then_loaded(tmp_path: Path, requests: list[LagSupportRequest]) -> t
 
 
 def test_written_scalar_and_one_element_array_keys_load_back_as_two_keys(tmp_path: Path):
-    fit = FitIdentifier.parse("compound.rain_depth.gamma.identity")
+    fit = FitIdentifier.parse("combined.rain_depth.gamma.identity")
     requests = [
-        LagSupportRequest("rain", "compound", "rain_depth"),
-        LagSupportRequest(("rain",), "compound", "rain_depth", fit),
-        LagSupportRequest(("rain", "surge"), "compound", "rain_depth"),
+        LagSupportRequest("rain", "combined", "rain_depth"),
+        LagSupportRequest(("rain",), "combined", "rain_depth", fit),
+        LagSupportRequest(("rain", "surge"), "combined", "rain_depth"),
     ]
     assert _written_then_loaded(tmp_path, requests) == tuple(requests)
 
 
 def test_written_text_with_awkward_characters_loads_back_unchanged(tmp_path: Path):
     requests = [
-        LagSupportRequest('a "b"\\c\u00e9\n', "c\tx", "s'"),
-        LagSupportRequest(("\u00fc", "x y"), "c", "s"),
+        LagSupportRequest('a "b"\\c\u00e9\n', "combined", "s'"),
+        LagSupportRequest(("\u00fc", "x y"), "rain", "s"),
     ]
     assert _written_then_loaded(tmp_path, requests) == tuple(requests)
 
@@ -207,10 +207,10 @@ def test_no_requests_render_nothing():
 @pytest.mark.parametrize(
     "requests",
     [
-        [LagSupportRequest("", "c", "s")],
-        [LagSupportRequest((), "c", "s")],
-        [LagSupportRequest("k", "c", "s"), LagSupportRequest("k", "c", "t")],
-        [LagSupportRequest("k", "c", "s", FitIdentifier.parse("other.s.gamma.identity"))],
+        [LagSupportRequest("", "rain", "s")],
+        [LagSupportRequest((), "rain", "s")],
+        [LagSupportRequest("k", "rain", "s"), LagSupportRequest("k", "rain", "t")],
+        [LagSupportRequest("k", "rain", "s", FitIdentifier.parse("surge.s.gamma.identity"))],
     ],
 )
 def test_writer_refuses_a_request_the_loader_would_refuse(requests):

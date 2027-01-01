@@ -80,17 +80,17 @@ EXCLUSION_DEFINITIONS = (
 
 SELECTION = """\
 rule = "modelled-selection:4"
-selection = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]
+selection = ["combined.rainfall_depth.gamma.identity", "combined.surge_height.lognormal.identity"]
 
 [statistics]
-compound = ["rainfall_depth", "surge_height", "wind"]
+combined = ["rainfall_depth", "surge_height", "wind"]
 
 [copula_input]
 copula_input_values = "rank"
 
 [[dependence]]
-event_class = "compound"
-marginals = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]
+event_class = "combined"
+marginals = ["combined.rainfall_depth.gamma.identity", "combined.surge_height.lognormal.identity"]
 
 [dependence.fit_setting]
 selection_criterion = "aic"
@@ -285,7 +285,7 @@ def test_a_fragment_made_on_another_runs_evidence_is_refused_naming_the_record_a
         "candidate_marginals.json": f"{EVIDENCE_DIRECTORY}/candidate_marginals.json",
         "event_set.json": f"{EVIDENCE_DIRECTORY}/event_set.json",
     }
-    fragment = run.fragment("marginals", records, {"event class": "compound", "statistic": "rainfall_depth"}, ["x"])
+    fragment = run.fragment("marginals", records, {"event class": "combined", "statistic": "rainfall_depth"}, ["x"])
     made_on = sha256(other)
     run.evidence("event_set.json", event_set(marker="b"))
     before = digests(run.configuration, run.selection, marginals)
@@ -338,7 +338,7 @@ def test_an_identifier_that_is_a_candidate_under_another_key_is_refused_naming_t
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     run = make_run(tmp_path)
-    document = {"classes": {"compound": {"statistics": ["x"]}, "rain": {"statistics": ["y"]}}}
+    document = {"classes": {"combined": {"statistics": ["x"]}, "rain": {"statistics": ["y"]}}}
     run.evidence("statistic_evidence.json", document)
     records = {"statistic_evidence.json": f"{EVIDENCE_DIRECTORY}/statistic_evidence.json"}
     fragment = run.fragment("statistics", records, {"event class": "rain"}, ["x"])
@@ -346,7 +346,7 @@ def test_an_identifier_that_is_a_candidate_under_another_key_is_refused_naming_t
     assert apply_fragment(fragment, run.directory) == EXIT_REFUSED
     message = capsys.readouterr().err
     assert "'x'" in message
-    assert "'compound'" in message
+    assert "'combined'" in message
 
 
 def test_a_non_composite_row_chooses_one_value(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -466,7 +466,10 @@ def test_a_threshold_with_a_note_and_then_another_without_leaves_the_new_value_a
     assert configured_threshold(run) == 20.0
     document = tomllib.loads(run.selection.read_text())
     assert "thresholds.rain" not in document.get("justifications", {})
-    assert "thresholds.rain" not in document["stamp"]["inputs"]
+    relative = f"{EVIDENCE_DIRECTORY}/threshold_sweep.json"
+    assert document["stamp"]["inputs"]["thresholds.rain"] == [
+        {"path": relative, "sha256": sha256(run.directory / relative)}
+    ]
     assert event_definitions_read == [10.0, 20.0]
     assert not stray_partials(run)
 
@@ -499,6 +502,44 @@ def test_the_value_already_in_force_with_a_new_note_stages_no_table_edit_and_rep
     assert held["justifications"]["thresholds.rain"]["text"] == "note B"
     assert held["justifications"]["thresholds.rain"]["choice"] == canonical_choice(configured_threshold(run))
     assert held["stamp"]["inputs"]["thresholds.rain"] == stamp
+
+
+def test_applying_the_unchanged_threshold_without_a_note_records_the_evidence_and_changes_no_setting(
+    tmp_path: Path,
+) -> None:
+    run = make_run(tmp_path)
+    sweep(run, 25.0, 10.0)
+    configuration_before = run.configuration.read_bytes()
+
+    assert threshold(run, "25") == EXIT_COMPLETED
+
+    assert run.configuration.read_bytes() == configuration_before
+    document = tomllib.loads(run.selection.read_text())
+    relative = f"{EVIDENCE_DIRECTORY}/threshold_sweep.json"
+    assert document["stamp"]["inputs"]["thresholds.rain"] == [
+        {"path": relative, "sha256": sha256(run.directory / relative)}
+    ]
+    assert "thresholds.rain" not in document.get("justifications", {})
+    assert not stray_partials(run)
+
+
+def test_applying_the_unchanged_exclusions_without_a_note_records_the_evidence_and_changes_no_setting(
+    tmp_path: Path,
+) -> None:
+    run = make_run(tmp_path, event_definitions=EXCLUSION_DEFINITIONS)
+    run.evidence("event_set.json", event_set())
+    configuration_before = run.configuration.read_bytes()
+
+    assert exclusion(run, "10") == EXIT_COMPLETED
+
+    assert run.configuration.read_bytes() == configuration_before
+    document = tomllib.loads(run.selection.read_text())
+    relative = f"{EVIDENCE_DIRECTORY}/event_set.json"
+    assert document["stamp"]["inputs"]["exclusion.run"] == [
+        {"path": relative, "sha256": sha256(run.directory / relative)}
+    ]
+    assert "exclusion.run" not in document.get("justifications", {})
+    assert not stray_partials(run)
 
 
 def test_a_threshold_edit_keeps_every_other_byte_of_the_commented_configuration(tmp_path: Path) -> None:
@@ -579,13 +620,13 @@ def test_a_note_for_a_run_with_no_selection_document_is_refused_and_a_bare_choic
 def test_a_statistics_choice_replaces_the_class_set_and_records_its_evidence(tmp_path: Path) -> None:
     run = make_run(tmp_path)
     run.evidence(
-        "statistic_evidence.json", {"classes": {"compound": {"statistics": ["rainfall_depth", "surge_height", "wind"]}}}
+        "statistic_evidence.json", {"classes": {"combined": {"statistics": ["rainfall_depth", "surge_height", "wind"]}}}
     )
     relative = f"{EVIDENCE_DIRECTORY}/statistic_evidence.json"
     fragment = run.fragment(
         "statistics",
         {"statistic_evidence.json": relative},
-        {"event class": "compound"},
+        {"event class": "combined"},
         ["rainfall_depth", "surge_height"],
         "no wind",
     )
@@ -593,19 +634,19 @@ def test_a_statistics_choice_replaces_the_class_set_and_records_its_evidence(tmp
     assert apply_fragment(fragment, run.directory) == EXIT_COMPLETED
 
     artifact = load_selection(run.selection)
-    assert artifact.statistics("compound") == ("rainfall_depth", "surge_height")
-    assert artifact.justification("statistics.compound")["text"] == "no wind"
-    inputs = tomllib.loads(run.selection.read_text())["stamp"]["inputs"]["statistics.compound"]
+    assert artifact.statistics("combined") == ("rainfall_depth", "surge_height")
+    assert artifact.justification("statistics.combined")["text"] == "no wind"
+    inputs = tomllib.loads(run.selection.read_text())["stamp"]["inputs"]["statistics.combined"]
     assert inputs == [{"path": relative, "sha256": sha256(run.directory / relative)}]
 
 
 def test_a_statistic_no_evidence_offers_is_refused(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     run = make_run(tmp_path)
-    run.evidence("statistic_evidence.json", {"classes": {"compound": {"statistics": ["x"]}}})
+    run.evidence("statistic_evidence.json", {"classes": {"combined": {"statistics": ["x"]}}})
     records = {"statistic_evidence.json": f"{EVIDENCE_DIRECTORY}/statistic_evidence.json"}
     before = digests(run.configuration, run.selection)
 
-    fragment = run.fragment("statistics", records, {"event class": "compound"}, ["x", "ghost"])
+    fragment = run.fragment("statistics", records, {"event class": "combined"}, ["x", "ghost"])
     assert apply_fragment(fragment, run.directory) == EXIT_REFUSED
 
     assert "ghost" in capsys.readouterr().err
@@ -651,9 +692,9 @@ def test_a_marginal_that_leaves_a_dependence_entry_dangling_is_refused_and_write
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     run = make_run(tmp_path)
-    fit = "compound.rainfall_depth.weibull_min.identity"
+    fit = "combined.rainfall_depth.weibull_min.identity"
     candidates = {"rainfall_depth": {"candidates": [{"fit_identifier": fit}]}}
-    run.evidence("candidate_marginals.json", {"classes": {"compound": {"statistics": candidates}}})
+    run.evidence("candidate_marginals.json", {"classes": {"combined": {"statistics": candidates}}})
     run.evidence("event_set.json", event_set())
     records = {
         "candidate_marginals.json": f"{EVIDENCE_DIRECTORY}/candidate_marginals.json",
@@ -661,9 +702,72 @@ def test_a_marginal_that_leaves_a_dependence_entry_dangling_is_refused_and_write
     }
     before = digests(run.configuration, run.selection)
 
-    fragment = run.fragment("marginals", records, {"event class": "compound", "statistic": "rainfall_depth"}, [fit])
+    fragment = run.fragment("marginals", records, {"event class": "combined", "statistic": "rainfall_depth"}, [fit])
     assert apply_fragment(fragment, run.directory) == EXIT_REFUSED
 
     assert "nothing was written" in capsys.readouterr().err
     assert digests(run.configuration, run.selection) == before
     assert not stray_partials(run)
+
+
+def as_run_entry(run: Run, tmp_path: Path) -> tuple[Run, dict[Path, str]]:
+    """Restate `run`'s configuration as a run entry, a machine file and a run definition, and point the run at the entry.
+
+    The returned run's `configuration` is the run definition, which holds the event definitions; the mapping is the text
+    of the entry and of the machine file.
+    """
+    root = tmp_path / "estate"
+    domain, name = PROJECT.split(".")
+    project_directory = root / domain / name
+    (project_directory / "machines").mkdir(parents=True)
+    entry = project_directory / "machines" / "desk.toml"
+    entry.write_text(
+        'rule = "run-entry:1"\nestate = "../../.."\nmachine = "config/desk.toml"\nrun = "../run.toml"\n',
+        encoding="utf-8",
+    )
+    machine = root / "config" / "desk.toml"
+    machine.write_text(
+        'rule = "machine:1"\nmode = "local"\n\n[local]\ncores = 1\n\n'
+        '[bindings]\nrule = "path-bindings:1"\n\n[bindings.paths]\n'
+        f'"{PROJECT}.project_directory" = "{project_directory}"\n'
+        f'"{PROJECT}.run_output" = "{run.directory}"\n'
+        f'"{PROJECT}.selection" = "{run.selection}"\n',
+        encoding="utf-8",
+    )
+    flat = configuration_text(
+        estate_root=root,
+        project=PROJECT,
+        overlay={"local": None, "combined_event_identification": EVENT_DEFINITIONS},
+    )
+    definition = project_directory / "run.toml"
+    definition.write_text(
+        f'rule = "run-definition:1"\nproject = "{PROJECT}"\nseed = 12345\n\n{flat.split(chr(10) * 2, 1)[1]}',
+        encoding="utf-8",
+    )
+    RunStart(
+        main_configuration=str(entry),
+        targets=("report.html",),
+        selection=str(run.selection),
+        judgement="present",
+        compute_system_tables=MainConfiguration.load(entry).compute_system_tables(),
+    ).write(run.directory / RUN_START_FILE)
+    pointers = {path: path.read_text(encoding="utf-8") for path in (entry, machine)}
+    return Run(directory=run.directory, configuration=definition, selection=run.selection), pointers
+
+
+def test_a_run_entry_configuration_has_its_threshold_and_exclusions_applied_to_the_run_definition(
+    tmp_path: Path,
+) -> None:
+    run, pointers = as_run_entry(make_run(tmp_path), tmp_path)
+    before = run.configuration.read_text(encoding="utf-8")
+    sweep(run, 10.0, 20.0)
+    run.evidence("event_set.json", event_set())
+
+    assert threshold(run, "10") == EXIT_COMPLETED
+    assert run.configuration.read_text(encoding="utf-8") == before.replace("threshold = 25.0", "threshold = 10.0")
+
+    assert exclusion(run, RAIN_1) == EXIT_COMPLETED
+    held = tomllib.loads(run.configuration.read_text(encoding="utf-8"))["combined_event_identification"]
+    assert held["exclusions"] == {"events": [RAIN_1]}
+    assert {path: path.read_text(encoding="utf-8") for path in pointers} == pointers
+    assert not list((tmp_path / "estate").rglob("*.partial"))

@@ -22,9 +22,10 @@ would give a run a stream its operator never chose, and a stream nobody chose ca
 `pre_refactor_method` is a boolean that switches every pair to its legacy side, and the table
 `[pre_refactor_pairs]` names the pairs to switch, each overriding the run-wide choice. The tables are
 `[judgement]`, which carries the procedure a run may delegate the model choice to; `[local]`, which
-carries a local launch's core count; `[slurm]`, which carries a cluster connection and the two HPC
-modes' limits; and `[version_stacking]`, which carries the rules a run rebuilds at the running
-toolkit commit and whether a system whose rules were built at different commits is admitted. The fifth
+carries a local launch's core count; `[slurm]`, which carries a cluster connection, the default and
+per-row CPU, memory and time requests, the engine's own job request and the one-allocation job's size;
+and `[version_stacking]`, which carries the rules a run rebuilds at the running toolkit commit and
+whether a system whose rules were built at different commits is admitted. The fifth
 table, `[marginal_distribution_fitting]`, is a COMPUTE-SYSTEM table: it carries the run-level values one
 compute system's rule reads before any selection exists, and it is required in the file. Its two route
 fields are also the side overrides of two pairs, so a pair's side is stated once — by the field, or by
@@ -218,11 +219,15 @@ _RUN_DEFINITION_KEYS = ("rule", *_RUN_VALUE_KEYS)
 
 _MACHINES_DIRECTORY = "machines"
 
-_JUDGEMENT_KEYS = ("automatic_selection",)
+_JUDGEMENT_KEYS = ("automatic_selection", "review")
 
 _LOCAL_KEYS = ("cores",)
 
-_SLURM_KEYS = ("partition", "account", "time_minutes", "jobs", "cpus_per_task")
+_SLURM_KEYS = ("partition", "account", "jobs", "default", "rows", "allocation", "engine")
+
+_RESOURCE_REQUEST_KEYS = ("cpus", "memory_mb", "time_minutes")
+
+_ALLOCATION_KEYS = ("cpus", "memory_mb", "time_minutes", "engine_cpus", "engine_memory_mb")
 
 _VERSION_STACKING_KEYS = ("rerun_rules", "allow_mixed_versions")
 
@@ -467,7 +472,13 @@ TIMESERIES_SYNTHESIS_ROUTE_DECISIONS = (
 
 _TIMESERIES_SYNTHESIS_LAG_SUPPLY = "lag_supply"
 
-_TIMESERIES_SYNTHESIS_KEYS = (*TIMESERIES_SYNTHESIS_ROUTE_DECISIONS, _TIMESERIES_SYNTHESIS_LAG_SUPPLY)
+_TIMESERIES_SYNTHESIS_SETTINGS = ("diagnostic_record", "vertical_datum", "tidal_epoch")
+
+_TIMESERIES_SYNTHESIS_KEYS = (
+    *TIMESERIES_SYNTHESIS_ROUTE_DECISIONS,
+    _TIMESERIES_SYNTHESIS_LAG_SUPPLY,
+    *_TIMESERIES_SYNTHESIS_SETTINGS,
+)
 
 _TIMESERIES_SYNTHESIS_DECISION_KEYS = ("route", "parameters")
 
@@ -521,15 +532,32 @@ class JudgementConfiguration:
     there.
     """
 
+    review: bool = False
+    """Whether a review stop is checked after each judgement's evidence row is built.
+
+    It is OPTIONAL and `False` by default, so a configuration that omits it runs as before: a judgement's
+    recorded choice is consumed without asking for its confirmation on the run's own evidence. When true,
+    the rows that write a judgement's evidence become checkpoints, and the run ends there until every
+    needed address of that judgement carries a record that the choice was applied on that evidence.
+
+    Not established: that a review run has a selection document to confirm choices in; the pre-run step
+    refuses a review with no selection document, because there is no recorded choice to review.
+    """
+
     def __post_init__(self) -> None:
-        """Refuse a procedure name that is not non-empty text."""
-        if self.automatic_selection is None:
-            return
-        if not isinstance(self.automatic_selection, str) or not self.automatic_selection.strip():
+        """Refuse a procedure name that is not non-empty text, and a review flag that is not a boolean."""
+        if self.automatic_selection is not None and (
+            not isinstance(self.automatic_selection, str) or not self.automatic_selection.strip()
+        ):
             raise MainConfigurationError(
                 f"field 'judgement.automatic_selection' is {self.automatic_selection!r}: it names a "
                 "procedure that would choose the models without a human, so it is non-empty text and "
                 "nothing else; omit the field to keep the judgement stage"
+            )
+        if not isinstance(self.review, bool):
+            raise MainConfigurationError(
+                f"field 'judgement.review' is {self.review!r}: it turns the review stop on or off, so it is "
+                "true or false and nothing else; omit it for false"
             )
 
 
@@ -552,13 +580,93 @@ class LocalConfiguration:
 
 
 @dataclass(frozen=True)
+class ResourceRequest:
+    """A row's or the engine job's CPU, memory and time request: all three fields required and positive."""
+
+    cpus: int
+    """The number of CPUs the request asks for, as a positive integer."""
+
+    memory_mb: int
+    """The memory the request asks for, in megabytes, as a positive integer."""
+
+    time_minutes: int
+    """The wall time the request allows, in minutes, as a positive integer."""
+
+    def __post_init__(self) -> None:
+        """Refuse a value that is not a positive integer, naming the request's field."""
+        _positive_integer_value(self.cpus, "cpus")
+        _positive_integer_value(self.memory_mb, "memory_mb")
+        _positive_integer_value(self.time_minutes, "time_minutes")
+
+
+@dataclass(frozen=True)
+class ResourceOverride:
+    """A named row's override of the default request: any of the three fields may be absent."""
+
+    cpus: int | None = None
+    """The row's CPU count, as a positive integer, or `None` to keep the default CPU count."""
+
+    memory_mb: int | None = None
+    """The row's memory in megabytes, as a positive integer, or `None` to keep the default memory."""
+
+    time_minutes: int | None = None
+    """The row's wall time in minutes, as a positive integer, or `None` to keep the default time."""
+
+    def __post_init__(self) -> None:
+        """Refuse a present value that is not a positive integer, naming the request's field."""
+        if self.cpus is not None:
+            _positive_integer_value(self.cpus, "cpus")
+        if self.memory_mb is not None:
+            _positive_integer_value(self.memory_mb, "memory_mb")
+        if self.time_minutes is not None:
+            _positive_integer_value(self.time_minutes, "time_minutes")
+
+
+@dataclass(frozen=True)
+class AllocationConfiguration:
+    """The `[slurm.allocation]` table: the one-allocation job's size and the share kept for the engine."""
+
+    cpus: int
+    """The CPUs the one-allocation job reserves, as a positive integer; required in this table."""
+
+    memory_mb: int
+    """The memory the one-allocation job reserves, in megabytes, as a positive integer; required in this table."""
+
+    time_minutes: int
+    """The wall time the one-allocation job asks for, in minutes, as a positive integer; required in this table."""
+
+    engine_cpus: int
+    """The CPUs kept for the engine inside the allocation, a positive integer less than `cpus`; required."""
+
+    engine_memory_mb: int
+    """The memory kept for the engine inside the allocation, in megabytes, positive and less than `memory_mb`; required."""
+
+    def __post_init__(self) -> None:
+        """Refuse a non-positive or non-integer field, and a share that leaves no room for a row."""
+        for field_name in _ALLOCATION_KEYS:
+            _positive_integer_value(getattr(self, field_name), f"slurm.allocation.{field_name}")
+        if self.engine_cpus >= self.cpus:
+            raise MainConfigurationError(
+                f"field 'slurm.allocation.engine_cpus' is {self.engine_cpus!r}: the share kept for the engine "
+                f"must be less than slurm.allocation.cpus ({self.cpus!r}), so at least one CPU is left for a row"
+            )
+        if self.engine_memory_mb >= self.memory_mb:
+            raise MainConfigurationError(
+                f"field 'slurm.allocation.engine_memory_mb' is {self.engine_memory_mb!r}: the share kept for the "
+                f"engine must be less than slurm.allocation.memory_mb ({self.memory_mb!r}), so at least one "
+                "megabyte is left for a row"
+            )
+
+
+@dataclass(frozen=True)
 class SlurmConfiguration:
-    """The `[slurm]` table: the scheduler connection and the two HPC modes' limits.
+    """The `[slurm]` table: the scheduler connection, the row requests and the engine's own job.
 
-    The three connection fields are what every HPC mode needs, so a `[slurm]` table present at all
-    must carry them; a local run simply omits the table.
+    The connection is required whenever the table is present; which request table a mode reads, and
+    that a default request is stated whenever the table is present, are `MainConfiguration`'s
+    questions because only it knows the mode.
 
-    Not established: that the partition and account exist on the cluster, or that the time limit is
+    Not established: that the partition and account exist on the cluster, or that a time limit is
     within the partition's maximum. Those are the scheduler's refusals, and they arrive when a job is
     submitted.
     """
@@ -569,32 +677,77 @@ class SlurmConfiguration:
     account: str
     """The scheduler account an HPC mode bills, as non-empty text; required in this table."""
 
-    time_minutes: int
-    """The time limit a submitted job asks for, in minutes, as a positive integer; required in this table."""
-
     jobs: int | None = None
-    """The engine's job limit in `batch_job` mode, which runs the engine on this host and submits one job per rule.
+    """The engine's job limit in `batch_job` mode, which submits one job per rule.
 
     It is OPTIONAL here and required by that mode in `MainConfiguration`, so the table's own type
     cannot refuse a configuration that simply is not in that mode.
     """
 
-    cpus_per_task: int | None = None
-    """The allocation's task width in `1_job_many_srun_tasks` mode, which runs the engine inside one allocation.
+    default: ResourceRequest | None = None
+    """The `[slurm.default]` request every row takes unless a later table overrides a field.
 
-    It is OPTIONAL here and required by that mode in `MainConfiguration`, so the table's own type
-    cannot refuse a configuration that simply is not in that mode.
+    It is OPTIONAL here and required by `MainConfiguration` whenever the table is present, so the
+    table's own type cannot refuse a configuration that simply omits the request.
+    """
+
+    rows: Mapping[str, ResourceOverride] = field(default_factory=dict)
+    """The `[slurm.rows.{row}]` overrides, each naming a row and overriding any of the default's three fields.
+
+    Empty by default, so a run that overrides no row takes the default request for every row. The row
+    names are held as text; whether each names a row of the run's rule table is the pre-run step's
+    question, because this module does not import the workflow graph.
+    """
+
+    allocation: AllocationConfiguration | None = None
+    """The `[slurm.allocation]` table: the one-allocation job's CPUs, memory and time and the engine's share.
+
+    It is OPTIONAL here and required by that mode in `MainConfiguration` for
+    `1_job_many_srun_tasks`, so the table's own type cannot refuse a configuration in another mode.
+    """
+
+    engine: ResourceRequest | None = None
+    """The `[slurm.engine]` request of the engine's own job, as its CPUs, memory and time in minutes.
+
+    Its CPUs, memory and time are each a positive integer. It is OPTIONAL here and required by that mode in `MainConfiguration`
+    for `batch_job`, so the table's own type cannot refuse a configuration in another mode.
     """
 
     def __post_init__(self) -> None:
-        """Refuse a text field that is empty and a limit that is not a positive integer."""
+        """Refuse an empty text field, a non-positive limit, and a request or override of the wrong type."""
         _text_value(self.partition, "slurm.partition")
         _text_value(self.account, "slurm.account")
-        _positive_integer_value(self.time_minutes, "slurm.time_minutes")
         if self.jobs is not None:
             _positive_integer_value(self.jobs, "slurm.jobs")
-        if self.cpus_per_task is not None:
-            _positive_integer_value(self.cpus_per_task, "slurm.cpus_per_task")
+        if self.default is not None and not isinstance(self.default, ResourceRequest):
+            raise MainConfigurationError(
+                f"field 'slurm.default' is {self.default!r}: it is a ResourceRequest carrying the default rows request"
+            )
+        if self.engine is not None and not isinstance(self.engine, ResourceRequest):
+            raise MainConfigurationError(
+                f"field 'slurm.engine' is {self.engine!r}: it is a ResourceRequest carrying the engine job's "
+                "own request"
+            )
+        if not isinstance(self.rows, Mapping):
+            raise MainConfigurationError(
+                f"field 'slurm.rows' is {self.rows!r}: it is a table mapping a row name to its request overrides"
+            )
+        for row_name, override in self.rows.items():
+            if not isinstance(row_name, str) or not row_name.strip():
+                raise MainConfigurationError(
+                    f"field 'slurm.rows' carries the row name {row_name!r}: a row name is non-empty text"
+                )
+            if not isinstance(override, ResourceOverride):
+                raise MainConfigurationError(
+                    f"field 'slurm.rows.{row_name}' is {override!r}: it is a ResourceOverride carrying the row's "
+                    "own fields"
+                )
+        object.__setattr__(self, "rows", MappingProxyType(dict(self.rows)))
+        if self.allocation is not None and not isinstance(self.allocation, AllocationConfiguration):
+            raise MainConfigurationError(
+                f"field 'slurm.allocation' is {self.allocation!r}: it is an AllocationConfiguration carrying "
+                "the allocation's size and the engine's share"
+            )
 
 
 @dataclass(frozen=True)
@@ -896,6 +1049,15 @@ class TimeseriesSynthesisConfiguration:
     lag_supply_methods: tuple[str, ...] | None = None
     """The ordered lag methods of `lag_supply`, non-empty and without a repeat; `None` when the table does not name it."""
 
+    diagnostic_record: bool = False
+    """Whether the synthesis row writes `synthesis_diagnostic.nc`; off when absent."""
+
+    vertical_datum: str | None = None
+    """The vertical datum the row states for its published water-level variables; required when the row runs."""
+
+    tidal_epoch: str | None = None
+    """The tidal epoch the row states for its published water-level variables; required when the row runs."""
+
     def __post_init__(self) -> None:
         """Refuse an entry of another kind, a decision named twice and a method list that is empty, repeats or holds a non-name."""
         if isinstance(self.decisions, str | Mapping) or not isinstance(self.decisions, list | tuple):
@@ -918,6 +1080,16 @@ class TimeseriesSynthesisConfiguration:
                 )
             seen.add(entry.decision)
         object.__setattr__(self, "decisions", decisions)
+        if not isinstance(self.diagnostic_record, bool):
+            raise MainConfigurationError(
+                f"field 'timeseries_synthesis.diagnostic_record' is {self.diagnostic_record!r}: it is a boolean"
+            )
+        for name in ("vertical_datum", "tidal_epoch"):
+            value = getattr(self, name)
+            if value is not None and (not isinstance(value, str) or not value.strip()):
+                raise MainConfigurationError(
+                    f"field 'timeseries_synthesis.{name}' is {value!r}: it is non-empty text or absent"
+                )
         if self.lag_supply_methods is not None:
             object.__setattr__(
                 self,
@@ -945,6 +1117,12 @@ class TimeseriesSynthesisConfiguration:
         document: dict[str, object] = {entry.decision: entry.to_document() for entry in self.decisions}
         if self.lag_supply_methods is not None:
             document[_TIMESERIES_SYNTHESIS_LAG_SUPPLY] = {"methods": list(self.lag_supply_methods)}
+        if self.diagnostic_record:
+            document["diagnostic_record"] = True
+        if self.vertical_datum is not None:
+            document["vertical_datum"] = self.vertical_datum
+        if self.tidal_epoch is not None:
+            document["tidal_epoch"] = self.tidal_epoch
         return document
 
 
@@ -2041,23 +2219,34 @@ class MainConfiguration:
                     "machine schedules, so a local run must carry a [local] table with a positive "
                     "integer cores"
                 )
-            return
-
-        if self.slurm is None:
+        else:
+            if self.slurm is None:
+                raise MainConfigurationError(
+                    "field 'slurm.partition' is absent: an HPC mode reads the [slurm] table's partition and "
+                    f"account, so mode {self.mode!r} must carry that table"
+                )
+            if self.mode == "batch_job" and self.slurm.jobs is None:
+                raise MainConfigurationError(
+                    "field 'slurm.jobs' is absent: mode 'batch_job' submits one job per rule and reads this "
+                    "field as the engine's job limit, so the [slurm] table must carry a positive integer jobs"
+                )
+            if self.mode == "batch_job" and self.slurm.engine is None:
+                raise MainConfigurationError(
+                    "field 'slurm.engine' is absent: mode 'batch_job' runs the engine as a job of its own and "
+                    "reads this table for its request, so the [slurm] table must carry a [slurm.engine] table "
+                    "with cpus, memory_mb and time_minutes"
+                )
+            if self.mode == "1_job_many_srun_tasks" and self.slurm.allocation is None:
+                raise MainConfigurationError(
+                    "field 'slurm.allocation' is absent: mode '1_job_many_srun_tasks' runs every job inside "
+                    "one allocation and reads this table for the allocation's size and the engine's share, so "
+                    "the [slurm] table must carry a [slurm.allocation] table with cpus, memory_mb, "
+                    "time_minutes, engine_cpus and engine_memory_mb"
+                )
+        if self.slurm is not None and self.slurm.default is None:
             raise MainConfigurationError(
-                "field 'slurm.partition' is absent: an HPC mode reads the [slurm] table's partition, "
-                f"account and time_minutes, so mode {self.mode!r} must carry that table"
-            )
-        if self.mode == "batch_job" and self.slurm.jobs is None:
-            raise MainConfigurationError(
-                "field 'slurm.jobs' is absent: mode 'batch_job' submits one job per rule and reads this "
-                "field as the engine's job limit, so the [slurm] table must carry a positive integer jobs"
-            )
-        if self.mode == "1_job_many_srun_tasks" and self.slurm.cpus_per_task is None:
-            raise MainConfigurationError(
-                "field 'slurm.cpus_per_task' is absent: mode '1_job_many_srun_tasks' runs every job "
-                "inside one allocation and reads this field for the allocation's task width, so the "
-                "[slurm] table must carry a positive integer cpus_per_task"
+                "field 'slurm.default' is absent: a [slurm] table states the default request every row "
+                "takes, so the table must carry a [slurm.default] table with cpus, memory_mb and time_minutes"
             )
 
     def path_key(self, kind: str) -> PathKey:
@@ -2074,7 +2263,7 @@ class MainConfiguration:
         return tuple(self.path_key(kind) for kind in PATH_KEY_KINDS)
 
     @classmethod
-    def load(cls, path: str | Path) -> MainConfiguration:
+    def load(cls, path: str | Path, *, run_definition: str | Path | None = None) -> MainConfiguration:
         """Read the configuration file at `path` and return it validated.
 
         The argument is REQUIRED and there is no default, for the reason the binding loader gives about
@@ -2093,6 +2282,10 @@ class MainConfiguration:
         path, because the interpreter's `UnicodeDecodeError` names a byte offset and a codec and no
         file — so a caller catching this class would miss it, and the operator would be told where a
         byte sits rather than which configuration to repair.
+
+        `run_definition` is read in place of the file a run entry's `run` pointer names, which is how a
+        proposed run definition is checked before it replaces that file. A `path` that is no run entry
+        has no pointer to replace and ignores it.
         """
         document_path = Path(path)
 
@@ -2112,7 +2305,7 @@ class MainConfiguration:
 
         try:
             if document.get("rule") == RUN_ENTRY_RULE:
-                document = _composed_run_entry(document, document_path)
+                document = _composed_run_entry(document, document_path, run_definition)
             return cls._from_document(document)
         except MainConfigurationError as error:
             raise MainConfigurationError(f"main configuration {document_path}: {error}") from error
@@ -2158,7 +2351,23 @@ class MainConfiguration:
         return configuration
 
 
-def _composed_run_entry(entry: Mapping[str, object], entry_path: Path) -> dict[str, object]:
+def run_values_file(path: str | Path) -> Path:
+    """The file that states the run's values and tables for the configuration `path`.
+
+    A run entry holds only pointers, so its values are in the run definition it names; any other
+    configuration states its own, and `path` is returned. A reader or editor of one table of the
+    resolved configuration as written uses this file.
+    """
+    configuration_path = Path(path)
+    document = tomllib.loads(configuration_path.read_text(encoding="utf-8"))
+    if document.get("rule") != RUN_ENTRY_RULE:
+        return configuration_path
+    return (configuration_path.resolve().parent / _entry_pointer(document, "run")).resolve()
+
+
+def _composed_run_entry(
+    entry: Mapping[str, object], entry_path: Path, run_definition: str | Path | None = None
+) -> dict[str, object]:
     """The `main-configuration:1` mapping a `run-entry:1` document composes, refused if its files disagree.
 
     The entry holds only three relative pointers: `estate`, the estate root relative to the entry's own
@@ -2196,7 +2405,7 @@ def _composed_run_entry(entry: Mapping[str, object], entry_path: Path) -> dict[s
     project_directory = entry_directory.parent
     estate_root = (entry_directory / estate).resolve()
     machine_path = estate_root / machine
-    run_path = (entry_directory / run).resolve()
+    run_path = (entry_directory / run).resolve() if run_definition is None else Path(run_definition)
 
     machine_document = _pointed_document(machine_path, "machine file")
     run_document = _pointed_document(run_path, "run definition")
@@ -2949,6 +3158,7 @@ def _judgement_configuration(document: Mapping[str, object]) -> JudgementConfigu
     _require_named_keys(declared, _JUDGEMENT_KEYS, label="'judgement' table")
     return JudgementConfiguration(
         automatic_selection=_optional_text(declared, "automatic_selection", "judgement.automatic_selection"),
+        review=_optional_boolean(declared, "review", "judgement.review"),
     )
 
 
@@ -2964,10 +3174,11 @@ def _local_configuration(document: Mapping[str, object]) -> LocalConfiguration |
 def _slurm_configuration(document: Mapping[str, object]) -> SlurmConfiguration | None:
     """Return the `[slurm]` table as a configuration, or `None` when it is absent.
 
-    The three connection fields are required whenever the table is present, whatever the mode: the
+    The two connection fields are required whenever the table is present, whatever the mode: the
     table's own form names them, and a local run that does not read them omits the table rather than
-    writing part of it. The two mode-specific limits stay optional here, because whether one is
-    required is `MainConfiguration`'s question — it is the only type that knows the mode.
+    writing part of it. The request tables stay optional here, and their nested keys are checked
+    against closed sets as this one is, because whether one is required is `MainConfiguration`'s
+    question — it is the only type that knows the mode.
     """
     declared = _table(document, "slurm", "slurm")
     if declared is None:
@@ -2976,10 +3187,86 @@ def _slurm_configuration(document: Mapping[str, object]) -> SlurmConfiguration |
     return SlurmConfiguration(
         partition=_required_text(declared, "partition", "slurm.partition"),
         account=_required_text(declared, "account", "slurm.account"),
-        time_minutes=_required_integer(declared, "time_minutes", "slurm.time_minutes"),
         jobs=_optional_integer(declared, "jobs", "slurm.jobs"),
-        cpus_per_task=_optional_integer(declared, "cpus_per_task", "slurm.cpus_per_task"),
+        default=_optional_resource_request(declared, "default", "slurm.default"),
+        rows=_slurm_rows(declared),
+        allocation=_allocation_configuration(declared),
+        engine=_optional_resource_request(declared, "engine", "slurm.engine"),
     )
+
+
+def _optional_resource_request(declared: Mapping[str, object], key: str, label: str) -> ResourceRequest | None:
+    """Return the request table at `key` as a `ResourceRequest`, or `None` when it is absent.
+
+    The table names exactly the three request fields, each required and a positive integer; an
+    unnamed key is refused in `label`'s own spelling, as a key of the outer table is.
+    """
+    table = _table(declared, key, label)
+    if table is None:
+        return None
+    _require_named_keys(table, _RESOURCE_REQUEST_KEYS, label=f"'{label}' table")
+    values: dict[str, int] = {}
+    for name in _RESOURCE_REQUEST_KEYS:
+        if name not in table:
+            raise MainConfigurationError(
+                f"field {label + '.' + name!r} is absent: a request table states cpus, memory_mb and "
+                "time_minutes, and a field it omits is one the run cannot read"
+            )
+        values[name] = _positive_integer_value(table[name], f"{label}.{name}")
+    return ResourceRequest(**values)
+
+
+def _slurm_rows(declared: Mapping[str, object]) -> Mapping[str, ResourceOverride]:
+    """Return the `[slurm.rows]` table as row name to `ResourceOverride`, or the empty mapping when absent.
+
+    Each entry is a table holding any subset of the three request fields, each present value a
+    positive integer. A row NAME is an OPEN domain here because the workflow graph lives in another
+    module, so whether each names a row of the run's rule table is the pre-run step's question.
+    """
+    table = _table(declared, "rows", "slurm.rows")
+    if table is None:
+        return {}
+    rows: dict[str, ResourceOverride] = {}
+    for row_name, entry in table.items():
+        if not isinstance(row_name, str) or not row_name.strip():
+            raise MainConfigurationError(
+                f"field 'slurm.rows' carries the row name {row_name!r}: a row name is non-empty text"
+            )
+        label = f"slurm.rows.{row_name}"
+        if not isinstance(entry, Mapping):
+            raise MainConfigurationError(
+                f"field {label!r} is {entry!r}: it is a table of the request fields the row overrides"
+            )
+        _require_named_keys(entry, _RESOURCE_REQUEST_KEYS, label=f"'{label}' table")
+        fields: dict[str, int] = {}
+        for name in _RESOURCE_REQUEST_KEYS:
+            if name in entry:
+                fields[name] = _positive_integer_value(entry[name], f"{label}.{name}")
+        rows[row_name] = ResourceOverride(**fields)
+    return rows
+
+
+def _allocation_configuration(declared: Mapping[str, object]) -> AllocationConfiguration | None:
+    """Return the `[slurm.allocation]` table as an `AllocationConfiguration`, or `None` when absent.
+
+    The table names the one-allocation job's size and the share kept for the engine, all five
+    required; the size fields must leave a positive remainder after the share, which the value's own
+    check refuses.
+    """
+    table = _table(declared, "allocation", "slurm.allocation")
+    if table is None:
+        return None
+    _require_named_keys(table, _ALLOCATION_KEYS, label="'slurm.allocation' table")
+    values: dict[str, int] = {}
+    for name in _ALLOCATION_KEYS:
+        if name not in table:
+            raise MainConfigurationError(
+                f"field 'slurm.allocation.{name}' is absent: the allocation table states cpus, memory_mb, "
+                "time_minutes, engine_cpus and engine_memory_mb, and a field it omits is one the mode "
+                "cannot launch without"
+            )
+        values[name] = _positive_integer_value(table[name], f"slurm.allocation.{name}")
+    return AllocationConfiguration(**values)
 
 
 def _version_stacking_configuration(document: Mapping[str, object]) -> VersionStackingConfiguration:
@@ -3220,7 +3507,27 @@ def _timeseries_synthesis_value(table: Mapping[str, object]) -> TimeseriesSynthe
     _require_named_keys(table, _TIMESERIES_SYNTHESIS_KEYS, label="'timeseries_synthesis' table")
     decisions: list[TimeseriesSynthesisDecisionConfiguration] = []
     lag_supply_methods: tuple[str, ...] | None = None
+    diagnostic_record = False
+    vertical_datum: str | None = None
+    tidal_epoch: str | None = None
     for name, sub_table in table.items():
+        if name == "diagnostic_record":
+            if not isinstance(sub_table, bool):
+                raise MainConfigurationError(
+                    f"field 'timeseries_synthesis.diagnostic_record' is {sub_table!r}: it is a boolean"
+                )
+            diagnostic_record = sub_table
+            continue
+        if name in ("vertical_datum", "tidal_epoch"):
+            if not isinstance(sub_table, str) or not sub_table.strip():
+                raise MainConfigurationError(
+                    f"field 'timeseries_synthesis.{name}' is {sub_table!r}: it is non-empty text"
+                )
+            if name == "vertical_datum":
+                vertical_datum = sub_table
+            else:
+                tidal_epoch = sub_table
+            continue
         if not isinstance(sub_table, Mapping):
             raise MainConfigurationError(
                 f"field 'timeseries_synthesis.{name}' is {sub_table!r}: it is a table of the fields the form names "
@@ -3250,7 +3557,13 @@ def _timeseries_synthesis_value(table: Mapping[str, object]) -> TimeseriesSynthe
                 parameters=cast("Mapping[str, object]", sub_table.get("parameters", {})),
             )
         )
-    return TimeseriesSynthesisConfiguration(decisions=tuple(decisions), lag_supply_methods=lag_supply_methods)
+    return TimeseriesSynthesisConfiguration(
+        decisions=tuple(decisions),
+        lag_supply_methods=lag_supply_methods,
+        diagnostic_record=diagnostic_record,
+        vertical_datum=vertical_datum,
+        tidal_epoch=tidal_epoch,
+    )
 
 
 def _generator_validation_configuration(

@@ -49,15 +49,16 @@ from tests.workflow.test_ruling_stop import stubbed_bodies
 PROJECT = "smoke.run"
 
 # The paths an absent selection with the judgement kept builds: the four rows before the fit (the pre-selection row
-# declares two outputs, the series document and its status document; the licence row two, the licence and its pairs;
-# the merge row two, the record and its manifest), the fit itself, the view rows whose reads the pre-selection rows
-# already produce (the exclusion view reads the event set, which a row above selection stage `none` writes, so it is
-# left out), the three design-branch rows (a graph built from no design reads nothing of
+# declares three outputs, the series document, its status document and the predicted-tide document; the licence row
+# two, the licence and its pairs; the merge row two, the record and its manifest), the fit itself, the view rows whose
+# reads the pre-selection rows already produce (the exclusion view reads the event set, which a row above selection
+# stage `none` writes, so it is left out), the three design-branch rows (a graph built from no design reads nothing of
 # the generator or the fits), the attribution rule, and the end-of-run record last, in table order.
 # Hand-computed from the table, not from the implementation.
 KEPT_TARGETS = (
     "observed_record_pre_selection/pre_selection.json",
     "observed_record_pre_selection/pre_selection_status.json",
+    "observed_record_pre_selection/observed_tide.json",
     "per_source_event_selection/per_source_event_sets.json",
     "threshold_sweep/threshold_sweep.json",
     "observed_record_licence/licence.json",
@@ -69,30 +70,26 @@ KEPT_TARGETS = (
     "ids_pooling/ids_pooling_view",
     "ids_frequency/ids_frequency_view",
     "selection_summary/selection_summary.html",
-    "monte_carlo_design_storms/design_storm_targets.json",
-    "monte_carlo_design_storms/design_storm_attempts.json",
-    "monte_carlo_design_storms/design_storm_modal_vectors.json",
-    "timeseries_synthesis_design/design_storm_forcing.json",
-    "timeseries_synthesis_design/design_storm_outcomes.json",
-    "boundary_condition_output_design/design_storm_catalog.json",
     "method_attribution/method_citations.json",
     "method_attribution/citation_section.html",
     END_OF_RUN_RECORD,
 )
 
-ALL_TARGETS = tuple(f"{rule.name}/{output}" for rule in GRAPH for output in rule.outputs) + (END_OF_RUN_RECORD,)
+ALL_TARGETS = tuple(
+    f"{rule.name}/{output}" for rule in GRAPH if rule.system != "monte-carlo-design-storms" for output in rule.outputs
+) + (END_OF_RUN_RECORD,)
 
 # A selection document the artifact's own reader admits: two marginals of one event class, one edge's
 # family, and a non-empty stamp. Its content is irrelevant to this step, which reads only its FORM.
 VALID_SELECTION = """rule = "modelled-selection:4"
-selection = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]
+selection = ["combined.rainfall_depth.gamma.identity", "combined.surge_height.lognormal.identity"]
 
 [copula_input]
 copula_input_values = "rank"
 
 [[dependence]]
-event_class = "compound"
-marginals = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]
+event_class = "combined"
+marginals = ["combined.rainfall_depth.gamma.identity", "combined.surge_height.lognormal.identity"]
 
 [dependence.fit_setting]
 selection_criterion = "aic"
@@ -179,10 +176,10 @@ def _estate(
     )
 
 
-def _prepare(monkeypatch: pytest.MonkeyPatch, toolkit: ToolkitCopy, estate: _Estate):
+def _prepare(monkeypatch: pytest.MonkeyPatch, toolkit: ToolkitCopy, estate: _Estate, *, stub_graph: bool = False):
     """Run the step as the command would, with the revision gate's package pointed at the committed copy."""
     monkeypatch.setattr(pre_run, "running_package_directory", lambda: toolkit.package)
-    return prepare_run(MainConfiguration.load(estate.configuration), estate.configuration)
+    return prepare_run(MainConfiguration.load(estate.configuration), estate.configuration, stub_graph=stub_graph)
 
 
 def test_the_pure_target_function_takes_exactly_the_two_facts() -> None:
@@ -227,9 +224,9 @@ def test_an_absent_selection_keeps_the_pre_choice_rows_and_the_attribution_row()
         "marginal_acceptance/accepted_marginals.json",
         "dependence_diagnostics/dependence_diagnostics.json",
         "dependence_modelling/joint_model.json",
-        "timeseries_synthesis/synthetic_forcing.json",
+        "timeseries_synthesis/synthetic_forcing.nc",
         "event_frequency_labelling/univariate_labels.nc",
-        "boundary_condition_output/boundary_conditions.json",
+        "boundary_condition_output/boundary_conditions.nc",
         "generator_validation/validation_results.json",
     ):
         assert excluded not in targets
@@ -356,8 +353,8 @@ def test_a_present_selection_is_validated_and_the_whole_graph_is_targeted(
 
 _MARGINALS_ONLY_SELECTION = VALID_SELECTION.replace(
     """[[dependence]]
-event_class = "compound"
-marginals = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]
+event_class = "combined"
+marginals = ["combined.rainfall_depth.gamma.identity", "combined.surge_height.lognormal.identity"]
 
 [dependence.fit_setting]
 selection_criterion = "aic"
@@ -382,9 +379,6 @@ NONE_ROWS = (
     "ids_pooling",
     "ids_frequency",
     "selection_summary",
-    "monte_carlo_design_storms",
-    "timeseries_synthesis_design",
-    "boundary_condition_output_design",
 )
 MARGINALS_ADDED = (
     "combined_event_identification",
@@ -424,8 +418,9 @@ def test_each_readiness_targets_the_rows_its_stage_and_producers_allow() -> None
     assert none == set(NONE_ROWS)
     assert marginals - none == set(MARGINALS_ADDED)
     assert none < marginals < complete
-    assert complete == {rule.name for rule in GRAPH}
-    assert len(complete) == len(GRAPH)
+    configured_rows = {rule.name for rule in GRAPH if rule.system != "monte-carlo-design-storms"}
+    assert complete == configured_rows
+    assert len(complete) == len(configured_rows)
     for readiness in ("none", "marginals", "complete"):
         assert compute_targets(readiness, False)[-1] == END_OF_RUN_RECORD
 
@@ -501,7 +496,7 @@ _GRID = tuple(
 
 # The marginals document over the two classes of the dependence-modelling fixtures.
 _FIXTURE_MARGINALS = _MARGINALS_ONLY_SELECTION.replace(
-    'selection = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]',
+    'selection = ["combined.rainfall_depth.gamma.identity", "combined.surge_height.lognormal.identity"]',
     'selection = ["rain.volume.gamma.identity", "rain.intensity.gamma.identity", "rain.duration.gamma.identity", '
     '"surge.surge_peak.gamma.identity", "surge.surge_volume.gamma.identity"]',
 )
@@ -969,7 +964,7 @@ def test_the_rendered_route_hands_ids_dependence_its_outcome_and_takes_the_selec
         _name_route(estate, "stand-in")
         _stage_record(estate, {"rain": [{"bic": 1.0}]})
 
-    record = _prepare(monkeypatch, probe, estate)
+    record = _prepare(monkeypatch, probe, estate, stub_graph=True)
     assert record.procedure_outcome == {"dependence": expected}
     run_start = estate.run_output / RUN_START_FILE
     document = json.loads(run_start.read_text(encoding="utf-8"))

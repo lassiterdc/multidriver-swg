@@ -53,9 +53,11 @@ from multidriver_swg.dependence_modelling.artifact import JointModelArtifact
 from multidriver_swg.dependence_modelling.cvm import (
     CANDIDATE_REPLICATES,
     CDF_POINTS,
+    RANK_ROUTE,
     CvmResult,
     MarginScreen,
     cvm_test,
+    fitted_marginals,
     margin_screen,
 )
 from multidriver_swg.dependence_modelling.fit import refit
@@ -205,7 +207,10 @@ def _candidate(
     fitted = refit(fit_input.event_class, fit_input.statistics, table, setting, generator)
     vine = fitted.vinecop()
     seed = _generator_seed(generator)
-    cvm = cvm_test(fitted, table, fit_input.route, replicates, ALPHA, generator)
+    marginals = None
+    if fit_input.route != RANK_ROUTE:
+        marginals = fitted_marginals(fit_input.accepted_fits, fit_input.clipped)
+    cvm = cvm_test(fitted, table, fit_input.route, replicates, ALPHA, generator, marginals=marginals)
     screen = margin_screen(
         fitted,
         table,

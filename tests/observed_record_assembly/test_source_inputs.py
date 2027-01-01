@@ -201,15 +201,15 @@ def test_a_product_identity_refuses_a_key_that_is_not_a_path_key_and_a_version_t
 
 
 def _radar_frame() -> pd.DataFrame:
-    """Six five-minute radar rows as `read_csv(parse_dates=True, index_col="time")` returns them."""
-    index = pd.date_range(START, periods=6, freq="5min", name="time")
+    """Six two-minute radar rows as `read_csv(parse_dates=True, index_col="time")` returns them."""
+    index = pd.date_range(START, periods=6, freq="2min", name="time")
     return pd.DataFrame(
         {"bias_corrected": [1.1, 2.2, 3.3, 4.4, 5.5, 6.6], "rain_mean": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]}, index=index
     )
 
 
 def test_the_radar_adaptor_delivers_the_rate_with_bias_corrected_as_a_status_column():
-    """The rate is the one value column in mm/h, `bias_corrected` is a status column delivered as read, the step is 5 min.
+    """The rate is the one value column in mm/h, `bias_corrected` is a status column delivered as read, the step is 2 min.
 
     Class: NEW CAPABILITY -- one adaptor for the radar file.
     Why: a status column that was read as a rate would enter a calendar and an operation.
@@ -217,7 +217,7 @@ def test_the_radar_adaptor_delivers_the_rate_with_bias_corrected_as_a_status_col
     """
     delivered = adapt_radar_rainfall(_radar_frame(), IDENTITY)
 
-    assert delivered.declaration.step == pd.Timedelta(minutes=5)
+    assert delivered.declaration.step == pd.Timedelta(minutes=2)
     assert dict(delivered.declaration.units) == {"rain_mean": "mm/h"}
     assert delivered.declaration.status_columns == ("bias_corrected",)
     assert delivered.declaration.time_zone == "UTC"
@@ -229,8 +229,8 @@ def test_an_adaptor_refuses_a_file_whose_most_common_gap_is_not_the_declared_ste
     """An hourly file delivered as radar is a `StepDisagreementError`, though its index is a valid hourly lattice.
 
     Class: NEW CAPABILITY -- the legacy most common gap is compared with the declared step.
-    Why: the declaration must agree with the file; an index that is a multiple of five minutes does not prove it.
-    What kills it: dropping the comparison, which would deliver the hourly file under a five-minute declaration.
+    Why: the declaration must agree with the file; an index that is a multiple of two minutes does not prove it.
+    What kills it: dropping the comparison, which would deliver the hourly file under a two-minute declaration.
     """
     hourly = _radar_frame().iloc[:1].copy()
     hourly = pd.concat([hourly] * 4)
@@ -388,7 +388,7 @@ def test_to_record_units_leaves_a_rate_a_level_and_a_status_column_alone_and_con
 
 
 def test_to_record_units_agrees_with_converting_after_the_legacy_resampling():
-    """Converting before or after an hourly-to-five-minute carry gives one series, because EST is a whole-hour offset.
+    """Converting before or after an hourly-to-two-minute carry gives one series, because EST is a whole-hour offset.
 
     Class: NEW CAPABILITY -- the conversion commutes with the change of step.
     What kills it: a zone or unit conversion that depends on the step the series has when it is converted.
@@ -396,10 +396,10 @@ def test_to_record_units_agrees_with_converting_after_the_legacy_resampling():
     frame = pd.DataFrame({"DATE": pd.date_range(START, periods=4, freq="1h"), "HPCP": [0.1, 0.0, 0.2, 0.3]})
     delivered = adapt_gauge_rainfall(frame, IDENTITY)
 
-    before = to_record_units(delivered).values["HPCP"].resample("5min").ffill()
+    before = to_record_units(delivered).values["HPCP"].resample("2min").ffill()
     series = delivered.values["HPCP"].copy()
     series.index = series.index.tz_localize("EST")
-    after = (series * 25.4 / 1.0).resample("5min").ffill()
+    after = (series * 25.4 / 1.0).resample("2min").ffill()
     after.index = after.index.tz_convert("UTC").tz_localize(None)
 
     pd.testing.assert_series_equal(before, after, check_freq=False)
@@ -412,10 +412,10 @@ def test_the_reader_names_a_product_by_the_digest_of_the_bytes_it_read(tmp_path)
     What kills it: a version computed from the path, the modification time or the parsed values.
     """
     path = tmp_path / "radar.csv"
-    path.write_text("time,bias_corrected,rain_mean\n2015-06-01 00:00:00,1.1,1.0\n2015-06-01 00:05:00,2.2,2.0\n")
+    path.write_text("time,bias_corrected,rain_mean\n2015-06-01 00:00:00,1.1,1.0\n2015-06-01 00:02:00,2.2,2.0\n")
 
     first = read_legacy_product(LegacyProduct.RADAR_RAINFALL, path, KEY)
-    path.write_text(path.read_text() + "2015-06-01 00:10:00,3.3,3.0\n")
+    path.write_text(path.read_text() + "2015-06-01 00:04:00,3.3,3.0\n")
     second = read_legacy_product(LegacyProduct.RADAR_RAINFALL, path, KEY)
 
     expected = "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
@@ -464,7 +464,7 @@ def test_the_radar_figure_draws_the_rate_by_default_and_the_depth_per_step_on_re
     depth_axes = radar_rainfall_figure(delivered, quantity=RainQuantity.DEPTH).axes[0]
 
     np.testing.assert_allclose(rate_axes.lines[0].get_ydata(), [1.0, 2.0, 3.0, 4.0, 5.0, 6.0])
-    np.testing.assert_allclose(depth_axes.lines[0].get_ydata(), np.array([1.0, 2.0, 3.0, 4.0, 5.0, 6.0]) * 5 / 60)
+    np.testing.assert_allclose(depth_axes.lines[0].get_ydata(), np.array([1.0, 2.0, 3.0, 4.0, 5.0, 6.0]) * 2 / 60)
     assert rate_axes.get_ylabel() == "precipitation intensity"
     assert depth_axes.get_ylabel() == "precipitation depth"
     assert list(RainQuantity) == [RainQuantity.RATE, RainQuantity.DEPTH]
@@ -473,12 +473,12 @@ def test_the_radar_figure_draws_the_rate_by_default_and_the_depth_per_step_on_re
 
 
 def test_the_depth_per_step_is_the_rate_times_the_declared_step_in_hours_and_is_named_mm():
-    """A 5-minute radar rate of 12 mm/h is 1 mm in the step, and an hourly gridded rate is its own depth.
+    """A 2-minute radar rate of 30 mm/h is 1 mm in the step, and an hourly gridded rate is its own depth.
 
     Class: NEW CAPABILITY -- one site of the depth arithmetic.
     What kills it: a step inferred from the index, a depth in the rate's name, or a product with no single rate column.
     """
-    radar = adapt_radar_rainfall(_radar_frame().assign(rain_mean=12.0), IDENTITY)
+    radar = adapt_radar_rainfall(_radar_frame().assign(rain_mean=30.0), IDENTITY)
     gridded = adapt_gridded_rainfall(
         pd.DataFrame({"rain_mean": [2.0, 3.0]}, index=pd.date_range(START, periods=2, freq="1h", name="time")), IDENTITY
     )

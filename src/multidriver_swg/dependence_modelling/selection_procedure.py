@@ -42,7 +42,7 @@ import numpy as np
 
 import multidriver_swg
 from multidriver_swg.dependence_modelling import THIRD_PARTY_PACKAGES
-from multidriver_swg.dependence_modelling.cvm import SELECTED_REPLICATES, cvm_test
+from multidriver_swg.dependence_modelling.cvm import RANK_ROUTE, SELECTED_REPLICATES, cvm_test, fitted_marginals
 from multidriver_swg.dependence_modelling.diagnostics import ALPHA, setting_key
 from multidriver_swg.dependence_modelling.fit import refit
 from multidriver_swg.dependence_modelling.fit_input import read_fit_input
@@ -195,10 +195,13 @@ def _choose(name: str, records: Sequence[Mapping[str, Any]], fit_input, generato
     )
     table = np.asarray(fit_input.table, dtype=float)
     tried: list[str] = []
+    marginals = None
+    if fit_input.route != RANK_ROUTE:
+        marginals = fitted_marginals(fit_input.accepted_fits, fit_input.clipped)
     for _, record in ranked:
         setting = _setting_of(record)
         fitted = refit(name, fit_input.statistics, table, setting, generator)
-        result = cvm_test(fitted, table, fit_input.route, CALIBRATION_REPLICATES, ALPHA, generator)
+        result = cvm_test(fitted, table, fit_input.route, CALIBRATION_REPLICATES, ALPHA, generator, marginals=marginals)
         if result.p_value is not None and result.p_value >= CALIBRATION_THRESHOLD:
             return setting
         outcome = f"p = {result.p_value:.4g}" if result.p_value is not None else f"{result.status}"

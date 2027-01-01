@@ -70,7 +70,7 @@ def test_the_plotting_positions_of_each_column_are_the_same(new_side, request):
 
 @pytest.mark.equivalence(unit="_utils.py:2198-2283", system="interactive-decision-support")
 def test_the_quantile_correlation_listing_is_the_same(new_side, request):
-    """Equivalence of the listing of surge-related and rain-related correlations for the surge-only, rain-only and compound events."""
+    """Equivalence of the listing of surge-related and rain-related correlations for the surge-only, rain-only and combined events."""
     _support.check(request, new_side, DEFAULT)
 
 

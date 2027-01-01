@@ -188,6 +188,12 @@ _BASELINE_PRE_SELECTION = {
     "covered_day_calendar": [
         (datetime.date(2020, 1, 1) + datetime.timedelta(days=day)).isoformat() for day in range(5)
     ],
+    "rainfall_day_calendar": [
+        (datetime.date(2020, 1, 1) + datetime.timedelta(days=day)).isoformat() for day in range(5)
+    ],
+    "water_level_day_calendar": [
+        (datetime.date(2020, 1, 1) + datetime.timedelta(days=day)).isoformat() for day in range(5)
+    ],
 }
 
 # The shared assembled record: the fit rows' candidate statistics over eight record years, the merged series the
@@ -223,6 +229,14 @@ _BASELINE_OBSERVED_RECORD = {
     "schema": {"name": "observed-record", "version": 1},
     "assembled_candidates": {"rain": _BASELINE_RAIN_CANDIDATES, "surge": _BASELINE_SURGE_CANDIDATES},
     "covered_day_calendar": [
+        (datetime.date(1997, 1, 1) + datetime.timedelta(days=day)).isoformat()
+        for day in range((datetime.date(2005, 1, 1) - datetime.date(1997, 1, 1)).days)
+    ],
+    "rainfall_day_calendar": [
+        (datetime.date(1997, 1, 1) + datetime.timedelta(days=day)).isoformat()
+        for day in range((datetime.date(2005, 1, 1) - datetime.date(1997, 1, 1)).days)
+    ],
+    "water_level_day_calendar": [
         (datetime.date(1997, 1, 1) + datetime.timedelta(days=day)).isoformat()
         for day in range((datetime.date(2005, 1, 1) - datetime.date(1997, 1, 1)).days)
     ],
@@ -334,8 +348,8 @@ def add_second_rain_product(project_directory: Path, bindings: Path, configurati
     other = project_directory / "products" / "second.csv"
     other.parent.mkdir(parents=True, exist_ok=True)
     pd.DataFrame(
-        {"rain_mean": [value * 2.8 for value in rain for _ in range(12)], "bias_corrected": 1.0},
-        index=pd.date_range(start, periods=len(rain) * 12, freq="5min", name="time"),
+        {"rain_mean": [value * 2.8 for value in rain for _ in range(30)], "bias_corrected": 1.0},
+        index=pd.date_range(start, periods=len(rain) * 30, freq="2min", name="time"),
     ).to_csv(other)
     with bindings.open("a", encoding="utf-8") as handle:
         handle.write(f'"{PROJECT}.second" = "{other}"\n')
@@ -349,7 +363,7 @@ def add_second_rain_product(project_directory: Path, bindings: Path, configurati
 def write_assembly_products(project_directory: Path) -> dict[str, Path]:
     """Write the two legacy product files of the baseline assembly table under `project_directory` and return their paths by product key.
 
-    The radar file holds the shared series' rain on the radar step (twelve rows per hour) with every status present,
+    The radar file holds the shared series' rain on the radar step (thirty rows per hour) with every status present,
     and the water-level file holds the shared series' surge hourly. Writing is idempotent, so a caller that needs the
     paths twice gets the same bytes.
     """
@@ -358,8 +372,8 @@ def write_assembly_products(project_directory: Path) -> dict[str, Path]:
     directory.mkdir(parents=True, exist_ok=True)
     paths = {key: directory / name for key, name in _ASSEMBLY_PRODUCT_FILES.items()}
     radar = pd.DataFrame(
-        {"rain_mean": [value for value in rain for _ in range(12)], "bias_corrected": 1.0},
-        index=pd.date_range(start, periods=len(rain) * 12, freq="5min", name="time"),
+        {"rain_mean": [value for value in rain for _ in range(30)], "bias_corrected": 1.0},
+        index=pd.date_range(start, periods=len(rain) * 30, freq="2min", name="time"),
     )
     radar.to_csv(paths["radar"])
     water_level = pd.DataFrame(
@@ -506,6 +520,7 @@ def write_record(
     allow_mixed_versions: bool = False,
     seed: int = 12345,
     side_selection: dict[str, object] | None = None,
+    stub_graph: bool = False,
 ) -> Path:
     """Write a conforming run-start record into the estate's run output and return its path.
 
@@ -519,7 +534,7 @@ def write_record(
     if selection is not None:
         selection_path = estate.project_directory / "selection.toml"
         selection_path.write_text(selection, encoding="utf-8")
-    document = {
+    document: dict[str, object] = {
         "format": "run-start:4",
         "main_configuration": str(configuration or estate.configuration),
         "targets": list(targets),
@@ -530,6 +545,8 @@ def write_record(
         "side_selection": side_selection or {"default_side": "current", "per_pair": {}},
         "allow_mixed_versions": allow_mixed_versions,
     }
+    if stub_graph:
+        document["stub_graph"] = True
     path = estate.run_output / RUN_START_FILE
     path.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
     return path
@@ -734,3 +751,51 @@ def engine(tmp_path: Path):
         )
 
     return run
+
+
+def write_stub_graph_record(directory: Path) -> Path:
+    """Write a minimal run-start record that requests the stub graph by name in `directory`."""
+    from multidriver_swg.run_configuration.main_configuration import ComputeSystemTables
+    from multidriver_swg.workflow.run_start import RUN_START_FILE, RunStart
+
+    RunStart(
+        main_configuration=str(directory.resolve() / "run.toml"),
+        targets=("stub/out.json",),
+        selection=None,
+        judgement="kept-absent",
+        compute_system_tables=ComputeSystemTables.from_document(baseline_compute_system_tables(), "test"),
+        stub_graph=True,
+    ).write(directory / RUN_START_FILE)
+    return directory / RUN_START_FILE
+
+
+def run_example_until(
+    toolkit: ToolkitCopy, destination: Path, rule: str, *, cache_root: Path
+) -> subprocess.CompletedProcess[str]:
+    """Prepare the copy's worked example under `destination` and run it as far as `rule`, through the command.
+
+    The whole example takes minutes, so a test that needs a prepared run of it stops the engine at the row it
+    reads: the command and its checks are the reader's own, and only the engine is told where to stop.
+    """
+    environment = dict(os.environ)
+    environment["PYTHONPATH"] = str(toolkit.root / "src")
+    environment["XDG_CACHE_HOME"] = str(cache_root)
+    setup = toolkit.root / "examples" / "worked_example" / "setup.py"
+    prepared = subprocess.run(
+        [sys.executable, str(setup), str(destination)], env=environment, capture_output=True, text=True
+    )
+    assert prepared.returncode == 0, prepared.stderr
+    stopping = (
+        "import sys\n"
+        "from multidriver_swg.workflow import cli\n"
+        "command = cli.engine_command\n"
+        "cli.engine_command = lambda *args, **options: [*command(*args, **options), '--until', sys.argv[2]]\n"
+        "sys.exit(cli.main([sys.argv[1]]))\n"
+    )
+    return subprocess.run(
+        [sys.executable, "-c", stopping, str(destination / "config" / "run.toml"), rule],
+        cwd=toolkit.root,
+        env=environment,
+        capture_output=True,
+        text=True,
+    )

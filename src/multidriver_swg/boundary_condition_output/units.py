@@ -23,10 +23,10 @@ if TYPE_CHECKING:
 PUBLISHED_FLOAT_DTYPE = np.dtype("float64")
 PUBLISHED_INTEGER_DTYPE = np.dtype("int64")
 # The variables published in metres. Each arrives in the source's unit and leaves multiplied by the registered factor.
-CONVERTED_VARIABLES = ("water_level", "surge", "tide")
+CONVERTED_VARIABLES = ("water_level", "surge", "tide", "mean_sea_level_term")
 PUBLISHED_LENGTH_UNITS = "m"
 # The variables the registry declares int64: the year coordinate and every count.
-INTEGER_VARIABLES = ("year",)
+INTEGER_VARIABLES = ("year", "event_number")
 INTEGER_SUFFIXES = ("_count", "_counts")
 # The length conversion's two factors. The current side multiplies by the exact value of the international foot; the
 # pre-refactor side divides by the rounded feet-per-metre the legacy join cell carried.
@@ -84,8 +84,9 @@ def to_published_units(dataset: xr.Dataset, conversion: Callable[[Any], Any]) ->
     """`dataset` with each source-unit variable converted once by `conversion`, every numeric variable cast to its dtype.
 
     `conversion` is the registered side of the `boundary_condition_output.feet_to_metres` pair the run's route
-    selected (`feet_to_metres_current` or `feet_to_metres_pre_refactor`). A converted variable (`CONVERTED_VARIABLES`)
-    has its `units` replaced by `m`, and carries `source_units` (the `units` it arrived with) and
+    selected (`feet_to_metres_current` or `feet_to_metres_pre_refactor`). A converted variable (`CONVERTED_VARIABLES`,
+    the three water-level variables and the mean-sea-level term) has its `units` replaced by `m`, and carries
+    `source_units` (the `units` it arrived with) and
     `source_units_factor`, the float64 value the conversion gives for one source unit (0.3048 for the current side,
     `1 / 3.28084` for the pre-refactor side). A variable that already carries `source_units` was converted before and
     is refused, so a second pass cannot convert twice. A variable that is not numeric (the datetime axis, text)

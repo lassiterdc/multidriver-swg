@@ -219,11 +219,13 @@ NESTED_BINDINGS = (
 
 
 @pytest.mark.parametrize("init_source", NESTED_BINDINGS)
-def test_a_name_bound_inside_a_top_level_compound_statement_is_a_top_level_binding(tmp_path, init_source):
+def test_a_name_bound_inside_a_top_level_statement_that_holds_other_statements_is_a_top_level_binding(
+    tmp_path, init_source
+):
     """Property: a name a subpackage's `__init__.py` binds inside a top-level `try`, `if`, `with` or `for` is bound.
 
     Class: subpackage `__init__.py` files that bind the listed name at module level by a statement
-    nested in a compound statement the module executes at import: an optional-dependency
+    nested in a statement that holds other statements, which the module executes at import: an optional-dependency
     `try`/`except ImportError`, a platform `if`, a `with ... as`, a `for` target. The criterion's
     row is "a property over the grammar of a module's top-level statements, not a list of binding
     forms" and the forms a future `__init__` may use are an OPEN set, so the property is that the
@@ -235,8 +237,8 @@ def test_a_name_bound_inside_a_top_level_compound_statement_is_a_top_level_bindi
     false refusal of a wheel whose `from pkg import *` works.
 
     What kills it: reading only the direct children of the module body. The binding is a child of
-    the compound statement, so the name is found by no top-level statement of that kind and the
-    wheel is refused; walking the compound statements' bodies, but not function or class bodies,
+    the statement that holds other statements, so the name is found by no top-level statement of that kind and the
+    wheel is refused; walking the bodies of statements that hold other statements, but not function or class bodies,
     admits it.
 
     A second correct implementation, differing in what the test asserts on: a gate that decides

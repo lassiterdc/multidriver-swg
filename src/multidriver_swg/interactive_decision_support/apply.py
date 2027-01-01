@@ -16,9 +16,10 @@ CHECK writes nothing and refuses (`EXIT_REFUSED`) on the first failure, naming i
    composite rows member by member, and a refusal names the other key where the identifier is a candidate only there.
 
 STAGE writes nothing durable. A selection-document row stages its address with `stage_address`; a main-configuration row
-(`thresholds`, `exclusion`) stages its justification with `stage_address` and, only when the configured value differs from
-the choice, its table edit with `stage_event_definition_table`, whose validator loads the proposed configuration and reads
-its event definitions, so both proposed files are valid before either is committed. A failure discards what was staged.
+(`thresholds`, `exclusion`) stages its selection-document record (its justification when a note is given, and always its
+evidence digests at `thresholds.{variable}` or `exclusion.run`) and, only when the configured value differs from the choice,
+its table edit with `stage_event_definition_table`, whose validator loads the proposed configuration and reads its event
+definitions, so both proposed files are valid before either is committed. A failure discards what was staged.
 
 COMMIT renames the selection document, then the configuration. A rename that fails returns `EXIT_WRITE_FAILED` naming the
 target and discards what is still staged. The one state a failed configuration commit can leave is a justification whose
@@ -46,6 +47,8 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+import tomlkit
+
 from multidriver_swg.combined_event_identification.configuration import (
     EVENT_DEFINITION_TABLE,
     EXCLUSIONS,
@@ -64,10 +67,20 @@ from multidriver_swg.interactive_decision_support.candidates import (
 )
 from multidriver_swg.interactive_decision_support.judgements import JUDGEMENTS, Judgement
 from multidriver_swg.interactive_decision_support.views import COMPOSITE_ROWS
-from multidriver_swg.run_configuration.main_configuration import MainConfiguration, MainConfigurationError
+from multidriver_swg.run_configuration.main_configuration import (
+    MainConfiguration,
+    MainConfigurationError,
+    run_values_file,
+)
 from multidriver_swg.run_configuration.path_resolver import PathResolutionError, resolve_path_keys
 from multidriver_swg.run_configuration.selection_artifact import SelectionArtifactError
-from multidriver_swg.run_configuration.selection_update import StagedWrite, stage_address
+from multidriver_swg.run_configuration.selection_update import (
+    JUSTIFICATIONS,
+    STAMP_INPUTS,
+    StagedWrite,
+    stage_address,
+    stage_selection,
+)
 from multidriver_swg.workflow.cli import EXIT_COMPLETED, EXIT_REFUSED, EXIT_WRITE_FAILED
 from multidriver_swg.workflow.run_start import RUN_START_FILE, RunStartError, read_run_start
 
@@ -392,7 +405,8 @@ def _stage_configuration_row(plan: _Plan, staged: list[StagedWrite]) -> None:
     The configuration is staged only when its value differs from the one in force. `staged` is the caller's list, so a
     refusal after the first write is staged still leaves the caller holding it to discard.
     """
-    held = tomllib.loads(plan.configuration_path.read_text(encoding="utf-8")).get(EVENT_DEFINITION_TABLE, {})
+    tables_path = run_values_file(plan.configuration_path)
+    held = tomllib.loads(tables_path.read_text(encoding="utf-8")).get(EVENT_DEFINITION_TABLE, {})
     if plan.row.key == "thresholds":
         variable = plan.key[0]
         value = float(number_text(plan.selected[0]))
@@ -407,17 +421,46 @@ def _stage_configuration_row(plan: _Plan, staged: list[StagedWrite]) -> None:
         entry = exclusions if changes else in_force
         edit = {"exclusions": exclusions}
     address = (plan.row.key, *plan.key)
+    has_note = plan.justification is not None and bool(plan.justification.strip())
     if plan.selection_path.is_file():
-        staged.append(_stage_selection_address(plan, address, entry))
-    elif plan.justification is not None and plan.justification.strip():
+        if has_note:
+            staged.append(_stage_selection_address(plan, address, entry))
+        else:
+            staged.append(_stage_selection_evidence(plan, address))
+    elif has_note:
         raise _RefusalError(
             f"the judgement {plan.row.key!r} states a justification, which is recorded in the selection document, and "
             f"the run's selection document {plan.selection_path} does not exist: write the document first or leave the "
             "note out"
         )
     if changes:
-        staged.append(stage_event_definition_table(plan.configuration_path, validate=_validate_configuration, **edit))
+
+        def validate(proposed: Path) -> None:
+            if tables_path == plan.configuration_path:
+                _validate_configuration(proposed)
+            else:
+                _validate_configuration(plan.configuration_path, run_definition=proposed)
+
+        staged.append(stage_event_definition_table(tables_path, validate=validate, **edit))
     return staged
+
+
+def _stage_selection_evidence(plan: _Plan, address: tuple[str, ...]) -> StagedWrite:
+    """Stage a main-configuration row's evidence digests at its selection-document address and clear any old note.
+
+    The record exists so a reader, and the decision page, can compare the evidence an applied choice was confirmed on
+    with the evidence the run holds, even when the applicant wrote no note and the value did not change.
+    """
+    spelling = ".".join(address)
+    records = tomlkit.array()
+    for path, digest in plan.evidence:
+        record = tomlkit.inline_table()
+        record.update({"path": path, "sha256": digest})
+        records.append(record)
+    return stage_selection(
+        plan.selection_path,
+        {(*STAMP_INPUTS, spelling): records, (JUSTIFICATIONS, spelling): None},
+    )
 
 
 def _threshold_in_force(held: Mapping[str, Any], variable: str) -> float | None:
@@ -452,9 +495,10 @@ def _exclusions(selected: Sequence[str]) -> dict[str, object]:
     return {"events": list(selected)}
 
 
-def _validate_configuration(staged: Path) -> None:
+def _validate_configuration(configuration: Path, *, run_definition: Path | None = None) -> None:
     """The proposed configuration loads and its event definitions are read, as the run reads them."""
-    read_event_definitions(MainConfiguration.load(staged).compute_system_tables())
+    loaded = MainConfiguration.load(configuration, run_definition=run_definition)
+    read_event_definitions(loaded.compute_system_tables())
 
 
 def _selection_entry(plan: _Plan) -> tuple[tuple[str, ...], object]:

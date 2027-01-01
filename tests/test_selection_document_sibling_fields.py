@@ -23,7 +23,7 @@ from multidriver_swg.workflow.run_start import RUN_START_FILE, read_run_start
 from tests.test_pooling_ruling import _estate, _prepare
 from tests.workflow.conftest import bind_three_keys, committed_copy
 
-FITS = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]
+FITS = ["combined.rainfall_depth.gamma.identity", "combined.surge_height.lognormal.identity"]
 IDENTITY = {"system": "swg", "implementation": "vine", "code_version": "0", "package_versions": {}}
 FREQUENCY_TOML = """rule = "modelled-selection:4"
 [frequency.rainfall_depth.24h]
@@ -49,7 +49,7 @@ def _document(*, selection: bool = False) -> dict:
             selection=list(FITS),
             dependence=[
                 {
-                    "event_class": "compound",
+                    "event_class": "combined",
                     "marginals": list(FITS),
                     "fit_setting": {
                         "selection_criterion": "aic",

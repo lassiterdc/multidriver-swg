@@ -77,6 +77,8 @@ def _pre_selection() -> PreSelectionDocument:
         rain={product: _sources(series, "mm/hr") for product, series in rain.items()},
         surge={SURGE_PRODUCT: _sources(water_level["surge_ft"], "ft")},
         covered_day_calendar=days,
+        rainfall_day_calendar=days,
+        water_level_day_calendar=days,
     )
 
 

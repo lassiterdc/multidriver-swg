@@ -41,15 +41,28 @@ from multidriver_swg.timeseries_synthesis.decisions import (
     RouteSelectionError,
     SelectionPolicy,
 )
+from multidriver_swg.timeseries_synthesis.design_run_inputs import (
+    DesignStatistic,
+    DesignTarget,
+    build_design_run_inputs,
+    check_composition,
+)
 from multidriver_swg.timeseries_synthesis.design_storms import (
     DesignStormCatalog,
     DesignStormEntry,
     DesignStormError,
     PatternRain,
     PatternRecord,
+    catalog_digests,
     event_grid,
     pattern_rain,
     read_design_storm_catalog,
+)
+from multidriver_swg.timeseries_synthesis.donor_attempt import (
+    DonorSelections,
+    ObservedDonors,
+    donor_attempt,
+    driver_rescale,
 )
 from multidriver_swg.timeseries_synthesis.forms import FORMS, FormError, FormRegistry, FormRow, form, slice
 from multidriver_swg.timeseries_synthesis.lag_supports import (
@@ -65,6 +78,7 @@ from multidriver_swg.timeseries_synthesis.orchestrator import (
     Candidate,
     CandidateOutcome,
     FailureRecord,
+    PreflightGroup,
     RunInputs,
     Skipped,
     SnapshotGuardReached,
@@ -84,6 +98,18 @@ from multidriver_swg.timeseries_synthesis.outcomes import (
     ensure_outcome,
     is_absent,
 )
+from multidriver_swg.timeseries_synthesis.output_files import (
+    DIAGNOSTIC_TABLE,
+    STATISTICS_TABLE,
+    SynthesisFileError,
+    read_diagnostic,
+    read_series,
+    read_statistics,
+    series_by_event,
+    write_diagnostic,
+    write_series,
+    write_statistics,
+)
 from multidriver_swg.timeseries_synthesis.rain import (
     RESCALING_NOT_CONVERGED,
     RainRescalingError,
@@ -95,6 +121,7 @@ from multidriver_swg.timeseries_synthesis.rain import (
     rescale_unit,
 )
 from multidriver_swg.timeseries_synthesis.replay import RebuildHandler, ReplayError, rebuild_handler, register_rebuild
+from multidriver_swg.timeseries_synthesis.run_inputs import RunInputsError, build_run_inputs
 from multidriver_swg.timeseries_synthesis.scenario import (
     MeanSeaLevelTerm,
     ObservedBaseline,
@@ -142,12 +169,24 @@ __all__ = [
     "Candidate",
     "CandidateOutcome",
     "FailureRecord",
+    "PreflightGroup",
     "RunInputs",
+    "DesignStatistic",
+    "DesignTarget",
+    "build_design_run_inputs",
+    "check_composition",
+    "catalog_digests",
     "SnapshotGuardReached",
     "Skipped",
     "StochasticType",
     "SynthesisRunFailure",
     "design_storm_candidate",
+    "DonorSelections",
+    "ObservedDonors",
+    "RunInputsError",
+    "build_run_inputs",
+    "donor_attempt",
+    "driver_rescale",
     "slot_key",
     "synthesize",
     "AttemptResult",
@@ -168,9 +207,11 @@ __all__ = [
     "register_rebuild",
     "CONTRIBUTIONS",
     "DECISIONS",
+    "DIAGNOSTIC_TABLE",
     "FORMS",
     "LAG_METHODS",
     "RESCALING_NOT_CONVERGED",
+    "STATISTICS_TABLE",
     "THIRD_PARTY_PACKAGES",
     "UNSUPPORTED_ROLES",
     "Admitted",
@@ -225,6 +266,7 @@ __all__ = [
     "SelectionPolicy",
     "StormTide",
     "SynthesisInput",
+    "SynthesisFileError",
     "TideError",
     "TideFailure",
     "TideOffset",
@@ -246,13 +288,20 @@ __all__ = [
     "preflight",
     "rainfall_decision",
     "reached_inputs",
+    "read_diagnostic",
     "read_lag_supports",
+    "read_series",
+    "read_statistics",
     "register_rainfall_decision",
     "replay_term",
     "rescale_unit",
     "resolve_window",
+    "series_by_event",
     "slice",
     "supply_lag",
     "system_contributions",
     "tide_generator",
+    "write_diagnostic",
+    "write_series",
+    "write_statistics",
 ]

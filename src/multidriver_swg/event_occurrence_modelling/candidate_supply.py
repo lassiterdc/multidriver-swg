@@ -4,10 +4,11 @@ For each type, `candidate_pool` draws vectors in batches from the type's joint m
 `dependence_modelling.sampling.sample`, sends each batch through `adapter.to_real_space`, and keeps a vector when every
 coordinate is valid and `predicate` gives it the type being supplied (`keep_by_predicate`). It stops once the kept vectors
 number `ceil(slots * (1 + reserve))`, the type's slots and a reserve for a downstream rejection, and returns them in draw
-order as a `CandidatePool` with the counts it drew, found invalid and found to belong to another type. A type that does
-not reach that size within `draw_limit` vectors is refused with `CandidateShortfall`, naming the type, its slots, the
-vectors kept and the vectors drawn. The pool holds exactly the target: the vectors a last batch drew past the one that
-completed it are not counted, so `drawn` is the number of vectors drawn up to and including the last kept one.
+order as a `CandidatePool` with the rejected vectors and the counts it drew, found invalid and found to belong to
+another type. A type that does not reach that size within `draw_limit` vectors is refused with `CandidateShortfall`,
+naming the type, its slots, the vectors kept and the vectors drawn. The pool holds exactly the target: the vectors a
+last batch drew past the one that completed it are not counted, so `drawn` is the number of vectors drawn up to and
+including the last kept one.
 
 `supply_candidates` supplies every type of a slot table, each type from its own object stream of the run's seed keyring
 (`candidates:{type}`), so changing one type's reserve moves no other type's draws. `assign` gives the k-th slot of a
@@ -20,7 +21,7 @@ systems that produce them. Every function that draws takes its generator as a re
 
 `legacy_keep` is the pre-refactor side of the pair `event-occurrence-modelling.candidate-keep`: the keep filters of the
 legacy script (`_b6:564`, `_b6:567`, `_b6:570`) on a table of labelled draws, whose surge-only and rain-only filters
-read as `((type == True) & compound) == False` by operator precedence and so keep every row that is not both. They admit
+read as `((type == True) & combined) == False` by operator precedence and so keep every row that is not both. They admit
 rows of the other types, which is the licensed correction the current side makes by keeping on the predicate's label.
 
 `event_statistics_comparison` returns the data the legacy figure of simulated against observed event statistics draws for
@@ -37,13 +38,14 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 import numpy as np
 import pandas as pd
 from scipy.stats import gaussian_kde
 
+from multidriver_swg.combined_event_identification.pairing import EventType
 from multidriver_swg.dependence_modelling.adapter import MarginalMap, to_real_space
 from multidriver_swg.dependence_modelling.artifact import JointModelArtifact
 from multidriver_swg.dependence_modelling.sampling import sample
@@ -63,7 +65,11 @@ KDE_GRID = 200  # the points of a kernel density curve (the plotting library's d
 KDE_CUT = 3  # how many bandwidths a curve extends beyond the data (the plotting library's default)
 SERIES = ("Observed", "Simulated")
 COMPARISON_COLUMNS = ("event_type", "statistic", "series", "element", "position", "width", "height", "text")
-LEGACY_FILTERS = {"surge": "surge_event", "rain": "rain_event", "compound": "compound_event"}
+LEGACY_FILTERS = {
+    EventType.SURGE.value: "surge_event",
+    EventType.RAIN.value: "rain_event",
+    EventType.COMBINED.value: "compound_event",  # legacy column name (DQ-1)
+}
 
 
 class CandidateShortfall(ValueError):  # noqa: N818  (the name the design gives the refusal)
@@ -79,10 +85,14 @@ class CandidateShortfall(ValueError):  # noqa: N818  (the name the design gives 
 
 @dataclass(frozen=True, eq=False)
 class CandidatePool:
-    """One type's kept vectors in draw order, and the counts of vectors drawn, invalid and given another type.
+    """One type's kept and rejected vectors in draw order, and the counts of vectors drawn, invalid and of another type.
 
     `vectors` has one row per kept vector and one column per statistic of the joint model, in real space.
-    `drawn` is `len(vectors) + invalid + other_type`.
+    `rejected_vectors` holds the vectors neither kept nor excluded from the counted prefix: the invalid vectors
+    (holding NaN in a coordinate) and the valid vectors of another type, in draw order, with the same statistic
+    columns. `drawn` is `len(vectors) + invalid + other_type`, and a supplied pool has
+    `len(rejected_vectors) == invalid + other_type`. A pool read back from `candidate_pools.json` carries no rejected
+    vectors; `rejected_draws.json` holds them.
     """
 
     event_type: str
@@ -90,6 +100,7 @@ class CandidatePool:
     drawn: int
     invalid: int
     other_type: int
+    rejected_vectors: pd.DataFrame = field(default_factory=lambda: pd.DataFrame())
 
 
 def _whole(name: str, value: object, minimum: int) -> int:
@@ -120,15 +131,15 @@ def keep_by_predicate(
 def legacy_keep(draws: pd.DataFrame, event_type: str) -> pd.DataFrame:
     """The legacy keep: the valid rows of the labelled `draws` that the script's filter for `event_type` keeps.
 
-    The columns `surge_event`, `rain_event` and `compound_event` are the labels combined-event-identification gives a
-    draw. The surge-only and rain-only filters are written as the script writes them, `(a == True) & b == False`, which
-    Python reads as `((a == True) & b) == False`, so they keep every valid row that is not both of that type and
-    compound. The compound filter keeps the compound rows.
+    The columns `surge_event`, `rain_event` and `compound_event` are the legacy labels combined-event-identification
+    gives a draw. The surge-only and rain-only filters are written as the script writes them, `(a == True) & b == False`,
+    which Python reads as `((a == True) & b) == False`, so they keep every valid row that is not both of that type and
+    combined. The combined filter keeps the combined rows.
     """
     if event_type not in LEGACY_FILTERS:
         raise ValueError(f"the event type is {event_type!r}: it is one of {', '.join(map(repr, LEGACY_FILTERS))}")
     valid = draws[~draws.isna().any(axis=1)]
-    if event_type == "compound":
+    if event_type == EventType.COMBINED.value:
         return valid[valid["compound_event"] == True]  # noqa: E712  (the legacy filter, as written)
     return valid[(valid[LEGACY_FILTERS[event_type]] == True) & valid["compound_event"] == False]  # noqa: E712
 
@@ -142,12 +153,15 @@ def candidate_pool(
     reserve: float,
     draw_limit: int,
     rng: np.random.Generator,
+    *,
+    keep: Callable[[pd.DataFrame, str], pd.DataFrame] | None = None,
 ) -> CandidatePool:
     """The pool of `ceil(slots * (1 + reserve))` kept vectors of `event_type`, drawn from `artifact` through `rng`.
 
     Each batch is one call of the joint model's sampler. A vector is kept when every coordinate is valid under `maps`
     and `predicate` gives it `event_type`. If `draw_limit` vectors are drawn before the target is reached, the supply is
-    refused with `CandidateShortfall`. A type with no slot draws nothing and holds an empty pool.
+    refused with `CandidateShortfall`. A type with no slot draws nothing and holds an empty pool. `keep`, when given,
+    takes a batch and the type and returns the rows kept, in place of `keep_by_predicate`.
     """
     slot_count = _whole("slots", slots, 0)
     limit = _whole("draw_limit", draw_limit, 1)
@@ -158,6 +172,7 @@ def candidate_pool(
     target = math.ceil(round(slot_count * (1 + reserve), 9))
     statistics = list(artifact.statistics)
     parts: list[pd.DataFrame] = []
+    rejected_parts: list[pd.DataFrame] = []
     kept = drawn = invalid = other = 0
     batch = max(target, 1)
     while kept < target:
@@ -173,12 +188,14 @@ def candidate_pool(
         count = min(batch, limit - drawn)
         real = to_real_space(sample(artifact, count, rng), artifact.statistics, maps)
         frame = pd.DataFrame(real.values, columns=statistics)
-        kept_rows = keep_by_predicate(frame, event_type, predicate)
+        kept_rows = keep_by_predicate(frame, event_type, predicate) if keep is None else keep(frame, event_type)
         needed = target - kept
         cut = count if len(kept_rows) < needed else int(kept_rows.index[needed - 1]) + 1
+        prefix = frame.iloc[:cut]
         taken = kept_rows[kept_rows.index < cut]
         parts.append(taken)
-        invalid_here = int(frame.iloc[:cut].isna().any(axis=1).sum())
+        rejected_parts.append(prefix.drop(index=taken.index))
+        invalid_here = int(prefix.isna().any(axis=1).sum())
         kept += len(taken)
         drawn += cut
         invalid += invalid_here
@@ -187,7 +204,12 @@ def candidate_pool(
         batch = math.ceil(remaining * drawn / kept) if kept else 2 * count
         batch = max(batch, 1)
     vectors = pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(columns=statistics, dtype=float)
-    return CandidatePool(event_type, vectors.astype(float), drawn, invalid, other)
+    rejected_vectors = (
+        pd.concat(rejected_parts, ignore_index=True).astype(float)
+        if rejected_parts
+        else pd.DataFrame(columns=statistics, dtype=float)
+    )
+    return CandidatePool(event_type, vectors.astype(float), drawn, invalid, other, rejected_vectors)
 
 
 def supply_candidates(
@@ -198,6 +220,8 @@ def supply_candidates(
     reserve: float | Mapping[str, float],
     draw_limit: int,
     keyring: SeedKeyring,
+    *,
+    keep: Callable[[pd.DataFrame, str], pd.DataFrame] | None = None,
 ) -> dict[str, CandidatePool]:
     """One pool for each type of `models`, sized from the type's rows of the slot table `slots`.
 
@@ -212,7 +236,7 @@ def supply_candidates(
         generator = keyring.object_generator(f"candidates:{event_type}")
         type_reserve = reserve[event_type] if isinstance(reserve, Mapping) else reserve
         pools[event_type] = candidate_pool(
-            artifact, maps, predicate, event_type, count, type_reserve, draw_limit, generator
+            artifact, maps, predicate, event_type, count, type_reserve, draw_limit, generator, keep=keep
         )
     return pools
 
@@ -250,17 +274,17 @@ def threshold_problems(
 ) -> list[str]:
     """The legacy cell's findings that `simulated` events do not meet their type's thresholds, or meet another type's.
 
-    A rain or compound event must reach the rain threshold and a surge or compound event the surge threshold; a surge
+    A rain or combined event must reach the rain threshold and a surge or combined event the surge threshold; a surge
     event must not reach the rain threshold and a rain event must not reach the surge threshold. One message for each
     finding, in the order the cell checks them; an empty list means the events meet every threshold.
     """
     surge, rain = simulated[SURGE_STATISTIC], simulated[RAIN_STATISTIC]
     problems = []
-    if event_type in ("compound", "rain") and (rain < rain_threshold).sum() > 0:
+    if event_type in (EventType.COMBINED.value, EventType.RAIN.value) and (rain < rain_threshold).sum() > 0:
         problems.append(
             f"There are {(rain < rain_threshold).sum()} {event_type} that do not meet the rain event threshold."
         )
-    if event_type in ("compound", "surge") and (surge < surge_threshold).sum() > 0:
+    if event_type in (EventType.COMBINED.value, EventType.SURGE.value) and (surge < surge_threshold).sum() > 0:
         problems.append(
             f"There are {(surge < surge_threshold).sum()} {event_type} that do not meet the surge event threshold."
         )

@@ -31,7 +31,7 @@ from __future__ import annotations
 import json
 import math
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -58,6 +58,8 @@ class ClassFitInput:
     - `route` — the route value the producer built the table under.
     - `accepted` — the fit identifier of each statistic's accepted marginal, as the producer spells it.
     - `fit_setting` — the setting the run's selection carries for the class.
+    - `accepted_fits` — each statistic's accepted marginal entry as the producer states it.
+    - `clipped` — whether the producer clipped the table's cells, which it states by publishing its clipped-cell counts.
     """
 
     event_class: str
@@ -68,6 +70,8 @@ class ClassFitInput:
     route: str
     accepted: Mapping[str, str]
     fit_setting: FitSetting
+    accepted_fits: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
+    clipped: bool = False
 
 
 def _read_json(path: Path, role: str) -> Mapping[str, Any]:
@@ -220,7 +224,19 @@ def read_fit_input(
             raise FitInputError(
                 f"class {event_class!r}: copula_input states the route {route!r}; it is one of {_statement(ROUTES)}"
             )
-        accepted = _accepted(event_class, _class_entry(accepted_classes, event_class, "accepted_marginals"), statistics)
+        accepted_entry = _class_entry(accepted_classes, event_class, "accepted_marginals")
+        accepted = _accepted(event_class, accepted_entry, statistics)
         table, events, count = _table(event_class, copula_entry, statistics)
-        inputs[event_class] = ClassFitInput(event_class, statistics, table, events, count, route, accepted, setting)
+        inputs[event_class] = ClassFitInput(
+            event_class,
+            statistics,
+            table,
+            events,
+            count,
+            route,
+            accepted,
+            setting,
+            accepted_fits={name: accepted_entry["accepted"][name] for name in statistics},
+            clipped=copula_entry.get("clipped_cells") is not None,
+        )
     return inputs

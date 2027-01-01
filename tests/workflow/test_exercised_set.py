@@ -108,14 +108,14 @@ FIRST_TARGET = f"{GRAPH[0].name}/{GRAPH[0].outputs[0]}"
 # shape a run has once the modelling step has written a selection, which is what the stacking checks need
 # so the run builds every row a rerun list can force.
 HELD_SELECTION = """rule = "modelled-selection:4"
-selection = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]
+selection = ["combined.rainfall_depth.gamma.identity", "combined.surge_height.lognormal.identity"]
 
 [copula_input]
 copula_input_values = "rank"
 
 [[dependence]]
-event_class = "compound"
-marginals = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]
+event_class = "combined"
+marginals = ["combined.rainfall_depth.gamma.identity", "combined.surge_height.lognormal.identity"]
 
 [dependence.fit_setting]
 selection_criterion = "aic"
@@ -755,7 +755,7 @@ def test_a_partial_set_of_provenance_arguments_is_refused(tmp_path: Path) -> Non
 def test_a_full_run_names_the_twelve_systems_with_the_copys_commit(
     toolkit_copy: ToolkitCopy, estate: Estate, engine, real_route: None
 ) -> None:
-    """Property: an engine run over the full target list over the production route writes a provenance file naming twelve systems at the copy's commit, each implementation `stub` except the attribution, fit, per-source, combined-event, pre-selection, licence, merge and dependence-diagnostics rows, which have real bodies; the genuine merge supplies the fit's candidates.
+    """Property: an engine run over the full target list over the production route writes a provenance file naming twelve systems at the copy's commit, each implementation `stub` except the attribution, fit, per-source, combined-event, pre-selection, licence, merge, dependence-diagnostics, event-occurrence counts and candidates, generator validation and boundary-condition-output rows, which have real bodies; the genuine merge supplies the fit's candidates.
 
     Class: the full list, ending with the end-of-run record, over a clean committed copy.
     Why it is required: the final rule reads the store while the engine is still running; this shows the
@@ -764,7 +764,7 @@ def test_a_full_run_names_the_twelve_systems_with_the_copys_commit(
     code version that is not the running checkout's.
     Second correct implementation: any reader of the same records; the file is the check.
     """
-    write_record(estate, (*ALL_TARGETS, END_OF_RUN_RECORD), judgement="present")
+    write_record(estate, (*ALL_TARGETS, END_OF_RUN_RECORD), judgement="present", stub_graph=True)
 
     completed = engine(toolkit_copy, estate)
 
@@ -777,11 +777,14 @@ def test_a_full_run_names_the_twelve_systems_with_the_copys_commit(
         "stub",
         "assembly-rules",
         "use-resolution",
-        "exceedance-fit",
+        "frequency-rules",
         "event-rules",
         "selection-summary",
         "monte-carlo-design-storms",
         "dependence-diagnostics",
+        "event-occurrence-modelling",
+        "validation-rule",
+        "boundary-condition-output",
     }
     assert {entry["code_version"] for entry in identities.values()} == {toolkit_copy.commit}
     assert set(document["side_record"].values()) <= {"current"}  # type: ignore[attr-defined]
@@ -808,7 +811,7 @@ def test_a_kept_absent_run_names_exactly_the_six_systems_of_its_list(
     What kills it: deriving the set from the table, or from a list kept in the module.
     Second correct implementation: reading the same records in any order; the sorted list is the check.
     """
-    write_record(estate, (*KEPT_TARGETS, END_OF_RUN_RECORD), judgement="kept-absent")
+    write_record(estate, (*KEPT_TARGETS, END_OF_RUN_RECORD), judgement="kept-absent", stub_graph=True)
 
     completed = engine(toolkit_copy, estate)
 
@@ -837,7 +840,7 @@ def test_omitting_one_output_drops_its_producer_unless_another_target_shares_the
     What kills it: scanning the whole metadata store instead of the given targets.
     Second correct implementation: reading the given targets' records one at a time; the sets are the check.
     """
-    write_record(estate, (*ALL_TARGETS, END_OF_RUN_RECORD), judgement="present")
+    write_record(estate, (*ALL_TARGETS, END_OF_RUN_RECORD), judgement="present", stub_graph=True)
     completed = engine(toolkit_copy, estate)
     assert completed.returncode == 0, completed.stderr
     leaves = [
@@ -870,14 +873,14 @@ def test_a_second_command_style_run_lists_only_rebuilt_rules_while_every_produce
     Second correct implementation: reading the engine's log for the rules that ran; the two fields are the check.
     """
     targets = (*ALL_TARGETS, END_OF_RUN_RECORD)
-    write_record(estate, targets, judgement="present")
+    write_record(estate, targets, judgement="present", stub_graph=True)
     first = engine(toolkit_copy, estate)
     assert first.returncode == 0, first.stderr
     first_document = read_provenance(estate.run_output / END_OF_RUN_RECORD / PROVENANCE_FILE)
     assert first_document["invocation_rules"] == [rule.name for rule in GRAPH]
 
     time.sleep(1.1)
-    write_record(estate, targets, judgement="present")
+    write_record(estate, targets, judgement="present", stub_graph=True)
     (estate.run_output / "marginal_distribution_fitting" / "candidate_marginals.json").unlink()
     second = engine(toolkit_copy, estate)
 
@@ -893,7 +896,7 @@ def test_a_second_command_style_run_lists_only_rebuilt_rules_while_every_produce
 def _prepare(estate: Estate, toolkit: ToolkitCopy, monkeypatch: pytest.MonkeyPatch) -> None:
     """Run the pre-run step against `toolkit` as the command would, writing the run-start record."""
     monkeypatch.setattr(pre_run, "running_package_directory", lambda: toolkit.package)
-    prepare_run(MainConfiguration.load(estate.configuration), estate.configuration)
+    prepare_run(MainConfiguration.load(estate.configuration), estate.configuration, stub_graph=True)
 
 
 def _command_run(toolkit: ToolkitCopy, estate: Estate, cache_root: Path) -> subprocess.CompletedProcess[str]:

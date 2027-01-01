@@ -67,7 +67,8 @@ CHECKPOINT = next(rule for rule in GRAPH if rule.checkpoint)
 # same system at a differing identity and fail the exercised-set check as mixed versions; and the licence and merge
 # rows, whose bodies read the legacy product files of the run and whose documents here are the shared stub documents
 # (the merge row's carrying the assembled candidates a fit samples, the licence row's the requirement the checks
-# set). The rows are read from the registry, so a row that gains a body is covered without an edit here.
+# set); and the event-occurrence rows, whose bodies read the calendars a real observed record states. The rows are
+# read from the registry, so a row that gains a body is covered without an edit here.
 LICENCE_ROW = "observed_record_licence"
 MERGE_ROW = "observed_record_assembly"
 BODY_ROWS = tuple(
@@ -76,7 +77,8 @@ BODY_ROWS = tuple(
     if rule.name in RULE_BODIES
     and (
         rule.system in ("marginal-distribution-fitting", "interactive-decision-support")
-        or rule.name in ("event_frequency_labelling", LICENCE_ROW, MERGE_ROW)
+        or rule.name in ("event_frequency_labelling", "timeseries_synthesis", LICENCE_ROW, MERGE_ROW)
+        or rule.name.startswith("event_occurrence_")
     )
 )
 
@@ -109,8 +111,11 @@ def _drop_bodies(package: Path, rows: tuple[str, ...], *, stub_licence_reader: b
 
 
 # The rows a real-route copy drops: the same set without the licence and merge rows, so those two run their
-# registered bodies over the estate's product files.
-REAL_ASSEMBLY_BODY_ROWS = tuple(name for name in BODY_ROWS if name not in (LICENCE_ROW, MERGE_ROW))
+# registered bodies over the estate's product files, and without the event-occurrence rows, whose calendars the real
+# merge row supplies.
+REAL_ASSEMBLY_BODY_ROWS = tuple(
+    name for name in BODY_ROWS if name not in (LICENCE_ROW, MERGE_ROW) and not name.startswith("event_occurrence_")
+)
 
 
 def drop_registered_bodies(package: Path, *, real_assembly: bool = False) -> None:
@@ -140,15 +145,15 @@ def stubbed_bodies(toolkit: ToolkitCopy, *, real_assembly: bool = False) -> Tool
     return replace(toolkit, commit=_commit(toolkit.root, "run the stub for the registered rows these checks stub"))
 
 
-def stubbed_merge_row(toolkit: ToolkitCopy) -> ToolkitCopy:
-    """Return `toolkit` after a commit that makes only the merge row run the stub, so a fit samples the shared stub record.
+def stubbed_merge_row(toolkit: ToolkitCopy, *also: str) -> ToolkitCopy:
+    """Return `toolkit` after a commit that makes the merge row, and each row named in `also`, run the stub, so a fit samples the shared stub record.
 
     STUB HELPER, for checks of workflow wiring that need a fit to run and nothing of the merge's own output: it removes
     the merge body so the shared stub record (eight years of candidates) stands in for it. The pre-selection, per-source
     and licence rows keep their registered bodies and run over the estate's product files. A check of the production
     route does not use it; see `stubbed_bodies(real_assembly=True)`.
     """
-    _drop_bodies(toolkit.package, (MERGE_ROW,))
+    _drop_bodies(toolkit.package, (MERGE_ROW, *also))
     return replace(toolkit, commit=_commit(toolkit.root, "run the stub for the merge row"))
 
 
@@ -165,7 +170,7 @@ def _lacking(*names: str) -> Callable[[RuleSpec], tuple[str, ...]]:
     """Return a `lacks` for `stop_targets` that reports one entry at each checkpoint row named, and nothing elsewhere."""
 
     def lacks(rule: RuleSpec) -> tuple[str, ...]:
-        return ("compound.rainfall_depth",) if rule.name in names else ()
+        return ("combined.rainfall_depth",) if rule.name in names else ()
 
     return lacks
 
@@ -235,16 +240,16 @@ confidence_level = 0.95
 unmodelled_count = "re_resolve"
 """
 
-# A selection document the artifact's own reader admits, holding the fit `compound.rainfall_depth`.
+# A selection document the artifact's own reader admits, holding the fit `combined.rainfall_depth`.
 _SELECTION_BODY = """rule = "modelled-selection:4"
-selection = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]
+selection = ["combined.rainfall_depth.gamma.identity", "combined.surge_height.lognormal.identity"]
 
 [copula_input]
 copula_input_values = "rank"
 
 [[dependence]]
-event_class = "compound"
-marginals = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]
+event_class = "combined"
+marginals = ["combined.rainfall_depth.gamma.identity", "combined.surge_height.lognormal.identity"]
 
 [dependence.fit_setting]
 selection_criterion = "aic"
@@ -332,7 +337,7 @@ def test_required_entries_reads_the_one_key_in_the_order_it_lists_them() -> None
     Second correct implementation: any reader returning the same tuple.
     """
     assert required_entries({REQUIRED_ENTRIES_KEY: []}) == ()
-    assert required_entries({REQUIRED_ENTRIES_KEY: ["compound.rainfall_depth"]}) == ("compound.rainfall_depth",)
+    assert required_entries({REQUIRED_ENTRIES_KEY: ["combined.rainfall_depth"]}) == ("combined.rainfall_depth",)
     assert required_entries({REQUIRED_ENTRIES_KEY: ["b.x", "a.y"]}) == ("b.x", "a.y")
 
 
@@ -342,9 +347,9 @@ def test_required_entries_reads_the_one_key_in_the_order_it_lists_them() -> None
         pytest.param({}, "required_entries", id="no-key"),
         pytest.param({"required_entries": [], "other": 1}, "other", id="extra-key"),
         pytest.param({"entries": []}, "entries", id="other-key"),
-        pytest.param({"required_entries": "compound.rainfall_depth"}, "required_entries", id="not-a-list"),
+        pytest.param({"required_entries": "combined.rainfall_depth"}, "required_entries", id="not-a-list"),
         pytest.param({"required_entries": [1]}, "1", id="entry-not-text"),
-        pytest.param({"required_entries": ["compound"]}, "compound", id="one-part"),
+        pytest.param({"required_entries": ["combined"]}, "combined", id="one-part"),
         pytest.param({"required_entries": ["a.b.c"]}, "a.b.c", id="three-parts"),
         pytest.param({"required_entries": [".statistic"]}, ".statistic", id="empty-class"),
         pytest.param({"required_entries": ["class."]}, "class.", id="empty-statistic"),
@@ -394,10 +399,10 @@ def test_missing_entries_reports_the_required_entries_no_ruling_covers() -> None
     Second correct implementation: a set difference over the statistics the document rules; the same
     entries in the same order.
     """
-    required = ("compound.rainfall_depth", "compound.surge_height")
+    required = ("combined.rainfall_depth", "combined.surge_height")
 
-    assert missing_entries(required, _selection("rainfall_depth")) == ("compound.surge_height",)
-    assert missing_entries(required, _selection("surge_height")) == ("compound.rainfall_depth",)
+    assert missing_entries(required, _selection("rainfall_depth")) == ("combined.surge_height",)
+    assert missing_entries(required, _selection("surge_height")) == ("combined.rainfall_depth",)
     assert missing_entries(required, _selection("rainfall_intensity")) == required
     assert missing_entries(required, _selection("surge_height", "rainfall_depth")) == ()
     assert missing_entries((), _selection("rainfall_depth")) == ()
@@ -413,7 +418,7 @@ def test_missing_entries_reads_the_statistic_out_of_the_entry_and_not_the_event_
     What kills it: looking the entry up by its whole spelling; or keying the ruling table by the pair.
     Second correct implementation: the text after the entry's first dot; the same answer for both entries.
     """
-    assert missing_entries(("compound.rainfall_depth", "rain_only.rainfall_depth"), _selection("rainfall_depth")) == ()
+    assert missing_entries(("combined.rainfall_depth", "rain_only.rainfall_depth"), _selection("rainfall_depth")) == ()
 
 
 def test_missing_entries_without_a_selection_reports_every_entry() -> None:
@@ -467,7 +472,7 @@ def test_stop_targets_on_the_kept_absent_list_drops_the_merge_row_and_keeps_the_
 
     stopped = stop_targets(kept_absent, _lacking(CHECKPOINT.name))
 
-    assert {target.split("/", 1)[0] for target in stopped} == STOPPED_DIRECTORIES | set(DESIGN_ROWS) | {"end_of_run"}
+    assert {target.split("/", 1)[0] for target in stopped} == STOPPED_DIRECTORIES | {"end_of_run"}
     assert "method_attribution/citation_section.html" in stopped
     assert END_OF_RUN_RECORD in stopped
     assert "observed_record_assembly/observed_record.json" not in stopped
@@ -638,7 +643,7 @@ def _bind_three_keys(estate: Estate, selection: Path) -> None:
 def _prepare(estate: Estate, toolkit: ToolkitCopy, monkeypatch: pytest.MonkeyPatch) -> None:
     """Run the pre-run step against `toolkit` as the command would, writing the run-start record."""
     monkeypatch.setattr(pre_run, "running_package_directory", lambda: toolkit.package)
-    prepare_run(MainConfiguration.load(estate.configuration), estate.configuration)
+    prepare_run(MainConfiguration.load(estate.configuration), estate.configuration, stub_graph=True)
 
 
 def _built(estate: Estate) -> set[str]:
@@ -705,7 +710,7 @@ def test_a_licence_requirement_no_ruling_covers_ends_the_run_after_the_licence_a
     Second correct implementation: any checkpoint reader and dynamic target list with these same built
     directories, invocation rules and unchanged earlier-file mtimes.
     """
-    requirements = {"observed_record_licence": ("compound.rainfall_depth",)}
+    requirements = {"observed_record_licence": ("combined.rainfall_depth",)}
     first_selection = UNRULED_SELECTION
     resumed_selection = SELECTION + BOTH_FREQUENCY_CHOICES
     documents: dict[str, str] | None = None

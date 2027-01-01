@@ -8,8 +8,9 @@ holds `write_event_set` and `read_event_set`, the one writer and the one reader 
 The document is one JSON object with `schema` 1:
 
 * `events`: one object per event, each `{id, class, start, end, product, statistics}`, where `statistics` maps every
-  published statistic name -- its segment `{name}_{duration}` or `peak`, with the variable prefix on a combined event --
-  to a finite number or null, null being a statistic the event missed;
+  published statistic name to a finite number or null, null being a statistic the event missed. A name is the segment
+  `{name}_{duration}` or `peak`: a combined event prefixes every name `rain_` or `surge_`, and a rain or surge event
+  leaves its own driver's names unprefixed and prefixes the other driver's;
 * `guaranteed_lower_bounds`: the bound table candidate fitting reads, keyed by event class and then statistic in the
   published segment spelling;
 * `quantizers`: the quantizer table candidate fitting reads beside the bounds, keyed by event class and then
@@ -84,6 +85,20 @@ _RECORD_SECTIONS = (
 
 class EventSetError(ValueError):
     """A file or value that cannot be read or written as an event set document."""
+
+
+def _reject_duplicate_keys(subject: str, location: str):
+    """Return a `json` object-pairs hook that refuses a repeated object key, naming the file and the key."""
+
+    def hook(pairs: list[tuple[str, object]]) -> dict[str, object]:
+        result: dict[str, object] = {}
+        for key, value in pairs:
+            if key in result:
+                raise EventSetError(f"{subject} {location!r} repeats the JSON object key {key!r}")
+            result[key] = value
+        return result
+
+    return hook
 
 
 def _mapping_bound(value: object, name: str) -> Mapping[str, Any]:
@@ -234,7 +249,7 @@ def read_event_set(path: str | Path) -> EventSetDocument:
     except OSError as error:
         raise EventSetError(f"event_set {location!r} cannot be read: {error}") from error
     try:
-        document = json.loads(text)
+        document = json.loads(text, object_pairs_hook=_reject_duplicate_keys("event_set", location))
     except json.JSONDecodeError as error:
         raise EventSetError(f"event_set {location!r} cannot be read as JSON: {error}") from error
     if not isinstance(document, Mapping):
@@ -404,7 +419,10 @@ def read_donor_index(path: str | Path) -> DonorIndex:
     """Read the donor index at `path`, refusing a file that is not schema 1 or lacks a field."""
     location = str(path)
     try:
-        document = json.loads(Path(path).read_text(encoding="utf-8"))
+        document = json.loads(
+            Path(path).read_text(encoding="utf-8"),
+            object_pairs_hook=_reject_duplicate_keys("donor index", location),
+        )
     except OSError as error:
         raise EventSetError(f"donor index {location!r} cannot be read: {error}") from error
     except json.JSONDecodeError as error:

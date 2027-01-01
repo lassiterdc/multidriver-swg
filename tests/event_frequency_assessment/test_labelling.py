@@ -16,6 +16,7 @@ from multidriver_swg.combined_event_identification.statistics import StatisticKe
 from multidriver_swg.event_frequency_assessment.fit import FitError
 from multidriver_swg.event_frequency_assessment.intervals import interval_bound
 from multidriver_swg.event_frequency_assessment.labelling import (
+    REASON_BELOW_FIT_LEVEL,
     REASON_MISSING_STATISTIC,
     REASON_SINGLE_SAMPLE,
     REASON_WINDOW_EXCEEDS,
@@ -224,6 +225,18 @@ def test_an_observed_missing_statistic_is_listed_in_unlabelled() -> None:
     result = univariate_labels(fits, chosen, SELECTION_ID, observed=(observed,), variables=chosen.variables)
     assert len(result.rows) == 0
     assert result.unlabelled == (("evt-null", "rain_trailing_mean", "24h", REASON_MISSING_STATISTIC),)
+
+
+def test_a_value_below_the_censoring_level_is_listed_and_the_other_events_are_labelled() -> None:
+    point = am_fit(c0=8.0, p0=0.2, year_rule="censored")
+    fits = {DAILY: {"annual_maxima": make_record(DAILY, point, (point,))}}
+    chosen = selection(**{"rain.trailing_mean.24h": "annual-maxima"})
+    level = point.c0
+    low = observed_event("evt-low", {"rain_trailing_mean@24h": level / 2.0})
+    reached = observed_event("evt-reached", {"rain_trailing_mean@24h": level})
+    result = univariate_labels(fits, chosen, SELECTION_ID, observed=(low, reached), variables=chosen.variables)
+    assert list(result.rows["event"]) == ["evt-reached"]
+    assert result.unlabelled == (("evt-low", "rain_trailing_mean", "24h", REASON_BELOW_FIT_LEVEL),)
 
 
 def test_the_label_interval_draws_no_random_number_and_is_repeatable() -> None:

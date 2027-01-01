@@ -77,7 +77,7 @@ def log(monkeypatch) -> Log:
     seen = Log()
     real_admit = orchestrator_module.admit
 
-    def preflight(configuration, inputs, mode):
+    def preflight(configuration, inputs, mode, *, decisions, contributions):
         seen.events.append("preflight")
 
     def admit(input, form, selections):  # noqa: A002
@@ -88,7 +88,6 @@ def log(monkeypatch) -> Log:
 
     monkeypatch.setattr(orchestrator_module, "preflight", preflight)
     monkeypatch.setattr(orchestrator_module, "admit", admit)
-    monkeypatch.setattr(orchestrator_module, "_selections_by_form", lambda run_inputs, configuration: {(FORM, ARM): {}})
     return seen
 
 

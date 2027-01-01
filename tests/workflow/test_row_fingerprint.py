@@ -14,9 +14,10 @@ from pathlib import Path
 
 import pytest
 
-from multidriver_swg.run_configuration.main_configuration import MainConfiguration
+from multidriver_swg.dispatch import SideSelection
+from multidriver_swg.run_configuration.main_configuration import MainConfiguration, populate_pair_registry
 from multidriver_swg.workflow.fingerprint import DIGEST_NAME, FingerprintError, row_fingerprint
-from multidriver_swg.workflow.graph import GraphLookupError, RuleSpec, rule_named
+from multidriver_swg.workflow.graph import GRAPH, GraphLookupError, RuleSpec, rule_named
 
 #: A run's configuration with every key the form requires, so a case changes one value and loads the rest.
 _STATED = (
@@ -64,6 +65,8 @@ class _Record:
     seed: int
     compute_system_tables: _Tables
     procedure_outcome: dict[str, str] = field(default_factory=dict)
+    selection: str | None = None
+    side_selection: SideSelection = field(default_factory=SideSelection)
 
 
 def _declaring(name: str = "probe", *, table: str | None = None, reads: tuple[str, ...] = ()) -> RuleSpec:
@@ -172,3 +175,140 @@ def test_a_row_refuses_a_read_that_is_not_one_table_and_one_key() -> None:
         _declaring(reads=("event_occurrence_modelling",))
     with pytest.raises(GraphLookupError, match="event_occurrence_modelling.year.start"):
         _declaring(reads=("event_occurrence_modelling.year.start",))
+
+
+_SELECTION = """rule = "modelled-selection:4"
+selection = ["combined.rainfall_depth.gamma.identity", "combined.surge_height.lognormal.identity"]
+
+[copula_input]
+copula_input_values = "rank"
+m_out_bound_per_n = 0.5
+
+[[dependence]]
+event_class = "combined"
+marginals = ["combined.rainfall_depth.gamma.identity", "combined.surge_height.lognormal.identity"]
+
+[dependence.fit_setting]
+selection_criterion = "aic"
+parametric_method = "mle"
+tree_criterion = "tau"
+select_trunc_lvl = true
+
+[[lag_supports]]
+key = "rain"
+class = "rain"
+statistic = "rainfall_depth"
+
+[pooling.rainfall_depth]
+decision = "pool"
+writer = "alice"
+justification = "the radar product is short"
+
+[justifications."selection.rainfall_depth"]
+writer = "alice"
+text = "chosen on the evidence"
+choice = "combined.rainfall_depth.gamma.identity"
+
+[frequency.rainfall_depth."1h"]
+family = "gamma"
+method = "annual-maxima"
+
+[stamp.inputs]
+source = "test"
+"""
+
+
+#: One value per compute-system table the graph's rows declare, with the two foreign keys `event_frequency_fit`
+#: reads; a row whose table or read is absent is refused, and these cases vary the selection and the sides only.
+_TABLE_DOCUMENT: dict[str, object] = {
+    "observed_record_assembly": {"probe": 1},
+    "combined_event_identification": {"probe": 1},
+    "event_frequency_assessment": {"probe": 1},
+    "event_occurrence_modelling": {"year_start": "01-01", "missing_day_limit": 10},
+    "marginal_distribution_fitting": {"probe": 1},
+    "dependence_modelling": {"probe": 1},
+    "timeseries_synthesis": {"probe": 1},
+    "reconciliation": {"probe": 1},
+    "generator_validation": {"probe": 1},
+    "monte_carlo_design_storms": {"probe": 1},
+}
+
+
+def _with_selection(tmp_path: Path, text: str = _SELECTION, name: str = "selection.toml") -> _Record:
+    """A record naming a selection document written under `tmp_path`."""
+    path = tmp_path / name
+    path.write_text(text, encoding="utf-8")
+    return _Record(seed=1, compute_system_tables=_Tables(dict(_TABLE_DOCUMENT)), selection=str(path))
+
+
+def _fingerprints(record: _Record) -> dict[str, str]:
+    return {rule.name: row_fingerprint(rule, record) for rule in GRAPH}
+
+
+def test_a_changed_marginal_choice_moves_marginal_acceptance_and_no_row_above_it(tmp_path: Path) -> None:
+    """Property: changing one entry of the selection's marginal fits changes the fingerprint of `marginal_acceptance` and of no row before it in the table.
+
+    Why it is required: no row but the summary followed the selection document, so a changed
+    marginal choice rebuilt nothing; the rows that read a selection part must digest its choice values.
+    What kills it: digesting no part, digesting the whole document on every row, or reading the marginal
+    choice on `combined_event_identification` (which reads only the frequency part and sits above it).
+    """
+    before = _with_selection(tmp_path)
+    after = _with_selection(
+        tmp_path,
+        _SELECTION.replace("combined.surge_height.lognormal.identity", "combined.surge_height.gamma.identity"),
+        "after.toml",
+    )
+
+    first, second = _fingerprints(before), _fingerprints(after)
+    order = [rule.name for rule in GRAPH]
+    changed = {name for name in order if first[name] != second[name]}
+
+    assert "marginal_acceptance" in changed
+    assert changed.isdisjoint(order[: order.index("marginal_acceptance")])
+
+
+def test_a_changed_note_changes_no_rows_fingerprint(tmp_path: Path) -> None:
+    """Property: a changed note, writer or stamp leaves every row's fingerprint unchanged.
+
+    Why it is required: a note is not a choice; rebuilding a model row because somebody edited
+    prose would rerun a fit nothing changed. What kills it: digesting the whole selection document, or a
+    part value with its `justification` or `writer` kept.
+    """
+    before = _with_selection(tmp_path)
+    after = _with_selection(
+        tmp_path,
+        _SELECTION.replace("the radar product is short", "another note entirely")
+        .replace('writer = "alice"', 'writer = "bob"')
+        .replace('source = "test"', 'source = "other"'),
+        "after.toml",
+    )
+
+    assert _fingerprints(before) == _fingerprints(after)
+
+
+def test_changing_a_pair_side_moves_exactly_the_rows_that_declare_the_pair(tmp_path: Path) -> None:
+    """Property: switching one registered pair to its pre-refactor side changes the fingerprint of exactly the rows whose `side_pairs` name it.
+
+    Why it is required: a row declares the method pairs it calls, so switching one rebuilds
+    those rows and no others. What kills it: digesting every pair on every row, digesting none, or the
+    fingerprint reading the wrong side of the selector.
+    """
+    populate_pair_registry()
+    from multidriver_swg import pairs
+
+    record = _Record(seed=1, compute_system_tables=_Tables(dict(_TABLE_DOCUMENT)), selection=None)
+    base = _fingerprints(record)
+    declaring = {pair: {rule.name for rule in GRAPH if pair in rule.side_pairs} for pair in pairs.registered_pairs()}
+    assert any(declaring.values())
+
+    for pair, expected in sorted(declaring.items()):
+        switched = _Record(
+            seed=1,
+            compute_system_tables=_Tables(dict(_TABLE_DOCUMENT)),
+            selection=None,
+            side_selection=SideSelection(per_pair={pair: pairs.PRE_REFACTOR}),
+        )
+        after = _fingerprints(switched)
+        changed = {name for name in base if base[name] != after[name]}
+        assert changed == expected, pair

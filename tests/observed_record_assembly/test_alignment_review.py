@@ -37,7 +37,7 @@ from tests.correspondence import pair_scan
 
 ROOT = Path(__file__).resolve().parents[2]
 MINUTE = pd.Timedelta(minutes=1)
-RADAR = pd.Timedelta(minutes=5)
+RADAR = pd.Timedelta(minutes=2)
 HOUR = pd.Timedelta(hours=1)
 PAIRS = {
     "observed-record-assembly.water-level-fill": ("bounded_water_level_fill", "unbounded_water_level_fill"),
@@ -87,7 +87,7 @@ def test_an_operation_is_frozen_and_must_end_at_the_step_it_declares():
     with pytest.raises(AttributeError):
         operation.op_id = "X-2"  # type: ignore[misc]
     with pytest.raises(ValueError):
-        DeclaredOperation("X-1", LegacyProduct.RADAR_RAINFALL, MINUTE, HOUR, (step,))  # ends at 5 min, declares 1 h
+        DeclaredOperation("X-1", LegacyProduct.RADAR_RAINFALL, MINUTE, HOUR, (step,))  # ends at RADAR, declares 1 h
     with pytest.raises(ValueError):
         DeclaredOperation("X-1", LegacyProduct.RADAR_RAINFALL, MINUTE, RADAR, ())  # no steps
     with pytest.raises(ValueError):
@@ -101,7 +101,7 @@ def test_a_forward_fill_whose_bound_is_shorter_than_its_step_carries_nothing_and
     do is pass its checks and then stop the run with a limit error from the resampling library.
     """
     series = pd.Series([1.0, np.nan, np.nan], index=pd.date_range("2015-06-01", periods=3, freq="5min"))
-    for bound in (pd.Timedelta(0), pd.Timedelta(minutes=2)):
+    for bound in (pd.Timedelta(0), pd.Timedelta(minutes=1)):
         try:
             step = ResamplingStep(Method.FORWARD_FILL, RADAR, bound)
         except ValueError:
@@ -149,24 +149,24 @@ def test_an_hourly_record_with_a_missing_hour_leaves_that_hour_missing_and_the_l
     current = apply(OPERATIONS["A-1"], values)
     legacy = apply(OPERATIONS["A-1"], values, fill=unbounded_water_level_fill)
 
-    first_hour = current.loc["2015-06-01 00:00":"2015-06-01 00:55"]
-    gap_hour = current.loc["2015-06-01 01:00":"2015-06-01 01:55"]
-    assert len(first_hour) == 12 and (first_hour["waterlevel_ft"] == 10.0).all()
-    assert len(gap_hour) == 12 and gap_hour.isna().all().all()
+    first_hour = current.loc["2015-06-01 00:00":"2015-06-01 00:58"]
+    gap_hour = current.loc["2015-06-01 01:00":"2015-06-01 01:58"]
+    assert len(first_hour) == 30 and (first_hour["waterlevel_ft"] == 10.0).all()
+    assert len(gap_hour) == 30 and gap_hour.isna().all().all()
     assert current.loc["2015-06-01 02:00", "waterlevel_ft"] == 20.0
-    assert (legacy.loc["2015-06-01 01:00":"2015-06-01 01:55", "waterlevel_ft"] == 10.0).all()
+    assert (legacy.loc["2015-06-01 01:00":"2015-06-01 01:58", "waterlevel_ft"] == 10.0).all()
 
 
 def test_a_six_minute_record_carries_a_reading_five_minutes_and_leaves_the_rest_of_a_longer_gap_missing():
     values = _levels(["2015-06-01 00:00", "2015-06-01 00:18"], [7.0, 9.0])
     current = apply(OPERATIONS["A-2"], values)
 
-    # minutes 0-5 hold 7.0, minutes 6-17 are missing, minutes 18 and 19 hold 9.0
-    assert current["waterlevel_ft"].isna().tolist()[:4] == [False, False, True, False]
+    # minutes 0-5 hold 7.0, minutes 6-17 are missing, minute 18 holds 9.0
+    assert current["waterlevel_ft"].isna().tolist() == [False] * 3 + [True] * 6 + [False]
     assert current.loc["2015-06-01 00:00", "waterlevel_ft"] == 7.0
-    assert current.loc["2015-06-01 00:05", "waterlevel_ft"] == 7.0  # minute 5 is carried, minutes 6-9 are not
-    assert np.isnan(current.loc["2015-06-01 00:10", "waterlevel_ft"])
-    assert current.loc["2015-06-01 00:15", "waterlevel_ft"] == 9.0
+    assert current.loc["2015-06-01 00:04", "waterlevel_ft"] == 7.0  # minutes 4 and 5 are carried
+    assert np.isnan(current.loc["2015-06-01 00:06", "waterlevel_ft"])
+    assert current.loc["2015-06-01 00:18", "waterlevel_ft"] == 9.0
 
 
 def test_the_pre_refactor_fill_is_the_legacy_statements_on_a_record_with_gaps_of_every_length():
@@ -174,7 +174,7 @@ def test_the_pre_refactor_fill_is_the_legacy_statements_on_a_record_with_gaps_of
     stamps = pd.date_range("2015-06-01", periods=60, freq="1h")
     keep = np.sort(rng.choice(60, size=35, replace=False))
     values = _levels(stamps[keep], rng.normal(size=35))
-    legacy = values.resample("1min").mean().ffill().resample("5min").mean()
+    legacy = values.resample("1min").mean().ffill().resample("2min").mean()
 
     result = apply(OPERATIONS["A-1"], values, fill=unbounded_water_level_fill)
     pd.testing.assert_frame_equal(result, legacy)
@@ -194,11 +194,11 @@ def test_the_gridded_operation_fills_each_hour_with_its_reading_and_leaves_an_ab
 
     result = apply(OPERATIONS["A-3"], values)
 
-    assert result.loc["2015-06-01 00:00":"2015-06-01 00:55"].eq(1.0).all()
-    assert result.loc["2015-06-01 01:00":"2015-06-01 01:55"].eq(2.0).all()
-    assert result.loc["2015-06-01 02:00":"2015-06-01 02:55"].isna().all()
+    assert result.loc["2015-06-01 00:00":"2015-06-01 00:58"].eq(1.0).all()
+    assert result.loc["2015-06-01 01:00":"2015-06-01 01:58"].eq(2.0).all()
+    assert result.loc["2015-06-01 02:00":"2015-06-01 02:58"].isna().all()
     assert result.loc["2015-06-01 03:00"] == 4.0
-    legacy = values.resample("5min").asfreq().groupby(pd.Grouper(level="date_time", freq=HOUR)).ffill()
+    legacy = values.resample("2min").asfreq().groupby(pd.Grouper(level="date_time", freq=HOUR)).ffill()
     pd.testing.assert_series_equal(result, legacy, check_freq=False)
 
 
@@ -211,9 +211,9 @@ def test_the_current_gauge_pad_extends_the_last_hour_and_writes_nothing_after_it
     padded = pad_with_one_zero_step(values, HOUR, RADAR)
 
     pd.testing.assert_series_equal(values, before)  # neither side changes its input
-    assert extended.index.max() == pd.Timestamp("2015-06-01 01:55")
-    assert len(extended) == 2 + 11
-    assert extended.loc["2015-06-01 01:05":].eq(5.0).all()
+    assert extended.index.max() == pd.Timestamp("2015-06-01 01:58")
+    assert len(extended) == 2 + 29
+    assert extended.loc["2015-06-01 01:02":].eq(5.0).all()
     assert extended.index.name == "DATE" and extended.name == "HPCP"
     assert padded.index.max() == pd.Timestamp("2015-06-01 02:00") and padded.loc["2015-06-01 02:00"] == 0.0
     assert len(padded) == 3
@@ -226,9 +226,9 @@ def test_the_gauge_operation_ends_at_the_last_radar_step_of_the_last_hour_or_at_
     current = apply(OPERATIONS["A-4"], values)
     legacy = apply(OPERATIONS["A-4"], values, end_handler=pad_with_one_zero_step)
 
-    assert current.index.max() == pd.Timestamp("2015-06-01 03:55") and current.iloc[-1] == 8.0
+    assert current.index.max() == pd.Timestamp("2015-06-01 03:58") and current.iloc[-1] == 8.0
     assert legacy.index.max() == pd.Timestamp("2015-06-01 04:00") and legacy.iloc[-1] == 0.0
-    assert current.loc["2015-06-01 02:00":"2015-06-01 02:55"].isna().all()  # an absent hour stays missing
+    assert current.loc["2015-06-01 02:00":"2015-06-01 02:58"].isna().all()  # an absent hour stays missing
     pd.testing.assert_series_equal(current, legacy.iloc[:-1], check_freq=False)
 
 

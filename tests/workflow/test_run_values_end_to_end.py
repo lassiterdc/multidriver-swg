@@ -94,6 +94,7 @@ def _drawing_body(context: RuleContext) -> SeedOrigin | None:
     """Write the stub's outputs, and for one row draw from the record's seed, returning the origin it drew from."""
     from multidriver_swg.run_configuration.seed_propagation import seeded_generator
     from multidriver_swg.workflow.run_start import RUN_START_FILE, read_run_start
+    from multidriver_swg.workflow.stubs import write_stub_outputs
 
     write_stub_outputs(context)
     if context.rule_name != {DRAWING_RULE!r}:
@@ -150,7 +151,7 @@ def _use_current_routes(estate: Estate) -> None:
 def _prepare(monkeypatch: pytest.MonkeyPatch, toolkit: ToolkitCopy, estate: Estate) -> RunStart:
     """Run the preparing step as the command does, over the committed copy the estate declares."""
     monkeypatch.setattr(pre_run, "running_package_directory", lambda: toolkit.package)
-    return prepare_run(MainConfiguration.load(estate.configuration), estate.configuration)
+    return prepare_run(MainConfiguration.load(estate.configuration), estate.configuration, stub_graph=True)
 
 
 def _provenance(estate: Estate) -> dict[str, object]:

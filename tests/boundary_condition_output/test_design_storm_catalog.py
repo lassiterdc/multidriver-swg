@@ -62,7 +62,7 @@ class Configuration:
 
 
 def build(design: contract.DesignStormSet):
-    return design_storm_publication(design, Configuration(), RECORD, scenario_id="s1")
+    return design_storm_publication(design)
 
 
 def incomplete_design() -> contract.DesignStormSet:
@@ -95,7 +95,7 @@ def test_the_incomplete_target_publishes_three_two_zero_one_and_incomplete_throu
     """
     destination = tmp_path / "catalog.nc"
 
-    publish_design_storm_catalog(incomplete_design(), Configuration(), RECORD, destination, CONTAINER, scenario_id="s1")
+    publish_design_storm_catalog(incomplete_design(), destination, CONTAINER)
 
     targets = read_table(destination, contract.TARGETS_TABLE)
     attempts = read_table(destination, contract.ATTEMPTS_TABLE)
@@ -128,7 +128,7 @@ def test_the_modal_table_is_published_beside_the_attempt_table_with_its_forcing_
     design = design_of(parsed, (), {"de_modal": delivered("de_modal")}, modal=(entry,))
     destination = tmp_path / "catalog.nc"
 
-    publish_design_storm_catalog(design, Configuration(), RECORD, destination, CONTAINER, scenario_id="s1")
+    publish_design_storm_catalog(design, destination, CONTAINER)
 
     targets = read_table(destination, contract.TARGETS_TABLE)
     modal = read_table(destination, contract.MODAL_TABLE)
@@ -152,7 +152,7 @@ def test_a_complete_target_is_published_with_its_labelled_projection_and_no_year
     design = design_of(parsed, rows, {row["design_event_id"]: delivered(row["design_event_id"]) for row in rows})
     destination = tmp_path / "catalog.nc"
 
-    publish_design_storm_catalog(design, Configuration(), RECORD, destination, CONTAINER, scenario_id="s1")
+    publish_design_storm_catalog(design, destination, CONTAINER)
 
     published = {
         name: read_table(destination, name).to_dict("records")
@@ -170,7 +170,7 @@ def test_the_shipped_table_runs_the_design_checks_before_the_series_contract_che
     required = load_check_table().required[DESIGN_STORM_CATALOG]
     design = [name for name in required if name.startswith("design_")]
 
-    assert len(design) == 5 and {"year_count", "identity", "attributes"} <= set(required)
+    assert len(design) == 5 and {"identity", "attributes"} <= set(required) and "year_count" not in required
     assert max(required.index(name) for name in design) < required.index("identity")
 
 
@@ -364,7 +364,7 @@ def test_a_design_target_row_of_every_target_is_published_when_one_has_no_delive
     design = contract.DesignStormSet((facts_of(parsed, 0), facts_of(parsed, 1)), (*rows, *refused), outcomes=outcomes)
     destination = tmp_path / "catalog.nc"
 
-    publish_design_storm_catalog(design, Configuration(), RECORD, destination, CONTAINER, scenario_id="s1")
+    publish_design_storm_catalog(design, destination, CONTAINER)
 
     targets = read_table(destination, contract.TARGETS_TABLE)
     assert targets["delivered"].tolist() == [1, 0] and targets["attempted"].tolist() == [3, 3]

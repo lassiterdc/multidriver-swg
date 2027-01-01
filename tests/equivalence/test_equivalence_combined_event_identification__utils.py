@@ -76,7 +76,7 @@ def test_the_combined_statistics_function_returns_the_same_tables(new_side, requ
 
 @pytest.mark.equivalence(unit="_utils.py:2060-2071", system="combined-event-identification")
 def test_the_classification_function_labels_events_the_same(new_side, request):
-    """Equivalence of the compound, surge or rain label the classification function gives each event."""
+    """Equivalence of the combined, surge or rain label the classification function gives each event."""
     _support.check(request, new_side, compare.Tolerance(rtol=1e-9, atol=0.0))
 
 

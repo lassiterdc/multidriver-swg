@@ -204,9 +204,9 @@ def test_the_one_statistic_route_scales_every_column_by_one_factor_to_the_depth_
 def test_the_one_statistic_route_attains_the_intensity_target_and_leaves_the_depth_in_proportion():
     observed = _observed()
     scaled = single_multiplier(observed, 6.0, role=INTENSITY, roles=ROLES)
-    assert max_mean_rain_intensity(scaled["mm_per_hr"], 4) == pytest.approx(6.0)
+    assert max_mean_rain_intensity(scaled["mm_per_hr"], 4, step_hours=1.0) == pytest.approx(6.0)
     ratio = scaled["mm_per_hr"].sum() / observed["mm_per_hr"].sum()
-    assert ratio == pytest.approx(6.0 / max_mean_rain_intensity(observed["mm_per_hr"], 4))
+    assert ratio == pytest.approx(6.0 / max_mean_rain_intensity(observed["mm_per_hr"], 4, step_hours=1.0))
 
 
 def test_the_one_statistic_route_refuses_a_zero_statistic_and_an_unknown_role():
@@ -238,7 +238,7 @@ def test_the_one_statistic_unit_returns_the_scaled_series_with_the_depth_and_int
     )
     assert isinstance(result, Rescaled)
     assert result.depth == pytest.approx(30.0)
-    assert result.intensity == pytest.approx(max_mean_rain_intensity(result.series["mm_per_hr"], 4))
+    assert result.intensity == pytest.approx(max_mean_rain_intensity(result.series["mm_per_hr"], 4, step_hours=1.0))
 
 
 def test_the_current_depth_rescaling_leaves_its_input_and_the_legacy_one_replaces_the_inputs_index():
@@ -253,12 +253,15 @@ def test_the_current_depth_rescaling_leaves_its_input_and_the_legacy_one_replace
     assert (current["mm_per_hr"] * 1.0).sum() == pytest.approx(20.0, rel=0.2)
 
 
-def test_the_two_intensity_sides_agree_on_a_series_and_the_current_side_takes_hours_as_a_number():
+def test_the_two_intensity_sides_differ_only_in_how_the_current_side_divides_the_first_windows():
     series = _observed()["mm_per_hr"]
     for hours in (1, 2, 4):
         legacy = legacy_max_mean_rain_intensity(series.to_frame(), f"max_{hours}hr_mean_mm_per_hr")
-        assert max_mean_rain_intensity(series, hours) == pytest.approx(legacy)
-    assert max_mean_rain_intensity(series, 0.5) == pytest.approx(series.max())
+        assert max_mean_rain_intensity(series, hours, step_hours=1.0) == pytest.approx(legacy)
+    assert max_mean_rain_intensity(series, 0.5, step_hours=1.0) == pytest.approx(series.max())
+    early = pd.Series((24.0, 0.0, 0.0), index=series.index[:3])
+    assert legacy_max_mean_rain_intensity(early.to_frame("mm_per_hr"), "max_4hr_mean_mm_per_hr") == 24.0
+    assert max_mean_rain_intensity(early, 4, step_hours=1.0) == 6.0
 
 
 def test_the_attempt_read_names_the_observed_event_in_the_attempts_position():
@@ -296,7 +299,7 @@ def test_the_legacy_cell_runs_no_event_type_that_is_skipped():
         non_event_data_cols=[],
         max_storm_length=LONGEST_STORM,
         buffer_hours=3,
-        compound_window_multiplier=1.5,
+        combined_window_multiplier=1.5,
         wlevel_source="surge",
         rain_source="mrms",
         resume=False,
@@ -307,3 +310,33 @@ def test_the_legacy_cell_runs_no_event_type_that_is_skipped():
         atol=0.1,
     )
     assert runs == []
+
+
+def _stretch(values, *, depth: float, intensity: float):
+    """Rescale an hourly donor under the stretch route to a depth and a two-hour mean."""
+    index = pd.date_range("2021-03-01", periods=len(values), freq="1h")
+    registry = DecisionRegistry()
+    roles = RainRoles(DEPTH, "mean_2h", 2)
+    rain.register_rainfall_decision(roles, DEPTH, registry)
+    return rescale_unit(
+        registry.select(rain.DECISION, MULTIPLIER_TIME_STRETCH, PARAMETERS),
+        targets={DEPTH: depth, "mean_2h": intensity},
+        observed=pd.DataFrame({"mm_per_hr": values, "cell_1": values}, index=index),
+        max_observed_duration=LONGEST_STORM,
+        roles=roles,
+    )
+
+
+@pytest.mark.parametrize(
+    ("values", "intensity"),
+    [((1.0, 1.0, 1.0, 1.0), 1.0), ((2.0, 1.0, 0.0, 1.0), 1.5), ((1.0, 0.0, 1.0, 2.0), 1.5)],
+)
+def test_the_stretch_route_delivers_a_storm_that_already_meets_its_targets(values, intensity):
+    result = _stretch(values, depth=4.0, intensity=intensity)
+    assert isinstance(result, Rescaled)
+    np.testing.assert_allclose(result.series["mm_per_hr"].to_numpy(), values)
+
+
+def test_a_storm_stretched_to_one_step_gives_a_result():
+    result = _stretch((4.0, 4.0), depth=4.0, intensity=4.0)
+    assert isinstance(result, Rescaled | RescalingNotConverged)

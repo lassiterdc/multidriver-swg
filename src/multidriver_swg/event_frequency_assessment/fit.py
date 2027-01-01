@@ -163,6 +163,10 @@ class AnnualMaximaFit:
         """The logarithm of the fitted survival function at `level`."""
         return float(self.distribution.logsf(_number(level, "the level"), *self.parameters))
 
+    def states_period_at(self, level: float) -> bool:
+        """Whether the law states a period at `level`: under `censored` and `mixture`, only at or above `c0`."""
+        return self.year_rule not in (_CENSORED, _MIXTURE) or level >= self.c0
+
     def annual_period(self, level: float) -> float:
         """The annual return period `T(x)` of `level`, under this fit's year rule."""
         value = _number(level, "the level")
@@ -371,6 +375,10 @@ class PeaksOverThresholdFit:
         if not math.isfinite(excess):
             raise FitError(f"return period {years:g} years names a nonfinite level: the fit's upper end is reached")
         return self.threshold + excess
+
+    def states_period_at(self, level: float) -> bool:
+        """Whether the law states a period at `level`: only at or above the threshold."""
+        return level >= self.threshold
 
     def _excess(self, level: float) -> float:
         """`level` less the threshold, refusing a level below it."""

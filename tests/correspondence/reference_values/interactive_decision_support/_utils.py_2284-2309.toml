@@ -3,7 +3,7 @@ unit = "_utils.py:2284-2309"
 [key]
 cuts = ["cut-lines:1:93c6442010ceca169dc37b71e02efd6f745f63eb7a00f4942f651c9066747d5d"]
 fixtures = ["ids_combined_summaries=npz-bytes:1:937ab711affaf3e11aad28e17f6061c8f069013a224ab38dd36f73b75d434220", "ids_corr_listing=npz-bytes:1:c0299e8c493bb6155e82fa87bbeba88657179d89da8f118b100d4116d00d0c2e"]
-lift = "lift:1:9077d91e6ceed7b502020c378eaa2fb0f4b12fdc5e59cee3ee282cb2f98c4b11"
+lift = "lift:1:4c4f470355835c50d4e8904550d9e2cc07b8e6281a1685a9384519be66c3a2cc"
 environment = "UNCHARACTERIZED"
 
 [diagnostics]

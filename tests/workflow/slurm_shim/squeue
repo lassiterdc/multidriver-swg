@@ -1,34 +1,38 @@
 #!/usr/bin/env bash
-# A stand-in for `squeue`.
-#
-# What it reproduces: the executor's status path asks
-#   squeue --format=%i|%T --states=all --noheader --name <run id>
-# and its parser reads `<job id>|<state>` rows, so a stand-in that printed a header and no rows left every
-# submitted job with no status at all and the driver never advanced past its first rule. Asked for a format,
-# this one prints one row per job `sbatch` recorded, each in the state its own state file holds — RUNNING
-# while the payload runs, COMPLETED or FAILED once it has exited; asked for no format it prints the header and
-# no rows, which is a finished job's listing.
-#
-# `--name` is accepted and not used: a test that asks about jobs sets its own `SHIM_STATE_DIR`, so the state
-# directory holds one run's jobs and the name has nothing to filter.
+# A stand-in for `squeue`, answering the executor's status query and the lifecycle queries.
 #
 # Knobs:
-#   SHIM_STATE_DIR     the directory the job state files live in (default `${TMPDIR:-/tmp}/slurm_shim_state`)
-#   SHIM_SQUEUE_STATE  a state to report for every row, in place of each job's own (a test's fixed arm)
-#   SHIM_CALL_RECORD   file every invocation is appended to, as `squeue <arguments>`
+#   SHIM_STATE_DIR     the directory the job state files live in
+#   SHIM_SQUEUE_STATE  a state to report for every row, in place of each job's own
+#   SHIM_SQUEUE_EMPTY=1  no rows at all
+#   SHIM_SQUEUE_FAIL=1 or SHIM_QUERY_FAIL=1  fail the query
+#   SHIM_SQUEUE_DELAY  seconds to wait before answering
+#   SHIM_CALL_RECORD   file every invocation is appended to
 set -u
 
 if [ -n "${SHIM_CALL_RECORD:-}" ]; then
     printf 'squeue %s\n' "$*" >>"${SHIM_CALL_RECORD}"
 fi
 
+if [ "${SHIM_SQUEUE_FAIL:-0}" = "1" ] || [ "${SHIM_QUERY_FAIL:-0}" = "1" ]; then
+    echo "squeue: error: the scheduler could not be queried" >&2
+    exit 1
+fi
+if [ -n "${SHIM_SQUEUE_DELAY:-}" ]; then
+    sleep "$SHIM_SQUEUE_DELAY"
+fi
+
 format=""
 noheader=0
+name_filter=""
+jobs_filter=""
 expect=""
 for arg in "$@"; do
     if [ "$expect" != "" ]; then
         case "$expect" in
             format) format="$arg" ;;
+            name) name_filter="$arg" ;;
+            jobs) jobs_filter="$arg" ;;
         esac
         expect=""
         continue
@@ -38,6 +42,12 @@ for arg in "$@"; do
         --format) expect="format" ;;
         --format=*) format="${arg#--format=}" ;;
         -o) expect="format" ;;
+        --name) expect="name" ;;
+        --name=*) name_filter="${arg#--name=}" ;;
+        --jobs) expect="jobs" ;;
+        --jobs=*) jobs_filter="${arg#--jobs=}" ;;
+        -j) expect="jobs" ;;
+        -j*) jobs_filter="${arg#-j}" ;;
         -*) : ;;
     esac
 done
@@ -49,6 +59,7 @@ fi
 
 state_dir="${SHIM_STATE_DIR:-${TMPDIR:-/tmp}/slurm_shim_state}"
 jobs_dir="$state_dir/jobs"
+names_dir="$state_dir/names"
 
 fields="${format//|/,}"
 IFS=',' read -r -a columns <<<"$fields"
@@ -56,11 +67,45 @@ IFS=',' read -r -a columns <<<"$fields"
 if [ "$noheader" = "0" ]; then
     echo "JOBID PARTITION NAME USER ST TIME NODES NODELIST(REASON)"
 fi
+if [ "${SHIM_SQUEUE_EMPTY:-0}" = "1" ]; then
+    exit 0
+fi
+
+id_requested() {
+    [ -z "$jobs_filter" ] && return 0
+    local job="$1" requested
+    local IFS=','
+    for requested in $jobs_filter; do
+        [ "$requested" = "$job" ] && return 0
+    done
+    return 1
+}
+
+name_requested() {
+    [ -z "$name_filter" ] && return 0
+    [ "$1" = "$name_filter" ]
+}
+
+if [ -n "$jobs_filter" ]; then
+    case "$jobs_filter" in
+        *,*) : ;;
+        *)
+            if [ ! -f "$jobs_dir/$jobs_filter" ]; then
+                echo "squeue: error: Invalid job id specified" >&2
+                exit 1
+            fi
+            ;;
+    esac
+fi
 
 for state_file in "$jobs_dir"/*; do
     [ -f "$state_file" ] || continue
     job_id="$(basename "$state_file")"
+    id_requested "$job_id" || continue
     read -r job_state _job_exit <"$state_file" 2>/dev/null || job_state=""
+    job_name="$(cat "$names_dir/$job_id" 2>/dev/null || true)"
+    job_name="${job_name:-shim-job}"
+    name_requested "$job_name" || continue
     job_state="${SHIM_SQUEUE_STATE:-${job_state:-COMPLETED}}"
     line=""
     first=1
@@ -68,7 +113,7 @@ for state_file in "$jobs_dir"/*; do
         case "$column" in
             %i | %F | %A) value="$job_id" ;;
             %T | %t | %K) value="$job_state" ;;
-            %j | %J) value="shim-job" ;;
+            %j | %J) value="$job_name" ;;
             %P) value="compute" ;;
             %u) value="shim" ;;
             %M | %L | %l) value="00:00:00" ;;

@@ -28,8 +28,8 @@ events, which the licensed correction of the filters at lines 564 and 567 change
 `(a == True) & b == False` reads as `((a == True) & b) == False`, so it keeps every row that is not both). The kept
 samples are drawn with `.sample` on numpy's global state, so the lift declares `unseeded`, and its value is not stored.
 The draw-law test is the sampling law of the unit's `.sample` calls (the kept-sample draw of lines 565, 568 and 571): a
-uniform sample, without replacement, of `k` of the `pool` valid compound events, in uniformly random order (four tests at
-0.001 each, 100,000 draws, the seed `derived_seed` gives for this key). Its lift runs the ranges over the compound type
+uniform sample, without replacement, of `k` of the `pool` valid combined events, in uniformly random order (four tests at
+0.001 each, 100,000 draws, the seed `derived_seed` gives for this key). Its lift runs the ranges over the combined type
 alone, whose filter has no defect, so the pool is twice the count. `RULINGS` also records the five register entries of
 the key's own lines (sites 564, 565, 567, 568 and 571), each licensed.
 """
@@ -120,5 +120,5 @@ def test_the_simulation_cell_leaves_the_same_counts_fraction_invalid_and_kept_sa
     unit="_b6_simulate_from_vincop.py:489-489,493-521,556-596", system="event-occurrence-modelling", part="draw-law"
 )
 def test_the_event_sampling_follows_a_uniform_subset_of_the_valid_events(new_side, request):
-    """Draw-law test: 100,000 draws of the new sampling routine are uniform samples without replacement, in random order, of the valid compound events."""
+    """Draw-law test: 100,000 draws of the new sampling routine are uniform samples without replacement, in random order, of the valid combined events."""
     _support.check(request, new_side, _support.subset_law(), seed=3653746351)

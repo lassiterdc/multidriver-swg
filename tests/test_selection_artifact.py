@@ -67,7 +67,7 @@ NO_GOODNESS_OF_FIT = (
 def _identifier(**overrides: Any) -> FitIdentifier:
     """One well-formed identifier, so a test states only the component it is proving something about."""
     fields: dict[str, Any] = {
-        "event_class": "compound",
+        "event_class": "combined",
         "statistic": "rainfall_depth",
         "distribution_family": "gamma",
         "transformation_chain": ("identity",),
@@ -88,7 +88,7 @@ def _document(**overrides: Any) -> dict[str, Any]:
         "rule": "modelled-selection:4",
         "copula_input": {"copula_input_values": "rank"},
         "pooling": {},
-        "selection": ["compound.rainfall_depth.gamma.identity"],
+        "selection": ["combined.rainfall_depth.gamma.identity"],
         "dependence": [],
         "stamp": {},
     }
@@ -127,7 +127,7 @@ def test_the_identifier_carries_exactly_the_four_grammar_components():
     ), IDENTIFIER_COMPONENTS
 
     identifier = _identifier()
-    assert identifier.event_class == "compound"
+    assert identifier.event_class == "combined"
     assert identifier.statistic == "rainfall_depth"
     assert identifier.distribution_family == "gamma"
     assert identifier.transformation_chain == ("identity",)
@@ -139,9 +139,9 @@ def test_the_identifier_carries_exactly_the_four_grammar_components():
 @pytest.mark.parametrize(
     ("chain", "spelling"),
     [
-        (("identity",), "compound.rainfall_depth.gamma.identity"),
-        (("log", "identity"), "compound.rainfall_depth.gamma.log+identity"),
-        (("identity", "log", "identity"), "compound.rainfall_depth.gamma.identity+log+identity"),
+        (("identity",), "combined.rainfall_depth.gamma.identity"),
+        (("log", "identity"), "combined.rainfall_depth.gamma.log+identity"),
+        (("identity", "log", "identity"), "combined.rainfall_depth.gamma.identity+log+identity"),
     ],
 )
 def test_the_canonical_render_round_trips_through_the_parse(chain: tuple[str, ...], spelling: str):
@@ -176,8 +176,8 @@ def test_the_canonical_render_round_trips_through_the_parse(chain: tuple[str, ..
     [
         ("gamma.identity", 2),
         ("rainfall_depth.gamma.identity", 3),
-        ("compound.rainfall_depth.gamma.identity.extra", 5),
-        ("compound.rainfall_depth.gamma.identity.extra.more", 6),
+        ("combined.rainfall_depth.gamma.identity.extra", 5),
+        ("combined.rainfall_depth.gamma.identity.extra.more", 6),
     ],
 )
 def test_a_spelling_that_is_not_four_dotted_segments_is_refused(entry: str, segments: int):
@@ -249,6 +249,55 @@ def test_a_component_outside_the_identifier_charset_is_refused(overrides: dict[s
     if isinstance(offending, tuple):
         offending = offending[0]
     assert repr(offending) in str(refused.value), str(refused.value)
+
+
+def test_an_event_class_other_than_the_three_words_is_refused_naming_the_entry_and_the_three_words(tmp_path):
+    """DR-1: a selection naming an event class outside EventType's three values is refused at load naming the entry and the three words.
+
+    Class: the closed event-class vocabulary. Old spelling `compound` has no alias and is not translated to `combined`;
+    a document naming it is refused by load_selection, and the refusal names the entry and all three allowed words.
+    Killed by: accepting any charset-valid segment as an event class; translating `compound` to `combined`; or a message
+    that omits the entry or one of the three words.
+    """
+    for entry in ("compound.rainfall_depth.gamma.identity", "pluvial.rainfall_depth.gamma.identity"):
+        with pytest.raises(SelectionArtifactError) as refused:
+            selection_artifact._parse_selection([entry])
+        message = str(refused.value)
+        assert entry in message, message
+        for word in ("rain", "surge", "combined"):
+            assert word in message, message
+
+    for member in ("rain", "surge", "combined"):
+        assert str(FitIdentifier.parse(f"{member}.rainfall_depth.gamma.identity")) == (
+            f"{member}.rainfall_depth.gamma.identity"
+        )
+
+    document = _full_document(
+        selection=["compound.rainfall_depth.gamma.identity", _INTENSITY_MARGINAL],
+        dependence=[_entry(marginals=["compound.rainfall_depth.gamma.identity", _INTENSITY_MARGINAL])],
+    )
+    with pytest.raises(SelectionArtifactError) as refused_document:
+        SelectionArtifact(document)
+    assert "compound.rainfall_depth.gamma.identity" in str(refused_document.value)
+
+    path = tmp_path / "old_class.toml"
+    path.write_text(_FULL_TOML.replace('event_class = "combined"', 'event_class = "compound"'), encoding="utf-8")
+    with pytest.raises(SelectionArtifactError) as refused_load:
+        load_selection(path)
+    message = str(refused_load.value)
+    assert "compound" in message, message
+    for word in ("rain", "surge", "combined"):
+        assert word in message, message
+
+    bad_class = _full_document(dependence=[_entry(event_class="compound")])
+    with pytest.raises(SelectionArtifactError):
+        SelectionArtifact(bad_class)
+    with pytest.raises(SelectionArtifactError):
+        SelectionArtifact(_full_document(statistics={"compound": ["rainfall_depth"]}))
+    with pytest.raises(SelectionArtifactError):
+        SelectionArtifact(
+            _full_document(lag_supports=[{"key": "k", "class": "compound", "statistic": "rainfall_depth"}])
+        )
 
 
 @pytest.mark.parametrize("chain", ["identity", ["identity"]])
@@ -429,7 +478,7 @@ def test_the_document_rule_is_a_fixed_literal_compared_exactly():
         assert "reselect" in str(refused.value), str(refused.value)
 
     with pytest.raises(UnsupportedSelectionVersionError) as refused:
-        selection_artifact._require_rule({"rule": "modelled-selection:3", "selection": ["compound.a.b.c"]})
+        selection_artifact._require_rule({"rule": "modelled-selection:3", "selection": ["combined.a.b.c"]})
     assert "modelled-selection:4" in str(refused.value), str(refused.value)
 
 
@@ -514,18 +563,18 @@ def test_the_selection_array_is_admitted_absent_and_refused_when_present_but_mal
     list)` — the test asserts the raised classes and the admitted entries' equality, never the expression.
     """
 
-    assert selection_artifact._require_selection(_document()) == ("compound.rainfall_depth.gamma.identity",)
-    two = ["compound.rainfall_depth.gamma.identity", "compound.rainfall_intensity.gev.log+identity"]
+    assert selection_artifact._require_selection(_document()) == ("combined.rainfall_depth.gamma.identity",)
+    two = ["combined.rainfall_depth.gamma.identity", "combined.rainfall_intensity.gev.log+identity"]
     assert selection_artifact._require_selection(_document(selection=two)) == tuple(two)
 
     assert selection_artifact._require_selection({"rule": SELECTION_RULE, "stamp": {}}) == ()
 
     with pytest.raises(SelectionArtifactError):
-        selection_artifact._require_selection(_document(selection="compound.rainfall_depth.gamma.identity"))
+        selection_artifact._require_selection(_document(selection="combined.rainfall_depth.gamma.identity"))
     with pytest.raises(SelectionArtifactError):
         selection_artifact._require_selection(_document(selection=[]))
     with pytest.raises(SelectionArtifactError):
-        selection_artifact._require_selection(_document(selection=("compound.rainfall_depth.gamma.identity",)))
+        selection_artifact._require_selection(_document(selection=("combined.rainfall_depth.gamma.identity",)))
 
 
 def test_a_selection_entry_that_is_not_text_is_refused():
@@ -547,10 +596,10 @@ def test_a_selection_entry_that_is_not_text_is_refused():
     raised class and the offending value in the message, never the loop's shape.
     """
 
-    admitted = ["compound.rainfall_depth.gamma.identity"]
+    admitted = ["combined.rainfall_depth.gamma.identity"]
     assert selection_artifact._require_selection(_document(selection=admitted)) == tuple(admitted)
 
-    for entry in ({"spelling": "compound.rainfall_depth.gamma.identity", "gof": 0.03}, 7, None, ["a.b.c.identity"]):
+    for entry in ({"spelling": "combined.rainfall_depth.gamma.identity", "gof": 0.03}, 7, None, ["a.b.c.identity"]):
         with pytest.raises(SelectionArtifactError) as refused:
             selection_artifact._require_selection(_document(selection=[entry]))
         assert repr(entry) in str(refused.value), str(refused.value)
@@ -560,9 +609,9 @@ def test_a_selection_entry_that_is_not_text_is_refused():
     ("entry", "named"),
     [
         ("gamma.identity", "gamma.identity"),
-        ("compound.rainfall_depth.identity", "compound.rainfall_depth.identity"),
-        ("compound.rainfall_depth.gamma.identity.extra", "compound.rainfall_depth.gamma.identity.extra"),
-        ("compound.rainfall_depth.gamma(indian).identity", "gamma(indian)"),
+        ("combined.rainfall_depth.identity", "combined.rainfall_depth.identity"),
+        ("combined.rainfall_depth.gamma.identity.extra", "combined.rainfall_depth.gamma.identity.extra"),
+        ("combined.rainfall_depth.gamma(indian).identity", "gamma(indian)"),
     ],
 )
 def test_an_entry_that_does_not_parse_is_refused_naming_the_entry_and_the_defect(entry: str, named: str):
@@ -585,7 +634,7 @@ def test_an_entry_that_does_not_parse_is_refused_naming_the_entry_and_the_defect
     entry appears, not that any particular wrapper is used.
     """
 
-    assert selection_artifact._parse_selection(["compound.rainfall_depth.gamma.identity"]) == (_identifier(),)
+    assert selection_artifact._parse_selection(["combined.rainfall_depth.gamma.identity"]) == (_identifier(),)
 
     with pytest.raises(SelectionArtifactError) as refused:
         selection_artifact._parse_selection([entry])
@@ -610,24 +659,24 @@ def test_a_repeated_identifier_is_refused_rather_than_merged():
     dict used as an ordered set.
     """
 
-    repeated = ["compound.rainfall_depth.gamma.identity", "compound.rainfall_depth.gamma.identity"]
+    repeated = ["combined.rainfall_depth.gamma.identity", "combined.rainfall_depth.gamma.identity"]
     with pytest.raises(SelectionArtifactError) as refused:
         selection_artifact._parse_selection(repeated)
-    assert "compound.rainfall_depth.gamma.identity" in str(refused.value), str(refused.value)
+    assert "combined.rainfall_depth.gamma.identity" in str(refused.value), str(refused.value)
 
     with pytest.raises(SelectionArtifactError):
         selection_artifact._parse_selection(
             [
-                "compound.rainfall_depth.gamma.identity",
-                "compound.rainfall_intensity.gamma.identity",
-                "compound.rainfall_depth.gamma.identity",
+                "combined.rainfall_depth.gamma.identity",
+                "combined.rainfall_intensity.gamma.identity",
+                "combined.rainfall_depth.gamma.identity",
             ]
         )
 
     for differing in (
-        ["compound.rainfall_depth.gamma.identity", "compound.rainfall_depth.gev.identity"],
-        ["compound.rainfall_depth.gamma.identity", "compound.rainfall_depth.gamma.log+identity"],
-        ["compound.rainfall_depth.gamma.identity", "pluvial.rainfall_depth.gamma.identity"],
+        ["combined.rainfall_depth.gamma.identity", "combined.rainfall_depth.gev.identity"],
+        ["combined.rainfall_depth.gamma.identity", "combined.rainfall_depth.gamma.log+identity"],
+        ["combined.rainfall_depth.gamma.identity", "rain.rainfall_depth.gamma.identity"],
     ):
         parsed = selection_artifact._parse_selection(differing)
         assert len(parsed) == 2, parsed
@@ -651,7 +700,7 @@ def test_the_parsed_entries_keep_the_documents_order():
     in insertion order; the test asserts the tuple's order only.
     """
 
-    forward = ["pluvial.rainfall_depth.gamma.identity", "compound.rainfall_depth.gamma.identity"]
+    forward = ["rain.rainfall_depth.gamma.identity", "combined.rainfall_depth.gamma.identity"]
     backward = list(reversed(forward))
 
     assert [str(identifier) for identifier in selection_artifact._parse_selection(forward)] == forward
@@ -660,9 +709,9 @@ def test_the_parsed_entries_keep_the_documents_order():
 
 # The marginal identifiers every dependence fixture is built from: two at one event class, and a third
 # so the arity arms can reach d = 3.
-_DEPTH_MARGINAL = "compound.rainfall_depth.gamma.identity"
-_INTENSITY_MARGINAL = "compound.rainfall_intensity.gev.log+identity"
-_LEVEL_MARGINAL = "compound.water_level.gaussian.identity"
+_DEPTH_MARGINAL = "combined.rainfall_depth.gamma.identity"
+_INTENSITY_MARGINAL = "combined.rainfall_intensity.gev.log+identity"
+_LEVEL_MARGINAL = "combined.water_level.gaussian.identity"
 
 # The one seed origin every conforming stamp carries, in both the two shapes a test needs: the value the
 # artifact must hold, and the object a document or a mapping declares it in.
@@ -672,8 +721,8 @@ _FULL_TOML = """
 rule = "modelled-selection:4"
 
 selection = [
-  "compound.rainfall_depth.gamma.identity",
-  "compound.rainfall_intensity.gev.log+identity",
+  "combined.rainfall_depth.gamma.identity",
+  "combined.rainfall_intensity.gev.log+identity",
 ]
 
 [copula_input]
@@ -696,10 +745,10 @@ code_version = "0.2.0.dev0"
 package_versions = { numpy = "2.4.6" }
 
 [[dependence]]
-event_class = "compound"
+event_class = "combined"
 marginals = [
-  "compound.rainfall_depth.gamma.identity",
-  "compound.rainfall_intensity.gev.log+identity",
+  "combined.rainfall_depth.gamma.identity",
+  "combined.rainfall_intensity.gev.log+identity",
 ]
 
 [dependence.fit_setting]
@@ -741,7 +790,7 @@ _FIT_SETTING = {
 def _entry(**overrides: Any) -> dict[str, Any]:
     """One well-formed dependence entry at d = 2, so a test states only the field it is proving something about."""
     entry: dict[str, Any] = {
-        "event_class": "compound",
+        "event_class": "combined",
         "marginals": [_DEPTH_MARGINAL, _INTENSITY_MARGINAL],
         "fit_setting": dict(_FIT_SETTING),
     }
@@ -1029,7 +1078,7 @@ def test_the_artifact_carries_its_values_and_keeps_no_copy_of_the_document():
     before = artifact.rule
 
     document["rule"] = "modelled-selection:9"
-    document["selection"].append("compound.other.thing.gamma.identity")
+    document["selection"].append("combined.other.thing.gamma.identity")
 
     assert artifact.rule == before
     assert len(artifact.fits) == 2
@@ -1066,7 +1115,7 @@ def test_the_readiness_names_how_much_of_the_selection_a_document_holds():
     assert marginals.readiness == "marginals"
     assert len(marginals.fits) == 2
 
-    for broken in (_entry(), [], ["compound"]):
+    for broken in (_entry(), [], ["combined"]):
         with pytest.raises(SelectionArtifactError) as refused:
             SelectionArtifact(_full_document(dependence=broken))
         assert "dependence" in str(refused.value), str(refused.value)
@@ -1271,7 +1320,7 @@ def test_the_marginals_must_be_two_distinct_identifier_values():
 
     with pytest.raises(SelectionArtifactError):
         DependenceSelection(
-            event_class="compound",
+            event_class="combined",
             marginals=(_DEPTH_MARGINAL, _INTENSITY_MARGINAL),
             fit_setting=FitSetting(
                 selection_criterion="aic", parametric_method="mle", tree_criterion="tau", select_trunc_lvl=True
@@ -1280,7 +1329,7 @@ def test_the_marginals_must_be_two_distinct_identifier_values():
 
     with pytest.raises(SelectionArtifactError):
         DependenceSelection(
-            event_class="compound",
+            event_class="combined",
             marginals=(_identifier(), _identifier(statistic="rainfall_intensity", distribution_family="gev")),
             fit_setting=dict(_FIT_SETTING),
         )
@@ -1309,12 +1358,12 @@ def test_a_marginal_must_resolve_against_this_documents_selection():
 
     with pytest.raises(SelectionArtifactError):
         SelectionArtifact(
-            _full_document(dependence=[_entry(marginals=[_DEPTH_MARGINAL, "compound.unselected.thing.gamma.identity"])])
+            _full_document(dependence=[_entry(marginals=[_DEPTH_MARGINAL, "combined.unselected.thing.gamma.identity"])])
         )
 
     with pytest.raises(SelectionArtifactError):
         SelectionArtifact(
-            _full_document(dependence=[_entry(event_class="pluvial", marginals=[_DEPTH_MARGINAL, _INTENSITY_MARGINAL])])
+            _full_document(dependence=[_entry(event_class="rain", marginals=[_DEPTH_MARGINAL, _INTENSITY_MARGINAL])])
         )
 
 
@@ -1340,14 +1389,14 @@ def test_two_entries_for_one_event_class_are_refused():
         selection=[
             _DEPTH_MARGINAL,
             _INTENSITY_MARGINAL,
-            "pluvial.rainfall_depth.gamma.identity",
-            "pluvial.rainfall_intensity.gev.identity",
+            "rain.rainfall_depth.gamma.identity",
+            "rain.rainfall_intensity.gev.identity",
         ],
         dependence=[
             _entry(),
             _entry(
-                event_class="pluvial",
-                marginals=["pluvial.rainfall_depth.gamma.identity", "pluvial.rainfall_intensity.gev.identity"],
+                event_class="rain",
+                marginals=["rain.rainfall_depth.gamma.identity", "rain.rainfall_intensity.gev.identity"],
             ),
         ],
     )
@@ -1520,7 +1569,7 @@ def test_the_loader_refuses_invalid_toml_and_keeps_the_refusal_class(tmp_path):
 
 
 _NON_TEXT_MARGINAL_TOML = """rule = "modelled-selection:4"
-selection = ["compound.rainfall_depth.gamma.identity", "compound.rainfall_intensity.gev.log"]
+selection = ["combined.rainfall_depth.gamma.identity", "combined.rainfall_intensity.gev.log"]
 
 [copula_input]
 copula_input_values = "rank"
@@ -1542,7 +1591,7 @@ package_versions = { numpy = "2.4.6" }
 note = "scalar"
 
 [[dependence]]
-event_class = "compound"
+event_class = "combined"
 marginals = __MARGINALS__
 
 [dependence.fit_setting]
@@ -1556,9 +1605,9 @@ select_trunc_lvl = true
 @pytest.mark.parametrize(
     "marginals",
     [
-        '[{spelling = "compound.rainfall_depth.gamma.identity"}, "compound.rainfall_intensity.gev.log"]',
-        '[1, "compound.rainfall_intensity.gev.log"]',
-        '[true, "compound.rainfall_intensity.gev.log"]',
+        '[{spelling = "combined.rainfall_depth.gamma.identity"}, "combined.rainfall_intensity.gev.log"]',
+        '[1, "combined.rainfall_intensity.gev.log"]',
+        '[true, "combined.rainfall_intensity.gev.log"]',
     ],
 )
 def test_a_non_text_dependence_marginal_refuses_inside_the_modules_hierarchy(tmp_path, marginals: str):
@@ -1603,7 +1652,7 @@ def test_a_non_text_dependence_marginal_refuses_inside_the_modules_hierarchy(tmp
     held.write_text(
         _NON_TEXT_MARGINAL_TOML.replace(
             "__MARGINALS__",
-            '["compound.duration.weibull.identity", "compound.rainfall_intensity.gev.log"]',
+            '["combined.duration.weibull.identity", "combined.rainfall_intensity.gev.log"]',
         ),
         encoding="utf-8",
     )
@@ -1712,9 +1761,9 @@ def test_the_package_reexports_the_whole_selection_artifact_surface():
 _THREE_MARGINAL_TOML = """rule = "modelled-selection:4"
 
 selection = [
-  "compound.rainfall_depth.gamma.identity",
-  "compound.rainfall_intensity.gev.log+identity",
-  "compound.water_level.gaussian.identity",
+  "combined.rainfall_depth.gamma.identity",
+  "combined.rainfall_intensity.gev.log+identity",
+  "combined.water_level.gaussian.identity",
 ]
 
 [copula_input]
@@ -1737,11 +1786,11 @@ code_version = "0.2.0.dev0"
 package_versions = { numpy = "2.4.6" }
 
 [[dependence]]
-event_class = "compound"
+event_class = "combined"
 marginals = [
-  "compound.rainfall_depth.gamma.identity",
-  "compound.rainfall_intensity.gev.log+identity",
-  "compound.water_level.gaussian.identity",
+  "combined.rainfall_depth.gamma.identity",
+  "combined.rainfall_intensity.gev.log+identity",
+  "combined.water_level.gaussian.identity",
 ]
 [dependence.fit_setting]
 selection_criterion = "bic"
@@ -1756,8 +1805,8 @@ conditioning_set = ["water_level"]
 _ENCODED_METRIC_TOML = """rule = "modelled-selection:4"
 
 selection = [
-  "compound.rainfall_depth.gamma.identity+ks0_03",
-  "compound.rainfall_intensity.gev.log+identity",
+  "combined.rainfall_depth.gamma.identity+ks0_03",
+  "combined.rainfall_intensity.gev.log+identity",
 ]
 
 [copula_input]
@@ -1780,10 +1829,10 @@ code_version = "0.2.0.dev0"
 package_versions = { numpy = "2.4.6" }
 
 [[dependence]]
-event_class = "compound"
+event_class = "combined"
 marginals = [
-  "compound.rainfall_depth.gamma.identity+ks0_03",
-  "compound.rainfall_intensity.gev.log+identity",
+  "combined.rainfall_depth.gamma.identity+ks0_03",
+  "combined.rainfall_intensity.gev.log+identity",
 ]
 [dependence.fit_setting]
 selection_criterion = "aic"
@@ -1918,7 +1967,7 @@ def test_the_conforming_fixture_round_trips_every_selection_it_declares(tmp_path
     }
 
     (entry,) = artifact.dependence
-    assert entry.event_class == "compound"
+    assert entry.event_class == "combined"
     assert entry.marginals == artifact.fits[:2]
     assert entry.fit_setting == FitSetting(
         selection_criterion="aic", parametric_method="mle", tree_criterion="tau", select_trunc_lvl=True
@@ -2137,7 +2186,7 @@ def test_the_encoded_metric_spelling_is_admitted_through_the_whole_document_path
     artifact = load_selection(path)
 
     encoded = artifact.fits[0]
-    assert str(encoded) == "compound.rainfall_depth.gamma.identity+ks0_03", (
+    assert str(encoded) == "combined.rainfall_depth.gamma.identity+ks0_03", (
         "this arm asserts the encoded metric spelling is ADMITTED. Closing that hole REQUIRES editing "
         "this arm deliberately; a red here is a design change, not a regression."
     )

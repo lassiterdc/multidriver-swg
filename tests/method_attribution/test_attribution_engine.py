@@ -41,10 +41,12 @@ from tests.workflow.conftest import (
     Estate,
     ToolkitCopy,
     commit_all,
+    commit_stub_documents,
     committed_copy,
     run_engine,
     write_record,
 )
+from tests.workflow.test_ruling_stop import stubbed_bodies
 
 # The rule the fixture body replaces. It is the first row after both checkpoints and one target of the full
 # target list, so a forced rerun of it reaches the attribution row, which attributes its artifact.
@@ -200,8 +202,12 @@ def _estate(tmp_path: Path, toolkit: ToolkitCopy) -> Estate:
 
 
 def _fixture_copy(destination: Path) -> ToolkitCopy:
-    """A committed copy of the toolkit carrying the fixture's pairs, register and body."""
-    toolkit = committed_copy(destination)
+    """A committed copy of the toolkit carrying the fixture's pairs, register and body.
+
+    The rows other than the fixture rule and the attribution row run stubs over the shared eight-year
+    record, so the graph runs to its end without a real body reading the fixture rule's empty outputs.
+    """
+    toolkit = commit_stub_documents(stubbed_bodies(committed_copy(destination)), {}, {})
     (toolkit.package / "fixture_pairs.py").write_text(FIXTURE_PAIRS, encoding="utf-8")
 
     register = toolkit.package / "method_attribution" / "method_register.toml"
@@ -248,7 +254,7 @@ def _entries(estate: Estate) -> list[str]:
 
 def _run(toolkit: ToolkitCopy, estate: Estate) -> None:
     """Run the engine over the full target list, refusing a run that did not complete."""
-    write_record(estate, _targets())
+    write_record(estate, _targets(), stub_graph=True)
     completed = run_engine(toolkit, estate, cache_root=estate.run_output.parent / "cache")
     assert completed.returncode == 0, completed.stderr
 
@@ -286,7 +292,7 @@ def test_a_second_invocation_that_keeps_the_rule_s_outputs_names_the_same_entrie
     _run(fixture_copy, fixture_estate)
     first = _entries(fixture_estate)
 
-    write_record(fixture_estate, _targets())
+    write_record(fixture_estate, _targets(), stub_graph=True)
     completed = run_engine(
         fixture_copy,
         fixture_estate,
@@ -318,7 +324,7 @@ def test_a_failed_body_then_a_successful_rerun_leaves_the_section_reading_the_re
 
     marker = fixture_estate.run_output / "fixture_body_fails"
     marker.write_text("", encoding="utf-8")
-    write_record(fixture_estate, _targets())
+    write_record(fixture_estate, _targets(), stub_graph=True)
     failed = run_engine(
         fixture_copy,
         fixture_estate,
@@ -331,7 +337,7 @@ def test_a_failed_body_then_a_successful_rerun_leaves_the_section_reading_the_re
 
     marker.unlink()
     (fixture_estate.run_output / "fixture_second_variant").write_text("", encoding="utf-8")
-    write_record(fixture_estate, _targets())
+    write_record(fixture_estate, _targets(), stub_graph=True)
     rerun = run_engine(
         fixture_copy,
         fixture_estate,
@@ -359,9 +365,18 @@ def _write_mode(estate: Estate, mode: str) -> MainConfiguration:
     if mode == "local":
         table = "\n[local]\ncores = 1\n"
     elif mode == "batch_job":
-        table = f'\n[slurm]\npartition = "compute"\naccount = "{SHIM_ACCOUNT}"\ntime_minutes = 60\njobs = 2\n'
+        table = (
+            f'\n[slurm]\npartition = "compute"\naccount = "{SHIM_ACCOUNT}"\njobs = 2\n\n'
+            "[slurm.default]\ncpus = 1\nmemory_mb = 1000\ntime_minutes = 60\n\n"
+            "[slurm.engine]\ncpus = 1\nmemory_mb = 1000\ntime_minutes = 60\n"
+        )
     else:
-        table = f'\n[slurm]\npartition = "compute"\naccount = "{SHIM_ACCOUNT}"\ntime_minutes = 60\ncpus_per_task = 2\n'
+        table = (
+            f'\n[slurm]\npartition = "compute"\naccount = "{SHIM_ACCOUNT}"\n\n'
+            "[slurm.default]\ncpus = 1\nmemory_mb = 1000\ntime_minutes = 60\n\n"
+            "[slurm.allocation]\ncpus = 2\nmemory_mb = 4000\ntime_minutes = 60\n"
+            "engine_cpus = 1\nengine_memory_mb = 1000\n"
+        )
     estate.configuration.write_text(head.rstrip("\n") + "\n" + table, encoding="utf-8")
     return MainConfiguration.load(estate.configuration)
 
@@ -374,7 +389,7 @@ def _start_in_mode(toolkit: ToolkitCopy, estate: Estate, mode: str, tmp_path: Pa
     composes and runs it through the shim's `sbatch --wait`, which is one job over the allocation's CPUs.
     """
     configuration = _write_mode(estate, mode)
-    write_record(estate, _targets())
+    write_record(estate, _targets(), stub_graph=True)
     if mode == "local":
         return run_engine(toolkit, estate, cache_root=tmp_path / "cache")
     path = str(SHIM_DIRECTORY) + os.pathsep + os.environ.get("PATH", "")

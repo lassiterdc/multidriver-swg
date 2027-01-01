@@ -25,10 +25,19 @@ from multidriver_swg.workflow.report_items import (
     DIVERGENCE,
     IN_PAGE_SUFFIXES,
     OCCURRENCE,
+    SELECTIONS,
     ReportItem,
     ReportItemError,
 )
 from tests.workflow.conftest import Estate, ToolkitCopy, write_record
+from tests.workflow.test_ruling_stop import stubbed_bodies
+
+
+@pytest.fixture
+def toolkit_copy(toolkit_copy: ToolkitCopy) -> ToolkitCopy:
+    """The committed copy with the rows these checks stub removed, so the graph runs over stubs."""
+    return stubbed_bodies(toolkit_copy)
+
 
 # Every artifact the graph declares, in table order: the full target list a conforming run builds.
 ALL_TARGETS = tuple(f"{rule.name}/{output}" for rule in GRAPH for output in rule.outputs)
@@ -298,7 +307,7 @@ def test_the_graphs_report_items_are_the_occurrence_figures_the_views_and_the_ci
 def test_the_engine_report_shows_the_citation_section_under_its_category(
     toolkit_copy: ToolkitCopy, estate: Estate, engine
 ) -> None:
-    """Property: a full run whose engine is asked for its report produces one whose category table holds the citation section under `Citation`, the two occurrence figures under `Event occurrence`, and the eight view directories under `Decision views`, and nothing else.
+    """Property: a full run whose engine is asked for its report produces one whose category table holds the citation section under `Citation`, the two occurrence figures under `Event occurrence`, the eight view directories under `Decision views`, the selection summary under `Selections`, and nothing else.
 
     Class: one committed toolkit copy, its full target list, and the report the engine builds after the run.
     Why it is required: the flag travels from the row through the rendered output directive into the
@@ -311,7 +320,7 @@ def test_the_engine_report_shows_the_citation_section_under_its_category(
     Second correct implementation: any rendering that reads the row's items; the same categories and paths
     result. The engine's report build is what reads them, so the check is on its output.
     """
-    write_record(estate, ALL_TARGETS)
+    write_record(estate, ALL_TARGETS, stub_graph=True)
     report = estate.run_output / "report.html"
 
     completed = engine(
@@ -324,21 +333,22 @@ def test_the_engine_report_shows_the_citation_section_under_its_category(
     assert report.is_file(), completed.stdout
     categories = _report_categories(report)
 
-    assert set(categories) == {CITATION, DECISION_VIEWS, OCCURRENCE}
+    assert set(categories) == {CITATION, DECISION_VIEWS, OCCURRENCE, SELECTIONS}
     assert OCCURRENCE == "Event occurrence"
     shown_by_category = {
         category: [path for paths in subcategories.values() for path in paths]
         for category, subcategories in categories.items()
     }
     assert shown_by_category[CITATION] == ["method_attribution/citation_section.html"]
+    assert shown_by_category[SELECTIONS] == ["selection_summary/selection_summary.html"]
     assert sorted(shown_by_category[OCCURRENCE]) == [
         "event_occurrence_candidates/candidate_figures.html",
         "event_occurrence_counts/occurrence_figures.html",
     ]
+    view_rows = [rule for rule in GRAPH if rule.name.startswith("ids_") and rule.report_items]
     assert sorted(shown_by_category[DECISION_VIEWS]) == sorted(
-        f"{rule.name}/{rule.outputs[0]}/index.html" for rule in GRAPH if rule.name.startswith("ids_")
+        f"{rule.name}/{rule.outputs[0]}/index.html" for rule in view_rows
     )
     assert (estate.run_output / "method_attribution" / "citation_section.html").is_file()
-    for rule in GRAPH:
-        if rule.name.startswith("ids_"):
-            assert (estate.run_output / rule.name / rule.outputs[0] / "index.html").is_file()
+    for rule in view_rows:
+        assert (estate.run_output / rule.name / rule.outputs[0] / "index.html").is_file()

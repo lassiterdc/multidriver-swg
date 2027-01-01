@@ -9,7 +9,7 @@ commented_out_runs = []
 [[row]]
 key = "_b2_event_selection.py:25-87"
 disposition = "scope-in"
-reason = "Loads the gauge, radar and gridded rainfall and the 6-minute and hourly water levels and brings each to the radar rainfall's five-minute step, counting missing gauge rainfall as zero and averaging water levels when resampling, and saves the resampled 6-minute water levels."
+reason = "Loads the gauge, radar and gridded rainfall and the 6-minute and hourly water levels and brings each to the radar rainfall's step, counting missing gauge rainfall as zero and averaging water levels when resampling, and saves the resampled 6-minute water levels."
 commented_out_runs = [
   { lines = "64-68", treatment = "not ported" },
 ]

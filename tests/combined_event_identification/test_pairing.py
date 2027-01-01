@@ -429,3 +429,66 @@ def test_no_module_of_the_package_stops_the_run_with_a_system_exit():
         if re.search(r"\bsys\.exit\(|raise SystemExit", path.read_text(encoding="utf-8"))
     ]
     assert offending == []
+
+
+def test_the_rain_depth_of_a_half_hour_record_is_the_readings_times_the_step():
+    index = pd.date_range(ORIGIN, periods=2 * RECORD_HOURS, freq="30min")
+    record = pd.Series(1.0, index=index)
+    events = combine_events(_result("rain", [(40, 45)]), _result("surge", []), rule="time_step_overlap")
+
+    table = combined_event_statistics(
+        events, record, record, [HOUR], rain_criterion=PEAK_AT_LEAST_THREE, surge_criterion=PEAK_AT_LEAST_THREE
+    )
+
+    assert [row.rain_depth for row in table] == [5.0]
+
+
+@pytest.mark.parametrize("rain_shift", [-2 * RECORD_HOURS, 2 * RECORD_HOURS], ids=["ends before", "starts after"])
+def test_an_event_outside_the_other_record_has_that_record_undefined_and_is_not_promoted_by_it(rain_shift):
+    """Records covering different periods: a surge event the rain record does not reach states no rain figure."""
+    rain = _record([])
+    rain.index = rain.index + rain_shift * HOUR
+    events = combine_events(_result("rain", []), _result("surge", [(20, 30)]), rule="time_step_overlap")
+
+    table = combined_event_statistics(
+        events,
+        rain,
+        _record([22]),
+        [HOUR],
+        rain_criterion=PEAK_AT_LEAST_THREE,
+        surge_criterion=PEAK_AT_LEAST_THREE,
+    )
+
+    (record,) = table.records
+    assert set(record.rain_vector.values()) == {None}
+    assert (record.rain_depth, record.rain_peak, record.peak_lag_hours) == (None, None, None)
+    assert record.surge_peak == 5.0
+    assert record.type is EventType.SURGE
+
+
+def test_an_event_partly_outside_a_record_keeps_its_held_peak_and_states_no_duration_statistic():
+    """A window spanning the event would hold steps the record lacks, as with a gap; the readings it holds still count."""
+    longer = pd.Series(1.0, index=pd.date_range(ORIGIN, periods=RECORD_HOURS + 20, freq="h"))
+    span = Event(_at(45), _at(RECORD_HOURS + 10))
+    rain = SelectionResult(
+        method="test",
+        parameters=None,
+        separation=pd.Timedelta(hours=12),
+        events=((event_identifier("rain", "product", span.start), span.start, span.end),),
+        statistics=event_statistics(longer, [span], [HOUR], variable="rain", aggregation="mean"),
+        criterion=Pair(StatisticKey("peak"), 1.0, "configured"),
+    )
+
+    table = combined_event_statistics(
+        combine_events(rain, _result("surge", []), rule="time_step_overlap"),
+        longer,
+        _record([50]),
+        [HOUR],
+        rain_criterion=PEAK_AT_LEAST_THREE,
+        surge_criterion=PEAK_AT_LEAST_THREE,
+    )
+
+    (record,) = table.records
+    assert record.surge_peak == 5.0
+    assert {value for key, value in record.surge_vector.items() if key.duration is not None} == {None}
+    assert record.type is EventType.COMBINED

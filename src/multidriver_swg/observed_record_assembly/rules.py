@@ -6,11 +6,13 @@ opens that path, takes the digest of the bytes the adaptor read, and refuses a f
 recorded one. It reads neither the main configuration nor the binding document.
 
 `compose_pre_selection` runs the declared operations of `alignment` and the calendars of `calendar` over the
-delivered products and returns two documents. The first is the `PreSelectionDocument` of
-`combined_event_identification/source_documents.py`: each rainfall product's rate and each water-level product's surge
-on the record's step (the radar step), and the joint covered-day calendar. The second is the status document,
-`PreSelectionStatus`: per radar product, one series on the radar grid holding 1 where the `bias_corrected` status is
-present, whatever its value, and null where the row is absent or the status is missing.
+delivered products and returns the pre-selection document, its radar status document and the observed predicted tide.
+The first is the `PreSelectionDocument` of `combined_event_identification/source_documents.py`: each rainfall
+product's rate and each water-level product's surge on the record's step (the radar step), and the joint, rainfall and
+water-level covered-day calendars. The second is the status document, `PreSelectionStatus`: per radar product, one
+series on the radar grid holding 1 where the `bias_corrected` status is present, whatever its value, and null where the
+row is absent or the status is missing. The third is the one predicted-tide series on the record's step, taken at each
+step from the water-level product of highest priority that states one, with a step neither product states missing.
 
 Which operation aligns which product is fixed by the product's legacy kind: radar rainfall is already on the record's
 step and takes none, gridded rainfall takes A-3, gauge rainfall A-4, hourly water level A-1 and 6-minute water level
@@ -147,6 +149,7 @@ STATUS_UNIT = "status"
 
 _RADAR_STATUS_COLUMN = "bias_corrected"
 _SURGE_COLUMN = "surge_ft"
+_TIDE_COLUMN = "tide_ft"
 
 GAUGE_MISSING_HOUR = "observed-record-assembly.gauge-missing-hour"
 WATER_LEVEL_FILL = "observed-record-assembly.water-level-fill"
@@ -239,11 +242,13 @@ def compose_pre_selection(
     end_handler: Callable[..., object],
     product_calendar: Callable[..., pd.Series],
     joint_calendar: Callable[..., pd.Series],
-) -> tuple[PreSelectionDocument, PreSelectionStatus]:
-    """Return the pre-selection document and the radar status document of the delivered `products`.
+) -> tuple[PreSelectionDocument, PreSelectionStatus, SeriesDocument]:
+    """Return the pre-selection document, the radar status document and the observed tide of the delivered `products`.
 
     `products` maps each product key of `table` to its delivered product, and `table` states which legacy product each
-    key is. A key `table` names and `products` omits, or the reverse, is refused. Every series is on `RECORD_STEP`.
+    key is. A key `table` names and `products` omits, or the reverse, is refused. Every series is on `RECORD_STEP`. The
+    tide is the priority merge of the aligned water-level products' predicted-tide series: each step holds the tide of
+    the highest-priority product that states one, and a step none states is missing.
     """
     if set(products) != set(table.products):
         raise PreSelectionError(
@@ -253,6 +258,7 @@ def compose_pre_selection(
 
     rain: dict[str, SeriesDocument] = {}
     surge: dict[str, SeriesDocument] = {}
+    tide: dict[str, SeriesDocument] = {}
     status: dict[str, SeriesDocument] = {}
     rain_calendars: dict[str, pd.Series] = {}
     water_level_calendars: list[pd.Series] = []
@@ -266,7 +272,7 @@ def compose_pre_selection(
             if kind is LegacyProduct.RADAR_RAINFALL:
                 status[key] = _status_series(key, product)
         elif kind in _WATER_LEVEL_OPERATIONS:
-            surge[key] = _surge_series(key, kind, product, fill)
+            surge[key], tide[key] = _water_level_series(key, kind, product, fill)
             water_level_calendars.append(calendar)
         else:
             raise PreSelectionError(
@@ -277,11 +283,25 @@ def compose_pre_selection(
             "the products table holds no rainfall product or no water-level product: the joint covered-day calendar "
             "needs at least one of each"
         )
-    joint = joint_calendar(rain_calendars, _any_covered(water_level_calendars))
+    water_level_calendar = _any_covered(water_level_calendars)
+    joint = joint_calendar(rain_calendars, water_level_calendar)
     covered = tuple(day.date() for day in joint.index[joint.to_numpy(dtype=bool)])
+    rainfall_calendar = _any_covered(list(rain_calendars.values()))
+    rainfall_days = tuple(day.date() for day in rainfall_calendar.index[rainfall_calendar.to_numpy(dtype=bool)])
+    water_level_days = tuple(
+        day.date() for day in water_level_calendar.index[water_level_calendar.to_numpy(dtype=bool)]
+    )
+    tide_order = sorted(tide, key=lambda key: table.products[key].priority)
     return (
-        PreSelectionDocument(rain=rain, surge=surge, covered_day_calendar=covered),
+        PreSelectionDocument(
+            rain=rain,
+            surge=surge,
+            covered_day_calendar=covered,
+            rainfall_day_calendar=rainfall_days,
+            water_level_day_calendar=water_level_days,
+        ),
         PreSelectionStatus(radar=status),
+        _merged_series("tide", tide_order, tide),
     )
 
 
@@ -292,6 +312,8 @@ def write_pre_selection(path: str | Path, document: PreSelectionDocument) -> Non
         "rain": {key: _series_payload(series) for key, series in document.rain.items()},
         "surge": {key: _series_payload(series) for key, series in document.surge.items()},
         "covered_day_calendar": [day.isoformat() for day in document.covered_day_calendar],
+        "rainfall_day_calendar": [day.isoformat() for day in document.rainfall_day_calendar],
+        "water_level_day_calendar": [day.isoformat() for day in document.water_level_day_calendar],
     }
     _write_json(path, payload)
 
@@ -483,12 +505,16 @@ def _rain_series(
     return _series_document(key, aligned, product.declaration.units[column])
 
 
-def _surge_series(
+def _water_level_series(
     key: str, kind: LegacyProduct, product: DeliveredProduct, fill: Callable[..., object]
-) -> SeriesDocument:
-    """The surge of a water-level product on the record's step."""
+) -> tuple[SeriesDocument, SeriesDocument]:
+    """The surge and predicted tide of a water-level product on the record's step, from one alignment."""
     aligned = cast("pd.DataFrame", apply(OPERATIONS[_WATER_LEVEL_OPERATIONS[kind]], product.values, fill=fill))
-    return _series_document(key, aligned[_SURGE_COLUMN], product.declaration.units[_SURGE_COLUMN])
+    units = product.declaration.units
+    return (
+        _series_document(key, aligned[_SURGE_COLUMN], units[_SURGE_COLUMN]),
+        _series_document(key, aligned[_TIDE_COLUMN], units[_TIDE_COLUMN]),
+    )
 
 
 def _status_series(key: str, product: DeliveredProduct) -> SeriesDocument:
@@ -624,8 +650,9 @@ def compose_observed_record(
 
     Rain and surge are merged separately, each by the priority-merge function `merge`. The payload holds the
     schema, the two merged series, `assembled_candidates` (each variable's kept events and the floor its method applied,
-    or null), the covered-day calendar, `selected_events` (each selected-phase variable's criterion and kept events) and,
-    when both variables are selected-phase, `merged_events`: the combined events whose rain and surge members were all kept.
+    or null), the joint, rainfall and water-level covered-day calendars, `selected_events` (each selected-phase
+    variable's criterion and kept events) and, when both variables are selected-phase, `merged_events`: the combined
+    events whose rain and surge members were all kept.
     """
     merged = {
         RAIN: _merge_variable(RAIN, per_source.rain, pre_selection.rain, table, merge),
@@ -643,6 +670,8 @@ def compose_observed_record(
             for variable, result in merged.items()
         },
         "covered_day_calendar": [day.isoformat() for day in pre_selection.covered_day_calendar],
+        "rainfall_day_calendar": [day.isoformat() for day in pre_selection.rainfall_day_calendar],
+        "water_level_day_calendar": [day.isoformat() for day in pre_selection.water_level_day_calendar],
     }
     selected = {variable: result for variable, result in merged.items() if result.criterion is not None}
     record["selected_events"] = {

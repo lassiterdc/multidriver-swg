@@ -29,7 +29,6 @@ test compares them, each such line carrying the comment `# legacy column name (G
 from __future__ import annotations
 
 import enum
-import math
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 
@@ -52,11 +51,11 @@ from multidriver_swg.combined_event_identification.statistics import (
     WINDOW_MEAN,
     EventStatistics,
     StatisticKey,
-    event_statistics,
+    event_depth,
     legacy_event_statistics,
+    other_record_statistics,
 )
 from multidriver_swg.pairs import pair_side
-from multidriver_swg.timeseries_synthesis.event_buffer import legacy_event_buffer
 
 __all__ = [
     "COMBINATION_RULES",
@@ -610,7 +609,9 @@ def combined_event_statistics(
     """The statistics, summary figures and type of each of `events`, read on the rain and surge records.
 
     The statistics of each event are the event-statistics pair's current side read over the event's own span on the
-    rain record and on the surge record, for each of `durations`, so no buffer is added to the span. The type is
+    rain record and on the surge record, for each of `durations`, so no buffer is added to the span. The two records may
+    cover different periods: where an event reaches outside a record, that record's duration statistics are undefined and
+    reach no threshold, and its peak and depth are read over the readings it holds (`other_record_statistics`). The type is
     `event_type` of two flags: the rain flag is set when a rain event is a member of the event or when `rain_criterion`
     selects the event's rain vector, and the surge flag likewise with `surge_criterion`. A rain-only or surge-only event
     is therefore promoted to combined by the OTHER variable's resolved criterion, read over the event's span, and not by
@@ -618,8 +619,8 @@ def combined_event_statistics(
     no module-level list, and nothing here stops the run.
     """
     spans = [Event(event.start, event.end) for event in events]
-    rain_statistics = event_statistics(rain_series, spans, durations, variable="rain", aggregation="mean")
-    surge_statistics = event_statistics(surge_series, spans, durations, variable="surge", aggregation="mean")
+    rain_statistics = other_record_statistics(rain_series, spans, durations, variable="rain", aggregation="mean")
+    surge_statistics = other_record_statistics(surge_series, spans, durations, variable="surge", aggregation="mean")
     requested = tuple(pd.Timedelta(duration) for duration in durations)
     peak = StatisticKey(PEAK)
     hour = pd.Timedelta(hours=1)
@@ -647,7 +648,7 @@ def combined_event_statistics(
                 event=event,
                 rain_vector=rain_vector,
                 surge_vector=surge_vector,
-                rain_depth=_depth(rain_series, span),
+                rain_depth=event_depth(rain_series, span),
                 rain_peak=rain_statistics.value(label, peak),
                 rain_peak_step=rain_peak_step,
                 surge_peak=surge_statistics.value(label, peak),
@@ -664,12 +665,6 @@ def combined_event_statistics(
             )
         )
     return CombinedEventTable(tuple(records), rain_statistics, surge_statistics)
-
-
-def _depth(series: pd.Series, span: Event) -> float | None:
-    """The sum of the readings `series` holds over `span`, or `None` when it holds none there."""
-    readings = series[(series.index >= span.start) & (series.index < span.end)].dropna()
-    return math.fsum(readings.to_numpy()) if len(readings) else None
 
 
 def _legacy_hours(durations: Sequence[pd.Timedelta | str]) -> list[float | int]:
@@ -722,6 +717,8 @@ def legacy_combined_event_statistics(
 
     The result is the legacy pair: the summary table with its statistics, and the series table with the data sources.
     """
+    from multidriver_swg.timeseries_synthesis.event_buffer import legacy_event_buffer
+
     lst_time_durations_h_to_analyze = _legacy_hours(durations)
     df_combined_event_summaries = legacy_event_combination(
         df_wlevel_event_tseries, df_wlevel_event_summaries, df_rainevent_tseries, df_rainevent_summary

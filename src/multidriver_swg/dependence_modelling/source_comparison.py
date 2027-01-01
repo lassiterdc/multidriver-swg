@@ -24,12 +24,13 @@ import pandas as pd
 from matplotlib.figure import Figure
 from scipy import stats
 
+from multidriver_swg.combined_event_identification.predicates import CURRENT_LABEL_COLUMNS, LABEL_COLUMNS
 from multidriver_swg.generator_validation.routes import DEFAULT_ROUTES, ValidationRoutes
 from multidriver_swg.generator_validation.shared_tests import two_sample_tests
 from multidriver_swg.pairs import pair_side
 
 # The columns of the simulated table that tag an event and are not statistics to compare.
-TAG_COLUMNS = ("rain_event", "surge_event", "compound_event", "copula_source")
+TAG_COLUMNS = (*dict.fromkeys((*LABEL_COLUMNS, *CURRENT_LABEL_COLUMNS)), "copula_source")
 SOURCE_COLUMN = "copula_source"
 OBSERVED_NAME = "observed"
 SIMULATED_NAME = "simulated"

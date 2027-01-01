@@ -44,7 +44,7 @@ from multidriver_swg.workflow.exercised_set import (
 )
 from multidriver_swg.workflow.graph import GRAPH, IDENTITY_FILE
 from multidriver_swg.workflow.rule_bodies import RULE_BODIES
-from multidriver_swg.workflow.run_start import RunStart
+from multidriver_swg.workflow.run_start import RUN_START_FILE, RunStart
 
 SYSTEM = "observed-record-assembly"
 FIRST = "observed_record_pre_selection"
@@ -73,7 +73,7 @@ _COMPUTE_SYSTEM_TABLES = ComputeSystemTables(
 
 # Two origins from the one builder, for two rules of one system: the run seed is shared, the spawn keys differ.
 ORIGIN_A = seeded_generator(7, FIRST, {})[1]
-ORIGIN_B = seeded_generator(7, SECOND, {"event_class": "compound", "block": "3"})[1]
+ORIGIN_B = seeded_generator(7, SECOND, {"event_class": "combined", "block": "3"})[1]
 
 
 def _identity(code_version: str = "abc123", packages: tuple[tuple[str, str], ...] = ()) -> ImplementationIdentity:
@@ -328,12 +328,12 @@ def _stamped_selection(
     """Return a selection document with a dependence block whose stamp holds `seeds` and `identities` as section text."""
     return (
         'rule = "modelled-selection:4"\n'
-        'selection = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]\n'
+        'selection = ["combined.rainfall_depth.gamma.identity", "combined.surge_height.lognormal.identity"]\n'
         "\n"
         '[copula_input]\ncopula_input_values = "rank"\n\n'
         "[[dependence]]\n"
-        'event_class = "compound"\n'
-        'marginals = ["compound.rainfall_depth.gamma.identity", "compound.surge_height.lognormal.identity"]\n'
+        'event_class = "combined"\n'
+        'marginals = ["combined.rainfall_depth.gamma.identity", "combined.surge_height.lognormal.identity"]\n'
         "\n"
         "[dependence.fit_setting]\n"
         'selection_criterion = "aic"\n'
@@ -431,6 +431,14 @@ def test_a_stub_writes_an_explicit_null_origin_and_the_file_reads_back_as_drawin
     """
     monkeypatch.chdir(tmp_path)
     monkeypatch.delitem(RULE_BODIES, FIRST)
+    RunStart(
+        main_configuration="/estate/run.toml",
+        targets=(f"{FIRST}/{OUTPUT_OF[FIRST]}",),
+        selection=None,
+        judgement="kept-absent",
+        compute_system_tables=_COMPUTE_SYSTEM_TABLES,
+        stub_graph=True,
+    ).write(tmp_path / RUN_START_FILE)
 
     rule_runner.run_rule(FIRST, SYSTEM, [], [f"{FIRST}/{OUTPUT_OF[FIRST]}"])
 

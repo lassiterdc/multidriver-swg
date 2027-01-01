@@ -12,7 +12,7 @@ enforces while it runs.
 
 Three event types are invented: `rain` (two statistics), `surge` (one statistic) and `compound` (all three, with the
 simulated surge peak correlated with the rain depth). The simulated table holds 40 rows of each type and the observed
-summaries 14, with one missing value in the observed rain depth of the compound type so that the cells' `dropna` has
+summaries 14, with one missing value in the observed rain depth of the combined type so that the cells' `dropna` has
 something to drop.
 """
 
@@ -75,7 +75,7 @@ def gv_sim_realspace(rng: np.random.Generator) -> pd.DataFrame:
 
 @generates_fixture(name="gv_obs_summaries", seed=4302)
 def gv_obs_summaries(rng: np.random.Generator) -> pd.DataFrame:
-    """Observed event summaries of the three types in one table with an `event_type` column; the compound type misses one rain depth."""
+    """Observed event summaries of the three types in one table with an `event_type` column; the combined type misses one rain depth."""
     parts = []
     for event_type in EVENT_TYPES:
         frame = _draw(rng, N_OBSERVED, STATISTICS[event_type])
@@ -99,7 +99,7 @@ def gv_obs_summaries(rng: np.random.Generator) -> pd.DataFrame:
 def gv_fitted_cdf_long(rng: np.random.Generator) -> pd.DataFrame:
     """The long table of fitted probabilities the marginal-fitting step saves, for the three event types: type, observation id, statistic name and probability.
 
-    One probability of the compound type is missing, so the cell that reads the table drops that observation and
+    One probability of the combined type is missing, so the cell that reads the table drops that observation and
     prints how many it dropped.
     """
     rows = []

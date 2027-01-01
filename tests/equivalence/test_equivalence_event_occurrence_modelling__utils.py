@@ -6,7 +6,7 @@ test fails at its comparison against a placeholder lying outside its licence. Th
 data compares at a relative tolerance of one part in a billion, with everything else (labels, texts, counts) exact.
 
 The unit charts the simulated against the observed annual event counts as side-by-side density histograms, for all
-events and for rain-only, surge-only and compound events, with an optional sample-size note and caption, and either
+events and for rain-only, surge-only and combined events, with an optional sample-size note and caption, and either
 saves the figure or shows it. Its test compares the data the charts draw (bar edges, widths and heights, bar colours,
 axis limits, texts with their positions, titles, labels and legend entries, the figure's size, and the save's keyword
 arguments), for three calls of the function: saved plain, saved with note and caption, and shown. The registered

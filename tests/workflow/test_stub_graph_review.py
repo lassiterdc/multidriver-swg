@@ -241,7 +241,7 @@ def test_every_unreadable_link_between_the_record_and_the_declaration_is_refused
     Second correct implementation: catching `OSError` and `UnicodeDecodeError` beside it, or reading the
     document through a helper that already translates both; each case raises `WorkflowError` naming the file.
     """
-    write_record(estate, _FIRST_TARGET)
+    write_record(estate, _FIRST_TARGET, stub_graph=True)
     broken = break_link(estate)
 
     with pytest.raises(WorkflowError) as caught:
@@ -284,7 +284,7 @@ def test_a_toolkit_copy_earlier_on_the_import_path_does_not_replace_the_workflow
     ).stdout.strip()
     assert other_commit != toolkit_copy.commit
 
-    write_record(estate, _FIRST_TARGET)
+    write_record(estate, _FIRST_TARGET, stub_graph=True)
     completed = run_engine(
         toolkit_copy,
         estate,

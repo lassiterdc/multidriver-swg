@@ -36,6 +36,9 @@ common divisor of the gaps between consecutive stamps, which is the step the rec
 instants an index gap skips; a series of fewer than two stamps states no step and is refused, because no duration is a
 whole number of a step that does not exist.
 
+The rain record and the surge record may cover different periods, so an event of one may reach outside the other.
+`other_record_statistics` reads such an event: the steps outside the record are steps it holds no reading for.
+
 The pre-refactor side is the legacy text. Its frame packs event identity into its own index levels, so it reads the
 event labels and the time stamps from the frame rather than from `spans`, and `spans` is named in its argument list
 because both sides of a pair take one argument list. Its duration unit is the hour the legacy function counted in, its
@@ -74,7 +77,10 @@ __all__ = [
     "event_statistics",
     "frequency_address",
     "legacy_event_statistics",
+    "other_record_statistics",
+    "parse_published_statistic",
     "require_whole_steps",
+    "statistic_unit",
 ]
 
 PAIR = "combined-event-identification.event-statistics"
@@ -278,6 +284,64 @@ def frequency_address(key: StatisticKey) -> tuple[str, str]:
     return name, duration or "step"
 
 
+def parse_published_statistic(name: str, event_class: str) -> tuple[str, StatisticKey]:
+    """Read one published statistic `name` of `event_class` into its driver and `StatisticKey`.
+
+    A name prefixed with its driver (`rain_peak`, `surge_window_mean_24h`) states that driver; an unprefixed name
+    (`peak`, `window_depth_24h`) states the event class's own driver when the class is `rain` or `surge`, and is
+    refused for a combined event because the driver would be unstated. A name naming no closed statistic, a duration no
+    segment can read, or a class outside `rain`, `surge` and `combined` is refused naming what was read.
+    """
+    if not isinstance(name, str) or not name:
+        raise ConfigurationError(
+            f"published statistic {name!r} is not non-empty text: it is a statistic segment such as 'peak' or "
+            "'window_depth_24h', prefixed with its driver where the class does not state it"
+        )
+    if event_class not in (RAIN, SURGE, "combined"):
+        raise ConfigurationError(
+            f"published statistic {name!r} is read for event class {event_class!r}: it is one of "
+            f"{RAIN!r}, {SURGE!r} and 'combined'"
+        )
+    driver: str | None = None
+    segment = name
+    for candidate in (RAIN, SURGE):
+        prefix = f"{candidate}_"
+        if name.startswith(prefix):
+            driver = candidate
+            segment = name[len(prefix) :]
+            break
+    try:
+        key = StatisticKey.from_segment(segment)
+    except ConfigurationError as error:
+        raise ConfigurationError(
+            f"published statistic {name!r} of a {event_class!r} event cannot be read: {error}"
+        ) from error
+    if driver is None:
+        if event_class == "combined":
+            raise ConfigurationError(
+                f"published statistic {name!r} of a combined event names no driver: a combined event's statistics "
+                "are prefixed with 'rain_' or 'surge_'"
+            )
+        driver = event_class
+    return driver, key
+
+
+def statistic_unit(key: StatisticKey, series_unit: str) -> str:
+    """The unit of statistic `key` on a driver series whose unit is `series_unit`.
+
+    A window depth is a depth in millimetres, whatever unit the driver's series states; every other statistic is in
+    the unit of the driver's series.
+    """
+    if not isinstance(key, StatisticKey):
+        raise ConfigurationError(f"statistic unit is read for {key!r}, a {type(key).__name__}: it is a StatisticKey")
+    if not isinstance(series_unit, str) or not series_unit:
+        raise ConfigurationError(
+            f"series unit {series_unit!r} is not non-empty text: a statistic's unit is read from the unit of its "
+            "driver's series"
+        )
+    return "mm" if key.name == WINDOW_DEPTH else series_unit
+
+
 @dataclass(frozen=True)
 class _Statistic:
     """One statistic of one event: its value, its time step, and the depth a rain window omits.
@@ -442,6 +506,41 @@ def event_statistics(
     return EventStatistics(variable=variable, aggregation=aggregation, keys=keys, events=labels, records=records)
 
 
+def other_record_statistics(
+    series: pd.Series,
+    spans: Sequence[Event],
+    durations: Sequence[pd.Timedelta | str],
+    *,
+    variable: str,
+    aggregation: str,
+) -> EventStatistics:
+    """`event_statistics` for events bounded on another record, which may cover another period than `series` does.
+
+    A step of an event before the record's first stamp or after its last is a step the record holds no reading for, as a
+    gap is: every duration statistic of such an event is undefined, and its peak is the largest reading the record holds
+    inside it, undefined when it holds none. An event the record's period covers is read by `event_statistics`, and a
+    bound that falls between the record's steps is refused wherever it lies.
+    """
+    grid, step = _record_grid(series)
+    covered = [event for event in spans if not _reaches_beyond(grid, event, step)]
+    read = event_statistics(series, covered, durations, variable=variable, aggregation=aggregation)
+    if len(covered) == len(spans):
+        return read
+    labels = _labels(spans)
+    held_labels = set(read.events)
+    records: dict[tuple[object, StatisticKey], _Statistic] = {}
+    for label, event in zip(labels, spans, strict=True):
+        held = None if label in held_labels else grid[(grid.index >= event.start) & (grid.index < event.end)]
+        for key in read.keys:
+            if held is None:
+                records[(label, key)] = read.statistic(label, key)
+            elif key.name == PEAK:
+                records[(label, key)] = _peak(held, step, 0, len(held) - 1)
+            else:
+                records[(label, key)] = _Statistic(None, None)
+    return EventStatistics(variable=variable, aggregation=aggregation, keys=read.keys, events=labels, records=records)
+
+
 @pair_side(pair="combined-event-identification.event-statistics", side="pre_refactor")
 def legacy_event_statistics(
     series: pd.Series | pd.DataFrame,
@@ -547,12 +646,16 @@ def _read(
     width = width_of[key.duration]
     if key.name == TRAILING_MEAN:
         return _trailing(grid, step, first, last, width)
-    depth, at, omitted = _window(grid, step, first, last, width, own_depth, variable)
-    if depth is None:
+    total, at, omitted = _window(grid, step, first, last, width, own_depth, variable)
+    if total is None:
         return _Statistic(None, None)
+    # The readings are intensities per hour, so a depth is their total times the step in hours.
+    hours = step / pd.Timedelta(hours=1)
+    if omitted is not None:
+        omitted *= hours
     if key.name == WINDOW_DEPTH:
-        return _Statistic(depth, at, omitted)
-    return _Statistic(depth / width, at, omitted)
+        return _Statistic(total * hours, at, omitted)
+    return _Statistic(total / width, at, omitted)
 
 
 def _window(
@@ -640,6 +743,14 @@ def _keys(variable: str, durations: Sequence[pd.Timedelta]) -> tuple[StatisticKe
     return (*keys, StatisticKey(PEAK))
 
 
+def _reaches_beyond(grid: pd.Series, event: Event, step: pd.Timedelta) -> bool:
+    """Whether the event has a step before the record's first stamp or after its last, both bounds on the record's steps."""
+    bounds = (event.start, event.end - step)
+    if any((bound - grid.index[0]) % step for bound in bounds):
+        return False
+    return bounds[0] < grid.index[0] or bounds[1] > grid.index[-1]
+
+
 def _bounds(grid: pd.Series, event: Event, step: pd.Timedelta) -> tuple[int, int]:
     """The positions of the event's first and last steps in `grid`, refusing an event the record does not state."""
     for bound in (event.start, event.end - step):
@@ -656,6 +767,18 @@ def _labels(spans: Sequence[Event]) -> tuple[object, ...]:
     labels = tuple(event.start for event in spans)
     _require_once(labels, "event")
     return labels
+
+
+def event_depth(series: pd.Series, span: Event) -> float | None:
+    """The rain depth of `span` on a record of intensities per hour, or `None` where the record holds no reading in it.
+
+    The depth is the total of the readings over `[start, end)` times the record's step in hours.
+    """
+    _, step = _record_grid(series)
+    readings = series[(series.index >= span.start) & (series.index < span.end)].dropna()
+    if readings.empty:
+        return None
+    return math.fsum(readings.to_numpy()) * (step / pd.Timedelta(hours=1))
 
 
 def _record_grid(series: pd.Series) -> tuple[pd.Series, pd.Timedelta]:

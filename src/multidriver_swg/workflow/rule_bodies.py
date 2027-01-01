@@ -13,7 +13,14 @@ from the run's event definitions, the candidate-fitting row, whose body fits eve
 set and writes `candidate_marginals.json`, the acceptance row, whose body accepts one fit per modelled statistic
 of the run's selection and writes `accepted_marginals.json`, `copula_input.json` and `lag_supports.json`, and the
 dependence-diagnostics row, whose body fits every setting of the run's candidate grid to each class's accepted input
-and writes `dependence_diagnostics.json`. Every other row falls back to
+and writes `dependence_diagnostics.json`, the dependence-modelling row, whose body fits every modelled class's
+joint model through `workflow.bodies.dependence_modelling` and publishes a design's copulas, the
+simulated-event-typing row, whose body types the assigned simulated events and writes their labels and the
+commensurability evidence through `workflow.bodies.simulated_event_typing`, and the generator-validation row, whose
+body runs the validation rule over the published files through `workflow.bodies.generator_validation` and writes
+`validation_results.json`. and the two
+event-occurrence rows, whose bodies through `workflow.bodies.event_occurrence` write the two occurrence records,
+the slot table and the candidate pools with their figures. Every other row falls back to
 `STUB_BODY` — except a row the GRAPH marks as a checkpoint, whose body writes its stub document too, because the
 reader it names is handed the file that body leaves. That rule is derived from the row rather than listed here, so a
 second checkpoint needs no second entry. A compute system's later plan replaces a stub by adding one entry here, and
@@ -56,7 +63,6 @@ from multidriver_swg.boundary_condition_output.writer import GateInputs, Publica
 from multidriver_swg.combined_event_identification.configuration import (
     RAIN,
     SURGE,
-    ConfigurationError,
     EventDefinitionConfiguration,
     VariableDefinition,
 )
@@ -118,6 +124,7 @@ from multidriver_swg.method_attribution.resolution import attribute_run
 from multidriver_swg.monte_carlo_design_storms.design_source import resolve_design
 from multidriver_swg.monte_carlo_design_storms.row import run_engine_row
 from multidriver_swg.observed_record_assembly.manifest import write_manifest
+from multidriver_swg.observed_record_assembly.observed_tide import write_observed_tide
 from multidriver_swg.observed_record_assembly.pooling_licence import read_licence, write_licence
 from multidriver_swg.observed_record_assembly.rules import (
     GAUGE_END_PAD,
@@ -150,11 +157,25 @@ from multidriver_swg.run_configuration.provenance import ImplementationIdentity
 from multidriver_swg.run_configuration.seed_propagation import SeedKeyring, SeedOrigin, seed_keyring
 from multidriver_swg.run_configuration.selection_artifact import load_selection
 from multidriver_swg.timeseries_synthesis.candidate_table import ASSIGNED
-from multidriver_swg.workflow.design_graph import DESIGN_SAMPLER_ROW
+from multidriver_swg.workflow.bodies.boundary_condition_output import boundary_condition_output_body
+from multidriver_swg.workflow.bodies.dependence_modelling import dependence_modelling_body
+from multidriver_swg.workflow.bodies.design_storms import (
+    boundary_condition_output_design_body,
+    timeseries_synthesis_design_body,
+)
+from multidriver_swg.workflow.bodies.event_occurrence import (
+    event_occurrence_candidates_body,
+    event_occurrence_counts_body,
+    statistic_key_and_variable,
+)
+from multidriver_swg.workflow.bodies.generator_validation import generator_validation_body
+from multidriver_swg.workflow.bodies.simulated_event_typing import simulated_event_typing_body
+from multidriver_swg.workflow.bodies.timeseries_synthesis import timeseries_synthesis_body
+from multidriver_swg.workflow.design_graph import DESIGN_PUBLISHER_ROW, DESIGN_SAMPLER_ROW, DESIGN_SYNTHESIS_ROW
 from multidriver_swg.workflow.graph import ENTRY_FILE, GraphLookupError, rule_named
 from multidriver_swg.workflow.run_start import RUN_START_FILE, RunStart, read_run_start
 from multidriver_swg.workflow.selection_summary import write_selection_summary
-from multidriver_swg.workflow.stubs import write_checkpoint_stub, write_stub_outputs
+from multidriver_swg.workflow.stubs import run_stub_body, write_checkpoint_stub
 
 PRE_SELECTION_RULE = "observed_record_pre_selection"
 LICENCE_RULE = "observed_record_licence"
@@ -170,17 +191,25 @@ LABELLING_RULE = "event_frequency_labelling"
 SELECTION_SUMMARY_RULE = "selection_summary"
 STATISTIC_EVIDENCE_RULE = "ids_statistic_evidence"
 DEPENDENCE_DIAGNOSTICS_RULE = "dependence_diagnostics"
+DEPENDENCE_MODELLING_RULE = "dependence_modelling"
+SIMULATED_EVENT_TYPING_RULE = "simulated_event_typing"
+GENERATOR_VALIDATION_RULE = "generator_validation"
+EVENT_OCCURRENCE_COUNTS_RULE = "event_occurrence_counts"
+EVENT_OCCURRENCE_CANDIDATES_RULE = "event_occurrence_candidates"
+TIMESERIES_SYNTHESIS_RULE = "timeseries_synthesis"
+BOUNDARY_CONDITION_OUTPUT_RULE = "boundary_condition_output"
 
 
 @dataclass(frozen=True)
 class RuleContext:
-    """What a rule's body is given: the rule, its owner, the paths it reads and writes, the identity it will record, and the row's display outcomes.
+    """What a rule's body is given: the rule, its owner, the paths it reads and writes, the identity it will record, the row's display outcomes and the CPUs the row was given.
 
     `rule_name` is also the directory the row's artifacts live under; `system` is the owning system the
     row states; `inputs` and `outputs` are the paths the engine handed the rule; `identity` is the
     implementation the runner built for it, so a body that needs to name its own producer does not derive
     one a second way; `display` maps each decision the row's display inputs name to its procedure outcome,
-    empty when the row declares no display input.
+    empty when the row declares no display input; `cpus` is the number of CPUs the row was given (DR-18),
+    which a split body hands to `map_units`, and one when the caller states none.
     """
 
     rule_name: str
@@ -189,6 +218,7 @@ class RuleContext:
     outputs: tuple[Path, ...]
     identity: ImplementationIdentity
     display: Mapping[str, str] = field(default_factory=dict)
+    cpus: int = 1
 
 
 @dataclass(frozen=True)
@@ -212,11 +242,11 @@ def checkpoint_body(context: RuleContext) -> None:
     keyed by this row's own name. Every checkpoint row gets it, because a row is a checkpoint exactly when it
     names a reader (the graph's own field), and a reader handed an empty file could not decide anything.
     """
-    write_stub_outputs(context)
+    run_stub_body(context)
     write_checkpoint_stub(context.rule_name, context.outputs[0])
 
 
-STUB_BODY = RuleBody("stub", write_stub_outputs)
+STUB_BODY = RuleBody("stub", run_stub_body)
 
 #: The body a row runs when its own field says it is a checkpoint, whatever the table below holds for it.
 CHECKPOINT_BODY = RuleBody("stub", checkpoint_body)
@@ -426,24 +456,40 @@ def candidate_fitting_body(context: RuleContext) -> SeedOrigin | None:
     run = read_run_start(output.parent.parent / RUN_START_FILE)
     keyring = seed_keyring(run.seed, context.rule_name, {})
     document = fit_candidates(
-        event_set, run.compute_system_tables.marginal_distribution_fitting, run.side_selection, keyring
+        event_set,
+        run.compute_system_tables.marginal_distribution_fitting,
+        run.side_selection,
+        keyring,
+        cpus=context.cpus,
     )
     write_candidate_record(output, document)
     return keyring.origin() if keyring.origin().extensions else None
 
 
 def marginal_acceptance_body(context: RuleContext) -> None:
-    """Accept one fit per modelled statistic of the run's selection, and write `accepted_marginals.json`, `copula_input.json` and `lag_supports.json`.
+    """Accept one fit per modelled statistic of the run's selection, and write `accepted_marginals.json`, `copula_input.json`, `lag_supports.json` and `modelled_statistics.json`.
 
     The body reads the candidate fit record and the event set it declares as inputs, the run-start record the engine's
     working directory holds, and through it the run's recorded selection and side selection. It draws no random number,
     so it returns no seed origin. A run whose selection leaves a modelled statistic without exactly one passing fit, or
-    names a lag support it cannot write, is refused naming every gap, and no output is written.
+    names a lag support it cannot write, is refused naming every gap, and no output is written. `modelled_statistics.json`
+    names, for each event class the accepted fits cover, the modelled statistics in the candidate record's order.
     """
-    candidate_record, event_set = context.inputs
-    accepted, copula_input, lag_supports = context.outputs
+    row = rule_named(context.rule_name)
+    inputs = dict(zip(row.reads, context.inputs, strict=True))
+    outputs = dict(zip(row.outputs, context.outputs, strict=True))
+    accepted = outputs["accepted_marginals.json"]
     run = read_run_start(accepted.parent.parent / RUN_START_FILE)
-    run_acceptance(candidate_record, event_set, run.selection, run.side_selection, accepted, copula_input, lag_supports)
+    run_acceptance(
+        inputs["candidate_marginals.json"],
+        inputs["event_set.json"],
+        run.selection,
+        run.side_selection,
+        accepted,
+        outputs["copula_input.json"],
+        outputs["lag_supports.json"],
+        modelled_statistics_path=outputs["modelled_statistics.json"],
+    )
 
 
 def dependence_diagnostics_body(context: RuleContext) -> SeedOrigin | None:
@@ -499,7 +545,7 @@ def _event_definitions(run: RunStart) -> EventDefinitionConfiguration:
 
 
 def observed_record_pre_selection_body(context: RuleContext) -> None:
-    """Write `pre_selection.json` and `pre_selection_status.json` from the products the run-start record prepared.
+    """Write `pre_selection.json`, `pre_selection_status.json` and `observed_tide.json` from the prepared products.
 
     The body reads the run-start record the engine's working directory holds and nothing else of the run's
     configuration: each product's resolved path and recorded digest are the record's, written by the pre-run step, so
@@ -517,7 +563,7 @@ def observed_record_pre_selection_body(context: RuleContext) -> None:
             "products and the draw settings of the run from it"
         )
     products = read_prepared_products(table, function_for(GAUGE_MISSING_HOUR, run.side_selection))
-    document, status = compose_pre_selection(
+    document, status, tide = compose_pre_selection(
         products,
         table,
         fill=function_for(WATER_LEVEL_FILL, run.side_selection),
@@ -527,6 +573,7 @@ def observed_record_pre_selection_body(context: RuleContext) -> None:
     )
     write_pre_selection(pre_selection_path, document)
     write_pre_selection_status(outputs["pre_selection_status.json"], status)
+    write_observed_tide(outputs["observed_tide.json"], tide)
 
 
 def observed_record_licence_body(context: RuleContext) -> SeedOrigin | None:
@@ -979,31 +1026,6 @@ def _events_placeable_for_refit(events: Iterable[Mapping[str, Any]], model: Any)
     return True
 
 
-def _statistic_key_and_variable(
-    name: str, event_class: str, event_type: str | None
-) -> tuple[str | None, StatisticKey | None]:
-    """The variable and `StatisticKey` a joint-model statistic name states, or `(None, None)` for another name."""
-    candidates: list[tuple[str, str | None]] = [(name, None)]
-    for variable in (RAIN, SURGE):
-        prefix = f"{variable}_"
-        if name.startswith(prefix):
-            candidates.append((name[len(prefix) :], variable))
-    for text, prefix_variable in candidates:
-        for parser in (StatisticKey.from_segment, StatisticKey.parse):
-            try:
-                key = parser(text)
-            except (ConfigurationError, ValueError):
-                continue
-            variable = prefix_variable
-            if variable is None:
-                if event_class in (RAIN, SURGE):
-                    variable = event_class
-                elif event_type in (RAIN, SURGE):
-                    variable = event_type
-            return variable, key
-    return None, None
-
-
 def _series_for_variable(series: Mapping[str, pd.Series], variable: str) -> pd.Series | None:
     """The published series of `variable` in a generated event's series mapping, or `None` when it carries none."""
     names = ("rain", "rainfall") if variable == RAIN else ("surge", "storm_tide", "boundary")
@@ -1025,7 +1047,7 @@ def _generated_event_statistics(
         if name in realized:
             values[name] = realized[name]
             continue
-        variable, key = _statistic_key_and_variable(name, event.event_type, event.event_type)
+        variable, key = statistic_key_and_variable(name, event.event_type)
         if key is not None and variable is not None:
             grouped.setdefault(variable, []).append((name, key))
     for variable, entries in grouped.items():
@@ -1224,7 +1246,7 @@ def event_frequency_labelling_body(context: RuleContext) -> SeedOrigin | None:
     variables = labelling.fitted_variables(table)
     selected = labelling.selected_fits(fits, selection, variables)
     observed = _read_observed_events(inputs["event_set.json"])
-    generated = assigned_events(inputs["synthesis_statistics.json"], inputs["synthetic_forcing.json"])
+    generated = assigned_events(inputs["synthesis_statistics.nc"], inputs["synthetic_forcing.nc"])
     n_synthetic_years = _synthetic_year_count(inputs["simulated_occurrence.json"])
     if generated and n_synthetic_years is None:
         raise LabellingRowError(
@@ -1324,7 +1346,7 @@ def event_frequency_labelling_body(context: RuleContext) -> SeedOrigin | None:
         observed_record = _read_observed_occurrence_record(inputs["observed_occurrence.json"])
         if generated:
             realized = _read_realized_statistics(
-                inputs["synthesis_statistics.json"],
+                inputs["synthesis_statistics.nc"],
                 {name for model in joint_models.values() for name in model.statistics},
             )
     shared_multivariate_kwargs: dict[str, Any] = {
@@ -1507,18 +1529,27 @@ RULE_BODIES: dict[str, RuleBody] = {
         "use-resolution",
         functools.partial(attribute_run, entry_file=ENTRY_FILE, toolkit_version=multidriver_swg.__version__),
     ),
-    FIT_RULE: RuleBody("exceedance-fit", event_frequency_fit_body),
+    FIT_RULE: RuleBody("frequency-rules", event_frequency_fit_body),
     PER_SOURCE_RULE: RuleBody("event-rules", per_source_event_selection_body),
     COMBINED_EVENT_RULE: RuleBody("event-rules", combined_event_identification_body),
     CANDIDATE_FITTING_RULE: RuleBody("marginal-fitting", candidate_fitting_body),
     ACCEPTANCE_RULE: RuleBody("marginal-fitting", marginal_acceptance_body),
     DEPENDENCE_DIAGNOSTICS_RULE: RuleBody("dependence-diagnostics", dependence_diagnostics_body),
-    LABELLING_RULE: RuleBody("labelling", event_frequency_labelling_body),
+    DEPENDENCE_MODELLING_RULE: RuleBody("dependence-diagnostics", dependence_modelling_body),
+    SIMULATED_EVENT_TYPING_RULE: RuleBody("event-rules", simulated_event_typing_body),
+    GENERATOR_VALIDATION_RULE: RuleBody("validation-rule", generator_validation_body),
+    EVENT_OCCURRENCE_COUNTS_RULE: RuleBody("event-occurrence-modelling", event_occurrence_counts_body),
+    EVENT_OCCURRENCE_CANDIDATES_RULE: RuleBody("event-occurrence-modelling", event_occurrence_candidates_body),
+    BOUNDARY_CONDITION_OUTPUT_RULE: RuleBody("boundary-condition-output", boundary_condition_output_body),
+    TIMESERIES_SYNTHESIS_RULE: RuleBody("timeseries-synthesis", timeseries_synthesis_body),
+    LABELLING_RULE: RuleBody("frequency-rules", event_frequency_labelling_body),
     THRESHOLD_SWEEP_RULE: RuleBody("event-rules", threshold_sweep_body),
     SELECTION_SUMMARY_RULE: RuleBody("selection-summary", selection_summary_body),
-    STATISTIC_EVIDENCE_RULE: RuleBody("statistic-evidence", statistic_evidence_body),
+    STATISTIC_EVIDENCE_RULE: RuleBody("view", statistic_evidence_body),
     **{row.rule: RuleBody("view", decision_view_body) for row in JUDGEMENTS},
     DESIGN_SAMPLER_ROW: RuleBody("monte-carlo-design-storms", monte_carlo_design_storms_body),
+    DESIGN_SYNTHESIS_ROW: RuleBody("monte-carlo-design-storms", timeseries_synthesis_design_body),
+    DESIGN_PUBLISHER_ROW: RuleBody("monte-carlo-design-storms", boundary_condition_output_design_body),
 }
 
 

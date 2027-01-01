@@ -22,11 +22,11 @@ from multidriver_swg.event_occurrence_modelling import (
 )
 
 RATE_PAIR = "event-occurrence-modelling.event-rate"
-TYPES = ("rain", "surge", "compound")
+TYPES = ("rain", "surge", "combined")
 
 
 def _observed(counts: list[tuple[int, int, int]], year_start="07-01", limit=7, covered_days=None) -> OccurrenceRecord:
-    """An observed record of one row per count triple (rain, surge, compound), one year each from 2001 on."""
+    """An observed record of one row per count triple (rain, surge, combined), one year each from 2001 on."""
     frame = pd.DataFrame(counts, columns=list(TYPES))
     frame["any"] = frame[list(TYPES)].sum(axis=1)
     frame["first_day"] = pd.to_datetime([f"{2001 + i}-07-01" for i in range(len(frame))])
@@ -190,7 +190,7 @@ def test_a_rate_is_the_types_total_over_the_year_count_and_no_one_rate_covers_al
     Class: the three types, `any` and an unknown name. Killed by: dividing by covered days, or accepting `any`.
     """
     record = _observed([(3, 0, 1), (1, 2, 0), (2, 1, 0), (0, 1, 2)])
-    assert rate(record, "rain") == 6 / 4 and rate(record, "surge") == 4 / 4 and rate(record, "compound") == 3 / 4
+    assert rate(record, "rain") == 6 / 4 and rate(record, "surge") == 4 / 4 and rate(record, "combined") == 3 / 4
     for name in ("any", "flood"):
         with pytest.raises(OccurrenceRecordError, match=name):
             rate(record, name)

@@ -102,11 +102,16 @@ def poisson_rate_function(part, inputs):
     days of the fixture's valid-date table that hold every column become its covered days, as the lift passes them. The
     legacy function's name for each type is the type's own column.
     """
-    counts = inputs["sim_counts"].reset_index(drop=True)
+    counts = inputs["sim_counts"].reset_index(drop=True).rename(columns={"compound": "combined"})
     covered_days = len(inputs["sim_valid_dates"].dropna())
     record = _observed_record(counts, covered_days)
     legacy_rate = function_for(EVENT_RATE_PAIR, PRE_REFACTOR)
-    return xarray.Dataset({kind: ((), float(legacy_rate(record, kind))) for kind in ("compound", "rain", "surge")})
+    return xarray.Dataset(
+        {
+            kind: ((), float(legacy_rate(record, "combined" if kind == "compound" else kind)))
+            for kind in ("compound", "rain", "surge")
+        }
+    )
 
 
 @registers(unit="_b6_simulate_from_vincop.py:393-398")
@@ -118,13 +123,22 @@ def poisson_draw_function(part, inputs):
     exactly the known rates, drawn for 1.5 times `POISSON_DRAW_CONFIGURED_YEARS` years under the pair's literal seed,
     which the `seed` fixture states again.
     """
-    totals = {kind: round(rate * POISSON_DRAW_OBSERVED_YEARS) for kind, rate in POISSON_DRAW_RATES}
+    totals = {
+        "combined" if kind == "compound" else kind: round(rate * POISSON_DRAW_OBSERVED_YEARS)
+        for kind, rate in POISSON_DRAW_RATES
+    }
     frame = pandas.DataFrame([{**totals, "any": sum(totals.values())}])
     record = _observed_record(frame, 365 * POISSON_DRAW_OBSERVED_YEARS)
     legacy_counts = function_for(SIMULATED_COUNTS_PAIR, PRE_REFACTOR)
     simulated = legacy_counts(record, POISSON_DRAW_CONFIGURED_YEARS, "independent_poisson")
     return xarray.Dataset(
-        {kind: (f"{kind}__year", simulated.counts[kind].to_numpy()) for kind, _ in POISSON_DRAW_RATES}
+        {
+            kind: (
+                f"{kind}__year",
+                simulated.counts["combined" if kind == "compound" else kind].to_numpy(),
+            )
+            for kind, _ in POISSON_DRAW_RATES
+        }
     )
 
 
@@ -145,16 +159,21 @@ def bootstrap_cell(part, inputs):
     The draw-law part draws `inputs["draws"]` years from the `current` side's resampling route under a generator built
     from `inputs["seed"]` and returns the position of the observed row each year was drawn from.
     """
-    observed = _observed_record(inputs["sim_observed_occurrences"])
+    observed = _observed_record(inputs["sim_observed_occurrences"].rename(columns={"compound": "combined"}))
     if part == "draw-law":
         generator = numpy.random.default_rng(inputs["seed"])
         simulated = resample_record_years(observed, inputs["draws"], generator)
         return simulated.counts["source_year"].to_numpy(dtype=int)
     legacy_counts = function_for(SIMULATED_COUNTS_PAIR, PRE_REFACTOR)
     simulated = legacy_counts(observed, BOOTSTRAP_CONFIGURED_YEARS, "resample_record_years")
-    table = simulated.counts[["any", "rain", "surge", "compound"]].reset_index(drop=True)
+    table = (
+        simulated.counts[["any", "rain", "surge", "combined"]]
+        .rename(columns={"combined": "compound"})
+        .reset_index(drop=True)
+    )
     table.index.name = "year"
-    chart = count_histograms(table.iloc[0:BOOTSTRAP_CONFIGURED_YEARS, :], observed.counts)
+    chart = count_histograms(simulated.counts.iloc[0:BOOTSTRAP_CONFIGURED_YEARS, :], observed.counts)
+    chart["panel"] = chart["panel"].replace({"combined": "compound"})
     caption = (
         f"n={BOOTSTRAP_CONFIGURED_YEARS} years of event occurences simulated by sampling with replacement "
         f"{len(observed.counts)} continuous 365-day event counts"
@@ -174,7 +193,11 @@ def occurrence_histograms(part, inputs):
     one `count_histograms` frame and the layout is the function's own, so each figure is packed from the frame and the
     mode's own note, caption, path and keyword arguments.
     """
-    chart = count_histograms(inputs["sim_occurrences"], inputs["sim_observed_occurrences"])
+    chart = count_histograms(
+        inputs["sim_occurrences"].rename(columns={"compound": "combined"}),
+        inputs["sim_observed_occurrences"].rename(columns={"compound": "combined"}),
+    )
+    chart["panel"] = chart["panel"].replace({"combined": "compound"})
     calls = (
         ("save", "plots/occurrences_plain.png", SAVE_KWARGS, None, False),
         ("save", "plots/occurrences_counted.png", SAVE_KWARGS, HISTOGRAM_CAPTION, True),
@@ -299,7 +322,7 @@ def _legacy_table(everything, kept, last_day):
         {
             "rain": counts["rain"].to_numpy(),
             "surge": counts["surge"].to_numpy(),
-            "compound": counts["compound"].to_numpy(),
+            "compound": counts["combined"].to_numpy(),
             "begin_date": begin.to_numpy(),
             "end_date": ends,
             "any": counts["any"].to_numpy(),
@@ -315,7 +338,7 @@ def _yearly_tables(inputs, year_start):
     """The legacy tables of every group and of the groups kept for fitting, both from `observed_record`."""
     valid_dates = inputs["sim_valid_dates"]
     calendar = _calendar(valid_dates, _legacy_start(valid_dates, year_start))
-    events = inputs["sim_events"]
+    events = inputs["sim_events"].assign(event_type=lambda frame: frame["event_type"].replace({"compound": "combined"}))
     everything = observed_record(calendar, events, year_start, NO_LIMIT)
     fitting = observed_record(calendar, events, year_start, FITTING_LIMIT)
     last_day = calendar.index.max()
@@ -341,7 +364,7 @@ def event_type_pie_charts(part, inputs):
 
     The figures are numbered in the order the legacy cell saves them: the gauge-and-water-level table, the MRMS one,
     then the AORC one. The wedges run from angle 0 in the order of `type_shares`, and each caption states how many of
-    the events are compound. The source column and the counts are the gauge-and-water-level table's.
+    the events are combined. The source column and the counts are the gauge-and-water-level table's.
     """
     summaries = {
         "ncei": inputs["pie_ncei_summary"],
@@ -352,11 +375,11 @@ def event_type_pie_charts(part, inputs):
     for number, (source, summary) in enumerate(summaries.items()):
         shares = type_shares(summary)
         total = int(shares["count"].sum())
-        compound = int(shares.loc[shares["event_type"] == "compound", "count"].sum())
+        combined = int(shares.loc[shares["event_type"] == "compound", "count"].sum())
         ends = numpy.cumsum(shares["share"].to_numpy()) * 360.0
         starts = numpy.concatenate([[0.0], ends[:-1]])
         prefix = f"pie{number}"
-        caption = f"{compound}/{total} ({compound / total * 100:.1f}%) of events exceed both the rainfall and surge thresholds"
+        caption = f"{combined}/{total} ({combined / total * 100:.1f}%) of events exceed both the rainfall and surge thresholds"
         data[f"{prefix}__path"] = ((), f"{PLOT_FOLDER}{PIE_FILES[source]}")
         data[f"{prefix}__kwargs"] = ((), SAVE_KWARGS)
         data[f"{prefix}__wedges"] = ((f"{prefix}__wedge", "angle"), numpy.column_stack([starts, ends]))
@@ -368,8 +391,8 @@ def event_type_pie_charts(part, inputs):
             data["ncei_data_source"] = ("ncei_row", numpy.asarray(gauge_source.astype(str).tolist(), dtype=str))
         if source == "aorc":  # the legacy cell leaves the counts of the table it counts last
             data["n_valid_events"] = ((), total)
-            data["n_compound"] = ((), compound)
-            data["frac_overlapping"] = ((), compound / total)
+            data["n_compound"] = ((), combined)
+            data["frac_overlapping"] = ((), combined / total)
     return xarray.Dataset(data)
 
 
@@ -402,7 +425,8 @@ def observed_count_cell(part, inputs):
 @registers(unit="_b6_simulate_from_vincop.py:456-478")
 def monthly_event_chart(part, inputs):
     """The data the monthly event-count chart draws: one bar chart per type, titled and labelled as the legacy chart is."""
-    months = monthly_occurrence(inputs["sim_events"])
+    events = inputs["sim_events"].assign(event_type=lambda frame: frame["event_type"].replace({"compound": "combined"}))
+    months = monthly_occurrence(events)
     data = {
         "fig0__path": ((), f"{PLOT_FOLDER}{MONTHLY_FILE}"),
         "fig0__kwargs": ((), SAVE_KWARGS),
@@ -410,7 +434,7 @@ def monthly_event_chart(part, inputs):
     }
     for index, event_type in enumerate(("compound", "surge", "rain")):
         name = f"fig0__ax{index}"
-        heights = months[event_type].to_numpy(dtype=float)
+        heights = months["combined" if event_type == "compound" else event_type].to_numpy(dtype=float)
         bars = numpy.column_stack([numpy.arange(len(heights)) - 0.25, numpy.full(len(heights), 0.5), heights])
         data[f"{name}__bars"] = ((f"{name}__bar", "bar_field"), bars)
         data[f"{name}__lines"] = (f"{name}__line", numpy.asarray([], dtype=float))
@@ -469,7 +493,11 @@ def simulated_event_distribution_cell(part, inputs):
     rows with a missing value are dropped.
     """
     occurrences = inputs["sim_occurrences"]
-    counts = occurrences.loc[:, ["rain", "surge", "compound"]].reset_index(drop=True)
+    counts = (
+        occurrences.rename(columns={"compound": "combined"})
+        .loc[:, ["rain", "surge", "combined"]]
+        .reset_index(drop=True)
+    )
     counts["any"] = counts.sum(axis=1)
     counts["source_year"] = pandas.array([None] * len(counts), dtype="Int64")
     simulated = OccurrenceRecord(
@@ -480,19 +508,20 @@ def simulated_event_distribution_cell(part, inputs):
     drawn = []  # the types whose comparison figure was saved, in the order saved
     for key in ("surge_events", "rain_events", "compound_events"):
         event_type = key[: -len("_events")]
-        events = legacy_ids[legacy_ids["event_type"] == event_type].sort_values("event_id")
-        table = inputs[f"sim_sim_{event_type}"].copy()
+        suffix = "combined" if event_type == "compound" else event_type
+        events = legacy_ids[legacy_ids["event_type"] == suffix].sort_values("event_id")
+        table = inputs[f"sim_sim_{suffix}"].copy()
         if len(table) != len(events):
             raise ValueError(f"the simulated {key} table holds {len(table)} rows for {len(events)} simulated events")
         table["year"] = occurrences.index.to_numpy()[events["year"].to_numpy()].astype(int)
         table["event_id"] = events["event_id"].to_numpy().astype(int)
         data.update(_pack(f"written_{key}", table.reset_index(drop=True)))
-        if threshold_problems(event_type, table, SURGE_EVENT_THRESHOLD, RAIN_EVENT_THRESHOLD):
+        if threshold_problems(suffix, table, SURGE_EVENT_THRESHOLD, RAIN_EVENT_THRESHOLD):
             break
-        cdf = inputs[f"sim_cdf_{event_type}"]
+        cdf = inputs[f"sim_cdf_{suffix}"]
         statistics = list(cdf.pivot(index="observation_id", columns="data", values="cdf_fit").dropna().columns)
         chart = event_statistics_comparison(
-            event_type, inputs[f"sim_obs_{event_type}"], table, statistics, SURGE_EVENT_THRESHOLD, RAIN_EVENT_THRESHOLD
+            suffix, inputs[f"sim_obs_{suffix}"], table, statistics, SURGE_EVENT_THRESHOLD, RAIN_EVENT_THRESHOLD
         )
         data.update(_comparison_figure(f"fig{len(drawn)}", key, chart, statistics))
         drawn.append(key)
@@ -508,7 +537,7 @@ def event_counts_and_kept_samples(part, inputs):
     `candidate-keep` pair (the valid rows the legacy filter keeps), and a sample of the type's simulated count of them is
     returned; the legacy `sample` calls take no seed, so the sample is drawn from numpy's global state, in law and not in
     value. The draw-law part returns, for each of `inputs["draws"]` draws under a generator built from `inputs["seed"]`,
-    the positions of that sample among the compound rows the filter keeps: uniform, without replacement and in random
+    the positions of that sample among the combined rows the filter keeps: uniform, without replacement and in random
     order, which is the law of the pandas call.
     """
     occurrences, draws = inputs["b6_occurrences"], inputs["b6_labelled_draws"]
@@ -520,7 +549,7 @@ def event_counts_and_kept_samples(part, inputs):
         return draws[draws["event_type"] == key].drop(columns="event_type").reset_index(drop=True)
 
     if part == "draw-law":
-        pool = len(legacy_keep(labelled("compound_events").assign(copula_source="compound_events"), "compound"))
+        pool = len(legacy_keep(labelled("compound_events").assign(copula_source="compound_events"), "combined"))
         generator = numpy.random.default_rng(inputs["seed"])
         sampled = [
             generator.choice(pool, size=to_simulate["compound_events"], replace=False) for _ in range(inputs["draws"])
@@ -537,7 +566,7 @@ def event_counts_and_kept_samples(part, inputs):
         event_type = key[: -len("_events")]
         everything = labelled(key).assign(copula_source=key)
         data[f"frac_invalid_{key}"] = ((), float(everything.isna().any(axis=1).sum() / len(everything)))
-        kept = legacy_keep(everything, event_type).sample(to_simulate[key])
+        kept = legacy_keep(everything, "combined" if event_type == "compound" else event_type).sample(to_simulate[key])
         returned.append(kept)
         data[f"n_returned_{key}"] = ((), len(kept))
         data[f"returned_source_{key}"] = ((), str(kept["copula_source"].iloc[0]))
@@ -546,9 +575,9 @@ def event_counts_and_kept_samples(part, inputs):
             numpy.asarray(list(kept.columns), dtype=str),
         )
     everything = pandas.concat(returned)
-    compound, surge, rain = (everything[f"{label}_event"] for label in ("compound", "surge", "rain"))
+    combined, surge, rain = (everything[f"{label}_event"] for label in ("compound", "surge", "rain"))
     data["chk1"] = ((), bool(int(occurrences["any"].sum()) == len(everything)))
-    data["chk2"] = ((), bool(to_simulate["surge_events"] == ((compound == False) & (surge == True)).sum()))  # noqa: E712
-    data["chk3"] = ((), bool(to_simulate["rain_events"] == ((compound == False) & (rain == True)).sum()))  # noqa: E712
-    data["chk4"] = ((), bool(to_simulate["compound_events"] == (compound == True).sum()))  # noqa: E712
+    data["chk2"] = ((), bool(to_simulate["surge_events"] == ((combined == False) & (surge == True)).sum()))  # noqa: E712
+    data["chk3"] = ((), bool(to_simulate["rain_events"] == ((combined == False) & (rain == True)).sum()))  # noqa: E712
+    data["chk4"] = ((), bool(to_simulate["compound_events"] == (combined == True).sum()))  # noqa: E712
     return xarray.Dataset(data)

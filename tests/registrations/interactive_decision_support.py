@@ -4,7 +4,7 @@ Each function below is the registered callable of one unit: `callable(part, inpu
 the unit's lift reads and the value returned is the one the lift's reduction returns. Ten units ran: the five of
 `_utils.py:2154-2328` (plotting positions, the quantile correlation listing, the relationship plots, the correlation
 selection and the chosen-pair row) and five cells of `_b3_event_analysis.py:297-657` (the correlations of each event
-type, the relationships selected for the surge-only, rain-only and compound events, and the plots and tables written).
+type, the relationships selected for the surge-only, rain-only and combined events, and the plots and tables written).
 The two all-events-together cells of that file (lines 544-621 and 658-668) are discarded by ruling Q2, so they register
 nothing.
 
@@ -264,7 +264,7 @@ def _pack(prefix: str, frame: pd.DataFrame) -> dict:
 
 
 def _subsets(table: pd.DataFrame) -> dict[str, pd.DataFrame]:
-    """The surge-only, rain-only and compound events, less the columns that name how they were selected."""
+    """The surge-only, rain-only and combined events, less the columns that name how they were selected."""
     return {
         name: table[table["event_type"] == kind].drop(columns=DROPPED)
         for name, kind in (("surge", "surge"), ("rain", "rain"), ("combo", "compound"))
@@ -377,7 +377,7 @@ def plotting_positions(part, inputs):
 
 @registers(unit="_utils.py:2198-2283")
 def quantile_correlation_listing(part, inputs):
-    """The listing of surge-related with rain-related correlations for the surge-only, rain-only and compound events."""
+    """The listing of surge-related with rain-related correlations for the surge-only, rain-only and combined events."""
     table = inputs[SUMMARIES]
     data = {}
     for kind in ("surge", "rain", "compound"):
@@ -469,7 +469,7 @@ _RAIN_ONLY = (
     ("precip_depth_mm", "after", None, ("max_mean_1hrsurge_peak_after_16hrrain_peak_h", "precip_depth_mm")),
     ("surge_peak_ft", "mm", None, ("surge_peak_ft", "precip_depth_mm")),
 )
-_COMPOUND = (
+_COMBINED = (
     (TARGET, "surge", "after", ("surge_peak_ft", TARGET)),
     (TARGET, "after", None, ("max_mean_16hrsurge_peak_after_24hrrain_peak_h", TARGET)),
     ("precip_depth_mm", "surge", "after", ("surge_peak_ft", "precip_depth_mm")),
@@ -480,7 +480,7 @@ _COMPOUND = (
 _CELLS = {
     "surge": ("Threshold-based surge events", _SURGE_ONLY),
     "rain": ("Threshold-based rain events", _RAIN_ONLY),
-    "combo": ("threshold-based surge AND rain events", _COMPOUND),
+    "combo": ("threshold-based surge AND rain events", _COMBINED),
 }
 
 
@@ -531,8 +531,8 @@ def rain_event_relationships_selected(part, inputs):
 
 
 @registers(unit="_b3_event_analysis.py:474-543")
-def compound_event_relationships_selected(part, inputs):
-    """The relationships selected for the compound events, sorted by absolute correlation."""
+def combined_event_relationships_selected(part, inputs):
+    """The relationships selected for the combined events, sorted by absolute correlation."""
     return _selection_value("combo", inputs)
 
 
@@ -1012,6 +1012,8 @@ def radar_against_gridded_rainfall(part, inputs):
             },
             surge={},
             covered_day_calendar=tuple(sorted(set(grid.date))),
+            rainfall_day_calendar=tuple(sorted(set(grid.date))),
+            water_level_day_calendar=tuple(sorted(set(grid.date))),
         ),
         PreSelectionStatus(radar={"radar": _grid_series(bias, grid, "status")}),
         PerSourceEventSets(rain={"radar": events}, surge={}),
@@ -1177,8 +1179,9 @@ def fitted_distribution_figure(part, inputs):
 
 def _fit_tables(inputs) -> tuple[dict, dict, dict]:
     """The summaries, their statistics and the tables of candidate fits of the three event types."""
-    summaries = {key: inputs[f"ids_marg_summary_{key.removesuffix('_events')}"] for key in EVENT_KEYS}
-    performance = {key: inputs[f"ids_marg_perf_{key.removesuffix('_events')}"] for key in EVENT_KEYS}
+    suffix = {"surge_events": "surge", "rain_events": "rain", "compound_events": "combined"}
+    summaries = {key: inputs[f"ids_marg_summary_{suffix[key]}"] for key in EVENT_KEYS}
+    performance = {key: inputs[f"ids_marg_perf_{suffix[key]}"] for key in EVENT_KEYS}
     return summaries, {key: list(table.columns) for key, table in summaries.items()}, performance
 
 
@@ -1371,8 +1374,8 @@ def coarse_rain_fit_selection(part, inputs):
 
 
 @registers(unit="_b4_selecting_marginals.py:222-249")
-def coarse_compound_fit_selection(part, inputs):
-    """The hand-picked fits of the compound events."""
+def coarse_combined_fit_selection(part, inputs):
+    """The hand-picked fits of the combined events."""
     return _coarse_selection("compound_events", inputs)
 
 
@@ -1548,7 +1551,9 @@ def short_listed_control_figures(part, inputs):
     vine = library.vine(pyvinecopulib.Vinecop.from_json(str(inputs["ids_vinecop_json"][0])))
     tables = dependence_registrations._Pandas(
         {
-            f"{event_type}_empirical_vs_fitted.csv": inputs[f"ids_cdf_long_{short}"]
+            f"{event_type}_empirical_vs_fitted.csv": inputs[
+                f"ids_cdf_long_{'combined' if short == 'compound' else short}"
+            ]
             for event_type, _, short in SHORT_LISTED
         }
     )

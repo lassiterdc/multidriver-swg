@@ -57,6 +57,8 @@ def _pre_selection() -> dict[str, Any]:
         "rain": {"mrms": _series(), "gauge": _series()},
         "surge": {"noaa": _series("ft")},
         "covered_day_calendar": ["2020-01-02", "2020-01-01"],
+        "rainfall_day_calendar": ["2020-01-02", "2020-01-01"],
+        "water_level_day_calendar": ["2020-01-01"],
     }
 
 
@@ -142,6 +144,8 @@ def test_pre_selection_reads_the_stated_form(tmp_path: Path) -> None:
     assert set(document.rain) == {"mrms", "gauge"}
     assert set(document.surge) == {"noaa"}
     assert document.covered_day_calendar == (datetime.date(2020, 1, 1), datetime.date(2020, 1, 2))
+    assert document.rainfall_day_calendar == (datetime.date(2020, 1, 1), datetime.date(2020, 1, 2))
+    assert document.water_level_day_calendar == (datetime.date(2020, 1, 1),)
     series = document.rain["mrms"].to_series()
     assert list(series.index) == list(pd.date_range("2020-01-01", periods=4, freq="1h"))
     assert series.iloc[1] == 1.5
@@ -219,7 +223,10 @@ def test_pre_selection_missing_series_field_is_refused_by_path(tmp_path: Path, f
         read_pre_selection(_write_json(tmp_path / "p.json", body))
 
 
-@pytest.mark.parametrize("field", ["schema", "rain", "surge", "covered_day_calendar"])
+@pytest.mark.parametrize(
+    "field",
+    ["schema", "rain", "surge", "covered_day_calendar", "rainfall_day_calendar", "water_level_day_calendar"],
+)
 def test_pre_selection_missing_top_level_field_is_refused(tmp_path: Path, field: str) -> None:
     """A missing top-level field is refused naming it."""
     body = _pre_selection()
@@ -243,12 +250,15 @@ def test_pre_selection_unknown_schema_is_refused(tmp_path: Path, schema: object)
     "calendar",
     [[], "2020-01-01", ["2020-01-01", "2020-01-01"], ["2020-1-1"], ["20200101"], [20200101], ["2020-01-01T00:00:00"]],
 )
-def test_pre_selection_calendar_is_refused_unless_canonical_unique_dates(tmp_path: Path, calendar: object) -> None:
+@pytest.mark.parametrize("field", ["covered_day_calendar", "rainfall_day_calendar", "water_level_day_calendar"])
+def test_pre_selection_calendar_is_refused_unless_canonical_unique_dates(
+    tmp_path: Path, calendar: object, field: str
+) -> None:
     """An empty, non-list, duplicated, non-canonical or non-date calendar is refused naming the calendar."""
     body = _pre_selection()
-    body["covered_day_calendar"] = calendar
+    body[field] = calendar
 
-    with pytest.raises(SourceDocumentError, match=r"pre_selection\.covered_day_calendar"):
+    with pytest.raises(SourceDocumentError, match=rf"pre_selection\.{field}"):
         read_pre_selection(_write_json(tmp_path / "p.json", body))
 
 

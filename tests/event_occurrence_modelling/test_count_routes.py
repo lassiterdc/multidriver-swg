@@ -29,11 +29,11 @@ from multidriver_swg.event_occurrence_modelling import (
 )
 
 PAIR = "event-occurrence-modelling.simulated-counts"
-TYPES = ("rain", "surge", "compound")
+TYPES = ("rain", "surge", "combined")
 
 
 def _observed(counts: list[tuple[int, int, int]], covered_days: int | None = None) -> OccurrenceRecord:
-    """An observed record of one row per count triple (rain, surge, compound), one year each from 2001 on."""
+    """An observed record of one row per count triple (rain, surge, combined), one year each from 2001 on."""
     frame = pd.DataFrame(counts, columns=list(TYPES))
     frame["any"] = frame[list(TYPES)].sum(axis=1)
     frame["first_day"] = pd.to_datetime([f"{2001 + i}-01-01" for i in range(len(frame))])
@@ -50,7 +50,7 @@ OBSERVED = _observed([(3, 0, 1), (0, 4, 2), (1, 1, 5), (6, 2, 0)])
 
 
 def test_the_resampling_route_copies_each_drawn_years_three_counts_together_and_tags_the_year():
-    """Every simulated year holds the rain, surge and compound counts of the observed year its `source_year` names, and the record holds exactly the years asked for.
+    """Every simulated year holds the rain, surge and combined counts of the observed year its `source_year` names, and the record holds exactly the years asked for.
 
     Class: the resampling route over four observed years of distinct vectors, 200 simulated years.
     Killed by: drawing each type's year separately (the vectors would stop being observed vectors), copying the
@@ -90,7 +90,7 @@ def test_two_draws_from_generators_built_from_one_seed_write_byte_identical_reco
 def test_the_poisson_route_draws_each_type_at_the_rate_the_rate_function_gives_it(monkeypatch):
     """Each type's counts follow the rate `rate` returns for that type, and the route tags no source year.
 
-    Class: the Poisson route with `rate` replaced by a function that gives rain and compound a rate of 0 and
+    Class: the Poisson route with `rate` replaced by a function that gives rain and combined a rate of 0 and
     surge a rate of 1,000, so a route that read the totals directly or one rate for all types is told apart.
     Killed by: reading the totals instead of `rate`, one rate for every type, or tagging a source year.
     Second correct implementation: any draw whose mean per year is the rate; the three bounds below hold.
@@ -100,7 +100,7 @@ def test_the_poisson_route_draws_each_type_at_the_rate_the_rate_function_gives_i
     simulated = independent_poisson(OBSERVED, 40, np.random.default_rng(3))
 
     assert (simulated.counts["rain"] == 0).all()
-    assert (simulated.counts["compound"] == 0).all()
+    assert (simulated.counts["combined"] == 0).all()
     assert simulated.counts["surge"].between(800, 1200).all()
     assert (simulated.counts["any"] == simulated.counts["surge"]).all()
     assert simulated.counts["source_year"].isna().all()
@@ -225,7 +225,7 @@ def test_the_legacy_resampling_is_the_seeded_pandas_resampling_of_the_observed_r
     Second correct implementation: the same rows through any equivalent seeded call.
     """
     legacy = function_for(PAIR, SideSelection(default_side="pre_refactor"))
-    expected = OBSERVED.counts[["rain", "surge", "compound"]].sample(n=30, replace=True, random_state=24)
+    expected = OBSERVED.counts[["rain", "surge", "combined"]].sample(n=30, replace=True, random_state=24)
 
     simulated = legacy(OBSERVED, 20, "resample_record_years")
 
@@ -288,10 +288,10 @@ def test_a_simulated_record_round_trips_through_the_writer_and_reader(tmp_path):
 
 def _frames() -> tuple[pd.DataFrame, pd.DataFrame]:
     """A simulated and an observed table of the four count columns, with different ranges so the bins span both."""
-    simulated = pd.DataFrame({"rain": [0, 1, 1, 4], "surge": [0, 0, 2, 2], "compound": [1, 1, 0, 0]})
-    observed = pd.DataFrame({"rain": [1, 2, 6], "surge": [0, 1, 1], "compound": [0, 2, 2]})
+    simulated = pd.DataFrame({"rain": [0, 1, 1, 4], "surge": [0, 0, 2, 2], "combined": [1, 1, 0, 0]})
+    observed = pd.DataFrame({"rain": [1, 2, 6], "surge": [0, 1, 1], "combined": [0, 2, 2]})
     for frame in (simulated, observed):
-        frame["any"] = frame[["rain", "surge", "compound"]].sum(axis=1)
+        frame["any"] = frame[["rain", "surge", "combined"]].sum(axis=1)
     return simulated, observed
 
 
@@ -306,7 +306,7 @@ def test_each_series_of_each_panel_has_densities_that_sum_to_one_over_its_whole_
 
     bars = count_histograms(simulated, observed)
 
-    assert list(bars["panel"].unique()) == ["any", "rain", "surge", "compound"]
+    assert list(bars["panel"].unique()) == ["any", "rain", "surge", "combined"]
     for _, group in bars.groupby(["panel", "series"], sort=False):
         assert group["height"].sum() == pytest.approx(1.0)
     rain = bars[(bars["panel"] == "rain") & (bars["series"] == "Simulated")]
@@ -315,7 +315,7 @@ def test_each_series_of_each_panel_has_densities_that_sum_to_one_over_its_whole_
 
 
 def test_the_three_lower_panels_share_one_axis_and_state_the_observed_years_and_events():
-    """The rain, surge and compound panels run from -0.5 to half a unit above the largest simulated count of the three, and every panel states the observed years and events.
+    """The rain, surge and combined panels run from -0.5 to half a unit above the largest simulated count of the three, and every panel states the observed years and events.
 
     Class: the shared limit (largest simulated count 4, so 4.5) and the observed notes (3 years; rain 9, any 15 events).
     Killed by: limits per panel, a limit from the observed counts, or notes counted over the simulated sample.

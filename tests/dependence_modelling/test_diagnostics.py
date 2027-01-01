@@ -21,10 +21,8 @@ from multidriver_swg.dependence_modelling.artifact import serialise
 from multidriver_swg.dependence_modelling.cvm import (
     CANDIDATE_REPLICATES,
     CDF_POINTS,
-    FAILED_CALIBRATION,
     NOT_APPLICABLE,
     SCREENED,
-    SINGLE_SAMPLE_FIT_NAME,
     cvm_test,
 )
 from multidriver_swg.dependence_modelling.diagnostics import (
@@ -181,11 +179,22 @@ def _fitted_marginal_copula(tmp_path):
     return path
 
 
-def test_under_the_fitted_marginal_route_the_screen_runs_and_the_cvm_result_is_a_failed_calibration_with_no_p_value(
+def _fitted_accepted(tmp_path):
+    """The accepted marginals of the fixtures with the fit each identifier names: a unit gamma, identity chain."""
+    document = json.loads(ACCEPTED.read_text(encoding="utf-8"))
+    for entry in document["classes"].values():
+        for fit in entry["accepted"].values():
+            fit.update(family="gamma", parameters=[2.0, 0.0, 1.0], chain=["identity"], chain_constants={}, bound=None)
+    path = tmp_path / "accepted.json"
+    path.write_text(json.dumps(document), encoding="utf-8")
+    return path
+
+
+def test_under_the_fitted_marginal_route_the_screen_runs_and_the_cvm_result_is_calibrated_by_refitting_the_marginals(
     tmp_path,
 ):
     out = pre_selection(
-        ACCEPTED,
+        _fitted_accepted(tmp_path),
         _fitted_marginal_copula(tmp_path),
         GRID[:1],
         _generator_for(),
@@ -196,10 +205,9 @@ def test_under_the_fitted_marginal_route_the_screen_runs_and_the_cvm_result_is_a
     for name, entries in out.items():
         (entry,) = entries
         cvm = entry["cvm"]
-        assert cvm["status"] == FAILED_CALIBRATION and cvm["n_failed"] == B
-        assert SINGLE_SAMPLE_FIT_NAME in cvm["first_failure"]
-        assert cvm["p_value"] is None and cvm["standard_error"] is None and cvm["verdict"] is None
-        assert cvm["label"] is None and cvm["B"] == B and cvm["generator_seed"]["entropy"] == 7
+        assert cvm["status"] == "calibrated" and cvm["n_failed"] == 0, cvm["first_failure"]
+        assert 0 < cvm["p_value"] <= 1 and cvm["standard_error"] is not None and cvm["verdict"] is not None
+        assert cvm["label"] == CALIBRATION_LABEL and cvm["B"] == B and cvm["generator_seed"]["entropy"] == 7
         screen = entry["margin_screen"]
         assert screen["status"] == SCREENED
         assert {result["statistic"] for result in screen["results"]} == set(VOCABULARY[name])

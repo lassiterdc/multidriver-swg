@@ -3,7 +3,7 @@ legacy_file = "_b7.1_qaqc_simulated_events.py"
 [[row]]
 key = "_b7.1_qaqc_simulated_events.py:1-116"
 disposition = "scope-in"
-reason = "Loads the observed events and the combined simulated events and series in metres, sets the comparison thresholds as the smallest observed surge-only peak surge and rain-only rain depth, and re-classifies each simulated event as surge, rain or compound from its final statistics. Its re-classification lies past an unconditional stop and never ran, so its reminder is replaced by a test of the classification on known event statistics rather than by a recomputed legacy value."
+reason = "Loads the observed events and the combined simulated events and series in metres, sets the comparison thresholds as the smallest observed surge-only peak surge and rain-only rain depth, and re-classifies each simulated event as surge, rain or combined from its final statistics. Its re-classification lies past an unconditional stop and never ran, so its reminder is replaced by a test of the classification on known event statistics rather than by a recomputed legacy value."
 commented_out_runs = [
   { lines = "22-30", treatment = "not ported" },
   { lines = "90-92", treatment = "not ported" },

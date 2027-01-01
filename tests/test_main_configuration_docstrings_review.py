@@ -177,13 +177,15 @@ def test_the_fields_keep_their_declared_defaults() -> None:
         ("LocalConfiguration", "cores"),
         ("SlurmConfiguration", "partition"),
         ("SlurmConfiguration", "account"),
-        ("SlurmConfiguration", "time_minutes"),
     }
     assert defaults[("MainConfiguration", "pre_refactor_method")] is False
     assert defaults[("MainConfiguration", "pre_refactor_pairs")] is dict
     assert defaults[("JudgementConfiguration", "automatic_selection")] is None
     assert defaults[("SlurmConfiguration", "jobs")] is None
-    assert defaults[("SlurmConfiguration", "cpus_per_task")] is None
+    assert defaults[("SlurmConfiguration", "default")] is None
+    assert defaults[("SlurmConfiguration", "rows")] is dict
+    assert defaults[("SlurmConfiguration", "allocation")] is None
+    assert defaults[("SlurmConfiguration", "engine")] is None
     assert defaults[("VersionStackingConfiguration", "rerun_rules")] == ()
     assert defaults[("VersionStackingConfiguration", "allow_mixed_versions")] is False
     assert defaults[("MainConfiguration", "local")] is None
@@ -197,7 +199,6 @@ def test_the_fields_keep_their_declared_defaults() -> None:
         ("MainConfiguration", "seed"),
         ("SlurmConfiguration", "partition"),
         ("SlurmConfiguration", "account"),
-        ("SlurmConfiguration", "time_minutes"),
     ],
 )
 def test_a_required_table_field_says_it_is_required(class_name: str, field_name: str) -> None:
@@ -211,7 +212,9 @@ def test_a_required_table_field_says_it_is_required(class_name: str, field_name:
         ("MainConfiguration", "pre_refactor_method"),
         ("MainConfiguration", "pre_refactor_pairs"),
         ("SlurmConfiguration", "jobs"),
-        ("SlurmConfiguration", "cpus_per_task"),
+        ("SlurmConfiguration", "default"),
+        ("SlurmConfiguration", "allocation"),
+        ("SlurmConfiguration", "engine"),
     ],
 )
 def test_an_optional_field_says_it_is_optional(class_name: str, field_name: str) -> None:
@@ -269,17 +272,17 @@ def test_the_descriptions_state_the_constraints_the_validators_enforce() -> None
     assert "relative to `estate_root`" in _doc("MainConfiguration", "bindings")
     assert "domain.project" in _doc("MainConfiguration", "project")
     assert "`MODES`" in _doc("MainConfiguration", "mode")
-    assert "minutes" in _doc("SlurmConfiguration", "time_minutes")
-    assert "positive integer" in _doc("SlurmConfiguration", "time_minutes")
     assert "positive integer" in _doc("LocalConfiguration", "cores")
     assert "non-empty text" in _doc("SlurmConfiguration", "partition")
     assert "non-empty text" in _doc("SlurmConfiguration", "account")
+    assert "minutes" in _doc("SlurmConfiguration", "engine")
+    assert "positive integer" in _doc("SlurmConfiguration", "engine")
 
 
 def test_the_mode_a_description_names_is_a_mode_the_form_names() -> None:
     """A description that names a mode names one of MODES, and the optional slurm fields name their own."""
     assert "`batch_job`" in _doc("SlurmConfiguration", "jobs")
-    assert "`1_job_many_srun_tasks`" in _doc("SlurmConfiguration", "cpus_per_task")
+    assert "`1_job_many_srun_tasks`" in _doc("SlurmConfiguration", "allocation")
     assert "`local`" in _doc("MainConfiguration", "local")
     named = set()
     for text in _attribute_docstrings().values():
@@ -290,11 +293,11 @@ def test_the_mode_a_description_names_is_a_mode_the_form_names() -> None:
 def test_the_cores_description_names_the_engine_option_the_local_mode_binds() -> None:
     """The statement that `cores` is the engine's `--cores` value is true of the mode binding."""
     assert "`--cores`" in _doc("LocalConfiguration", "cores")
-    assert 'return ("--cores", str(configuration.local.cores))' in MODES_SOURCE.read_text(encoding="utf-8")
+    assert 'return ("--cores", str(configuration.local.cores)' in MODES_SOURCE.read_text(encoding="utf-8")
 
 
-def test_the_two_hpc_fields_say_that_the_mode_and_not_the_table_requires_them() -> None:
-    for field_name in ("jobs", "cpus_per_task"):
+def test_the_hpc_request_tables_say_that_the_mode_and_not_the_table_requires_them() -> None:
+    for field_name in ("jobs", "engine", "allocation"):
         text = _doc("SlurmConfiguration", field_name)
         assert "required by that mode in `MainConfiguration`" in text
 

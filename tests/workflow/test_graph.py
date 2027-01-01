@@ -69,6 +69,7 @@ EXPECTED_SYSTEMS = (
     "dependence-modelling",
     "event-occurrence-modelling",
     "timeseries-synthesis",
+    "combined-event-identification",
     "event-frequency-assessment",
     "boundary-condition-output",
     "generator-validation",
@@ -87,7 +88,7 @@ EXPECTED_ROWS = (
         "observed-record-assembly",
         (),
         "none",
-        ("pre_selection.json", "pre_selection_status.json"),
+        ("pre_selection.json", "pre_selection_status.json", "observed_tide.json"),
     ),
     (
         "per_source_event_selection",
@@ -155,7 +156,7 @@ EXPECTED_ROWS = (
         "marginal-distribution-fitting",
         ("candidate_marginals.json", "event_set.json"),
         "marginals",
-        ("accepted_marginals.json", "copula_input.json", "lag_supports.json"),
+        ("accepted_marginals.json", "copula_input.json", "lag_supports.json", "modelled_statistics.json"),
     ),
     (
         "dependence_diagnostics",
@@ -251,9 +252,30 @@ EXPECTED_ROWS = (
     (
         "timeseries_synthesis",
         "timeseries-synthesis",
-        ("joint_model.json", "event_slots.json", "candidate_pools.json", "observed_record.json"),
+        (
+            "joint_model.json",
+            "event_slots.json",
+            "candidate_pools.json",
+            "observed_record.json",
+            "observed_tide.json",
+            "observed_donor_index.json",
+            "event_set.json",
+        ),
         "complete",
-        ("synthetic_forcing.json", "synthesis_statistics.json"),
+        ("synthetic_forcing.nc", "synthesis_statistics.nc"),
+    ),
+    (
+        "simulated_event_typing",
+        "combined-event-identification",
+        (
+            "event_set.json",
+            "per_source_event_sets.json",
+            "event_slots.json",
+            "synthesis_statistics.nc",
+            "accepted_marginals.json",
+        ),
+        "none",
+        ("simulated_labels.json", "commensurability.json"),
     ),
     (
         "event_frequency_labelling",
@@ -261,8 +283,8 @@ EXPECTED_ROWS = (
         (
             "exceedance_fits.json",
             "event_set.json",
-            "synthetic_forcing.json",
-            "synthesis_statistics.json",
+            "synthetic_forcing.nc",
+            "synthesis_statistics.nc",
             "joint_model.json",
             "accepted_marginals.json",
             "observed_occurrence.json",
@@ -274,14 +296,33 @@ EXPECTED_ROWS = (
     (
         "boundary_condition_output",
         "boundary-condition-output",
-        ("synthetic_forcing.json",),
+        (
+            "synthetic_forcing.nc",
+            "synthesis_statistics.nc",
+            "observed_occurrence.json",
+            "simulated_occurrence.json",
+            "event_slots.json",
+        ),
         "none",
-        ("boundary_conditions.json",),
+        ("boundary_conditions.nc",),
     ),
     (
         "generator_validation",
         "generator-validation",
-        ("observed_record.json", "event_set.json", "boundary_conditions.json"),
+        (
+            "observed_record.json",
+            "event_set.json",
+            "observed_occurrence.json",
+            "simulated_occurrence.json",
+            "event_slots.json",
+            "candidate_pools.json",
+            "rejected_draws.json",
+            "synthesis_statistics.nc",
+            "synthetic_forcing.nc",
+            "simulated_labels.json",
+            "commensurability.json",
+            "modelled_statistics.json",
+        ),
         "complete",
         ("validation_results.json",),
     ),
@@ -297,7 +338,7 @@ EXPECTED_ROWS = (
         "monte-carlo-design-storms",
         ("design_storm_attempts.json", "design_storm_modal_vectors.json"),
         "none",
-        ("design_storm_forcing.json", "design_storm_outcomes.json"),
+        ("design_storm_forcing.nc", "design_storm_synthesis_statistics.nc"),
     ),
     (
         "boundary_condition_output_design",
@@ -306,11 +347,11 @@ EXPECTED_ROWS = (
             "design_storm_targets.json",
             "design_storm_attempts.json",
             "design_storm_modal_vectors.json",
-            "design_storm_forcing.json",
-            "design_storm_outcomes.json",
+            "design_storm_forcing.nc",
+            "design_storm_synthesis_statistics.nc",
         ),
         "none",
-        ("design_storm_catalog.json",),
+        ("design_storm_catalog.nc",),
     ),
     (
         "method_attribution",
@@ -342,6 +383,7 @@ EXPECTED_DOWNSTREAM = {
         "dependence_modelling",
         "event_occurrence_candidates",
         "timeseries_synthesis",
+        "simulated_event_typing",
         "event_frequency_labelling",
         "boundary_condition_output",
         "generator_validation",
@@ -355,6 +397,7 @@ EXPECTED_DOWNSTREAM = {
         "dependence_modelling",
         "event_occurrence_candidates",
         "timeseries_synthesis",
+        "simulated_event_typing",
         "event_frequency_labelling",
         "boundary_condition_output",
         "generator_validation",
@@ -362,19 +405,21 @@ EXPECTED_DOWNSTREAM = {
     "dependence_modelling": (
         "event_occurrence_candidates",
         "timeseries_synthesis",
+        "simulated_event_typing",
         "event_frequency_labelling",
         "boundary_condition_output",
         "generator_validation",
     ),
     "dependence_diagnostics": ("ids_dependence",),
-    "boundary_condition_output": ("generator_validation",),
+    "boundary_condition_output": (),
     "monte_carlo_design_storms": ("timeseries_synthesis_design", "boundary_condition_output_design"),
     "method_attribution": (),
 }
 
-# The two class strings the estate register's owner matches, copied here so a class listing that renamed
+# The three class strings the estate register's owner matches, copied here so a class listing that renamed
 # one reds this module rather than passing a shape-only check.
 OUTPUT_CLASS = "Run reports, figures and outputs small enough to track"
+LARGE_OUTPUT_CLASS = "Run outputs too large to track"
 IDENTITY_CLASS = "Run provenance records"
 
 
@@ -474,17 +519,17 @@ def test_every_read_is_a_declared_output_of_an_earlier_row() -> None:
         produced.update(rule.outputs)
 
 
-def test_the_occurrence_rows_declare_their_figures_under_the_occurrence_heading_and_no_stub_artifact_remains() -> None:
-    """Property: the two occurrence rows each mark their one HTML figure under `Event occurrence`, nothing reads or writes the retired single occurrence artifact, and no rule body is registered for either row.
+def test_the_occurrence_rows_declare_their_figures_under_the_occurrence_heading_and_register_their_bodies() -> None:
+    """Property: the two occurrence rows each mark their one HTML figure under `Event occurrence`, nothing reads or writes the retired single occurrence artifact, and each row is backed by its registered body.
 
     Class: the two rows of the event-occurrence-modelling system, and every row's reads and outputs.
     Why it is required: a figure a row declares but does not mark never reaches the report, a surviving
-    reader of the old artifact would wait on a file no row writes, and a registered body would make the
-    placeholder run a rule nobody specified.
+    reader of the old artifact would wait on a file no row writes, and a row with no body runs the stub
+    instead of the specified occurrence computation.
     What kills it: marking the figure under another heading, leaving the old output in a reader's list, or
-    registering a body for either row.
+    dropping a body from the table.
     Second correct implementation: scanning the rows once for every item and artifact name; the same
-    items and the same absence result.
+    items and the same registrations result.
     """
     counts = rule_named("event_occurrence_counts")
     candidates = rule_named("event_occurrence_candidates")
@@ -494,7 +539,8 @@ def test_the_occurrence_rows_declare_their_figures_under_the_occurrence_heading_
     assert OCCURRENCE == "Event occurrence"
     retired = "occurrence_model" + ".json"
     assert all(retired not in (*rule.reads, *rule.outputs) for rule in GRAPH)
-    assert {counts.name, candidates.name}.isdisjoint(RULE_BODIES)
+    for rule in (counts, candidates):
+        assert RULE_BODIES[rule.name].implementation == "event-occurrence-modelling"
 
 
 def test_every_declared_output_is_unique_across_the_graph() -> None:
@@ -751,24 +797,28 @@ def test_judgement_rules_are_the_seven_rows_that_read_the_selection() -> None:
 
 
 def test_output_classes_lists_every_declared_output_and_every_identity_file() -> None:
-    """Property: `output_classes` lists one triple per declared output, one per row's identity file and one per row's entry file, with the register's two class names verbatim.
+    """Property: `output_classes` lists one triple per declared output, one per row's identity file and one per row's entry file, with the register's three class names verbatim and a `.nc` output under the large-output class.
 
     Class: every artifact the graph declares — every declared output, every identity file and every entry
     file, without a numeral for the count, which moves whenever a row declares another output.
     Why it is required: the listing is what the estate register's owner matches against, so a missing
     provenance file or a class string reworded here would publish an artifact no register row classifies.
-    What kills it: omitting either provenance file, listing it under another name, or changing either class
-    string.
+    What kills it: omitting either provenance file, listing it under another name, classing a NetCDF-4
+    output as trackable in git, or changing any class string.
     Second correct implementation: building the listing per row in the same order; the same length,
     membership and class strings result.
     """
     listing = output_classes()
 
+    def output_class(name: str) -> str:
+        return LARGE_OUTPUT_CLASS if name.endswith(".nc") else OUTPUT_CLASS
+
     assert len(listing) == sum(len(rule.outputs) + 2 for rule in GRAPH)
-    assert set(listing) == {(rule.name, output, OUTPUT_CLASS) for rule in GRAPH for output in rule.outputs} | {
+    assert set(listing) == {(rule.name, output, output_class(output)) for rule in GRAPH for output in rule.outputs} | {
         (rule.name, IDENTITY_FILE, IDENTITY_CLASS) for rule in GRAPH
     } | {(rule.name, ENTRY_FILE, IDENTITY_CLASS) for rule in GRAPH}
     assert [entry[2] for entry in listing].count(IDENTITY_CLASS) == 2 * len(GRAPH)
+    assert any(entry[2] == LARGE_OUTPUT_CLASS for entry in listing)
 
 
 def test_the_module_docstring_states_the_three_commitments() -> None:
@@ -865,8 +915,8 @@ def test_the_sampler_and_publisher_edges_equal_the_resolved_union_and_the_branch
         "design_storm_targets.json",
         "design_storm_attempts.json",
         "design_storm_modal_vectors.json",
-        "design_storm_forcing.json",
-        "design_storm_outcomes.json",
+        "design_storm_forcing.nc",
+        "design_storm_synthesis_statistics.nc",
     }
     assert set(rule_in(rows, "boundary_condition_output_design").reads) == five | union
     assert {f"{PAIR_COPULA}.json", f"{DESIGN_COPULA}.json"} <= set(rule_in(rows, "dependence_modelling").outputs)
@@ -897,7 +947,7 @@ def test_no_generator_row_is_an_ancestor_of_any_row_of_the_design_branch() -> No
 
     Class: the branch of a graph built from a rescaling target, whose donor index and copulas come from the fitting side only.
     Why it is required: the catalog is built from fitted levels, so a read of a generator product would tie it to a sample.
-    What kills it: the old stub's read of `joint_model.json`, or a read of `synthetic_forcing.json`.
+    What kills it: the old stub's read of `joint_model.json`, or a read of `synthetic_forcing.nc`.
     Second correct implementation: forward reachability from each generator row.
     """
     rows = _design_graph(
@@ -936,7 +986,7 @@ def test_a_copula_identifier_that_is_not_a_plain_file_name_or_names_another_outp
     with pytest.raises(GraphLookupError, match="plain file"):
         design_graph.build_graph(config([target(routes.MCDS_OR, copula="../escape")]))
     with pytest.raises(GraphLookupError, match="plain file"):
-        design_graph.build_graph(config([target(routes.MCDS_OR, copula="design_storm_catalog")]))
+        design_graph.build_graph(config([target(routes.MCDS_OR, copula="design_storm_attempts")]))
 
 
 def test_the_branch_file_names_are_the_ones_the_owning_modules_write() -> None:

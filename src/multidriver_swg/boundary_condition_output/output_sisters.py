@@ -26,12 +26,15 @@ import pandas as pd
 import xarray as xr
 
 from multidriver_swg.boundary_condition_output.units import feet_to_metres_pre_refactor
+from multidriver_swg.combined_event_identification.pairing import EventType
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-# The order the join cell forces on the event-type level of the combined statistics table.
-EVENT_TYPE_ORDER = ["rain", "surge", "compound"]
+# The join cell forces its event-type order on tables that carry the legacy event-type names; the combined event's
+# legacy name is the one the fixtures and the legacy join cell hold (DQ-1).
+LEGACY_EVENT_TYPE = {EventType.COMBINED.value: "compound"}
+EVENT_TYPE_ORDER = [LEGACY_EVENT_TYPE.get(member.value, member.value) for member in EventType]
 # The legacy suffix of a source-unit column or variable, and the suffix it is renamed to once converted.
 FEET_SUFFIX = "_ft"
 METRES_SUFFIX = "_m"

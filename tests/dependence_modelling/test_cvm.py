@@ -26,11 +26,13 @@ from multidriver_swg.dependence_modelling.cvm import (
     cvm_statistic,
     cvm_test,
     empirical_joint_cdf,
+    fitted_marginals,
     margin_screen,
 )
 from multidriver_swg.dependence_modelling.fit import FitError, refit
 from multidriver_swg.generator_validation import shared_tests
 from multidriver_swg.run_configuration import FitSetting
+from multidriver_swg.workers import map_units
 
 FIXTURES = Path(__file__).parent / "fixtures"
 SETTING = FitSetting("aic", "mle", "tau", False)
@@ -403,3 +405,16 @@ def test_the_screen_refuses_a_randomized_battery_route_without_a_test_generator_
 
 def test_the_module_adds_no_name_to_the_packages_public_surface():
     assert not {"cvm_test", "margin_screen", "CvmResult", "empirical_joint_cdf"} & set(package.__all__)
+
+
+def _calibrated_under_fitted_marginals(clipped):
+    entry = {"family": "weibull_min_fixed_loc", "parameters": [1.5, 2.0, 3.0], "chain": ["reflect"], "bound": 9.0}
+    marginals = fitted_marginals({name: {**entry, "chain_constants": {}} for name in STATISTICS}, clipped)
+    return cvm_test(_artifact(), _table(), "fitted-marginal", 3, ALPHA, _generator(), marginals=marginals)
+
+
+def test_replicates_refit_their_marginals_in_worker_processes():
+    results = map_units(_calibrated_under_fitted_marginals, [True, False], cpus=2)
+    for result in results:
+        assert result.n_failed == 0, result.first_failure
+        assert result.status == "calibrated" and 0.25 <= result.p_value <= 1.0

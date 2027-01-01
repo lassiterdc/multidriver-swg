@@ -49,13 +49,21 @@ attributes exactly what ran. The first row, `observed_record_pre_selection`, als
 precedes it. Every other row's reads are fixed and precede it in the tuple, which is why a target list
 computed from this table is buildable in order.
 
-Artifact classes belong to the outputs, and `output_classes` states them from the two literals below
-rather than from any row, because the class is a property of the artifact's KIND: a declared output is
-"Run reports, figures and outputs small enough to track", and each rule's `implementation_identity.json` and
-`method_entries.json` are "Run provenance records". Those two strings are copied verbatim from the estate
-register's own names, so the register's owner matches what a run publishes; no row identifier of the
-register is written here, because such an identifier belongs to the planning record and not to this
+Artifact classes belong to the outputs, and `output_classes` states them from the three literals below
+rather than from any row, because the class is a property of the artifact's KIND: a JSON or HTML output
+is "Run reports, figures and outputs small enough to track", a `.nc` output is "Run outputs too large to
+track" (a NetCDF-4 file is not tracked in git), and each rule's `implementation_identity.json` and
+`method_entries.json` are "Run provenance records". Those three strings are copied verbatim from the
+estate register's own names, so the register's owner matches what a run publishes; no row identifier of
+the register is written here, because such an identifier belongs to the planning record and not to this
 repository.
+
+A row also declares what settings and choices its computation reads beyond its file inputs:
+`configuration_table` and its foreign table reads, `selection_parts` (the parts of the selection
+document it reads), `side_pairs` (the method pairs whose side it calls) and `multi_cpu` (whether its
+work can use several CPUs). `fingerprint.row_fingerprint` digests them, so a changed choice or side
+rebuilds the row. The allowed `selection_parts` names are `SELECTION_PARTS`, the choice parts of the
+selection document: notes, stamps and writers are provenance and are never digested.
 
 Not established: that a rule's body does what the row's name says, that an artifact's content matches its
 declared class, or that a compute system's own plan will keep the row's reads and outputs when it replaces
@@ -70,11 +78,13 @@ from typing import Any
 
 from multidriver_swg.workflow.report_items import CITATION, DECISION_VIEWS, OCCURRENCE, SELECTIONS, ReportItem
 
-# The two artifact classes, copied verbatim from the estate register's `Name` column. A declared output
-# and an identity file are different KINDS of artifact, so the class is a property of the kind and is
-# stated once here rather than per row: a row repeating one string would be another chance to mistype it,
-# and the listing is what the register's owner matches.
+# The three artifact classes, copied verbatim from the estate register's `Name` column. A declared output,
+# a NetCDF-4 output and an identity file are different KINDS of artifact, so the class is a property of the
+# kind and is stated once here rather than per row: a row repeating one string would be another chance to
+# mistype it, and the listing is what the register's owner matches.
 _OUTPUT_CLASS = "Run reports, figures and outputs small enough to track"
+
+_LARGE_OUTPUT_CLASS = "Run outputs too large to track"
 
 _IDENTITY_CLASS = "Run provenance records"
 
@@ -97,6 +107,12 @@ class GraphLookupError(Exception):
 # How much of the selection document a row needs, in the order a document grows: nothing, the marginal fits
 # without a joint fit setting, or both. The order is the meaning, so a comparison reads a stage's position.
 SELECTION_STAGES = ("none", "marginals", "complete")
+
+# The choice parts of the selection document a row may declare it reads, in the document's own order. The
+# document also holds a rule version, notes (`justifications`), a `stamp` and ruling `writer` fields, and
+# those are provenance rather than choice: no row digests them, so a changed note, stamp or writer rebuilds
+# nothing (DR-6).
+SELECTION_PARTS = ("selection", "dependence", "copula_input", "frequency", "lag_supports", "pooling", "statistics")
 
 
 @dataclass(frozen=True)
@@ -206,6 +222,16 @@ class RuleSpec:
     - `resolved_settings` — settings the run resolved outside the compute-system tables' own values, as one canonical
       text: the design-storm rows carry their resolved design here (a design file's content included), which no table
       field states. The fingerprint digests it (see `row_fingerprint`); `None` for every row of `GRAPH`.
+    - `selection_parts` — the parts of the run's selection document this row's computation reads, each one of
+      `SELECTION_PARTS`. The fingerprint digests the value of each named part with its notes, stamps and
+      writers removed (see `row_fingerprint`), so a changed marginal or joint-model choice rebuilds the row
+      while a changed note does not. Empty means the row reads no choice of the selection document.
+    - `side_pairs` — the registered method pairs whose side this row's computation calls, by pair identifier.
+      The fingerprint digests the side the run selected for each named pair (see `row_fingerprint`), so a run
+      that switches one of the row's pairs rebuilds it.
+    - `multi_cpu` — whether the row's work can use several CPUs (DR-12). The pre-run step refuses a request
+      for several CPUs on a row this field says cannot use them; it joins the fingerprint through the
+      configuration tables, not as a field of its own.
 
     Frozen, so a table a consumer holds cannot be edited into a graph no reader checked. A row with no
     declared output is refused, because a rule that writes nothing cannot be a step another rule reads;
@@ -240,6 +266,9 @@ class RuleSpec:
     display_inputs: tuple[DisplayInput, ...] = ()
     selection_document_input: bool = False
     resolved_settings: str | None = None
+    selection_parts: tuple[str, ...] = ()
+    side_pairs: tuple[str, ...] = ()
+    multi_cpu: bool = False
 
     @property
     def checkpoint(self) -> bool:
@@ -273,6 +302,12 @@ class RuleSpec:
         )
         object.__setattr__(self, "reached_reads", _reached_read_tuple(self.reached_reads, self.name))
         object.__setattr__(self, "display_inputs", _display_input_tuple(self.display_inputs, self.name))
+        object.__setattr__(self, "selection_parts", _name_tuple(self.selection_parts, self.name, "selection part"))
+        object.__setattr__(self, "side_pairs", _name_tuple(self.side_pairs, self.name, "side pair"))
+        _selection_parts(self.selection_parts, self.name)
+        _side_pairs(self.side_pairs, self.name)
+        if not isinstance(self.multi_cpu, bool):
+            raise GraphLookupError(f"rule {self.name!r} carries multi_cpu {self.multi_cpu!r}: it is true or false")
         _configuration_table(self.configuration_table, self.name)
         if not isinstance(self.selection_document_input, bool):
             raise GraphLookupError(
@@ -475,6 +510,42 @@ def _configuration_reads(values: tuple[str, ...], rule: str) -> None:
             )
 
 
+def _selection_parts(values: tuple[str, ...], rule: str) -> None:
+    """Refuse a selection part outside `SELECTION_PARTS`, or one the row names twice.
+
+    A misspelt part name would silently digest a document key the selection form never writes, so the
+    refusal names the row, the part and the parts the form holds. A repeated part is two names for one
+    digest input, and the row states each part once.
+    """
+    for part in values:
+        if part not in SELECTION_PARTS:
+            raise GraphLookupError(
+                f"rule {rule!r} carries selection part {part!r}: the parts of the selection document are "
+                f"{', '.join(repr(name) for name in SELECTION_PARTS)}"
+            )
+    if len(set(values)) != len(values):
+        raise GraphLookupError(f"rule {rule!r} repeats a selection part: a part is one digest input")
+
+
+def _side_pairs(values: tuple[str, ...], rule: str) -> None:
+    """Refuse a side pair that is not the form `"{system}.{pair}"`, or one the row names twice.
+
+    The pair identifier is the registry's own key: one dot between the system and the pair, both
+    non-empty. A repeated pair is two names for one digest input, and the row states each pair once.
+    Whether the pair is registered is not checked here because the registry fills as modules import and
+    this module is data-only; a run's side selection is the registry's own reader.
+    """
+    for value in values:
+        system, separator, pair = value.partition(".")
+        if not separator or not system.strip() or not pair.strip() or "." in pair or any(c.isspace() for c in value):
+            raise GraphLookupError(
+                f"rule {rule!r} carries side pair {value!r}: a pair identifier is written '{{system}}.{{pair}}' "
+                "over exactly one dot"
+            )
+    if len(set(values)) != len(values):
+        raise GraphLookupError(f"rule {rule!r} repeats a side pair: a pair is one digest input")
+
+
 # The reader the licence checkpoint names: the observed-record-assembly system's own, which reads the licence the row
 # wrote and answers the rejected statistics the run's selection holds no `pool` ruling for.
 _LICENCE_CHECKPOINT_READER = "multidriver_swg.observed_record_assembly.pooling_licence:licence_checkpoint_reader"
@@ -491,8 +562,16 @@ GRAPH: tuple[RuleSpec, ...] = (
     RuleSpec(
         name="observed_record_pre_selection",
         system="observed-record-assembly",
-        outputs=("pre_selection.json", "pre_selection_status.json"),
+        outputs=("pre_selection.json", "pre_selection_status.json", "observed_tide.json"),
         configuration_table="observed_record_assembly",
+        side_pairs=(
+            "observed-record-assembly.gauge-missing-hour",
+            "observed-record-assembly.water-level-fill",
+            "observed-record-assembly.gauge-end-pad",
+            "observed-record-assembly.nearest-surge",
+            "observed-record-assembly.product-calendar",
+            "observed-record-assembly.joint-calendar",
+        ),
     ),
     RuleSpec(
         name="per_source_event_selection",
@@ -500,6 +579,11 @@ GRAPH: tuple[RuleSpec, ...] = (
         reads=("pre_selection.json",),
         outputs=("per_source_event_sets.json",),
         configuration_table="combined_event_identification",
+        side_pairs=(
+            "combined-event-identification.rain-single-duration",
+            "combined-event-identification.surge-peak-kernel",
+            "combined-event-identification.event-statistics",
+        ),
     ),
     # The threshold sweep, the record the thresholds view is decided on. It reads only the pre-selection document, so it
     # is upstream of the licence and a run that stops there has built it.
@@ -509,6 +593,12 @@ GRAPH: tuple[RuleSpec, ...] = (
         reads=("pre_selection.json",),
         outputs=("threshold_sweep.json",),
         configuration_table="combined_event_identification",
+        side_pairs=(
+            "combined-event-identification.rain-single-duration",
+            "combined-event-identification.surge-peak-kernel",
+            "combined-event-identification.event-statistics",
+            "observed-record-assembly.product-calendar",
+        ),
     ),
     # The run's first checkpoint: the engine evaluates the rows after it only once this row has run, and the
     # workflow file's target function asks this row's reader whether the run stops here. The reader is the
@@ -521,6 +611,7 @@ GRAPH: tuple[RuleSpec, ...] = (
         outputs=("licence.json", "licence_pairs.json"),
         configuration_table="observed_record_assembly",
         checkpoint_reader=_LICENCE_CHECKPOINT_READER,
+        side_pairs=("generator-validation.two-sample-tests",),
     ),
     RuleSpec(
         name="observed_record_assembly",
@@ -528,6 +619,11 @@ GRAPH: tuple[RuleSpec, ...] = (
         reads=("licence.json", "pre_selection.json", "per_source_event_sets.json"),
         outputs=("observed_record.json", "assembly_manifest.json"),
         configuration_table="observed_record_assembly",
+        selection_parts=("pooling",),
+        side_pairs=(
+            "observed-record-assembly.priority-merge",
+            "observed-record-assembly.gauge-missing-hour",
+        ),
     ),
     # The run's SECOND checkpoint: the merge row has written the record a fit is judged on, and the reader
     # this row names decides whether the run stops before the event set exists. The settings a fit reads are
@@ -548,6 +644,7 @@ GRAPH: tuple[RuleSpec, ...] = (
             "event_occurrence_modelling.missing_day_limit",
         ),
         optional_configuration_tables=("combined_event_identification",),
+        multi_cpu=True,
     ),
     RuleSpec(
         name="combined_event_identification",
@@ -556,6 +653,15 @@ GRAPH: tuple[RuleSpec, ...] = (
         outputs=("event_set.json", "observed_donor_index.json"),
         selection_stage="marginals",
         configuration_table="combined_event_identification",
+        selection_parts=("frequency",),
+        side_pairs=(
+            "combined-event-identification.rain-single-duration",
+            "combined-event-identification.surge-peak-kernel",
+            "combined-event-identification.event-combination",
+            "combined-event-identification.combined-statistics",
+            "combined-event-identification.event-statistics",
+            "combined-event-identification.simulated-type",
+        ),
     ),
     RuleSpec(
         name="marginal_distribution_fitting",
@@ -563,9 +669,16 @@ GRAPH: tuple[RuleSpec, ...] = (
         reads=("event_set.json",),
         outputs=("candidate_marginals.json",),
         configuration_table="marginal_distribution_fitting",
+        side_pairs=(
+            "marginal-distribution-fitting.fit-bounds",
+            "marginal-distribution-fitting.fit-metric-set",
+            "marginal-distribution-fitting.gof-pvalue-calibration",
+            "marginal-distribution-fitting.truncated-inverse",
+        ),
+        multi_cpu=True,
     ),
-    # The two placeholder rows of the event-occurrence-modelling system: declared so the graph names the
-    # artifacts the system publishes, with no rule body registered for either.
+    # The event-occurrence-modelling system's two rows: counts at the marginals stage and candidates at the
+    # complete stage, each backed by its registered body.
     RuleSpec(
         name="event_occurrence_counts",
         system="event-occurrence-modelling",
@@ -577,13 +690,31 @@ GRAPH: tuple[RuleSpec, ...] = (
             "occurrence_figures.html",
         ),
         report_items=(ReportItem("occurrence_figures.html", OCCURRENCE),),
+        configuration_table="event_occurrence_modelling",
+        side_pairs=(
+            "event-occurrence-modelling.simulated-counts",
+            "event-occurrence-modelling.event-numbering",
+            "event-occurrence-modelling.event-rate",
+        ),
     ),
     RuleSpec(
         name="marginal_acceptance",
         system="marginal-distribution-fitting",
         reads=("candidate_marginals.json", "event_set.json"),
-        outputs=("accepted_marginals.json", "copula_input.json", "lag_supports.json"),
+        outputs=(
+            "accepted_marginals.json",
+            "copula_input.json",
+            "lag_supports.json",
+            "modelled_statistics.json",
+        ),
         selection_stage="marginals",
+        selection_parts=("selection", "copula_input", "lag_supports"),
+        side_pairs=(
+            "marginal-distribution-fitting.component-matching",
+            "marginal-distribution-fitting.coverage-refusals",
+            "marginal-distribution-fitting.copula-input-values",
+            "marginal-distribution-fitting.truncated-inverse",
+        ),
     ),
     # The pre-selection diagnostics: they read the accepted input and need no chosen fit setting, so a
     # document holding no selection at all still schedules them once the row that writes their input is built.
@@ -594,6 +725,9 @@ GRAPH: tuple[RuleSpec, ...] = (
         outputs=("dependence_diagnostics.json",),
         configuration_table="dependence_modelling",
         optional_configuration_tables=("generator_validation",),
+        selection_parts=("selection",),
+        side_pairs=("generator-validation.pairwise-tau-test",),
+        multi_cpu=True,
     ),
     # One stub view directory per § 8 judgement row (DR-9): each row reads only the evidence records its
     # producer already writes and carries one directory report item with index.html. Only the dependence row
@@ -681,6 +815,7 @@ GRAPH: tuple[RuleSpec, ...] = (
         reads=("accepted_marginals.json", "copula_input.json", "event_set.json"),
         outputs=("joint_model.json", "fit_input_census.json"),
         selection_stage="complete",
+        selection_parts=("dependence",),
     ),
     RuleSpec(
         name="event_occurrence_candidates",
@@ -689,16 +824,54 @@ GRAPH: tuple[RuleSpec, ...] = (
         outputs=("candidate_pools.json", "rejected_draws.json", "candidate_figures.html"),
         report_items=(ReportItem("candidate_figures.html", OCCURRENCE),),
         selection_stage="complete",
+        configuration_table="event_occurrence_modelling",
+        optional_configuration_tables=("combined_event_identification",),
+        side_pairs=(
+            "event-occurrence-modelling.candidate-keep",
+            "combined-event-identification.simulated-type",
+        ),
+        multi_cpu=True,
     ),
     RuleSpec(
         name="timeseries_synthesis",
         system="timeseries-synthesis",
-        reads=("joint_model.json", "event_slots.json", "candidate_pools.json", "observed_record.json"),
-        outputs=("synthetic_forcing.json", "synthesis_statistics.json"),
+        reads=(
+            "joint_model.json",
+            "event_slots.json",
+            "candidate_pools.json",
+            "observed_record.json",
+            "observed_tide.json",
+            "observed_donor_index.json",
+            "event_set.json",
+        ),
+        outputs=("synthetic_forcing.nc", "synthesis_statistics.nc"),
         selection_stage="complete",
+        configuration_table="timeseries_synthesis",
+        side_pairs=(
+            "timeseries-synthesis.fill_and_extend",
+            "timeseries-synthesis.finalising_cell",
+        ),
         reached_reads=(
             ReachedRead("lag_supports.json", "multidriver_swg.timeseries_synthesis.timing:lag_supports_reached"),
         ),
+        multi_cpu=True,
+    ),
+    # The simulated events are typed after synthesis: the criteria the observed events were selected with are
+    # resolved from the event set and per-source sets, and `commensurability_test` types the simulated vectors
+    # under the same criteria (DR-7). A simulated event that meets neither threshold is `none`.
+    RuleSpec(
+        name="simulated_event_typing",
+        system="combined-event-identification",
+        reads=(
+            "event_set.json",
+            "per_source_event_sets.json",
+            "event_slots.json",
+            "synthesis_statistics.nc",
+            "accepted_marginals.json",
+        ),
+        outputs=("simulated_labels.json", "commensurability.json"),
+        configuration_table="combined_event_identification",
+        side_pairs=("combined-event-identification.simulated-type",),
     ),
     RuleSpec(
         name="event_frequency_labelling",
@@ -706,8 +879,8 @@ GRAPH: tuple[RuleSpec, ...] = (
         reads=(
             "exceedance_fits.json",
             "event_set.json",
-            "synthetic_forcing.json",
-            "synthesis_statistics.json",
+            "synthetic_forcing.nc",
+            "synthesis_statistics.nc",
             "joint_model.json",
             "accepted_marginals.json",
             "observed_occurrence.json",
@@ -715,19 +888,57 @@ GRAPH: tuple[RuleSpec, ...] = (
         ),
         outputs=("univariate_labels.nc", "multivariate_labels.nc", "univariate_target_intervals.json"),
         selection_stage="complete",
+        configuration_table="event_frequency_assessment",
+        selection_parts=("selection", "dependence", "copula_input", "frequency"),
+        side_pairs=(
+            "event-frequency-assessment.univariate-assignment",
+            "event-frequency-assessment.univariate-target-interval",
+            "event-frequency-assessment.multivariate-assignment",
+            "event-frequency-assessment.multivariate-target-interval",
+        ),
+        multi_cpu=True,
     ),
+    # The publisher re-expresses the synthesized series in the model's input format; validation reads the
+    # synthesized series directly and not this file.
     RuleSpec(
         name="boundary_condition_output",
         system="boundary-condition-output",
-        reads=("synthetic_forcing.json",),
-        outputs=("boundary_conditions.json",),
+        reads=(
+            "synthetic_forcing.nc",
+            "synthesis_statistics.nc",
+            "observed_occurrence.json",
+            "simulated_occurrence.json",
+            "event_slots.json",
+        ),
+        outputs=("boundary_conditions.nc",),
+        configuration_table="reconciliation",
+        side_pairs=("boundary_condition_output.feet_to_metres",),
     ),
     RuleSpec(
         name="generator_validation",
         system="generator-validation",
-        reads=("observed_record.json", "event_set.json", "boundary_conditions.json"),
+        reads=(
+            "observed_record.json",
+            "event_set.json",
+            "observed_occurrence.json",
+            "simulated_occurrence.json",
+            "event_slots.json",
+            "candidate_pools.json",
+            "rejected_draws.json",
+            "synthesis_statistics.nc",
+            "synthetic_forcing.nc",
+            "simulated_labels.json",
+            "commensurability.json",
+            "modelled_statistics.json",
+        ),
         outputs=("validation_results.json",),
         selection_stage="complete",
+        configuration_table="generator_validation",
+        side_pairs=(
+            "generator-validation.pairwise-tau-test",
+            "generator-validation.two-sample-tests",
+        ),
+        multi_cpu=True,
     ),
     # The design branch (DR-11): the sampler, the synthesis of its vectors and the publisher of the catalog. All three belong
     # to the design-storm system, so a rerun that rebuilds the branch rebuilds one system at one version. This is the
@@ -737,12 +948,21 @@ GRAPH: tuple[RuleSpec, ...] = (
         name="monte_carlo_design_storms",
         system="monte-carlo-design-storms",
         outputs=("design_storm_targets.json", "design_storm_attempts.json", "design_storm_modal_vectors.json"),
+        configuration_table="monte_carlo_design_storms",
+        multi_cpu=True,
     ),
     RuleSpec(
         name="timeseries_synthesis_design",
         system="monte-carlo-design-storms",
         reads=("design_storm_attempts.json", "design_storm_modal_vectors.json"),
-        outputs=("design_storm_forcing.json", "design_storm_outcomes.json"),
+        outputs=("design_storm_forcing.nc", "design_storm_synthesis_statistics.nc"),
+        configuration_table="monte_carlo_design_storms",
+        optional_configuration_tables=("timeseries_synthesis",),
+        side_pairs=(
+            "timeseries-synthesis.fill_and_extend",
+            "timeseries-synthesis.finalising_cell",
+        ),
+        multi_cpu=True,
     ),
     RuleSpec(
         name="boundary_condition_output_design",
@@ -751,10 +971,11 @@ GRAPH: tuple[RuleSpec, ...] = (
             "design_storm_targets.json",
             "design_storm_attempts.json",
             "design_storm_modal_vectors.json",
-            "design_storm_forcing.json",
-            "design_storm_outcomes.json",
+            "design_storm_forcing.nc",
+            "design_storm_synthesis_statistics.nc",
         ),
-        outputs=("design_storm_catalog.json",),
+        outputs=("design_storm_catalog.nc",),
+        configuration_table="monte_carlo_design_storms",
     ),
     # Empty `reads` by design: its inputs are every declared output of every rule in the run's target
     # list, so the workflow file renders them at render time and a shortened run attributes exactly what
@@ -863,14 +1084,16 @@ def output_classes() -> tuple[tuple[str, str, str], ...]:
 
     Each row contributes its declared outputs in their declared order, then its identity file, then its
     entry file, so the listing is deterministic and one reader can diff two runs' listings line by line.
-    The two provenance files are listed beside the outputs rather than omitted because they are artifacts
-    the run writes and the register classifies; neither is a row FIELD because every row's is the same
-    file name, and a copy of one constant per row would be a chance per row to spell it differently.
+    A NetCDF-4 output (`.nc`) is given the register's large-output class and every other declared output
+    the small-output class; the two provenance files are listed beside the outputs rather than omitted
+    because they are artifacts the run writes and the register classifies; neither is a row FIELD because
+    every row's is the same file name, and a copy of one constant per row would be a chance per row to
+    spell it differently.
     """
     listing: list[tuple[str, str, str]] = []
     for rule in GRAPH:
         for output in rule.outputs:
-            listing.append((rule.name, output, _OUTPUT_CLASS))
+            listing.append((rule.name, output, _LARGE_OUTPUT_CLASS if output.endswith(".nc") else _OUTPUT_CLASS))
         listing.append((rule.name, IDENTITY_FILE, _IDENTITY_CLASS))
         listing.append((rule.name, ENTRY_FILE, _IDENTITY_CLASS))
     return tuple(listing)

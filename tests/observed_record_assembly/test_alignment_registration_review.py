@@ -42,7 +42,7 @@ SIDE_FUNCTIONS = {
 CLOSE = compare.Tolerance(rtol=1e-9, atol=0.0)
 HOUR = pd.Timedelta(hours=1)
 SIX_MINUTES = pd.Timedelta(minutes=6)
-RADAR_STEP = pd.Timedelta(minutes=5)
+RADAR_STEP = pd.Timedelta(minutes=2)
 
 
 def _callable(unit: str):
@@ -259,5 +259,5 @@ def test_the_ncei_processor_ends_with_a_zero_reading_one_hour_after_the_last_as_
     assert rates[-1] == 0.0
     assert rates[-2] == pytest.approx(
         0.4 * 25.4
-    )  # the last reading is carried to its hour's last radar step, 08:55 UTC
-    assert (np.diff(index.to_numpy()) == np.timedelta64(5, "m")).all()
+    )  # the last reading is carried to its hour's last radar step, 08:58 UTC
+    assert (np.diff(index.to_numpy()) == np.timedelta64(2, "m")).all()

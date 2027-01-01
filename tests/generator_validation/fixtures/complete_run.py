@@ -5,7 +5,7 @@ published class and a statistics table; the occurrence records are `OccurrenceRe
 statistic artifact maps each event class to its ordered statistics; and the simulated-side labels map each assigned
 slot key to its class. The synthesis statistics table and synthetic forcing series are written by the producer's
 own builders (`candidate_table.build_table` and `publisher.build_series`) into the same NetCDF-4 container the
-publication writes under `synthesis_statistics.json` and `synthetic_forcing.json`.
+publication writes under `synthesis_statistics.nc` and `synthetic_forcing.nc`.
 """
 
 from __future__ import annotations
@@ -34,7 +34,7 @@ from multidriver_swg.timeseries_synthesis.publisher import PublishedEvent, build
 COMPLETE_RUN_MODELLED_STATISTICS: dict[str, list[str]] = {
     "rain": ["rainfall_depth", "peak_intensity"],
     "surge": ["surge_peak", "surge_volume"],
-    "compound": ["rainfall_depth", "peak_intensity", "surge_peak"],
+    "combined": ["rainfall_depth", "peak_intensity", "surge_peak"],
 }
 
 UNITS: dict[str, str] = {
@@ -63,7 +63,7 @@ _OBSERVED_EVENTS: dict[str, list[dict[str, float]]] = {
         {"surge_peak": 0.8, "surge_volume": 4.5},
         {"surge_peak": 1.3, "surge_volume": 7.0},
     ],
-    "compound": [
+    "combined": [
         {"rainfall_depth": 3.0, "peak_intensity": 12.0, "surge_peak": 0.6},
         {"rainfall_depth": 4.0, "peak_intensity": 14.0, "surge_peak": 0.8},
         {"rainfall_depth": 5.0, "peak_intensity": 16.0, "surge_peak": 1.0},
@@ -88,7 +88,7 @@ _SIMULATED_EVENTS: dict[str, list[dict[str, float]]] = {
         {"surge_peak": 1.05, "surge_volume": 6.4},
         {"surge_peak": 0.84, "surge_volume": 4.9},
     ],
-    "compound": [
+    "combined": [
         {"rainfall_depth": 3.4, "peak_intensity": 13.0, "surge_peak": 0.65},
         {"rainfall_depth": 4.4, "peak_intensity": 15.0, "surge_peak": 0.85},
         {"rainfall_depth": 5.4, "peak_intensity": 17.0, "surge_peak": 1.05},
@@ -100,7 +100,7 @@ _SIMULATED_EVENTS: dict[str, list[dict[str, float]]] = {
 _SIMULATED_SLOTS: dict[str, list[tuple[int, int]]] = {
     "rain": [(0, 1), (0, 2), (1, 1), (2, 1), (2, 2), (3, 1)],
     "surge": [(0, 1), (1, 1), (2, 1), (3, 1), (3, 2)],
-    "compound": [(0, 1), (1, 1), (1, 2), (2, 1), (3, 1)],
+    "combined": [(0, 1), (1, 1), (1, 2), (2, 1), (3, 1)],
 }
 COMPLETE_RUN_LABELS: dict[str, str] = {
     f"{event_type}_{year}_{number}": event_type
@@ -133,8 +133,8 @@ def _observed_events() -> list[dict[str, object]]:
 def _occurrence_document(kind: str, counts: dict[str, list[int]]) -> dict[str, object]:
     rows = []
     for year in range(len(counts["rain"])):
-        row: dict[str, object] = {column: int(counts[column][year]) for column in ("rain", "surge", "compound")}
-        row["any"] = int(row["rain"] + row["surge"] + row["compound"])
+        row: dict[str, object] = {column: int(counts[column][year]) for column in ("rain", "surge", "combined")}
+        row["any"] = int(row["rain"] + row["surge"] + row["combined"])
         if kind == "observed":
             row["first_day"] = f"{2020 + year}-01-01"
             row["uncovered_days"] = 0
@@ -254,8 +254,8 @@ def write_complete_run(directory: Path) -> dict[str, Path]:
         "event_slots.json": directory / "event_slots.json",
         "candidate_pools.json": directory / "candidate_pools.json",
         "rejected_draws.json": directory / "rejected_draws.json",
-        "synthesis_statistics.json": directory / "synthesis_statistics.json",
-        "synthetic_forcing.json": directory / "synthetic_forcing.json",
+        "synthesis_statistics.nc": directory / "synthesis_statistics.nc",
+        "synthetic_forcing.nc": directory / "synthetic_forcing.nc",
         "simulated_labels.json": directory / "simulated_labels.json",
         "commensurability.json": directory / "commensurability.json",
         "modelled_statistics.json": directory / "modelled_statistics.json",
@@ -264,11 +264,14 @@ def write_complete_run(directory: Path) -> dict[str, Path]:
         paths["observed_record.json"],
         {
             "schema": {"name": "observed-record", "version": 1},
+            "rain_series": {"start": "2020-01-01T00:00:00", "step": "1h", "unit": "mm/hr", "values": [1.0, None]},
+            "surge_series": {"start": "2020-01-01T00:00:00", "step": "1h", "unit": "ft", "values": [0.5]},
             "assembled_candidates": {
                 "rain": {"floor": 0.0, "events": []},
                 "surge": {"floor": 0.0, "events": []},
             },
             "covered_day_calendar": ["2020-01-01"],
+            "selected_events": {},
         },
     )
     _write_json(paths["event_set.json"], {"events": _observed_events()})
@@ -276,14 +279,14 @@ def write_complete_run(directory: Path) -> dict[str, Path]:
         paths["observed_occurrence.json"],
         _occurrence_document(
             "observed",
-            {"rain": [2, 2, 1, 2], "surge": [1, 2, 1, 2], "compound": [1, 1, 2, 1]},
+            {"rain": [2, 2, 1, 2], "surge": [1, 2, 1, 2], "combined": [1, 1, 2, 1]},
         ),
     )
     _write_json(
         paths["simulated_occurrence.json"],
         _occurrence_document(
             "simulated",
-            {"rain": [2, 1, 2, 1], "surge": [1, 1, 1, 2], "compound": [1, 2, 1, 1]},
+            {"rain": [2, 1, 2, 1], "surge": [1, 1, 1, 2], "combined": [1, 2, 1, 1]},
         ),
     )
     _write_json(
@@ -311,14 +314,14 @@ def write_complete_run(directory: Path) -> dict[str, Path]:
         paths["commensurability.json"],
         {
             "matrix": {
-                "rain": {"rain": 8, "surge": 0, "compound": 0, "none": 0},
-                "surge": {"rain": 0, "surge": 6, "compound": 0, "none": 0},
-                "compound": {"rain": 0, "surge": 0, "compound": 5, "none": 0},
+                "rain": {"rain": 8, "surge": 0, "combined": 0, "none": 0},
+                "surge": {"rain": 0, "surge": 6, "combined": 0, "none": 0},
+                "combined": {"rain": 0, "surge": 0, "combined": 5, "none": 0},
             },
             "intervals": {
                 "rain": {"successes": 8, "trials": 8, "proportion": 1.0, "lower": 0.63, "upper": 1.0},
                 "surge": {"successes": 6, "trials": 6, "proportion": 1.0, "lower": 0.54, "upper": 1.0},
-                "compound": {"successes": 5, "trials": 5, "proportion": 1.0, "lower": 0.48, "upper": 1.0},
+                "combined": {"successes": 5, "trials": 5, "proportion": 1.0, "lower": 0.48, "upper": 1.0},
             },
             "criterion_failure_fraction": 0.0,
             "unmodelled_duration_count": 0,
@@ -329,5 +332,5 @@ def write_complete_run(directory: Path) -> dict[str, Path]:
         },
     )
     _write_json(paths["modelled_statistics.json"], COMPLETE_RUN_MODELLED_STATISTICS)
-    _write_synthesis(paths["synthesis_statistics.json"], paths["synthetic_forcing.json"])
+    _write_synthesis(paths["synthesis_statistics.nc"], paths["synthetic_forcing.nc"])
     return paths

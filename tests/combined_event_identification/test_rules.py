@@ -119,7 +119,14 @@ def _pre_selection(
     """Rain products on different series and water-level products on one shape each."""
     rain = {product: _document(_rain_values(shift=3 * index), "mm/hr") for index, product in enumerate(rain_products)}
     surge = {product: _document(_surge_values(), "ft") for product in surge_products}
-    return PreSelectionDocument(rain=rain, surge=surge, covered_day_calendar=_calendar_days())
+    calendars = _calendar_days()
+    return PreSelectionDocument(
+        rain=rain,
+        surge=surge,
+        covered_day_calendar=calendars,
+        rainfall_day_calendar=calendars,
+        water_level_day_calendar=calendars,
+    )
 
 
 def _observed_record(
@@ -500,7 +507,7 @@ def test_a_run_selected_per_source_on_both_variables_reads_the_merged_events_and
     combined = event_set.events[0]
     assert combined.statistics["rain_peak"] == 2.0 and combined.statistics["surge_peak"] == 3.0
     rain_only = next(event for event in event_set.events if event.event_class == "rain")
-    assert "peak" in rain_only.statistics and not any(key.startswith("surge_") for key in rain_only.statistics)
+    assert "peak" in rain_only.statistics and "surge_peak" in rain_only.statistics
     assert event_set.fits == ()
     assert event_set.rate == {}
     assert event_set.predicates["observed"] == {"surge_peak_ft": 2.6, "rain_depth_mm": 4.0}

@@ -301,7 +301,51 @@
     }
     return (procState.chosen || []).some(function (choice) {
       return keyString(choice.key) === keyString(candidate && candidate.key) &&
-        String(choice.identifier) === String(candidate.identifier);
+        String(choice.identifier) === String(candidate && candidate.identifier);
+    });
+  }
+
+  // The choice in force on every decision page: each recorded choice entry carries its key, identifier, the text it
+  // is recorded as, who made it, and whether the recorded evidence digests match the evidence shown on the page.
+  function choiceInForceState(data) {
+    const entries = Array.isArray(data && data.choice_in_force) ? data.choice_in_force : [];
+    const normalized = entries.map(function (entry) {
+      const value =
+        entry && entry.value !== undefined && entry.value !== null
+          ? String(entry.value)
+          : String(entry && entry.identifier !== undefined ? entry.identifier : "");
+      return {
+        key: normalizeKey(entry && entry.key),
+        identifier: String(entry && entry.identifier !== undefined ? entry.identifier : ""),
+        value: value,
+        writer: entry && typeof entry.writer === "string" && entry.writer ? entry.writer : null,
+        confirmed: Boolean(entry && entry.confirmed),
+      };
+    });
+    const markedIdentifiers = [];
+    normalized.forEach(function (entry) {
+      if (markedIdentifiers.indexOf(entry.identifier) === -1) {
+        markedIdentifiers.push(entry.identifier);
+      }
+    });
+    const parts = normalized.map(function (entry) {
+      const label = entry.key.length > 0 ? entry.key.join(" / ") + " = " : "";
+      const writer = entry.writer === null ? "not recorded" : entry.writer;
+      const confirmed = entry.confirmed
+        ? "confirmed on the evidence shown"
+        : "not confirmed on the evidence shown";
+      return label + entry.value + " (writer: " + writer + "; " + confirmed + ")";
+    });
+    return { entries: normalized, markedIdentifiers: markedIdentifiers, statusText: parts.join("; ") };
+  }
+
+  function candidateInForce(candidate, inForceState) {
+    if (!inForceState) {
+      return false;
+    }
+    return (inForceState.entries || []).some(function (entry) {
+      return keyString(entry.key) === keyString(candidate && candidate.key) &&
+        String(entry.identifier) === String(candidate && candidate.identifier);
     });
   }
 
@@ -598,6 +642,8 @@
     evidenceMatches: evidenceMatches,
     procedureState: procedureState,
     candidateMarked: candidateMarked,
+    choiceInForceState: choiceInForceState,
+    candidateInForce: candidateInForce,
     isPercent: isPercent,
     typedPercent: typedPercent,
     composeExclusion: composeExclusion,
@@ -703,6 +749,11 @@
     const statusEl = document.getElementById("ids-procedure-status");
     if (statusEl) {
       statusEl.textContent = proc.statusText;
+    }
+    const inForce = choiceInForceState(data);
+    const inForceStatusEl = document.getElementById("ids-in-force-status");
+    if (inForceStatusEl) {
+      inForceStatusEl.textContent = inForce.statusText;
     }
     const countEl = document.getElementById("ids-count");
     const keySelect = document.getElementById("ids-choice-key");
@@ -1010,6 +1061,7 @@
         __choose: "",
         __compare: "",
         procedure: candidateMarked(candidate, proc) ? "chosen" : "",
+        in_force: candidateInForce(candidate, inForce) ? "in force" : "",
       };
       const metrics = candidate.metrics || {};
       metricNames.forEach(function (name, index) {
@@ -1052,6 +1104,7 @@
       });
     });
     columns.push({ title: "Procedure choice", field: "procedure", sorter: "string" });
+    columns.push({ title: "Choice in force", field: "in_force", sorter: "string" });
     columns.push({
       title: "Choose",
       field: "__choose",

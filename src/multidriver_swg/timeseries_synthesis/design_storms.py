@@ -12,7 +12,7 @@ Entries (`DesignStormEntry`) carry `design_event_id`, `target_family` (`rainfall
 `component_sum`), `configured_lag_hours` (a combined target's, NTR peak minus rain peak), `duration_hours` and
 `step_hours` (rain-bearing entries) or `event_length_hours` and `step_hours` (a coastal-only entry), `placements` (each
 `pattern`, `weight`, `offset_hours` and, for a normalized-axis pattern, `duration_hours`) and, under `constant_boundary`,
-`value`, `static_datum`, `elevation_meaning` (`absolute`, `scenario_relative`), `epoch` or `scenario`,
+`value`, `value_units`, `static_datum`, `elevation_meaning` (`absolute`, `scenario_relative`), `epoch` or `scenario`,
 `base_above_mean_sea_level`, `reference_time` and `value_source`.
 
 `patterns` is a list of named blocks (or a mapping from name to block) whose `source_kind` is one of `supplied` (`path`
@@ -49,6 +49,7 @@ import hashlib
 import io
 import json
 import math
+import os
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
@@ -121,6 +122,7 @@ __all__ = [
     "PatternRecord",
     "PlacementDeclaration",
     "build_pattern",
+    "catalog_digests",
     "derived_ntr_pattern",
     "event_grid",
     "pattern_rain",
@@ -183,6 +185,7 @@ _ENTRY_FIELDS = frozenset(
         "event_length_hours",
         "placements",
         "value",
+        "value_units",
         "static_datum",
         "elevation_meaning",
         "epoch",
@@ -194,6 +197,7 @@ _ENTRY_FIELDS = frozenset(
 )
 _CONSTANT_FIELDS = (
     "value",
+    "value_units",
     "static_datum",
     "elevation_meaning",
     "epoch",
@@ -202,7 +206,7 @@ _CONSTANT_FIELDS = (
     "reference_time",
     "value_source",
 )
-_CONSTANT_REQUIRED = ("value", "static_datum", "elevation_meaning", "value_source")
+_CONSTANT_REQUIRED = ("value", "value_units", "static_datum", "elevation_meaning", "value_source")
 _PLACEMENT_FIELDS = frozenset({"pattern", "weight", "offset_hours", "duration_hours"})
 _PATTERN_FIELDS = {
     SOURCE_SUPPLIED: frozenset({"name", "source_kind", "path", "form", "axis", "source", "licence"}),
@@ -246,9 +250,10 @@ class PlacementDeclaration:
 
 @dataclass(frozen=True)
 class ConstantBoundary:
-    """The constant-boundary fields of an entry: the level, its datum and meaning, and what the `scenario_relative` form reads."""
+    """The constant-boundary fields of an entry: the level, its unit, datum and meaning, and what the `scenario_relative` form reads."""
 
     value: float
+    value_units: str
     static_datum: str
     elevation_meaning: str
     value_source: str
@@ -428,6 +433,7 @@ def _constant_boundary(block: Mapping[str, object], entry: str) -> ConstantBound
         raise _fail(entry, "base_above_mean_sea_level", f"base_above_mean_sea_level {flag!r} is true or false")
     return ConstantBoundary(
         value=_number(block["value"], entry, "value"),
+        value_units=_text(block, "value_units", entry),
         static_datum=_text(block, "static_datum", entry),
         elevation_meaning=_choice(block, "elevation_meaning", _MEANINGS, entry),
         value_source=_text(block, "value_source", entry),
@@ -614,6 +620,21 @@ def read_design_storm_catalog(path: str | Path) -> DesignStormCatalog:
         if "supplied_ntr_shape" in block
         else None,
     )
+
+
+def catalog_digests(catalog: DesignStormCatalog) -> dict[str, str]:
+    """The sha256 of the storm list and of each file it names, keyed by the file's path relative to the list's folder."""
+    base = catalog.path.parent
+    named = [path for declaration in catalog.patterns.values() for path in (declaration.path, declaration.event_set)]
+    named += [source.path for source in (catalog.surge_event_set, catalog.supplied_ntr_shape) if source is not None]
+    digests = {catalog.path.name: catalog.sha256}
+    for path in named:
+        if path is None:
+            continue
+        key = os.path.relpath(path, base)
+        if key not in digests:
+            digests[key] = hashlib.sha256(path.read_bytes()).hexdigest()
+    return digests
 
 
 # ---- patterns from declarations ----

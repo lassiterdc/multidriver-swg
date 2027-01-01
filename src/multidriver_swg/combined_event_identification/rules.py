@@ -24,8 +24,7 @@ read the paths and the run-start record and call these functions.
 
 from __future__ import annotations
 
-import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -96,8 +95,10 @@ from multidriver_swg.combined_event_identification.statistics import (
     WINDOW_MEAN,
     EventStatistics,
     StatisticKey,
+    event_depth,
     event_statistics,
     frequency_address,
+    other_record_statistics,
 )
 from multidriver_swg.combined_event_identification.surge_selection import (
     SURGE_METHODS,
@@ -458,6 +459,12 @@ def compose_event_set(
         rain_criterion,
         surge_criterion,
         configuration,
+        # The legacy rain selection alone keeps an event before testing it against the threshold.
+        kept_below_threshold={
+            output.identifier
+            for output in outputs
+            if output.event_class == RAIN and method_section[RAIN]["side"] == PRE_REFACTOR
+        },
     )
 
     unique_fits = tuple(dict.fromkeys(fit_identifiers))
@@ -690,17 +697,22 @@ def _output_from_record(record: CombinedEventRecord) -> _OutputEvent:
 
 
 def _event_statistics_map(output: _OutputEvent) -> dict[str, float | None]:
-    """The event's published statistics map: each key as its segment, both variables prefixed on a combined event."""
+    """The event's published statistics map: each driver's statistics over the event's span.
+
+    A rain event keeps its own unprefixed names and gains the surge statistics prefixed `surge_`; a surge event keeps
+    its own and gains the rain statistics prefixed `rain_`; a combined event states both prefixed. The values are the
+    two drivers' vectors already computed over the event's span.
+    """
+    rain = {StatisticKey.parse(key).segment: value for key, value in output.rain_statistics.items()}
+    surge = {StatisticKey.parse(key).segment: value for key, value in output.surge_statistics.items()}
     if output.event_class == RAIN:
-        return {StatisticKey.parse(key).segment: value for key, value in output.rain_statistics.items()}
+        return {**rain, **{f"{SURGE}_{name}": value for name, value in surge.items()}}
     if output.event_class == SURGE:
-        return {StatisticKey.parse(key).segment: value for key, value in output.surge_statistics.items()}
-    merged: dict[str, float | None] = {}
-    for key, value in output.rain_statistics.items():
-        merged[f"{RAIN}_{StatisticKey.parse(key).segment}"] = value
-    for key, value in output.surge_statistics.items():
-        merged[f"{SURGE}_{StatisticKey.parse(key).segment}"] = value
-    return merged
+        return {**surge, **{f"{RAIN}_{name}": value for name, value in rain.items()}}
+    return {
+        **{f"{RAIN}_{name}": value for name, value in rain.items()},
+        **{f"{SURGE}_{name}": value for name, value in surge.items()},
+    }
 
 
 def _separation_entry(definition: VariableDefinition) -> dict[str, object]:
@@ -804,7 +816,7 @@ def _omitted_depth_section(
     if not rain_outputs:
         return {}
     spans = tuple(Event(output.start, output.end) for output in rain_outputs)
-    statistics = event_statistics(rain_series, spans, rain_durations, variable=RAIN, aggregation="mean")
+    statistics = other_record_statistics(rain_series, spans, rain_durations, variable=RAIN, aggregation="mean")
     omitted: dict[str, dict[str, float]] = {}
     for output in rain_outputs:
         per_duration: dict[str, float] = {}
@@ -830,7 +842,7 @@ def _observed_thresholds(
     surge_series: pd.Series,
 ) -> dict[str, float | None]:
     """The observed-side thresholds: the smallest selected rain depth and the smallest selected surge peak."""
-    depths = [value for start, end in rain_spans if (value := _rain_depth(rain_series, start, end)) is not None]
+    depths = [value for start, end in rain_spans if (value := event_depth(rain_series, Event(start, end))) is not None]
     peaks = [value for start, end in surge_spans if (value := _surge_peak(surge_series, start, end)) is not None]
     if depths and peaks:
         thresholds = event_thresholds(
@@ -849,6 +861,8 @@ def _commensurability_section(
     rain_criterion: Criterion,
     surge_criterion: Criterion,
     configuration: EventDefinitionConfiguration,
+    *,
+    kept_below_threshold: Collection[str] = (),
 ) -> dict[str, object]:
     """The published commensurability result over the event set's observed events, with no generated population yet."""
     observed: list[ObservedEvent] = []
@@ -873,6 +887,7 @@ def _commensurability_section(
             SURGE: DurationCriteria(surge_criterion),
         },
         configuration=configuration,
+        kept_below_threshold=kept_below_threshold,
     )
     matrix = result.matrix
     return {
@@ -902,6 +917,7 @@ def _commensurability_section(
         "interval_route": result.interval_route,
         "confidence_level": float(result.confidence_level),
         "unmodelled_count_route": result.unmodelled_count_route,
+        "below_threshold_events": list(result.below_threshold_events),
     }
 
 
@@ -1151,14 +1167,6 @@ def _product_from_members(rain_events: Sequence[str], surge_events: Sequence[str
         if len(parts) == 3 and parts[0] in (RAIN, SURGE) and parts[1]:
             return parts[1]
     return None
-
-
-def _rain_depth(series: pd.Series, start: pd.Timestamp, end: pd.Timestamp) -> float | None:
-    """The total of the readings `series` holds over `[start, end)`, or `None` where it holds none."""
-    readings = series[(series.index >= start) & (series.index < end)].dropna()
-    if readings.empty:
-        return None
-    return math.fsum(float(value) for value in readings.to_numpy())
 
 
 def _surge_peak(series: pd.Series, start: pd.Timestamp, end: pd.Timestamp) -> float | None:
