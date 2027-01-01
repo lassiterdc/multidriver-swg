@@ -302,21 +302,40 @@ def test_a_sample_below_a_published_lower_bound_refuses_the_bounded_chains_and_o
 
 
 def test_the_bound_functions_return_the_published_bound_or_refuse_as_the_pair_states() -> None:
-    """Property: the current side returns the published bound or refuses with the named error; the pre-refactor side returns the minimum and offers no upper bound.
+    """Property: the current side returns the published bound or refuses with the named error; the pre-refactor side returns the class minimum below and no upper bound for a statistic of the class's own.
 
     Class: direct calls of the two registered functions. Red under a current side that falls back to the minimum, or a
     pre-refactor side that invents an upper bound.
     """
     sample = np.asarray(_values())
+    samples = {CLASS: {STATISTIC: sample}}
 
-    assert guaranteed_bound(sample, CLASS, STATISTIC, {CLASS: {STATISTIC: 2.0}}, "lower").value == 2.0
+    assert guaranteed_bound(samples, CLASS, STATISTIC, {CLASS: {STATISTIC: 2.0}}, "lower").value == 2.0
     with pytest.raises(CandidateBoundError, match=CLASS):
-        guaranteed_bound(sample, CLASS, STATISTIC, None, "lower")
+        guaranteed_bound(samples, CLASS, STATISTIC, None, "lower")
     with pytest.raises(CandidateBoundError, match=STATISTIC):
-        guaranteed_bound(sample, CLASS, STATISTIC, {CLASS: {}}, "lower")
-    assert sample_minimum_bound(sample, CLASS, STATISTIC, None, "lower").value == float(sample.min())
+        guaranteed_bound(samples, CLASS, STATISTIC, {CLASS: {}}, "lower")
+    assert sample_minimum_bound(samples, CLASS, STATISTIC, None, "lower").value == float(sample.min())
     with pytest.raises(CandidateBoundError):
-        sample_minimum_bound(sample, CLASS, STATISTIC, None, "upper")
+        sample_minimum_bound(samples, CLASS, STATISTIC, None, "upper")
+
+
+def test_the_pre_refactor_upper_bound_is_the_other_driver_classs_smallest_thresholded_value() -> None:
+    """Property: the legacy reflection of a cross-driver statistic is about the other driver's smallest event.
+
+    Class: a rain event's surge peak and a surge event's rain window depth, then the same with no event of the other
+    class. Red under a bound read from the reflected sample itself, or one offered where the other class is empty.
+    """
+    samples = {
+        "rain": {"window_depth_12h": np.asarray([54.0, 80.0]), "surge_peak": np.asarray([0.4, 1.9])},
+        "surge": {"peak": np.asarray([3.1, 2.6]), "rain_window_depth_12h": np.asarray([3.0, 20.0])},
+    }
+
+    assert sample_minimum_bound(samples, "rain", "surge_peak", None, "upper").value == 2.6
+    assert sample_minimum_bound(samples, "surge", "rain_window_depth_12h", None, "upper").value == 54.0
+    for event_class, statistic in (("rain", "surge_peak"), ("surge", "rain_window_depth_12h")):
+        with pytest.raises(CandidateBoundError, match="holds none"):
+            sample_minimum_bound({event_class: samples[event_class]}, event_class, statistic, None, "upper")
 
 
 def test_finalists_calibrate_only_the_lowest_bic_candidates_and_the_statistic_says_so(

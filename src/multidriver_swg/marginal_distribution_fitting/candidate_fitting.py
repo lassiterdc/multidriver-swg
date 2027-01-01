@@ -15,9 +15,11 @@ THE SAMPLES. A statistic is fitted to every event of its class whose `statistics
 null and an unlisted statistic are both missing. Each candidate and each statistic publishes the sample size.
 
 THE BOUNDS. A shifted or reflected candidate reads one bound for its class and statistic, through the registered pair
-`marginal-distribution-fitting.fit-bounds`. The pre-refactor side, `sample_minimum_bound`, reads the class sample's
-minimum as the legacy cell does (`_b4_selecting_marginals.py:31-32`) and offers a lower bound only: the legacy upper
-bound was another class's threshold, which the event set does not carry. The current side, `guaranteed_bound`, reads
+`marginal-distribution-fitting.fit-bounds`. The pre-refactor side, `sample_minimum_bound`, reads sample minima as the
+legacy cell does (`_b4_selecting_marginals.py:31-32` and `:105-134`): the lower bound is the minimum of the class's own
+sample, except that a combined event's rain window depth and surge peak read the minimum of that statistic in the rain
+and the surge class; the upper bound, which the legacy cell offered only for the other driver's thresholded statistic, is
+the minimum of that statistic in the other single-driver class. The current side, `guaranteed_bound`, reads
 the number the event set publishes under `guaranteed_lower_bounds[class][statistic]`, and refuses before fitting,
 naming the class and the statistic, when the event set publishes no such table, none for the class and statistic, or a
 bound the sample violates (a shift needs every value at or above it, a reflection every value at or below it). A refused
@@ -348,28 +350,48 @@ class Bound:
 
 @pair_side(pair="marginal-distribution-fitting.fit-bounds", side="pre_refactor")
 def sample_minimum_bound(
-    sample: np.ndarray,
+    samples: Mapping[str, Mapping[str, np.ndarray]],
     event_class: str,
     statistic: str,
     guaranteed_bounds: Mapping[str, Mapping[str, float]] | None,
     direction: str,
 ) -> Bound:
-    """Return the legacy bound: the minimum of the class sample of the statistic, as a lower bound only.
+    """Return the legacy bound, the smallest value of a class sample.
 
-    `guaranteed_bounds` is ignored, because the legacy cell read the sample. An upper bound is refused: the legacy
-    upper bound was another class's threshold, which the event set does not carry.
+    `guaranteed_bounds` is ignored, because the legacy cell read the samples. The legacy cell took each driver's threshold
+    as the smallest value of its thresholded statistic among that driver's own events: the surge class's `peak` and the
+    rain class's `window_depth_<d>`. A combined event's `surge_peak` and `rain_window_depth_<d>` are shifted by those
+    thresholds, and every other lower bound is the minimum of the class's own sample. A rain event's `surge_peak` and a
+    surge event's `rain_window_depth_<d>` reflect about them, and every other class and statistic has no upper bound and
+    is refused. A threshold whose class holds no value is refused.
     """
-    if direction != LOWER:
+    where = f"class {event_class!r} statistic {statistic!r}"
+    driver: tuple[str, str] | None = None
+    if statistic == "surge_peak":
+        driver = ("surge", "peak")
+    elif statistic.startswith("rain_window_depth_"):
+        driver = ("rain", statistic.removeprefix("rain_"))
+    if direction == LOWER:
+        if event_class != "combined" or driver is None:
+            return Bound(float(np.min(samples[event_class][statistic])), SAMPLE_MINIMUM)
+    elif driver is None or {event_class, driver[0]} != {"rain", "surge"}:
         raise CandidateBoundError(
-            f"class {event_class!r} statistic {statistic!r}: the pre-refactor side reads the class sample's minimum "
-            "and offers no upper bound, because the legacy upper bound is another class's threshold"
+            f"{where}: the pre-refactor side offers an upper bound only for the other driver's thresholded statistic "
+            "of a rain or a surge event"
         )
-    return Bound(float(np.min(sample)), SAMPLE_MINIMUM)
+    driver_class, driver_statistic = driver
+    values = samples.get(driver_class, {}).get(driver_statistic)
+    if values is None or values.size == 0:
+        raise CandidateBoundError(
+            f"{where}: the {direction} bound is the smallest {driver_statistic!r} of the {driver_class!r} events, and "
+            "the event set holds none"
+        )
+    return Bound(float(np.min(values)), SAMPLE_MINIMUM)
 
 
 @pair_side(pair="marginal-distribution-fitting.fit-bounds", side="current")
 def guaranteed_bound(
-    sample: np.ndarray,
+    samples: Mapping[str, Mapping[str, np.ndarray]],
     event_class: str,
     statistic: str,
     guaranteed_bounds: Mapping[str, Mapping[str, float]] | None,
@@ -382,6 +404,7 @@ def guaranteed_bound(
     above an upper one).
     """
     where = f"class {event_class!r} statistic {statistic!r}"
+    sample = samples[event_class][statistic]
     if guaranteed_bounds is None:
         raise CandidateBoundError(
             f"{where}: the event set publishes no guaranteed bounds, so no shifted or reflected fit is read"
@@ -603,7 +626,9 @@ def _candidate_works(
         bound: Bound | None = None
         if kind.bound is not None:
             try:
-                bound = bound_function(sample, event_class, statistic, events.guaranteed_lower_bounds, kind.bound)
+                bound = bound_function(
+                    events.samples, event_class, statistic, events.guaranteed_lower_bounds, kind.bound
+                )
             except CandidateBoundError as error:
                 refused.append({"chain": list(_chain_spec(kind, Bound(1.0, "")).steps), "reason": str(error)})
                 continue

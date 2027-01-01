@@ -24,7 +24,7 @@ read the paths and the run-start record and call these functions.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -459,6 +459,12 @@ def compose_event_set(
         rain_criterion,
         surge_criterion,
         configuration,
+        # The legacy rain selection alone keeps an event before testing it against the threshold.
+        kept_below_threshold={
+            output.identifier
+            for output in outputs
+            if output.event_class == RAIN and method_section[RAIN]["side"] == PRE_REFACTOR
+        },
     )
 
     unique_fits = tuple(dict.fromkeys(fit_identifiers))
@@ -855,6 +861,8 @@ def _commensurability_section(
     rain_criterion: Criterion,
     surge_criterion: Criterion,
     configuration: EventDefinitionConfiguration,
+    *,
+    kept_below_threshold: Collection[str] = (),
 ) -> dict[str, object]:
     """The published commensurability result over the event set's observed events, with no generated population yet."""
     observed: list[ObservedEvent] = []
@@ -879,6 +887,7 @@ def _commensurability_section(
             SURGE: DurationCriteria(surge_criterion),
         },
         configuration=configuration,
+        kept_below_threshold=kept_below_threshold,
     )
     matrix = result.matrix
     return {
@@ -908,6 +917,7 @@ def _commensurability_section(
         "interval_route": result.interval_route,
         "confidence_level": float(result.confidence_level),
         "unmodelled_count_route": result.unmodelled_count_route,
+        "below_threshold_events": list(result.below_threshold_events),
     }
 
 

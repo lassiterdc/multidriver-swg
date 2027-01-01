@@ -24,6 +24,10 @@ evaluated is a contradiction in the inputs and not a row of the matrix: the test
 naming the event before it publishes anything. An event of that kind can be typed none only when a pair was unevaluated, and
 that is the case the undefined-entry count exists to report.
 
+One selection keeps an event below its threshold by rule: the legacy rain selection records the event its loop stops on
+before testing it. The caller names the events such a selection kept; one of them that reaches neither criterion is left
+out of the matrix and the counts, and the result names it.
+
 The test calls `simulated_typing` once per vector and reads the label, the verdicts' unevaluated pairs and the invariant from
 the `SimulatedTyping` it returns, so no criterion is evaluated twice. The unmodelled-duration routes read a second criterion
 over the same vector, the criterion resolved over every duration of interest, through a walk of their own and not through
@@ -40,7 +44,7 @@ an `any_of` over the unmodelled-duration pairs reaches and the modelled criterio
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from types import MappingProxyType
 
@@ -246,6 +250,7 @@ class CommensurabilityResult:
     interval_route: str
     confidence_level: float
     unmodelled_count_route: str
+    below_threshold_events: tuple[str, ...] = ()
 
 
 def commensurability_test(
@@ -258,6 +263,7 @@ def commensurability_test(
     configuration: EventDefinitionConfiguration,
     interval_routes: MethodRegistry = INTERVAL_ROUTES,
     unmodelled_count_routes: MethodRegistry = UNMODELLED_COUNT_ROUTES,
+    kept_below_threshold: Collection[str] = (),
 ) -> CommensurabilityResult:
     """Compare the typing of the `observed` events with the typing of the `simulated` events by two resolved criteria.
 
@@ -267,7 +273,9 @@ def commensurability_test(
     the registry does not hold being refused with `UnknownMethodError`.
 
     Raises `CommensurabilityInvariantError`, naming the event, for an observed event that reaches neither criterion with
-    every pair of both evaluated, before anything is counted.
+    every pair of both evaluated, before anything is counted. `kept_below_threshold` holds the identifiers a selection that
+    keeps events below its threshold may have kept: such an event is not refused but left out and listed in
+    `below_threshold_events`.
     """
     if not isinstance(configuration, EventDefinitionConfiguration):
         raise ValueError(
@@ -283,11 +291,15 @@ def commensurability_test(
     matrix.columns.name = "simulated"
     undefined = 0
     unmodelled_count = 0
+    below: list[str] = []
     for event in observed:
         typing = simulated_typing(
             event.vectors.rain, event.vectors.surge, rain_criterion=rain_criterion, surge_criterion=surge_criterion
         )
         if typing.label is None and not typing.rain.unevaluated and not typing.surge.unevaluated:
+            if event.identifier in kept_below_threshold:
+                below.append(event.identifier)
+                continue
             raise CommensurabilityInvariantError(
                 f"observed event {event.identifier!r} is labelled {event.label.value!r} and reaches neither the rain nor "
                 "the surge criterion with every pair of both evaluated: an event that meets no classification threshold "
@@ -320,6 +332,7 @@ def commensurability_test(
         interval_route=configuration.interval_route,
         confidence_level=configuration.confidence_level,
         unmodelled_count_route=configuration.unmodelled_count_route,
+        below_threshold_events=tuple(below),
     )
 
 

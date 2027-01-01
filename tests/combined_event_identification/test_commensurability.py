@@ -270,6 +270,22 @@ def test_invariant_an_observed_event_reaching_neither_criterion_with_every_pair_
         _run(observed)
 
 
+def test_an_event_a_selection_kept_below_its_threshold_is_left_out_and_named():
+    """The legacy selection's sub-threshold event is neither refused nor counted, and an unnamed one is still refused."""
+    observed = [
+        _event("ok", EventType.RAIN, RAIN_HIT, SURGE_MISS),
+        _event("last", EventType.RAIN, RAIN_MISS, SURGE_MISS),
+    ]
+
+    result = _run(observed, kept_below_threshold={"ok", "last"})
+
+    assert result.below_threshold_events == ("last",)
+    assert int(result.matrix.to_numpy().sum()) == 1
+    assert result.intervals[EventType.RAIN].trials == 1
+    with pytest.raises(CommensurabilityInvariantError, match="'last'"):
+        _run(observed, kept_below_threshold={"ok"})
+
+
 def test_invariant_holds_over_generated_events_and_every_admitted_event_is_in_the_matrix_by_a_met_threshold():
     """Over random vectors, an event is refused exactly when nothing it states reaches and nothing is left unevaluated."""
     rng = random.Random(20260101)

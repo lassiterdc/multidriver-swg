@@ -586,7 +586,9 @@ def event_statistics_loading_cell(part, inputs):
     summaries = inputs["msel_combined_events"]
     tables = {key: summaries[summaries["event_type"] == key.removesuffix("_events")] for key in EVENT_KEYS}
     thresholds = {
-        statistic: sample_minimum_bound(tables[key][statistic].to_numpy(dtype=float), cls, statistic, None, LOWER).value
+        statistic: sample_minimum_bound(
+            {cls: {statistic: tables[key][statistic].to_numpy(dtype=float)}}, cls, statistic, None, LOWER
+        ).value
         for key, cls, statistic in (
             ("surge_events", "surge", SURGE_STATISTIC),
             ("rain_events", "rain", RAIN_STATISTIC),
