@@ -51,9 +51,11 @@ from typing import TYPE_CHECKING, Any
 import pandas as pd
 from matplotlib.figure import Figure
 
+from multidriver_swg.boundary_condition_output.output_sisters import LEGACY_EVENT_TYPE
 from multidriver_swg.combined_event_identification.configuration import RAIN, SURGE
 from multidriver_swg.combined_event_identification.criterion import AllOf, AnyOf, Pair, read_criterion
 from multidriver_swg.combined_event_identification.event_set import EventSetDocument, read_event_set
+from multidriver_swg.combined_event_identification.pairing import EventType
 from multidriver_swg.combined_event_identification.predicates import TypingBasis
 from multidriver_swg.combined_event_identification.statistics import PEAK, StatisticKey
 from multidriver_swg.dependence_modelling.artifact import JointModelArtifact
@@ -591,9 +593,10 @@ def _legacy_keep_rows(keep_function: Any, labelled: Any) -> Any:
         if valid.empty:
             return valid
         table = labelled(valid)
-        if "compound_event" not in table.columns:
-            table = table.assign(compound_event=table["combined_event"])  # legacy column name
-        flags = table[["surge_event", "rain_event", "compound_event"]]
+        legacy_flag = f"{LEGACY_EVENT_TYPE[EventType.COMBINED.value]}_event"
+        if legacy_flag not in table.columns:
+            table = table.assign(**{legacy_flag: table["combined_event"]})
+        flags = table[["surge_event", "rain_event", legacy_flag]]
         return valid.loc[keep_function(flags, event_type).index]
 
     return keep
