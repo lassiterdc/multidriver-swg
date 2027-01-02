@@ -61,8 +61,8 @@ CALIBRATION = ("marginal_distribution_fitting/gof_calibration.py", "calibrated_p
 # the line it opens on; each routes form holds two `(1 + count) / (m + 1)` divisions on that one line. A recorded
 # exception that matches no division is a finding, so the next shift is reported rather than silently excused.
 P_VALUE_DIVISIONS = (
-    ("dependence_modelling/cvm.py", 258),
-    ("dependence_modelling/cvm.py", 356),
+    ("dependence_modelling/cvm.py", 328),
+    ("dependence_modelling/cvm.py", 426),
     ("generator_validation/routes.py", 340),
     ("generator_validation/routes.py", 371),
 )
