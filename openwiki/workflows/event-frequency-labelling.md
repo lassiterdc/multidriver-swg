@@ -5,7 +5,7 @@ description: How the labelling rule assigns univariate and joint return periods 
 tags: [event-frequency, labelling, return-period, netcdf, correspondence]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-28T14:47:42.981Z
+    at: 2027-01-02T06:14:06.660Z
 sources:
   - id: openwiki-source-0ef749bd915931c053482f60
     resource: repo://src/multidriver_swg/boundary_condition_output/label_tables.toml
@@ -29,7 +29,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
   - id: openwiki-source-4502e3299f4e21e60492892a
     resource: repo://src/multidriver_swg/workflow/rule_runner.py
-generated: { by: "omp", at: "2026-12-28T14:47:42.981Z" }
+generated: { by: "omp", at: "2027-01-02T06:14:06.660Z" }
 ---
 
 # Event-frequency labels and target intervals
@@ -40,11 +40,11 @@ generated: { by: "omp", at: "2026-12-28T14:47:42.981Z" }
 
 - **Inactive:** If the run has no `[event_frequency_assessment]` table or the fit artifact has no fit, the rule does not open the selection, event or occurrence documents. It writes two typed zero-row label tables and an inactive `univariate_target_intervals.json` with a reason, no forms and a null pair.
 - **Active:** The rule validates the configured targets and forms, then resolves the selection's frequency table against the fit artifact before reading events. Each fitted statistic and duration needs a frequency entry and a variable mapping in `[event_frequency_assessment]`; entries for unfitted statistics are ignored. A statistic with one fitted method uses that method, while a statistic with both annual-maxima and peaks-over-threshold fits needs an explicit choice.
-- Observed statistics come from `event_set.json`. Generated events come from **assigned** rows of `synthesis_statistics.json`, joined by emission identity to `synthetic_forcing.json`; missing or extra series keys are errors. If there are generated events, an empty `simulated_occurrence.json` is an error: the synthetic-year count must come from its `year_count`, not from the number of events or the largest slot year.
+- Observed statistics come from `event_set.json`. Generated events come from **assigned** rows of ordinary synthesis's `synthesis_statistics.nc`, joined by emission identity to event series in `synthetic_forcing.nc`; duplicate assigned IDs and missing or extra series keys are errors. If there are generated events, an empty `simulated_occurrence.json` is an error: the synthetic-year count must come from its `year_count`, not from the number of events or the largest slot year.
 
 ## Assignment and label files
 
-In current univariate assignment, generated-event statistics are computed from the realized forcing series and observed statistics come from the event set. For each event and selected statistic/duration the rule requires a row or an explicit `unlabelled` reason, not both. A generated event with only one sample, a missing variable, or a series too short for the requested window can yield a reason; a fitted window that is not a whole number of event time steps is an error.
+In current univariate assignment, generated-event statistics are computed from the realized forcing series and observed statistics come from the event set. For each event and selected statistic/duration the rule requires a row or an explicit `unlabelled` reason, not both. A generated event with only one sample, a missing variable, or a series too short for the requested window can yield a reason; a fitted window that is not a whole number of event time steps is an error. Observed or generated values below the selected fit's supported level are also unlabelled rather than assigned a return period.
 
 Both label files use grouped NetCDF-4 with column nullability from the [label-table contract](boundary-condition-publication.md). `univariate_labels.nc` holds `labels_univariate`, keyed by `(event, statistic, duration)`, with a JSON `unlabelled` root attribute. `multivariate_labels.nc` holds `labels_multivariate`, keyed by `(event, statistic_subset, kind)`. On active runs its root attributes carry `unlabelled`, `unresolved`, `joint_query_points`, and `joint_query_replicates`.
 

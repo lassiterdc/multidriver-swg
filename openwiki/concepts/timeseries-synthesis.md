@@ -5,7 +5,7 @@ description: How the synthesis library admits candidates, composes and gates for
 tags: [time-series, synthesis, rainfall, water-level]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-28T14:47:42.981Z
+    at: 2027-01-02T06:14:06.660Z
 sources:
   - id: openwiki-source-39ccdd774090cab494a239ef
     resource: repo://src/multidriver_swg/combined_event_identification/pairing.py
@@ -37,6 +37,8 @@ sources:
     resource: repo://src/multidriver_swg/timeseries_synthesis/publisher.py
   - id: openwiki-source-92af499739139887f9f42129
     resource: repo://src/multidriver_swg/timeseries_synthesis/rain.py
+  - id: openwiki-source-b93bfbe8f5bd85057f81f17a
+    resource: repo://src/multidriver_swg/timeseries_synthesis/run_inputs.py
   - id: openwiki-source-bddea63abda01a8b5bd9d2c3
     resource: repo://src/multidriver_swg/timeseries_synthesis/scenario.py
   - id: openwiki-source-559ae925df82e3290ee0553b
@@ -45,6 +47,14 @@ sources:
     resource: repo://src/multidriver_swg/timeseries_synthesis/timing.py
   - id: openwiki-source-34ac2fd9c1cf72934381bf96
     resource: repo://src/multidriver_swg/timeseries_synthesis/window.py
+  - id: openwiki-source-b6d763f3ae7b3354d9b6d888
+    resource: repo://src/multidriver_swg/workers.py
+  - id: openwiki-source-89aced4de5f8b49205b0af8b
+    resource: repo://src/multidriver_swg/workflow/bodies/design_storms.py
+  - id: openwiki-source-8ffbded8b1ae5fcc3419901f
+    resource: repo://src/multidriver_swg/workflow/bodies/generator_validation.py
+  - id: openwiki-source-2083a4949749e43cc2acee7c
+    resource: repo://src/multidriver_swg/workflow/bodies/timeseries_synthesis.py
   - id: openwiki-source-c7dd7424a5e091be0ce95938
     resource: repo://src/multidriver_swg/workflow/design_graph.py
   - id: openwiki-source-b27a2f93c215033e37aa355a
@@ -53,14 +63,16 @@ sources:
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
-generated: { by: "omp", at: "2026-12-28T14:47:42.981Z" }
+generated: { by: "omp", at: "2027-01-02T06:14:06.660Z" }
 ---
 
 # Time-series synthesis, acceptance, and outputs
 
-The library transforms event statistics and observed donor series into forcing components. [Event occurrence](event-occurrence.md) supplies slots and candidate vectors. The `timeseries_synthesis` graph row reads the joint model, slots, candidate pools and observed record. It adds `lag_supports.json` only when the configured lag methods and truncation route reach a support entry; a `configured_lag`-only run does not need the file. The row declares `synthetic_forcing.json` and `synthesis_statistics.json`; frequency labelling and [boundary-condition publication](../workflows/boundary-condition-publication.md) read the forcing path. The row still runs a stub, not the synthesis library.
+The library transforms event statistics and observed donor series into forcing components. [Event occurrence](event-occurrence.md) supplies slots and candidate vectors. The registered `timeseries_synthesis` body takes the joint model, slots, candidate pools, observed record, observed tide, donor index and event set. It adds `lag_supports.json` only when the configured lag methods and truncation route reach a support entry; a `configured_lag`-only run does not need the file.
 
-The configured return-level design branch is separate: `timeseries_synthesis_design` reads the sampler's attempt and modal-vector artifacts and declares `design_storm_forcing.json` and `design_storm_outcomes.json`. If resolved targets reach the donor index, the graph also adds the observed record and donor index as inputs. The row still runs a stub. The vector and composition APIs below describe library behavior, not forcing produced by the installed graph.
+The ordinary row builds stochastic inputs from published artifacts and writes `synthetic_forcing.nc` and `synthesis_statistics.nc`. The installed input builder uses `legacy_components` with raw observed residuals; it refuses a tide route requiring separated residuals and mean sea level before drawing. The library's other forms do not imply that the ordinary row can construct them from the current observed record.
+
+The configured return-level branch is separate: `timeseries_synthesis_design` reads the sampler's attempt and modal-vector artifacts and publishes `design_storm_forcing.nc` and `design_storm_synthesis_statistics.nc`. When resolved targets reach the donor index, the graph adds that index, the observed record, observed tide and event set. The registered body builds inputs from the resolved design and composition catalog; without a design or with a zero-byte input it writes empty placeholders.
 
 ## Choose the form and admit inputs before drawing
 
@@ -111,11 +123,15 @@ Current tide composition sums predicted tide, separated NTR and a finite mean-se
 
 `synthesize()` preflights every supplied form and arm before evaluating any candidate. Per-candidate admission refusals have no executed attempt or replay token. An admitted candidate walks the supplied units until the first pass, exhaustion, or the configured attempt limit. Skips do not count as attempts. The split donor route counts compositions against that limit separately from driver rescalings and uses the gate's attribution to decide which search advances; the legacy policy does not use that attribution.
 
+The ordinary row passes its granted CPU count to the orchestrator. Admission and seed registration happen in candidate order in the parent; for the split donor route, `donor_orders:<event_type>:<candidate_index>` keys each stochastic candidate's donor-order stream. Admitted attempt walks can run in forked workers. Collection restores original candidate order, including refusals, before assignment, so completion order and CPU count do not change the emitted slot sequence.
+
 For catalog entries, `attempt()` composes the selected form, applies the window rule, then checks the final series. A composition failure returns no series and bypasses the gate. The configured rainfall window uses on-grid buffers and extends over positive rainfall and, where applicable, the NTR peak. The legacy per-type route uses legacy buffers and is refused for conventional design storms. The gate always checks series integrity and returns one primary failure; the legacy policy then checks only attainment, while the current policy also checks feasibility, duration, and any applicable enabled optional checks.
 
 Stochastic mode evaluates the whole pool for each event type before assigning passing candidates to slots. The statistics table distinguishes rejected, assigned, and admissible-but-unassigned candidates; only assigned candidates emit series. Return-level mode emits each passing catalog entry under its design-event ID with no slot assignment. A candidate shortfall raises `SynthesisRunFailure` with the event type and candidate outcomes; a reached legacy snapshot guard raises the same exception with the guard identifier. Neither failure returns published outputs.
 
 The publisher returns an in-memory xarray dataset, a candidate statistics frame with column attributes, and an optional attempt diagnostic frame. Each emitted event has its own `time__<key>` axis and `<key>__<variable>` names; non-applicable fields are metadata, not fabricated series. Event keys and form/arm must match the emitting statistics rows. This boundary does not write the downstream boundary-condition store.
+
+The row wrapper writes the forcing dataset at the NetCDF root and the candidate table in `tables/statistics` in a separate NetCDF file. When the result carries an attempt diagnostic frame it writes `synthesis_diagnostic.nc` beside them, otherwise it removes an existing diagnostic file. The diagnostic is not a mandatory graph output.
 
 ## Handoff to frequency labelling
 
@@ -125,8 +141,8 @@ The reader treats a zero-byte input as empty for that side of the join, so the t
 
 ## Handoff to generator validation
 
-The [validation library](../workflows/generator-validation.md) requires both synthesis files. Despite the `.json` names, it opens the `tables/statistics` group and the forcing root as NetCDF-4. Unlike labelling, validation rejects either file when it is zero bytes. Its simulated-statistic input uses assigned rows' `__realized` columns and looks up each unique emission identity in the separately supplied `simulated_labels.json`; it does not infer the validation class from the candidate's event type.
+The [validation library](../workflows/generator-validation.md) requires both synthesis NetCDF-4 files and reads the `tables/statistics` group and the forcing root. Unlike the labelling reader, the validation library rejects either file when it is zero bytes. Its simulated-statistic input uses assigned rows' `__realized` columns and looks up each unique emission identity in the separately supplied `simulated_labels.json`; it does not infer the validation class from the candidate's event type.
 
-This library input contract is not the current graph wiring. The `generator_validation` row declares reads of the observed record, event set, and boundary-condition output, and still runs a stub; it does not connect these synthesis files to the validation library.
+The installed `generator_validation` body passes its graph inputs, including both synthesis files, to the validation library. It does not read the re-expressed boundary-condition publication. At the workflow boundary, a zero-byte upstream input produces an empty placeholder rather than invoking the validation readers.
 
 See [System boundaries](../architecture/system-boundaries.md) for graph ownership and [Estate and revision](../configuration/estate-and-revision.md) for configuration and run preparation.

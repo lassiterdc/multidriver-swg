@@ -5,10 +5,8 @@ description: Complete-event copula input, per-class vine fitting and persistence
 tags: [dependence, copula, modelling, sampling]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-28T14:47:42.981Z
+    at: 2027-01-02T06:14:06.660Z
 sources:
-  - id: openwiki-source-eaa7c87e315eeef87b542a2e
-    resource: repo://src/multidriver_swg/dependence_modelling/__init__.py
   - id: openwiki-source-425f6dbe266328f8352fd268
     resource: repo://src/multidriver_swg/dependence_modelling/adapter.py
   - id: openwiki-source-4a8470c526ee25c314b8d6f6
@@ -41,22 +39,28 @@ sources:
     resource: repo://src/multidriver_swg/monte_carlo_design_storms/design_inputs.py
   - id: openwiki-source-daf4751ab732654a5a7adc3d
     resource: repo://src/multidriver_swg/monte_carlo_design_storms/row.py
+  - id: openwiki-source-06818197a51b29730a364b83
+    resource: repo://src/multidriver_swg/workflow/bodies/dependence_modelling.py
+  - id: openwiki-source-eb68fdddbdee5c63e59e0862
+    resource: repo://src/multidriver_swg/workflow/bodies/event_occurrence.py
   - id: openwiki-source-c7dd7424a5e091be0ce95938
     resource: repo://src/multidriver_swg/workflow/design_graph.py
   - id: openwiki-source-b27a2f93c215033e37aa355a
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
-generated: { by: "omp", at: "2026-12-28T14:47:42.981Z" }
+generated: { by: "omp", at: "2027-01-02T06:14:06.660Z" }
 ---
 
 # Joint dependence modelling
 
-The package implements a vine copula per event class. The installed workflow runs [`dependence_diagnostics`](dependence-diagnostics.md) to compare grid settings after marginal acceptance, before a dependence setting is chosen. The separate `dependence_modelling` row requires complete selection and declares `fit_input_census.json` and `joint_model.json`, but still dispatches to a stub. Call `final_fit` directly for the computation described below; the diagnostic record is not a published final model.
+The package implements a vine copula per event class. The installed workflow runs [`dependence_diagnostics`](dependence-diagnostics.md) to compare grid settings after marginal acceptance, before a dependence setting is chosen. The separate registered `dependence_modelling` row requires complete selection and calls `final_fit` to publish `fit_input_census.json` and the class-keyed `joint_model.json`; the diagnostic record is not a final model.
 
 ## Fit input and missingness census
 
 `fit_input.read_fit_input` joins `accepted_marginals.json`, `copula_input.json`, the ordered modelled-statistic vocabulary and the selection's dependence entries. It reads only selected classes. The copula input declares `route` (`rank` or `fitted-marginal`), `count`, `columns`, `events` and `rows`; accepted marginal entries identify the fitting method for each statistic. The reader retains producer row order, rearranges columns to vocabulary order and returns read-only numeric tables. It rejects inconsistent counts and statistic sets, duplicate event identifiers, invalid conditioning sets and missing or nonfinite cells before any library call. Extra unrelated producer keys do not break the reader.
+
+The final-fit row takes vocabulary order from the accepted marginal keys. The fit-input record also retains the accepted fit definitions and whether the producer clipped the cells, so diagnostics and delegated selection can run fitted-marginal bootstrap replicates.
 
 The registered marginal acceptance body builds each copula table from events with every modelled statistic present, in event-set order. On the current side, `rank` uses per-column midranks divided by $n+1$; `fitted-marginal` uses the accepted fits' truncated CDFs and clips cells to $[0.5/n, 1-0.5/n]$. The pre-refactor side supports the fitted route without clipping, not the rank route.
 
@@ -76,11 +80,13 @@ For a record-year replicate, pass both the ordered draw of years and the `EventY
 
 `JointModelArtifact` carries class, ordered statistics, fit settings and full controls, thread count, library version and embedded vine JSON. `artifact.write` refuses a model whose library round trip changes its embedded representation. The reader requires the known schema and version, required fields with only recognized optional fields, the installed library version and one fit thread. Serialization uses compact sorted-key JSON with a trailing newline; consumers should load models through the reader instead of interpreting embedded library fields themselves.
 
-### Design copulas and workflow limits
+### Named design copulas and admission
 
 A missing `model_role` means `event_class`. A `design_storm` model defines return-period dependence and refuses lag statistics; a separate `auxiliary_timing` model may include lag. A fit with an eligible-event population records that identifier together with the vine's admissible conditioning sets. The design consumer checks that declared input populations agree and consults the conditioning sets for companion draws.
 
-The configured graph declares one `<identifier>.json` output on `dependence_modelling` for each design or timing copula the sampler reads. These are single-model artifacts, not entries fetched from the class-keyed `joint_model.json`. The sampler has a real body and attempts to read those files through `artifact.read`; the dependence row is still a stub, so a declared copula path is not a usable fitted model.
+The configured graph declares one `<identifier>.json` output on `dependence_modelling` for each design or timing copula the sampler reads. The current producer resolves each file stem to a selected event class and refuses unknown identifiers before writing outputs. It fits the named artifact with role `design_storm` and population `<class>_events`, separately from the class-keyed generation artifact. The sampler reads the named single-model files directly.
+
+Declaring a timing copula edge does not make this producer emit an `auxiliary_timing` model: the sampler requires that distinct role. Likewise a named return-period artifact is not enough to admit a joint target; the margins, occurrence basis, statistic subset, and conditioning requirements still have to pass design admission.
 
 ## Draws and real-space conversion
 
@@ -94,9 +100,9 @@ Conditional draws require an admissible conditioning set (the vine must place th
 
 `event_occurrence_modelling.supply_candidates` takes the models keyed by event type, caller-supplied marginal maps and a classification predicate, and the slot table. It counts the slots for each model's type and obtains that type's `candidates:<type>` stream from the run keyring. Changing the reserve for one type does not perturb the draws for another.
 
-`candidate_pool` draws in batches with `sample`, maps each batch through `to_real_space`, then keeps only fully valid rows that the predicate labels as the requested type. It owns reserve sizing, invalid and other-type counts, and the draw limit; exhausting that limit before filling the pool raises `CandidateShortfall`. A type with no slots draws nothing. Neither the vine artifact nor the inverse-map adapter makes these decisions.
+`candidate_pool` draws in batches with `sample`, maps each batch through `to_real_space`, and by default keeps only fully valid rows that the predicate labels as the requested type. It also supports a selected keep function. The pool owns reserve sizing, invalid and other-type counts, and the draw limit; exhausting that limit before filling the pool raises `CandidateShortfall`. A type with no slots draws nothing. Neither the vine artifact nor the inverse-map adapter makes these decisions.
 
-The graph declares the same handoff as an artifact dependency: `event_occurrence_candidates` reads `joint_model.json` alongside the slots, accepted marginals, and event set. Its declared `candidate_pools.json` feeds synthesis. These edges do not call the library APIs in the installed workflow.
+The registered `event_occurrence_candidates` row reads `joint_model.json` alongside the slots, accepted marginals, and event set. It supplies `candidate_pools.json` to the registered stochastic synthesis row.
 
 ## Joint exceedance
 
@@ -106,7 +112,7 @@ The result carries counts, mean probability, standard error across replicates an
 
 Joint design targets instead need a probability and gradient at a vector of marginal probabilities, without simulation. `regular_exceedance` selects a registered evaluator that admits the requested subset. Its default `closed_form_pair` handles a first-tree pair, or any pair in a zero-truncated independent vine. If no evaluator admits the subset, the design is refused; the sampled query is not a fallback.
 
-The registered [frequency labelling](../workflows/event-frequency-labelling.md) row is another consumer of saved joint models. For current multivariate assignment, it reads class models, gets marginal maps from accepted fits and rates from the observed occurrence record, and labels observed and generated events by class. A missing or zero-byte joint-model artifact contributes no model classes; this does not turn the dependence fit stub into a model producer.
+The registered [frequency labelling](../workflows/event-frequency-labelling.md) row is another consumer of saved joint models. For current multivariate assignment, it reads class models, gets marginal maps from accepted fits and rates from the observed occurrence record, and labels observed and generated events by class. An absent or zero-byte joint-model file contributes no model classes.
 
 ## Related pages
 

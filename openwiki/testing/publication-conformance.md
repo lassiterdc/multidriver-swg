@@ -5,7 +5,7 @@ description: The independent conformance vocabulary, authored nine-class diagnos
 tags: [conformance, mathematics, diagnosis, testing]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-30T05:40:27.715Z
+    at: 2027-01-02T06:14:06.660Z
 sources:
   - id: openwiki-source-05ccef8d4cf1698187f20464
     resource: repo://pyproject.toml
@@ -33,9 +33,7 @@ sources:
     resource: repo://src/multidriver_swg/method_attribution/resolution.py
   - id: openwiki-source-b68308bd6c2a1cf8f56e1fff
     resource: repo://src/multidriver_swg/method_attribution/status_table.py
-  - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
-    resource: repo://src/multidriver_swg/workflow/Snakefile
-generated: { by: "omp", at: "2026-12-30T05:40:27.715Z" }
+generated: { by: "omp", at: "2027-01-02T06:14:06.660Z" }
 ---
 
 # Publication-math status and divergence diagnosis
@@ -98,7 +96,7 @@ The committed `equation_check.py` takes the equation ID from the calling test’
 
 These committed checks describe intended coverage, not an observed test result or a refresh of the package-relative attribution status table.
 
-The boundary-condition publication gate checks artifact contracts, not manuscript equations. Generated series check counts, year count, reconciliation, identity and attributes; label tables check keys, identity and attributes. Design-storm catalogs check keys, counts and completeness, parentage, donor provenance and policy before year count, identity and attributes. Those design checks reconcile catalog rows against the carried design and synthesis evidence, not against a manuscript equation or the attribution status table.
+The boundary-condition publication gate checks artifact contracts, not manuscript equations. Generated series check counts, year count, reconciliation, identity and attributes; label tables check keys, identity and attributes. Design-storm catalogs check keys, counts and completeness, parentage, donor provenance and policy before identity and attributes. Those design checks reconcile catalog rows against the carried design and synthesis evidence, not against a manuscript equation or the attribution status table.
 
 The gate runs the checks before writing to a private path and committing the result. The writer itself projects and stores the root dataset and grouped tables through the selected container without deriving equation status. Passing the artifact gate is not evidence of numerical equation coverage or of a nonblocking citation disposition.
 
@@ -108,7 +106,7 @@ Generator validation answers a separate question: its contributors publish compa
 
 The dependence package provides an explicit pre-refactor/current pair for the manuscript's E-13/E-14 Cramér-von Mises rule. Both sides use squared empirical-versus-fitted joint CDF distances, but the manuscript side scores simulated tables against the same fit without refitting, computes the lower-tail empirical probability, and rejects below the critical value. Its optional fixed seeds are reused across draws, so a seeded null is not a set of independent draws.
 
-The current `cvm_test` instead refits the vine for each rank-route bootstrap replicate, computing the upper-tail probability `(1 + count(null >= observed)) / (B + 1)`. It returns failed calibration without a probability or verdict if any replicate fails; fitted-marginal replicates are currently refused because the necessary single-sample marginal fitting interface is unavailable. A numerical comparison between these rules is not a test of their equivalence.
+The current `cvm_test` refits the vine for each bootstrap replicate and computes the upper-tail probability `(1 + count(null >= observed)) / (B + 1)`. It withholds the probability and verdict if any replicate fails. On the fitted-marginal route it maps each simulated column back through the accepted marginal, refits that marginal, and maps the values forward through the refit before fitting the vine. Missing accepted marginals still prevent fitted-marginal calibration. A numerical comparison between these rules is not a test of their equivalence.
 
 Before each rank-route refit, the bootstrap draw is reranked column by column with `empirical_cdf(column, 0.0, 0.0, "average")`: rank divided by `n + 1`, with tied values sharing the midrank position. This marginal reranking is distinct from the joint empirical CDF used to score the replicate.
 

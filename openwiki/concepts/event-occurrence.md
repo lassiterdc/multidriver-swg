@@ -5,7 +5,7 @@ description: How calendar coverage and classified events become annual counts, s
 tags: [event-occurrence, coverage, simulation, sampling]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-28T14:47:42.981Z
+    at: 2027-01-02T06:14:06.660Z
 sources:
   - id: openwiki-source-b98a31da6c93ba1cdb628ccb
     resource: repo://docs/main-configuration.md
@@ -37,13 +37,17 @@ sources:
     resource: repo://src/multidriver_swg/monte_carlo_design_storms/uncertainty.py
   - id: openwiki-source-62fcd54400593fae524757b0
     resource: repo://src/multidriver_swg/timeseries_synthesis/orchestrator.py
+  - id: openwiki-source-eb68fdddbdee5c63e59e0862
+    resource: repo://src/multidriver_swg/workflow/bodies/event_occurrence.py
   - id: openwiki-source-c7dd7424a5e091be0ce95938
     resource: repo://src/multidriver_swg/workflow/design_graph.py
   - id: openwiki-source-b27a2f93c215033e37aa355a
     resource: repo://src/multidriver_swg/workflow/graph.py
+  - id: openwiki-source-f0ef694cda92c207cdb31d2a
+    resource: repo://src/multidriver_swg/workflow/pre_run.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
-generated: { by: "omp", at: "2026-12-28T14:47:42.981Z" }
+generated: { by: "omp", at: "2027-01-02T06:14:06.660Z" }
 ---
 
 # Event occurrence, slots, and candidate supply
@@ -68,13 +72,13 @@ Marginal and dependence refits concatenate event rows in drawn-year order, repea
 
 ## Simulated years and slot identity
 
-`simulate_counts` uses a caller-provided generator and returns exactly `synthetic_years` rows. The default `resample_record_years` samples observed annual rows uniformly with replacement, retaining each sampled year's three counts together and recording its zero-based row position as `source_year`. `independent_poisson` draws the types separately at their observed rates, sets `source_year` to null, and can produce count combinations never seen together in the observed record. Neither route can draw from an empty observed record.
+On the current side, `simulate_counts` uses a caller-provided generator and returns exactly `synthetic_years` rows. The default `resample_record_years` samples observed annual rows uniformly with replacement, retaining each sampled year's three counts together and recording its zero-based row position as `source_year`. `independent_poisson` draws the types separately at their observed rates, sets `source_year` to null, and can produce count combinations never seen together in the observed record. Neither current route can draw from an empty observed record.
 
 `slot_table` expands the simulated counts into `(event_type, year, event_number)` keys. `year` is the zero-based simulated row, not a calendar year; numbering starts at one within each type and year. `check_cardinality` requires one event per slot and reports missing or extra keys, duplicate event keys, and numbering gaps. This checks event identity, not just equal totals.
 
 ## Candidate pools and synthesis handoff
 
-`supply_candidates` builds one pool per model type, sizing it from that type's slots and reserve. Each type uses its own `candidates:<type>` stream from the run keyring, so changing another type's reserve does not perturb its pool. `candidate_pool` draws batches from the vine, inverse-maps the vectors, rejects rows with any invalid coordinate, and retains only vectors the classification predicate labels as the requested type. It aims for the ceiling of the slot count times `1 + reserve` (the product is rounded to nine decimal places before taking the ceiling). A type with zero slots draws nothing; exhausting the draw limit before reaching the target raises `CandidateShortfall`.
+`supply_candidates` builds one pool per model type, sizing it from that type's slots and reserve. Each type uses its own `candidates:<type>` stream from the run keyring, so changing another type's reserve does not perturb its pool. `candidate_pool` draws batches from the vine and inverse-maps the vectors. The current keep rule rejects rows with any invalid coordinate and retains only vectors the classification predicate labels as the requested type. The pool aims for the ceiling of the slot count times `1 + reserve` (the product is rounded to nine decimal places before taking the ceiling). A type with zero slots draws nothing; exhausting the draw limit before reaching the target raises `CandidateShortfall`.
 
 Pool order is draw order. `assign` uses a caller-supplied acceptance mask to give the k-th accepted candidate to the k-th slot of that type, ordered by year and event number. It raises `CandidateShortfall` if there are too few accepted candidates; it does not reuse a vector or silently reduce the slot count.
 
@@ -86,13 +90,17 @@ For a generated-series boundary-condition publication, the gate checks both the 
 
 `[event_occurrence_modelling]` records the year start, missing-day limit, synthetic year count, candidate reserve and draw limit, and optional count route. Omitting the route selects the default; run preparation rejects unregistered route names.
 
-The graph declares `event_occurrence_counts` to produce observed and simulated occurrence records, slots, and a report figure. `event_occurrence_candidates` reads those slots with the joint model, accepted marginals, and event set, and declares candidate pools, rejected draws, and a second report figure. Neither row has a registered compute body, so dispatch selects the placeholder writer. Synthesis declares the slots and pools as inputs but is itself a stub. The callable occurrence APIs do not depend on these workflow bodies.
+`event_occurrence_counts` reads the assembled record and classified event set, independently of accepted marginals and fitted dependence. It publishes observed and simulated occurrence JSON, `event_slots.json`, and an occurrence report. At complete selection, `event_occurrence_candidates` combines those slots with the joint models, accepted marginals, and event set. It refuses slots for an unfitted class and publishes `candidate_pools.json`, `rejected_draws.json`, and a separate report. Both rows have registered compute bodies; they emit placeholders only when a declared input is itself an empty placeholder. The registered synthesis row consumes the pools and slots.
+
+The counts row resolves count simulation, numbering, and rate reporting separately. Legacy simulation uses the study's literal seed and draws `ceil(1.5 * synthetic_years)` years; the current row instead records its keyed seed origin and enforces the configured year count. Legacy numbering adds a running `event_id` across types and years, retaining the three slot keys.
+
+The candidates row rebuilds marginal maps per model class and classifies real-space draws using the resolved rain and surge criteria in the event set. The selected typing side supplies the classification; the separately selected legacy keep side applies the study's Boolean filters rather than requiring the resulting label to equal the pool type.
 
 The registered [frequency-labelling row](../workflows/event-frequency-labelling.md) declares both occurrence records as dependencies. For generated labels it reads `year_count` from `simulated_occurrence.json`, not from the number of slots or assigned events. A zero-byte occurrence placeholder supplies no year count; if there are generated events on the active labelling path, the row refuses that input.
 
 For current multivariate labelling with available joint models, the observed occurrence record supplies the class event rate and record-year count. A zero-byte observed occurrence placeholder is refused on that path.
 
-Separately, when a configured design target requires occurrence data, the [design-storm sampler](design-storm-sampling.md) declares `observed_occurrence.json` as an input and reads it as a structured occurrence record. This is a separate branch, not an implementation of the occurrence-count row.
+Separately, when a configured design target requires occurrence data, the [design-storm sampler](design-storm-sampling.md) declares `observed_occurrence.json` as an input and reads it as a structured occurrence record. This branch consumes the counts row's observed record, not the simulated slots or candidate pools.
 
 ## Related pages
 

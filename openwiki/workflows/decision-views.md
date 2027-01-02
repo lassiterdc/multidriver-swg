@@ -5,7 +5,7 @@ description: Follow eight decision views from workflow evidence to offline compa
 tags: [decision-support, evidence, reporting, selection]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-28T14:47:42.981Z
+    at: 2027-01-02T06:14:06.660Z
 sources:
   - id: openwiki-source-771d8899838a4b811bf33c63
     resource: repo://src/multidriver_swg/interactive_decision_support/adapters/statistics.py
@@ -43,7 +43,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/selection_summary.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
-generated: { by: "omp", at: "2026-12-28T14:47:42.981Z" }
+generated: { by: "omp", at: "2027-01-02T06:14:06.660Z" }
 ---
 
 # Decision evidence, offline views, and applying selections
@@ -81,19 +81,23 @@ The dependence row alone declares a display input. Preparation records the outco
 | `elected-not-called` | No procedure result exists yet. |
 | `called` | Compare the procedure's recorded evidence digests with the page's evidence. With matching evidence, mark the corresponding choice key and identifier when present; otherwise report that the result was made on other evidence and do not mark a choice. |
 
+Separate from the procedure result, the view lists the choices in force from the run's configuration and selection. It shows the recorded writer when available and marks a choice as confirmed on the evidence shown only when its recorded evidence matches the page evidence.
+
 ## What is emitted and what is persisted?
 
 The controller generates copyable TOML for a selected choice, not an applied decision. Its header names the judgement, the interactive writer and the evidence path/digest pairs. Its body carries the entry type, selected identifiers, the choice-key fields and optional justification. It neither edits the prepared selection nor updates the main configuration; those remain the responsibility of the designated writer and loader.
 
 ## Which views are available at a checkpoint?
 
-All eight `ids_*` rows use the shared `view` body and publish a report directory with `index.html` when reached. The threshold sweep reads pre-selection data; the pooling view reads both outputs of the licence checkpoint, and the frequency view reads the fit checkpoint's output. When targeted, the threshold and pooling pages can be present at a licence stop, and the frequency page can be present at a fit stop. The stop retains a downstream report row only if it needs no selection stage and none of its transitive inputs were cut. Views that depend on the combined event set or later evidence cannot be built at those stops.
+All eight judgement view rows use the shared `view` body and publish a report directory with `index.html` when reached. The threshold sweep reads pre-selection data; the pooling view reads both outputs of the licence checkpoint, and the frequency view reads the fit checkpoint's output. When targeted, the threshold and pooling pages can be present at a licence stop, and the frequency page can be present at a fit stop. A checkpoint stop can retain a report row in its cut only if the row needs no selection stage and none of its transitive producers were cut. Views that depend on the combined event set or later evidence cannot be built at those stops.
+
+With human review enabled, the last producer of a judgement's evidence is also a checkpoint. For a relevant interactive judgement, the review checks the evidence stamps at all needed choice addresses against the artifacts just built. If any confirmation is missing or stale, it cuts the judgement's consumers and their downstream work, not the producers of the judgement's evidence. The report-row exception does not reinstate rows explicitly cut by review.
 
 ## Apply a fragment
 
 Save the emitted text as a TOML file and run `multidriver-swg select apply FRAGMENT RUN_DIR`. Apply requires exactly the judgement's evidence records, recomputes their digests under the run directory, and rejects a mismatch before staging writes. It resolves paths from `run_start.json` and the main configuration, then verifies that each chosen identifier belongs to its own choice key. Neither the figure-only inputs nor the prepared selection used for procedure display belong in the fragment's evidence header.
 
-Apply validates staged writes before committing. Selection-target judgements update their addressed entries in the selection document. Threshold and exclusion edits can stage both a note in the selection document and a main-configuration edit. The selection file is renamed first: if the configuration rename fails, the command reports incomplete application but cannot roll back the committed note. Reapplying an unchanged configuration choice with a new note updates the note without rewriting the configuration.
+Apply validates staged writes before committing. Selection-target judgements update their addressed entries in the selection document. Thresholds and exclusions edit the event-definition table in a standalone configuration, or in the referenced run definition for a run-entry configuration. If the selection document exists, apply also records the evidence there, even when the configured value is unchanged. An application with no justification clears an old note at that address; a fragment with a justification requires a selection document. When both files change, the selection file is renamed first: a failure to rename the configuration or run definition reports incomplete application and does not roll back the committed selection write.
 
 The separate `selection_summary.html` report reads the choices currently in force and shows a justification only when its recorded choice matches the canonical value at that address. A note left by a failed configuration rename therefore does not explain a different value.
 

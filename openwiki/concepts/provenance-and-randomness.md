@@ -5,7 +5,7 @@ description: How per-rule identity and seed origins become cumulative run proven
 tags: [provenance, randomness, workflow, reporting]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-28T14:47:42.981Z
+    at: 2027-01-02T06:14:06.660Z
 sources:
   - id: openwiki-source-032771d5644a544086219fbf
     resource: repo://src/multidriver_swg/boundary_condition_output/identity.py
@@ -45,8 +45,14 @@ sources:
     resource: repo://src/multidriver_swg/run_configuration/seed_contract.py
   - id: openwiki-source-9fe9d3061e612c252889a866
     resource: repo://src/multidriver_swg/run_configuration/seed_propagation.py
+  - id: openwiki-source-62fcd54400593fae524757b0
+    resource: repo://src/multidriver_swg/timeseries_synthesis/orchestrator.py
   - id: openwiki-source-a6056021dbfde44d7025a772
     resource: repo://src/multidriver_swg/timeseries_synthesis/replay_driver.py
+  - id: openwiki-source-b6d763f3ae7b3354d9b6d888
+    resource: repo://src/multidriver_swg/workers.py
+  - id: openwiki-source-eb68fdddbdee5c63e59e0862
+    resource: repo://src/multidriver_swg/workflow/bodies/event_occurrence.py
   - id: openwiki-source-0a1a55ae1a1203be303d69b5
     resource: repo://src/multidriver_swg/workflow/end_of_run.py
   - id: openwiki-source-9239874f5ebb25aa0025708c
@@ -55,6 +61,8 @@ sources:
     resource: repo://src/multidriver_swg/workflow/fingerprint.py
   - id: openwiki-source-b27a2f93c215033e37aa355a
     resource: repo://src/multidriver_swg/workflow/graph.py
+  - id: openwiki-source-3303966fafffac5ffac9a0e7
+    resource: repo://src/multidriver_swg/workflow/missing_computation.py
   - id: openwiki-source-f0ef694cda92c207cdb31d2a
     resource: repo://src/multidriver_swg/workflow/pre_run.py
   - id: openwiki-source-bf6c4c7df02271a2625e7715
@@ -67,16 +75,16 @@ sources:
     resource: repo://src/multidriver_swg/workflow/run_graph.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
-generated: { by: "omp", at: "2026-12-28T14:47:42.981Z" }
+generated: { by: "omp", at: "2027-01-02T06:14:06.660Z" }
 ---
 
 # Producer identity, run provenance, reports, and seed contracts
 
 ## Identity is declared by producers
 
-`ImplementationIdentity` names a system, implementation, code version, and declared package versions. `run_rule()` takes the system from the graph row, the implementation from the body, and the code version from the running checkout. After the body returns, the runner writes method entries and then `implementation_identity.json`; it persists the body's returned `SeedOrigin` or explicit null. A raised exception or invalid return prevents these writes for that attempt. The runner uses no third-party package versions. Attribution stamps `use-resolution`, frequency fitting stamps `exceedance-fit`, and placeholders stamp `stub`.
+`ImplementationIdentity` names a system, implementation, code version, and declared package versions. `run_rule()` takes the system from the graph row, the implementation from the body, and the code version from the running checkout. After the body returns, the runner writes method entries and then `implementation_identity.json`; it persists the body's returned `SeedOrigin` or explicit null. A raised exception or invalid return prevents these writes for that attempt. The runner uses no third-party package versions. Attribution stamps `use-resolution`, frequency fitting stamps `frequency-rules`, and placeholders stamp `stub`.
 
-The registered diagnostics body stamps `dependence-diagnostics` and the labelling body stamps `labelling`. The threshold sweep shares `event-rules` with the event-selection bodies; the interactive decision views stamp `view`. These are implementation names from the registry, not graph system names or artifact filenames.
+The registered diagnostics body stamps `dependence-diagnostics` and the labelling body stamps `frequency-rules`. The threshold sweep shares `event-rules` with the event-selection bodies; the interactive decision views stamp `view`. These are implementation names from the registry, not graph system names or artifact filenames.
 
 `resolve_package_versions()` resolves declared distribution names against the running environment and refuses absent distributions. It is not a census of installed packages: the shipped runner passes an empty tuple directly.
 
@@ -104,15 +112,21 @@ Version stacking compares producer identities within each system, including pack
 
 An implementation identity describes a producer, not its data. For frequency assessment the record ID hashes the assembled record bytes, and a fit ID hashes that record ID plus the statistic and method settings, not measured scores. Boundary-condition `identify()` instead hashes the stored-value projection and binds it to a parent ID if present, rather than hashing the file bytes.
 
-`row_fingerprint()` is a separate `row-fingerprint:1` hash of non-file inputs: row name, the run-start seed, the row's own table, declared foreign fields, and any declared optional foreign tables (including their absence). The Snakefile binds it into `params` for both checkpoint and ordinary rows so the engine can rerun when those settings change. Candidate floors reach the fit through `observed_record.json`, a tracked file input, not through a duplicate fingerprint field.
+`row_fingerprint()` is a separate `row-fingerprint:1` hash of non-file inputs: row name, the run-start seed, the row's own table, declared foreign fields, and any declared optional foreign tables (including their absence). When declared, it also includes effective method sides, selection values with notes, writers and stamps stripped, and resolved settings. The Snakefile binds it into `params` for both checkpoint and ordinary rows. Candidate floors reach the fit through `observed_record.json`, a tracked file input, not through a duplicate fingerprint field.
 
 For a configured design, the run graph attaches the resolved target document and configured coordinates to the sampler and publisher rows. Their fingerprints include those resolved settings, so a change to the targets inside a design file can trigger a rebuild even when the configured file path is unchanged.
 
+Design synthesis additionally fingerprints the storm list and its referenced file digests. A changed pattern file affects synthesis and its consumers, not the sampler's fingerprint.
+
 Rows with display inputs also fingerprint their declared decisions' procedure outcomes; a missing outcome means `interactive`. For example, `ids_dependence` declares the `dependence` outcome. The Snakefile passes that outcome to the runner and appends the prepared selection as a display input only when the procedure was `called`. Separately, `selection_summary` declares a selection-document input whenever run-start names a document, so even a note-only rewrite can rerun that row.
+
+On normal preparation a needed row is scheduled for rebuild if its previous identity says `stub`, or if a declared output exists but its identity is missing. Targeted downstream consumers join the rebuild list, even if a checkpoint can still cut them. `rebuild_pending.json` retains per-row tokens across starts; after a real body succeeds, the runner writes the matching `{row}/rebuilt.json` token so the next preparation can clear that entry. Stub bodies do not acknowledge rebuilds.
 
 ## Completion persistence and report ownership
 
 The final record is the directory `end_of_run/record`. Under the normal workflow, `write_end_of_run_record()` receives working directory, targets, and run-start together, writes `provenance.json`, then conditionally writes divergence reports. Supplying only some of those three arguments raises `TypeError`; supplying none supports a divergence-only record without making a provenance claim.
+
+Resource accounting is separate from the scientific fingerprint. The runner writes `{row}/granted.json` and passes the granted CPU count to the body; both engine row forms declare `{row}/benchmark.tsv`. The closing step writes `resource_use.json` for rows with a benchmark file, joining configured request, actual grant, elapsed seconds, CPU seconds and sampled peak memory. Missing benchmark measurements (`NA`) become null.
 
 The current `end-of-run-provenance:4` envelope contains `format`, `inputs`, `seeds`, `identities`, `exercised_systems`, `invocation_rules`, `side_record`, `rule_identities`, and `mixed_systems`. System and rule identities carry implementation, code version and package versions. The side mapping is carried unchanged. The reader checks the closed envelope and parses seed origins to validate them, but returns the JSON document, not parsed `SeedOrigin` objects. An old `:3` record needs the final step rerun.
 
@@ -120,7 +134,7 @@ Divergence text and HTML are written only when the side record selects at least 
 
 The final step writes report artifacts, not the engine's assembled report. The Snakefile flags declared report outputs using graph `report_items`, flags the final directory's HTML under `Divergence report`, and keeps the final rule local to the driver. `ReportItem` requires a nonempty heading and a case-sensitive page-native suffix (`.html`, `.svg`, `.png`, `.jpg`, `.jpeg`, or `.gif`) on the file or on the entry page of a directory. The graph requires the item to name its own declared output. The `ids_*` view directories use `index.html` under `Decision views`; the selection summary appears under `Selections`.
 
-The graph flags `citation_section.html` under `Citation`, and `occurrence_figures.html` and `candidate_figures.html` under `Event occurrence`. The occurrence-count row can enter the target list once its observed-record and event-set producers are admitted; the candidate row needs complete selection or delegation and its own input producers. Checkpoint pruning can still remove either row. Both occurrence rows are stubs: a report flag does not mean a scientific figure was rendered.
+The graph flags `citation_section.html` under `Citation`, and `occurrence_figures.html` and `candidate_figures.html` under `Event occurrence`. The occurrence-count row can enter the target list once its observed-record and event-set producers are admitted; the candidate row needs complete selection or delegation and its own input producers. Checkpoint pruning can still remove either row. Both occurrence rows have registered bodies that publish their HTML pages when given computed inputs.
 
 ## Random streams and their origins
 
@@ -146,7 +160,9 @@ The automatic `lowest-bic-calibrated` selection procedure uses a separate genera
 
 ## Occurrence candidate streams
 
-`supply_candidates()` takes a caller-owned `SeedKeyring` and requests one object stream per model type, named `candidates:{type}`. Changing one type's reserve does not advance another type's stream. The library returns pools, not a persisted seed origin. A workflow body that uses these streams must return the keyring's origin after constructing them for the runner to record it; the shipped candidate row has no such body.
+`supply_candidates()` takes a caller-owned `SeedKeyring` and requests one object stream per model type, named `candidates:{type}`. Changing one type's reserve does not advance another type's stream. The library returns pools, not a persisted seed origin. The registered occurrence candidate body returns the keyring's origin when it publishes pools, so the runner can persist it.
+
+Synthesis prepares candidates and their keyed choices in input order before dispatching admitted candidates to workers. It collects the worker results in index order and reinserts admission failures in their original positions. The CPU grant changes where candidate attempts run, not their output order; the serial and forked paths both limit numerical libraries to one thread.
 
 ## Design-target streams
 

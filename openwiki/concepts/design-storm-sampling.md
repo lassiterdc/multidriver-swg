@@ -5,12 +5,12 @@ description: How configured return periods become attempt vectors or modal produ
 tags: [design-storms, return-periods, sampling, uncertainty]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-28T14:47:42.981Z
+    at: 2027-01-02T06:14:06.660Z
 sources:
-  - id: openwiki-source-642add6b4a8bd8436dd0bc71
-    resource: repo://docs/usage.md
   - id: openwiki-source-87c507ae95b8920b91b3c72f
     resource: repo://src/multidriver_swg/monte_carlo_design_storms/companions.py
+  - id: openwiki-source-95a66f4e0ec9912a98cc899b
+    resource: repo://src/multidriver_swg/monte_carlo_design_storms/design_inputs.py
   - id: openwiki-source-cbcf88ccd16d13117580636e
     resource: repo://src/multidriver_swg/monte_carlo_design_storms/design_source.py
   - id: openwiki-source-191644e667a822adf1877512
@@ -31,17 +31,23 @@ sources:
     resource: repo://src/multidriver_swg/monte_carlo_design_storms/uncertainty.py
   - id: openwiki-source-59e6be9112fc0c37a920b404
     resource: repo://src/multidriver_swg/monte_carlo_design_storms/vectors.py
+  - id: openwiki-source-06818197a51b29730a364b83
+    resource: repo://src/multidriver_swg/workflow/bodies/dependence_modelling.py
+  - id: openwiki-source-89aced4de5f8b49205b0af8b
+    resource: repo://src/multidriver_swg/workflow/bodies/design_storms.py
   - id: openwiki-source-c7dd7424a5e091be0ce95938
     resource: repo://src/multidriver_swg/workflow/design_graph.py
   - id: openwiki-source-5e9410740dc9e2cc20ec239e
     resource: repo://src/multidriver_swg/workflow/fingerprint.py
   - id: openwiki-source-b27a2f93c215033e37aa355a
     resource: repo://src/multidriver_swg/workflow/graph.py
+  - id: openwiki-source-f0ef694cda92c207cdb31d2a
+    resource: repo://src/multidriver_swg/workflow/pre_run.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
   - id: openwiki-source-bf0baac1e6499a4b9ba451d5
     resource: repo://src/multidriver_swg/workflow/run_graph.py
-generated: { by: "omp", at: "2026-12-28T14:47:42.981Z" }
+generated: { by: "omp", at: "2027-01-02T06:14:06.660Z" }
 ---
 
 # Monte Carlo design-storm sampling
@@ -80,7 +86,7 @@ A joint interval uses a versioned, seeded plan drawn from all observed record ye
 
 ## Installed workflow boundary
 
-- Without a design table, the registered sampler reads nothing and writes empty structured target and ledger files. The sampler and publisher fingerprints include the resolved design and coordinates when configured, even when a design edit does not change the edges.
-- A companion-free univariate target can use a stored annual fit from `exceedance_fits.json`. The configured statistic must match the fit's own key, such as `window_mean@24h`; an existing identifier for a different statistic is refused.
-- Joint level-set and companion routes need per-event marginals, which the stored annual fits do not supply. The sampler reads the named `<identifier>.json` copulas as individual artifacts. The final `dependence_modelling` row still writes placeholders for those files; the registered `dependence_diagnostics` row publishes candidate evidence, not fitted copula artifacts for the sampler. The timing route additionally lacks a producer for the lag quantile function. These library routes need inputs the installed graph does not provide.
-- The design synthesis and publication rows remain stubs. The sampler's files are not a forcing time series or a published catalog; see [Boundary-condition publication](../workflows/boundary-condition-publication.md) for the separate publication contract.
+- The ordinary target list omits the three design rows when no design table is configured. If invoked directly without a design, the sampler reads nothing and writes empty structured target and ledger files. Configured sampler and publisher fingerprints include the resolved design and coordinates even when an edit does not change the edges.
+- The engine reader supplies stored annual inverses from `exceedance_fits.json` and can load the observed occurrence basis from `observed_occurrence.json`. Each target statistic must match its fit's own key, such as `window_mean@24h`. Companion-free univariate and component-wise annual-inverse formulations can use these margins when the other target inputs are available.
+- Joint level sets and conditional companions also need per-event margins, which these annual fits do not supply. The sampler reads individual named copula files fitted by the final `dependence_modelling` row, not the class-keyed generation bundle or the diagnostic grid. That row publishes named selected classes with the `design_storm` role. A timing route needs a distinct `auxiliary_timing` artifact and a lag quantile; this engine path supplies neither. A declared graph edge is not proof that a library formulation passes admission.
+- The three design rows are registered. The sampler hands vectors and ledgers to downstream design synthesis and catalog assembly; it does not compute uncertainty intervals or write series itself. See [Design-storm composition](../workflows/design-storm-composition.md) and [Boundary-condition publication](../workflows/boundary-condition-publication.md) for those downstream contracts.

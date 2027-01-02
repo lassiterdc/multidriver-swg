@@ -5,7 +5,7 @@ description: How independent rain and surge candidates become paired, measured a
 tags: [event-selection, rainfall, storm-surge, statistics]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-28T14:47:42.981Z
+    at: 2027-01-02T06:14:06.660Z
 sources:
   - id: openwiki-source-e353ba71172ed7296a6cec0f
     resource: repo://src/multidriver_swg/combined_event_identification/commensurability.py
@@ -43,15 +43,15 @@ sources:
     resource: repo://src/multidriver_swg/event_occurrence_modelling/observed_occurrence.py
   - id: openwiki-source-8b776fe3b5f0e43128b53341
     resource: repo://src/multidriver_swg/interactive_decision_support/apply.py
-  - id: openwiki-source-4592172af6525e062d715f14
-    resource: repo://src/multidriver_swg/timeseries_synthesis/event_buffer.py
+  - id: openwiki-source-61e0e937bbb1cca2a831c2be
+    resource: repo://src/multidriver_swg/workflow/bodies/simulated_event_typing.py
   - id: openwiki-source-c7dd7424a5e091be0ce95938
     resource: repo://src/multidriver_swg/workflow/design_graph.py
   - id: openwiki-source-b27a2f93c215033e37aa355a
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
-generated: { by: "omp", at: "2026-12-28T14:47:42.981Z" }
+generated: { by: "omp", at: "2027-01-02T06:14:06.660Z" }
 ---
 
 # Combined event selection, pairing, and typing
@@ -91,7 +91,7 @@ A surge level the series never reaches gets a zero count. That differs from a mi
 
 `combined_event_identification` reads the merged `observed_record.json`, `exceedance_fits.json`, and `per_source_event_sets.json`. It rejects fits whose recorded identity differs from the observed record's identity before any selection or level lookup. For a candidate-phase variable it resolves levels from the fits and the run's frequency-method selection, then runs final selection on the assembled series. For a variable without a candidate phase it reuses the merged `selected_events` and their criterion without re-selecting, and reads that variable's missingness measures from the per-source document. When both sides were selected per source, it takes the already paired and typed `merged_events`; otherwise it pairs and types the two results here.
 
-The written `event_set.json` carries event identifiers, spans, classes, measured statistics, record and fit references, criteria and diagnostic sections for missingness, omitted rain depth, rates, predicates, and commensurability. Its reader rejects duplicate event identifiers. The graph passes the event set to marginal fitting and acceptance, dependence fitting, and both occurrence rows. Both event-selection rules, the frequency-fit checkpoint, the two marginal rows, and the upstream pre-selection, licence and assembly rows run registered compute bodies. Dependence fitting and both occurrence rows still use stubs.
+The written `event_set.json` carries event identifiers, spans, classes, measured statistics, record and fit references, criteria and diagnostic sections for missingness, omitted rain depth, rates, predicates, and commensurability. Its reader rejects duplicate event identifiers. The graph passes the event set to marginal fitting and acceptance, dependence fitting, and both occurrence rows. These rows and both selection rules run registered compute bodies, as do the upstream observed-record rows and frequency-fit checkpoint.
 
 The same workflow row writes `observed_donor_index.json` beside the event set. The index binds donor event IDs to the observed dataset identity and the digest of the event-set file. An event classified as rain or surge supplies that role; a combined event supplies the roles indicated by its statistic-name prefixes. This index is a design-storm dependency for `observed_event_rescaling`, not a replacement for the event set or a store of donor traces.
 
@@ -101,7 +101,7 @@ The same workflow row writes `observed_donor_index.json` beside the event set. T
 
 The current `event-combination` pair dispatches a named rule on one rain product's result and the surge result. `time_step_overlap` connects spans that overlap or touch, including transitive joins, without looking at peak timing. `surge_peak_within` starts a join only if the surge peak step's right edge is after the rain start and at or before the rain end; an undefined peak cannot start a join. Joined spans cover their members and unjoined events remain available as single-driver events. The pre-refactor side instead consumes the legacy time-series and summary frames.
 
-`combined_event_statistics` measures both records on the combined span without adding a buffer. Membership establishes a driver flag; the resolved selection criterion can promote a single-driver event to combined if the other driver qualifies on that span. This is not the legacy statistics route: its pre-refactor side calls the shared `legacy_event_buffer` from timeseries synthesis.
+`combined_event_statistics` measures both records on the combined span without adding a buffer. If the span extends beyond one record, that driver's duration statistics are undefined, but its peak and rain depth can still use readings within the span; with no readings those summaries are undefined too. Membership establishes a driver flag; the resolved selection criterion can promote a single-driver event to combined if the other driver qualifies on that span. The pre-refactor side instead uses the `legacy_event_buffer` shared with time-series synthesis.
 
 ## Simulated-event typing and dependence input
 
@@ -113,11 +113,13 @@ Selection and typing operate on different inputs. Rain and surge selection finds
 
 The occurrence reader expects an already classified event set with a single `event_type` and an `event_start` per row. It uses those starts and the coverage calendar to count observed events, rather than labelling them again. By contrast, simulated candidate rows have no observed windows to select: `keep_by_predicate` removes rows with undefined statistics and asks a caller-supplied predicate for one type label per remaining vector. It keeps only the requested type. The candidate API does not implicitly invoke either side of the simulated-type pair or derive the observed thresholds.
 
+After synthesis, `simulated_event_typing` reconciles assigned rows in `synthesis_statistics.nc` to `event_slots.json` by slot key. The requested slot class determines which accepted statistics to read, but the output label comes from the realized values and may differ from the requested class or be `none`. The row writes `simulated_labels.json` and `commensurability.json`; for the latter it reuses the observed agreement stored in the event set and computes the criterion-failure fraction from assigned simulated events.
+
 The joint-model fit consumes complete-event copula input, not the original selection result. Its missingness census reads the event set with event identifiers and observed statistics, checks that the complete events match the copula table's identifiers in order, and reports what the fit excludes. See [Joint dependence modelling](dependence-modelling.md).
 
 ## Commensurability
 
-`commensurability_test` retypes each observed event with the simulated predicate and tabulates the observed label against the resulting class or `none`. Fully evaluated observed vectors that reach neither criterion raise an invariant error; unevaluated entries are counted separately. The configured interval route estimates each diagonal proportion, leaving empty observed classes without an interval. The configured unmodelled-duration route counts qualifying observed events separately. Actual simulated vectors contribute only the fraction typed as `none`, which is undefined for an empty simulated input.
+`commensurability_test` retypes each observed event with the simulated predicate and tabulates the observed label against the resulting class or `none`. Fully evaluated observed vectors that reach neither criterion raise an invariant error unless the caller identifies them as eligible legacy below-threshold keeps; those are listed separately and excluded from the matrix. Unevaluated entries and qualifying unmodelled-duration events are counted separately. The configured interval route estimates each diagonal proportion, leaving empty observed classes without an interval. Actual simulated vectors contribute only the fraction typed as `none`, which is undefined for an empty simulated input.
 
 ## Publication and extension
 

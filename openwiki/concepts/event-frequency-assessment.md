@@ -5,7 +5,7 @@ description: Record-year exposure, annual maxima and threshold exceedances, pers
 tags: [frequency-analysis, return-levels, bootstrap, workflow]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-28T14:47:42.981Z
+    at: 2027-01-02T06:14:06.660Z
 sources:
   - id: openwiki-source-fe24b01cf79121f927abed14
     resource: repo://src/multidriver_swg/event_frequency_assessment/artifact.py
@@ -39,7 +39,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/ruling_stop.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
-generated: { by: "omp", at: "2026-12-28T14:47:42.981Z" }
+generated: { by: "omp", at: "2027-01-02T06:14:06.660Z" }
 ---
 
 # Univariate event-frequency assessment
@@ -71,11 +71,11 @@ When `event_frequency_labelling` is among the run-start targets, the checkpoint 
 
 A missing or unusable choice cuts downstream targets, not the fit itself. A targeted `ids_frequency` report can remain after the cut: it needs no selection of its own and reads only `exceedance_fits.json`. The view compares fitted families or method–family pairs by statistic and duration using the published evidence. Resuming with usable choices can clear this cut, subject to the remaining selection and workflow requirements.
 
-A run without the assessment table writes a valid empty `fits` list and still hashes the input file. This is not a successful calibration. For configured members, the fit reads the covered-day calendar and variable-specific candidates and floors from `observed_record.json`, written by the registered priority-merge assembly row after the pooling licence checkpoint. It also needs the run-start event definitions for thinning and censoring.
+A run without the assessment table writes a valid empty `fits` list and still hashes the input file. A configured table with no enabled members likewise yields no fits. With enabled members, the fit requires run-start event definitions for thinning and censoring and reads the covered-day calendar and variable-specific candidates and floors from `observed_record.json`, written by the registered priority-merge assembly row after the pooling licence checkpoint.
 
 The later [event-frequency labelling workflow](../workflows/event-frequency-labelling.md) consumes the fits alongside observed events and synthesis artifacts. Its registered body writes `univariate_labels.nc`, `multivariate_labels.nc` and `univariate_target_intervals.json`; it does not refit the checkpoint's laws. With no assessment table or no fits it writes empty label tables and an inactive interval document.
 
-The later `marginal_distribution_fitting` rule fits candidate distributions to modelled statistics in `event_set.json`, not the assembled record's duration-specific exceedance candidates. `marginal_acceptance` then applies the recorded marginal choices and publishes accepted fits, copula input and lag supports. A usable frequency choice can clear the earlier checkpoint but does not choose or accept a marginal fit.
+The later `marginal_distribution_fitting` rule fits candidate distributions to modelled statistics in `event_set.json`, not the assembled record's duration-specific exceedance candidates. `marginal_acceptance` then applies the recorded marginal choices and publishes accepted fits, copula input, lag supports and the modelled-statistic vocabulary. A usable frequency choice can clear the earlier checkpoint but does not choose or accept a marginal fit.
 
 ## Design-storm handoff and annual conversion
 

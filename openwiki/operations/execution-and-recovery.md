@@ -5,7 +5,7 @@ description: How local and SLURM launches bind resources, classify completion, r
 tags: [execution, slurm, recovery]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-30T05:40:27.715Z
+    at: 2027-01-02T06:14:06.660Z
 sources:
   - id: openwiki-source-642add6b4a8bd8436dd0bc71
     resource: repo://docs/usage.md
@@ -31,12 +31,14 @@ sources:
     resource: repo://src/multidriver_swg/run_configuration/routes.py
   - id: openwiki-source-57635c94b7662644faa5b8e2
     resource: repo://src/multidriver_swg/timeseries_synthesis/admission.py
-  - id: openwiki-source-4dc20ed7a6f2a2905d3d3aad
-    resource: repo://src/multidriver_swg/timeseries_synthesis/attempt.py
   - id: openwiki-source-62fcd54400593fae524757b0
     resource: repo://src/multidriver_swg/timeseries_synthesis/orchestrator.py
+  - id: openwiki-source-641b427a161fe67856980999
+    resource: repo://src/multidriver_swg/workflow/attempt.py
   - id: openwiki-source-4848d71ba0714fc9991173c8
     resource: repo://src/multidriver_swg/workflow/cli.py
+  - id: openwiki-source-9c14673e4089974df22314f5
+    resource: repo://src/multidriver_swg/workflow/condition.py
   - id: openwiki-source-0a1a55ae1a1203be303d69b5
     resource: repo://src/multidriver_swg/workflow/end_of_run.py
   - id: openwiki-source-9239874f5ebb25aa0025708c
@@ -49,8 +51,14 @@ sources:
     resource: repo://src/multidriver_swg/workflow/modes.py
   - id: openwiki-source-f0ef694cda92c207cdb31d2a
     resource: repo://src/multidriver_swg/workflow/pre_run.py
+  - id: openwiki-source-cbac3372e9a703b54177f859
+    resource: repo://src/multidriver_swg/workflow/requests.py
+  - id: openwiki-source-f7fecc3c318b95b47e7a0c53
+    resource: repo://src/multidriver_swg/workflow/row_work.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
+  - id: openwiki-source-4502e3299f4e21e60492892a
+    resource: repo://src/multidriver_swg/workflow/rule_runner.py
   - id: openwiki-source-685829dfcc70e72379d29f44
     resource: repo://src/multidriver_swg/workflow/ruling_stop.py
   - id: openwiki-source-bf0baac1e6499a4b9ba451d5
@@ -59,40 +67,41 @@ sources:
     resource: repo://src/multidriver_swg/workflow/selection_summary.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
-generated: { by: "omp", at: "2026-12-30T05:40:27.715Z" }
+generated: { by: "omp", at: "2027-01-02T06:14:06.660Z" }
 ---
 
 # Local and SLURM execution, exits, and recovery
 
 ## Launch ownership
 
-Run `multidriver-swg CONFIG` (or `python -m multidriver_swg.workflow CONFIG`). The CLI checks engine availability, loads configuration, resolves run output, builds a launch plan, and performs pre-run checks before launching. `launch_plan` owns the mode decision; the CLI executes either an engine plan or a submission plan.
+Run `multidriver-swg CONFIG` (or `python -m multidriver_swg.workflow CONFIG`). The CLI checks engine availability, loads configuration, resolves run output, and selects engine placement. Local mode prepares and runs in the invoking process; both Slurm modes claim and prepare an attempt before submitting its engine job.
 
 `CONFIG` is either a flat `main-configuration:1` file or the project's `run-entry:1` file, not the `machine:1` or `run-definition:1` file it points to. For a layered run, configuration loading checks the project directory against the machine binding before the revision gate reads the declaration. A pointer, key-ownership, or project-binding refusal is a configuration error (band `2`); fix the named layer and rerun the same command. See [Estate forms and revision admission](../configuration/estate-and-revision.md).
 
 | Mode | Execution and resources |
 |---|---|
 | `local` | Snakemake on this host with `[local] cores`. |
-| `batch_job` | Snakemake on this host using the SLURM executor, configured job limit, partition, account, runtime, and 60-second latency wait. |
-| `1_job_many_srun_tasks` | One `sbatch --wait --parsable` submission; the generated script uses one node, one task, configured CPUs and a local Snakemake executor within the allocation. The mode name does not mean this launcher emits an `srun` per rule. |
+| `batch_job` | A submitted engine job sized by `[slurm.engine]` runs Snakemake's Slurm executor, which submits row jobs with the attempt identity as a job-name prefix and observes the configured job limit. |
+| `1_job_many_srun_tasks` | One submitted node and task sized by `[slurm.allocation]`. Snakemake runs locally inside it with the CPUs and memory left after reserving the engine's share. There is no `srun` per rule. |
 
-`engine_arguments()` covers the direct modes only. `launch_plan()` takes a separate submission branch for the allocation mode, and the CLI executes that plan.
+`[slurm.default]` and `[slurm.rows]` supply requests for row CPUs, memory, and time. Preparation rejects unknown rows and one-allocation requests that cannot fit the residual CPU or memory budget or exceed the allocation time. The rule runner records actual grants in each row's `granted.json`. The rows that actually split work are marginal distribution fitting (one event type, statistic, and candidate distribution per unit) and generated time-series synthesis (one candidate event per unit); a request for several CPUs does not by itself imply a row splits work.
 
 ## Environment and artifacts
 
-Direct engine launches use this Python interpreter and the packaged Snakefile, with run output as working directory, `--rerun-incomplete`, and `report.html` requested after a successful run. Both profile channels are explicitly `none`. Child environments drop every `SNAKEMAKE_*` variable; BLAS guards (`OPENBLAS_NUM_THREADS`, `OMP_NUM_THREADS`, `MKL_NUM_THREADS`) default to `1` only when unset or empty. Explicit operator values survive this environment transformation.
+Engine launches use this Python interpreter and the packaged Snakefile, with run output as working directory, `--rerun-incomplete`, and `report.zip` requested after a successful run. Both profile channels are explicitly `none`. Child environments drop every `SNAKEMAKE_*` variable; BLAS guards (`OPENBLAS_NUM_THREADS`, `OMP_NUM_THREADS`, `MKL_NUM_THREADS`) default to `1` only when unset or empty.
 
-Allocation scripts additionally export all three guards as `1`. The script is `engine_batch.sh` inside run output, not toolkit source. Each plan chooses a fresh `allocation-<uuid>.log`; shell-quoted paths and `tee` capture the allocation's output while retaining scheduler output. A missing log is treated as empty, never replaced by a search through earlier attempts.
+Cluster scripts explicitly export all three guards as `1`. Each attempt has an identity-named directory under `attempts/`, containing its `engine_batch.sh`, private `run_start.json`, and `engine.log` (when the job starts).
 
 ## Exit bands and acceptance
 
 | Band | Interpretation |
 |---|---|
-| `0` | Direct engine returned zero, or an allocation submission printed a job identifier and returned zero. |
-| `2` | CLI refusal before execution, or allocation submission without a nonempty identifier on stdout. Configuration/pre-run failures and script write failures use this band. |
-| `3` | Started engine returned nonzero, an accepted allocation returned nonzero (including `2`), or launch processing was interrupted after starting. |
+| `0` | The local engine returned zero; this can include a shortened run. |
+| `2` | Start refused, including a closed submit fence or nonzero `sbatch` with no job identifier. |
+| `3` | The local engine failed or was interrupted after launch, or submission produced no answer. An unanswered submission may still have created a job. |
+| `4` | `sbatch --parsable` returned a job identifier; the CLI prints the attempt, job, log and status command and does not wait for completion. |
 
-Submission classification reads the last nonempty stdout candidate before an optional `;cluster` suffix. It does not query scheduler accounting or independently verify that the candidate is a valid numeric job ID. These are subprocess-output semantics, not a live scheduler status guarantee. OS process-launch failures are not caught by `_run_engine`; do not assume every exceptional failure is normalized into a band.
+The submitter uses the first nonempty semicolon-delimited stdout field as the identifier; it does not independently validate it against scheduler accounting. Local OS process-launch failures are not caught by `_run_engine`.
 
 `multidriver-swg select apply FRAGMENT RUN_DIR` is a separate command, not an engine invocation. It returns `0` on success, `2` for a check or staging refusal, and `1` for a failed rename. For threshold or exclusion changes, a failed configuration rename can leave the selection note committed; the `Selections` report suppresses notes that do not match the choice in force. See [Model selection](../configuration/model-selection.md#apply-a-decision-and-see-the-choices-in-force).
 
@@ -110,17 +119,17 @@ An unregistered `[event_occurrence_modelling].count_route` is a preparation refu
 
 ### Synthesis library failures
 
-The CLI calls workflow preparation, not the time-series synthesis preflight. A successful exit does not certify forcing: the design sampler has a registered body, but generated synthesis, design synthesis, and design catalog publication still use stub bodies.
+The CLI calls workflow preparation, not the direct time-series synthesis preflight. Generated synthesis, design synthesis and design publication have registered bodies. Normal runs refuse missing computations before launch if unavoidable, or at target evaluation if retained after checkpoint cuts; a shortened success still does not certify forcing.
 
 Direct library callers handle `PreflightError` before any draw. A catalog attempt may raise a composition error, return a failed composition (for example, no complete tide window), or return a rejection from the final-series gate. The run orchestrator raises `SynthesisRunFailure` on a candidate shortfall or a reached legacy snapshot guard, with a failure record and no returned publication. Diagnose the named candidate outcomes or guard rather than invoking Snakemake unlock. See [Time-series synthesis](../concepts/timeseries-synthesis.md) and [Design-storm composition](../workflows/design-storm-composition.md).
 
 ## Interrupts and locks
 
-The launched process starts a new session. First interrupt forwards SIGINT to its process group and allows 30 seconds for shutdown. Timeout or a second interrupt escalates to SIGTERM, waits up to 10 seconds, then SIGKILL and a bounded pipe drain; the final fallback can wait another 10 seconds while reaping. These bounds constrain waiting, not proof that an escaped or unsignalable process has died. For allocation mode the local process is `sbatch`; there is no explicit `scancel` operation here.
+The local engine starts a new session. First interrupt forwards SIGINT to its process group and allows 30 seconds for shutdown. Timeout or a second interrupt escalates to SIGTERM, then SIGKILL with bounded waits. These bounds do not prove that an escaped or unsignalable process has died.
 
-A pre-launch interrupt is a refusal. An interrupt handled after launch returns band `3` and resume advice. `--rerun-incomplete` helps the next invocation handle partial outputs, but never clears locks automatically.
+A local pre-launch interrupt is a refusal; a handled post-launch interrupt returns band `3`. An interrupted cluster submission can be unanswered: use the attempt controls below, not a blind restart.
 
-If output contains `LockException`, a failed direct engine prints unlock advice. Allocation failures inspect only the current attempt's log for that name. Check that no engine is still writing before running the exact shell-quoted command printed by the CLI:
+If the local engine reports `LockException`, the CLI prints a shell-quoted command. Check that no engine is still writing before running it:
 
 ```sh
 python -m snakemake --snakefile <installed-Snakefile> --directory <run-output> \
@@ -128,6 +137,14 @@ python -m snakemake --snakefile <installed-Snakefile> --directory <run-output> \
 ```
 
 Unlock is an explicit operator action; it is not cancellation or evidence that a writer has stopped.
+
+## Cluster status, stop, and restart
+
+Numbered claims under `claims/` are exclusive: two starts that see the same previous attempt contend for one next number. The submit fence decides whether the starter may run `sbatch`; the run fence decides whether the engine job may publish shared `run_start.json` and rebuild state, clear stale engine locks, and launch. A stop can close either fence that is still unset; an engine arriving after its run fence is closed exits without taking over shared state.
+
+Use `multidriver-swg status CONFIG`. It combines recorded attempt facts with `squeue` and `sacct`, matching recorded IDs, the engine identity, or its row-job prefix. It prints the condition and any live jobs. A query failure or unresolved submission is `unknown` (band `2`); a known condition, even `failed`, returns `0`.
+
+Use `multidriver-swg stop CONFIG` to close unset fences, mark the stop, and cancel matched jobs, engine first. If submission is still unanswered, use **stop on the login host that started the attempt**. Resolution requires that the original starter has ended, the run fence is closed, and a fresh successful scheduler query finds no live jobs. Do not start again while the condition is unknown, waiting, or running. A new start is admitted after `completed`, `ended at a judgement`, `stopped`, or `failed`; it takes a new claim and keeps the existing run outputs for Snakemake to reuse or rebuild.
 
 ## Publication locks and staging are separate
 
@@ -145,7 +162,7 @@ An unreadable checkpoint artifact is different. For example, when the fit checkp
 
 ## Selective rebuilds and mixed versions
 
-A newly declared checkout revision does not itself invalidate existing rule outputs; a change only to Python called by a rule may leave the outputs untouched. Set `[version_stacking].rerun_rules` to the graph names to rebuild. Direct launches and the allocation script both pass these names as `--forcerun`; an empty list adds no option.
+A newly declared checkout revision does not itself invalidate existing rule outputs; a change only to Python called by a rule may leave the outputs untouched. Set `[version_stacking].rerun_rules` to the graph names to rebuild. Local and cluster engine commands pass these names together with the pending rebuild list as `--forcerun`; if both lists are empty, they omit the option.
 
 Changed settings can trigger reruns without `--forcerun`. Every rendered row exposes a fingerprint in Snakemake `params`, computed from the prepared run's seed and that row's declared compute settings. For `event_frequency_fit` this includes its own fit table, occurrence year settings and the optional combined-event table (including its absence). Candidate floors are already in the declared `observed_record.json` input and are tracked as file changes.
 

@@ -5,8 +5,10 @@ description: The versioned modelling-choice TOML contract, from marginal and joi
 tags: [configuration, selection, marginals, dependence, provenance]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-28T14:47:42.981Z
+    at: 2027-01-02T06:14:06.660Z
 sources:
+  - id: openwiki-source-39ccdd774090cab494a239ef
+    resource: repo://src/multidriver_swg/combined_event_identification/pairing.py
   - id: openwiki-source-311eb5e8577b5019287e5d89
     resource: repo://src/multidriver_swg/dependence_modelling/selection_procedure.py
   - id: openwiki-source-537855d51c8182373b454e4d
@@ -17,10 +19,10 @@ sources:
     resource: repo://src/multidriver_swg/marginal_distribution_fitting/acceptance.py
   - id: openwiki-source-62154a2ba3ebe2a0e0084cb7
     resource: repo://src/multidriver_swg/marginal_distribution_fitting/chain_maps.py
-  - id: openwiki-source-daf4751ab732654a5a7adc3d
-    resource: repo://src/multidriver_swg/monte_carlo_design_storms/row.py
   - id: openwiki-source-fc6372b3c2905a5d03013e30
     resource: repo://src/multidriver_swg/observed_record_assembly/pooling_licence.py
+  - id: openwiki-source-7030645839129425893ea6ad
+    resource: repo://src/multidriver_swg/run_configuration/main_configuration.py
   - id: openwiki-source-9fe9d3061e612c252889a866
     resource: repo://src/multidriver_swg/run_configuration/seed_propagation.py
   - id: openwiki-source-643c9664231d31231875d321
@@ -41,7 +43,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/selection_summary.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
-generated: { by: "omp", at: "2026-12-28T14:47:42.981Z" }
+generated: { by: "omp", at: "2027-01-02T06:14:06.660Z" }
 ---
 
 # Model selection, frequency choices, and pooling rulings
@@ -60,7 +62,7 @@ Every `selection` entry is a string in this order:
 event_class.statistic.distribution_family.transformation_chain
 ```
 
-`FitIdentifier` has exactly those four fields. The first three are non-empty `[A-Za-z0-9_-]+` segments. The last is one or more step names using the same charset, joined by `+`. Internally it is an ordered tuple: `('identity',)` represents no transformation. Programmatic construction refuses a bare string or list as the chain, empty chains, and immediately repeated steps. Non-adjacent recurrence is not the same refusal.
+`FitIdentifier` has exactly those four fields. The first three are non-empty `[A-Za-z0-9_-]+` segments, and the event class must be `rain`, `surge`, or `combined`, with no aliases. The last field is one or more step names using the same charset, joined by `+`. Internally it is an ordered tuple: `('identity',)` represents no transformation. Programmatic construction refuses a bare string or list as the chain, empty chains, and immediately repeated steps. Non-adjacent recurrence is not the same refusal.
 
 For example, `combined.rainfall_depth.gamma.identity` is a syntactic identifier, not a recommendation or proof of a valid fitted gamma model. Order matters: two distinct transformation orderings remain distinct identifiers. `selection` must be a non-empty array of strings, and duplicate parsed identifiers are rejected rather than merged; document order is preserved.
 
@@ -68,7 +70,7 @@ Goodness-of-fit scores and fitted parameters are not identifier axes. This avoid
 
 - Legal segments can still smuggle metric-like text such as `gamma_ks003`; a charset cannot establish semantic discipline.
 - Two fits differing only by a transformation's fitted parameter have the same identifier. Hazard scenario and estimation method are also not axes, so such alternatives cannot both be recorded under one spelling.
-- The parser has no enumerated vocabulary of valid event classes, statistics, distribution families, or transformations. A well-formed name need not denote a supported model.
+- Apart from event class, the parser does not enumerate statistics, distribution families, or transformations. A well-formed name need not denote a supported model.
 
 ## Joint-model selection is separate
 
@@ -76,7 +78,7 @@ A dependence entry is not a marginal identifier. A `selection` without `dependen
 
 | Field | Contract |
 | --- | --- |
-| `event_class` | One legal name segment |
+| `event_class` | `rain`, `surge`, or `combined` |
 | `marginals` | Ordered array of at least two distinct selected fit-identifier strings |
 | `fit_setting` | One table of vine-library selection controls |
 
@@ -95,6 +97,8 @@ Run preparation refuses `rank` when the run selects the pre-refactor side of the
 The [frequency fit checkpoint](../concepts/event-frequency-assessment.md) checks every fitted statistic when the initial targets include `event_frequency_labelling`. Otherwise it checks only fitted statistics that the configured rain or surge selection methods read. Both the targets and event definitions come from `run_start.json`. A choice must match the fitted family. It may omit `method` when exactly one method was fitted; otherwise name a fitted method. Missing or mismatched choices are reported as `<statistic>.<duration>` and stop dependent computations. This is a separate gate from marginal and joint readiness, though readiness affects which targets the reader sees.
 
 `[pooling.<statistic>]` records a decision and its writer, plus optional justification. It carries no fit or test statistic. The assembly licence names required entries with a prefix and a pooling key separated by a dot; the checkpoint looks up the key after the dot. Only `pool` releases a required entry. A missing ruling, `do-not-pool`, a frequency choice, or a marginal fit does not release it. Unreleased entries prune downstream targets without dropping attribution or the closing record. A cut can retain a report row at stage `none` if none of its direct or transitive producers is cut. The pooling view can therefore still show the licence evidence at a pooling stop; the frequency view can similarly show the fits at a frequency stop.
+
+`[judgement] review = true` adds evidence checkpoints and requires a selection file at preparation. For a reached interactive judgement, each needed address of a choice already in force must have a matching evidence record under `stamp.inputs`. The check compares the current evidence files' digests, not the presence of a note. A missing or stale confirmation cuts the judgement's consumers and their descendants but exempts its own evidence producers. Review skips automatically elected judgements and judgements with no targeted consumer or needed address. The pooling and frequency checkpoint readers still enforce their own choice requirements.
 
 ## Lag support requests
 
@@ -123,17 +127,17 @@ Before `capture()`, nested TOML input tables and arrays become read-only proxies
 | Marginal selection without joint fit setting | Absolute path | `marginals-selected` |
 | Complete selection | Absolute path | `present` |
 
-Marginal readiness allows marginal acceptance and dependence diagnostics once their input producers are admitted. Occurrence counts need no marginal choice of their own; they can run once the observed record and event set are admitted. Occurrence candidate supply needs the joint model and complete selection or successful delegation. Complete readiness targets the full graph for that run. Attribution and the final record remain in all initial lists. Checkpoints may cut the list further.
+Marginal readiness allows marginal acceptance and dependence diagnostics once their input producers are admitted. Occurrence counts need no marginal choice of their own; they can run once the observed record and event set are admitted. Occurrence candidate supply needs the joint model and complete selection or successful delegation. Complete readiness admits the configured run's rows by the same dependency rule. Attribution and the final record remain in all initial lists. Checkpoints may cut the list further.
 
-The run's graph also depends on the configured design. A design with no table uses the design-less graph, where the sampler has no inputs. With a configured design, the sampler reads the union of artifacts required by its targets. This can make the sampler ineligible even though it has no selection stage of its own: an occurrence record needs the occurrence-count producer, and a copula file needs the complete-stage dependence-modelling producer. The synthesis row waits for the sampler's ledgers; the publisher waits for the design outputs and the read union. If a target reads the observed donor index, the design synthesis row also reads that index and the observed record. These dependencies enforce readiness separately from the checkpoints.
+The run's graph also depends on the configured design. Without a design table, normal preparation leaves all three design rows out of the initial targets; the design-less graph's sampler definition has no artifact inputs. With a configured design, the sampler reads the union of artifacts required by its targets. This can make the sampler ineligible even though it has no selection stage of its own: an occurrence record needs the occurrence-count producer, and a copula file needs the complete-stage dependence-modelling producer. Design synthesis waits for the sampler's ledgers; if a target reads the observed donor index it also reads that index, the observed record, observed tide and event set. Publication waits for the five preceding branch artifacts and the target read union.
 
-Readiness schedules the rule; it does not accept any fit. The registered `marginal_acceptance` body reads the recorded selection, candidate fit record, and event set. For each class named by the selection it requires exactly one passing fit per modelled statistic, matching class and statistic components rather than substrings. A passing fit needs a calibrated p-value at or above the candidate record's lower threshold and `m_out` within the selection's bound. Coverage, fit, and lag-support refusals are collected before writing `accepted_marginals.json`, `copula_input.json`, or `lag_supports.json`. The rule does not refit or substitute candidates.
+Readiness schedules the rule; it does not accept any fit. The registered `marginal_acceptance` body reads the recorded selection, candidate fit record, and event set. For each class named by the selection it requires exactly one passing fit per modelled statistic, matching class and statistic components rather than substrings. A passing fit needs a calibrated p-value at or above the candidate record's lower threshold and `m_out` within the selection's bound. Coverage, fit and lag-support refusals are collected before writing `accepted_marginals.json`, `copula_input.json`, `lag_supports.json`, or the derived `modelled_statistics.json` class-to-statistics table. The rule does not refit or substitute candidates.
 
-The default `interactive` route preserves the person's choices. `judgement.automatic_selection = "lowest-bic-calibrated"` chooses only the joint fit setting, not the marginals. It refuses readiness `none`; with marginal readiness but no diagnostic file yet, it leaves the document unchanged so diagnostics can be produced. On subsequent preparation with diagnostics it reads accepted marginals and copula input, ranks settings by BIC and chooses the first whose recomputed calibration passes. It atomically replaces the document with the completed selection and updated stamp, then targets the full graph with judgement `delegated`. An already complete selection is left unchanged.
+The default `interactive` route preserves the person's choices. `judgement.automatic_selection = "lowest-bic-calibrated"` chooses only the joint fit setting, not the marginals. It refuses readiness `none`; with marginal readiness but no diagnostic file yet, it leaves the document unchanged so diagnostics can be produced. On subsequent preparation it requires diagnostics for every selected class, reads accepted marginals and copula input, ranks settings by finite BIC and chooses the first whose recomputed calibration passes. It replaces the document with the completed selection and updated stamp, then targets the configured run's full graph with judgement `delegated`. An already complete selection is left unchanged.
 
 The registered [dependence diagnostics](../concepts/dependence-diagnostics.md) body reads accepted marginals and copula input and writes the configured grid's evidence for modelled classes. Without validation settings or with a zero-byte upstream input it writes an empty record; a class with only one modelled statistic contributes no joint-model record. Automatic delegation refuses an existing file that is not valid JSON or lacks a nonempty class mapping. The empty-mapping error still describes the body as unregistered; the current body is registered.
 
-`run_start.json` (`run-start:4`) carries configuration path, targets, nullable selection path and one of four judgement states, plus the compute-system tables, seed, side selection, mixed-version switch, `procedure_outcome` and the occurrence route's `known_issues` report. Only the outcome mapping and known-issue report may be omitted on disk; the reader defaults them to empty. Path and target shape checks alone do not establish existence, graph membership or selection/judgement consistency.
+`run_start.json` (`run-start:4`) carries configuration path, targets, nullable selection path and one of four judgement states, plus the compute-system tables, seed, side selection and mixed-version switch. The optional `procedure_outcome` and `known_issues` default to empty; omitted `review` and `stub_graph` flags default to false. Shape checks alone do not establish path existence, graph membership or selection/judgement consistency.
 
 The `dependence` procedure outcome describes what preparation did, not what the selection contains:
 
@@ -147,9 +151,9 @@ The `ids_dependence` row uses the outcome as a display input; absent outcomes me
 
 ## Apply a decision and see the choices in force
 
-`statistics` maps an event class to a nonempty ordered list of distinct statistic identifiers. Like justifications, statistic choices do not by themselves create marginal or complete readiness. `justifications` entries store `writer`, `text`, and the canonical `choice` at the decision address.
+`statistics` maps a class (`rain`, `surge`, or `combined`) to a nonempty ordered list of distinct statistic identifiers. Like justifications, statistic choices do not by themselves create marginal or complete readiness. `justifications` entries store `writer`, `text`, and the canonical `choice` at the decision address.
 
-`multidriver-swg select apply FRAGMENT RUN_DIR` checks the fragment's evidence digests against the named run and validates the selected identifiers against the candidate domain for its choice key. It stages and validates edits before committing. Threshold and exclusion changes belong in the main configuration; their notes belong in the selection document. The command renames the selection file first, then the configuration if the value changes. If the second rename fails, the first is not rolled back. A note-only change for the value already in force does not rewrite the configuration.
+`multidriver-swg select apply FRAGMENT RUN_DIR` checks the fragment's evidence digests against the named run and validates the selected identifiers against the candidate domain for its choice key. It stages and validates edits before committing. Threshold and exclusion changes go into the flat configuration or the run definition pointed to by a layered entry. The selection document stores the evidence confirmation and any note. The command renames the selection file first, then the configuration if the value changes. If the second rename fails, the first is not rolled back. A note-only change for the value already in force does not rewrite the configuration.
 
 The `Selections` report shows choices in force. For justifications it displays a note only when the stored canonical choice matches the active value, so a failed configuration rename cannot attach the new note to the old value. Pooling rulings carry their own author and optional note. See [Decision views](../workflows/decision-views.md).
 

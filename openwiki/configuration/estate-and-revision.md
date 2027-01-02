@@ -5,7 +5,7 @@ description: Flat and layered TOML, pointer bases, machine and project ownership
 tags: [configuration, estate, paths, reproducibility]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-28T14:47:42.981Z
+    at: 2027-01-02T06:14:06.660Z
 sources:
   - id: openwiki-source-b98a31da6c93ba1cdb628ccb
     resource: repo://docs/main-configuration.md
@@ -17,6 +17,8 @@ sources:
     resource: repo://src/multidriver_swg/event_frequency_assessment/checkpoint.py
   - id: openwiki-source-5ecb7f1965f3f4ae30c4ac49
     resource: repo://src/multidriver_swg/event_occurrence_modelling/count_routes.py
+  - id: openwiki-source-8b776fe3b5f0e43128b53341
+    resource: repo://src/multidriver_swg/interactive_decision_support/apply.py
   - id: openwiki-source-cbcf88ccd16d13117580636e
     resource: repo://src/multidriver_swg/monte_carlo_design_storms/design_source.py
   - id: openwiki-source-ea5a4dfd97624b9d4aee409b
@@ -33,14 +35,24 @@ sources:
     resource: repo://src/multidriver_swg/timeseries_synthesis/admission.py
   - id: openwiki-source-6aa56301a05baa87e38a7e49
     resource: repo://src/multidriver_swg/timeseries_synthesis/design_storms.py
+  - id: openwiki-source-641b427a161fe67856980999
+    resource: repo://src/multidriver_swg/workflow/attempt.py
+  - id: openwiki-source-2083a4949749e43cc2acee7c
+    resource: repo://src/multidriver_swg/workflow/bodies/timeseries_synthesis.py
+  - id: openwiki-source-4848d71ba0714fc9991173c8
+    resource: repo://src/multidriver_swg/workflow/cli.py
   - id: openwiki-source-9239874f5ebb25aa0025708c
     resource: repo://src/multidriver_swg/workflow/exercised_set.py
   - id: openwiki-source-432e9e79a89827275cf0b537
     resource: repo://src/multidriver_swg/workflow/graph_start.py
+  - id: openwiki-source-3303966fafffac5ffac9a0e7
+    resource: repo://src/multidriver_swg/workflow/missing_computation.py
   - id: openwiki-source-dddaeeacffc9b17104ad6989
     resource: repo://src/multidriver_swg/workflow/modes.py
   - id: openwiki-source-f0ef694cda92c207cdb31d2a
     resource: repo://src/multidriver_swg/workflow/pre_run.py
+  - id: openwiki-source-cbac3372e9a703b54177f859
+    resource: repo://src/multidriver_swg/workflow/requests.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
   - id: openwiki-source-bf0baac1e6499a4b9ba451d5
@@ -49,7 +61,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/run_start.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
-generated: { by: "omp", at: "2026-12-28T14:47:42.981Z" }
+generated: { by: "omp", at: "2027-01-02T06:14:06.660Z" }
 ---
 
 # Estate forms, project binding, and revision admission
@@ -64,6 +76,8 @@ The normal resolution chain is:
 2. The caller composes `Path(estate_root) / bindings` and loads that TOML document.
 3. For `project = "{domain}.{project}"`, the pre-run step resolves `{project}.run_output`, `{project}.project_directory`, and `{project}.selection` through the binding map.
 4. `run_output` is the engine working/output directory; `project_directory` contains `toolkit_revision.toml`; `selection` names the model-selection file, which may not yet exist.
+
+For a local launch, create the bound `run_output` directory before starting: preparation writes its rebuild list and `run_start.json` there without creating the parent. A cluster start creates the attempt directory tree during the claim, stages `run_start.json` with that attempt, and publishes it at the run-output root only after the engine job wins the run fence.
 
 Here `{project}` in the three keys means the entire two-segment configuration value. Braced expressions are explanatory placeholders, not deployable path values. No actual machine paths are supplied by this page.
 
@@ -81,6 +95,8 @@ The machine file owns `mode`, `[local]`, `[slurm]`, and `[bindings]`. The run de
 
 Before revision lookup, the loader checks that the entry's project directory lies beneath the resolved estate root and corresponds to the run definition's `domain.project`. It also resolves the machine's `<domain>.<project>.project_directory` binding and requires it to resolve to that same directory. A layered entry cannot borrow another project's revision declaration by pointing either layer at it.
 
+The entry remains the launch configuration and is the path recorded in `run_start.json`. When the decision UI applies a threshold or exclusion edit, it resolves the run-definition file through the entry's `run` pointer and validates the proposed replacement through the original entry. It does not write run values into the pointer file or machine file.
+
 ## Flat main configuration and shared validation
 
 The flat file's exact version literal is `main-configuration:1`. Its closed top-level keys are `rule`, `estate_root`, `bindings`, `project`, `mode`, `seed`, `marginal_distribution_fitting`, `event_occurrence_modelling`, `pre_refactor_method`, `pre_refactor_pairs`, `judgement`, `local`, `slurm`, `version_stacking`, `dependence_modelling`, `timeseries_synthesis`, `event_frequency_assessment`, `combined_event_identification`, `generator_validation`, `reconciliation`, `observed_record_assembly`, and `monte_carlo_design_storms`. The loader refuses unknown keys rather than ignoring them.
@@ -90,12 +106,12 @@ Required scalars include the rule, an absolute estate root, a non-empty relative
 | Mode | Required settings | Intended launch boundary |
 | --- | --- | --- |
 | `local` | `[local] cores` | Local engine workers |
-| `batch_job` | `[slurm] partition`, `account`, `time_minutes`, `jobs` | Engine on launching host; scheduler jobs per rule |
-| `1_job_many_srun_tasks` | `[slurm] partition`, `account`, `time_minutes`, `cpus_per_task` | Engine/jobs inside one allocation |
+| `batch_job` | `[slurm] partition`, `account`, `jobs`; `[slurm.default]` and `[slurm.engine]` resource requests | Engine in its own scheduler job; scheduler jobs per rule |
+| `1_job_many_srun_tasks` | `[slurm] partition`, `account`; `[slurm.default]` request and `[slurm.allocation]` with `cpus`, `memory_mb`, `time_minutes`, `engine_cpus`, `engine_memory_mb` | Engine and rule steps share one allocation |
 
-All limits are positive integers, not booleans. Any present `[slurm]` table must carry its three connection fields even for a local configuration; omit it if unused. The non-required HPC limit may be present but is still validated. The parser does not establish scheduler account/partition existence or admissible wall time.
+All limits are positive integers, not booleans. Any present `[slurm]` table requires `partition`, `account` and `[slurm.default]`, even in a local configuration. A resource request declares `cpus`, `memory_mb`, and `time_minutes`; `[slurm.rows.<row>]` can override individual fields. Preparation checks the requests against the graph and the capacity left after the engine's share in allocation mode. The parser does not establish scheduler account or partition existence or admissible wall time.
 
-`[judgement]` accepts only `automatic_selection`, a route name when present. Preparation checks the route registry: omission or `interactive` keeps the person-written selection; `lowest-bic-calibrated` can complete a marginal-only document once dependence diagnostics exist. With no marginal selection it refuses; with no diagnostic file yet it leaves the marginal-only run to produce diagnostics; with a complete document it leaves the selection unchanged. Unknown route names are refused. See [model selection](model-selection.md).
+`[judgement]` accepts `automatic_selection` and `review`. Preparation checks the route registry: omission or `interactive` keeps the person-written selection; `lowest-bic-calibrated` can complete a marginal-only document once dependence diagnostics exist. With no marginal selection it refuses; with no diagnostic file yet it leaves the marginal-only run to produce diagnostics; with a complete document it leaves the selection unchanged. Unknown route names are refused. `review = true` requires a selection document at preparation, so checkpoint evidence can be checked against recorded confirmations. See [model selection](model-selection.md).
 
 ### Compute settings and pair selection
 
@@ -128,6 +144,8 @@ The catalog reader separately validates the JSON catalog, including its pattern 
 The optional `[monte_carlo_design_storms]` table belongs to the run configuration, not machine bindings. `source = "inline"` (the default) reads the table's own `targets` and optional `selections`. `source = "file"` reads those design fields from the JSON or TOML file named by `path`. A relative `path` resolves from the directory of the configuration passed to run preparation (the run entry for a layered configuration), not the estate root or an output directory.
 
 The loader rejects unregistered sources and keys the selected source does not read. Both sources accept `coordinates` in the run table: each entry identifies a statistic, unit, synthesis role and driver, optionally with duration and quantity. Duplicate statistics are refused. Preparation loads and parses the resolved design to build the run graph; an unreadable design file or invalid design is a pre-run refusal. Without the table, the run uses the design-less graph.
+
+The optional `composition_catalog` (storm list) path also resolves relative to the launched configuration. Preparation reads that catalog and its referenced files and checks that the resolved targets can be composed before launch.
 
 `pre_refactor_method = true` selects the legacy side by default; otherwise the default is `current`. `[pre_refactor_pairs]` overrides named pairs. Preparation checks the keys against the populated registry. Fitting routes and configured synthesis decisions with a legacy pair derive the side for their registered pairs. The loader refuses a separate per-pair override when a route already decides that pair.
 

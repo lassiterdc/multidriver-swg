@@ -5,7 +5,7 @@ description: How delivered rainfall and water-level records are verified, normal
 tags: [observed-record, rainfall, water-level, time-series]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-30T05:40:27.715Z
+    at: 2027-01-02T06:14:06.660Z
 sources:
   - id: openwiki-source-1df0e69fba6ae1edbac5cb55
     resource: repo://src/multidriver_swg/combined_event_identification/event_set.py
@@ -39,6 +39,10 @@ sources:
     resource: repo://src/multidriver_swg/observed_record_assembly/rules.py
   - id: openwiki-source-0291526ace84cbe2617c129d
     resource: repo://src/multidriver_swg/observed_record_assembly/source_inputs.py
+  - id: openwiki-source-b93bfbe8f5bd85057f81f17a
+    resource: repo://src/multidriver_swg/timeseries_synthesis/run_inputs.py
+  - id: openwiki-source-eb68fdddbdee5c63e59e0862
+    resource: repo://src/multidriver_swg/workflow/bodies/event_occurrence.py
   - id: openwiki-source-b27a2f93c215033e37aa355a
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-f0ef694cda92c207cdb31d2a
@@ -47,7 +51,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
-generated: { by: "omp", at: "2026-12-30T05:40:27.715Z" }
+generated: { by: "omp", at: "2027-01-02T06:14:06.660Z" }
 ---
 
 # Observed record assembly and pooling
@@ -62,10 +66,12 @@ In the workflow, run preparation resolves each configured product key through th
 
 | Delivered product | Declared step | Values and source clock |
 | --- | --- | --- |
-| Radar rainfall | 5 min | `rain_mean` in mm/h, UTC; `bias_corrected` is a status column |
+| Radar rainfall | 2 min | `rain_mean` in mm/h, UTC; `bias_corrected` is a status column |
 | Gridded rainfall | 1 h | `rain_mean` in mm/h, UTC |
 | Gauge rainfall | 1 h | `HPCP` in inches of depth per step, fixed EST |
 | Water level | 6 min or 1 h | Water level, tide, and surge in feet, UTC |
+
+The observed record uses the radar product's declared step: two minutes. The aligned rain, surge and predicted-tide series use that grid.
 
 The declaration separates measured columns from status columns and specifies the step, time zone, and gap representation. A delivered table must have the declared columns and a naive datetime index on the declared grid. With at least two rows the timestamps must be unique and increasing; off-grid rows are refused. An absent-row product permits whole-step gaps, whereas a missing-value product requires consecutive stamps. Legacy adapters also refuse a difference between the most common timestamp gap and the declared step; they do not substitute an inferred step for the declaration.
 
@@ -81,6 +87,8 @@ Build calendars from delivered readings, not rows introduced by alignment. A pro
 
 Observed-record assembly defines whether a day has readings; it does not decide whether a year is eligible for occurrence modelling. Pass occurrence modelling a daily frame with `covered` (joint coverage), `rainfall` (any selected rainfall product), and `water_level` on the same day index. `joint_calendar` supplies the joint series, not the three-column frame.
 
+The installed occurrence row reads `covered_day_calendar`, `rainfall_day_calendar`, and `water_level_day_calendar` from `observed_record.json`. Its daily frame uses the union of those dates and sets each column from membership in its own list, so a day covered by only one driver is not jointly covered.
+
 `record_years` groups days into years bounded by the configured `MM-DD` start. It counts absent dates, including dates outside the calendar span in the first and last year, as uncovered. It keeps a year only when its jointly uncovered days are **strictly fewer** than `missing_day_limit`; it also reports rainfall and water-level missing-day counts separately.
 
 `observed_record` combines those eligible years with the classified event set. It counts an event by `event_start` only when that day is jointly covered and belongs to an eligible year. Eligible years remain in the record even when they have no events. See [Event occurrence](event-occurrence.md) for how those counts are used.
@@ -93,16 +101,18 @@ The occurrence record names the event population (default `all_events`) and the 
 
 | Operation | Output grid and current behavior |
 | --- | --- |
-| `A-1`, `A-2` | Hourly or six-minute water level to five minutes: average onto one-minute steps, carry no farther than the reading's own source step, then average to target bins. Bins with no supported readings stay missing. |
-| `A-3`, `A-4` | Hourly gridded or gauge rain to five minutes by bounded carry within the source step. Gauge first extends the last reading through the remainder of its last source step and can drop caller-named years after resampling. |
-| `A-5` | Five-minute surge from the six-minute product's aligned values to hourly by nearest row within half a target step; without an eligible reading the bin is missing. |
-| `A-6` | Five-minute radar rain to hourly means; event-indexed inputs are resampled separately per event. |
+| `A-1`, `A-2` | Hourly or six-minute water level to the radar grid: average onto one-minute steps, carry no farther than the reading's own source step, then average to target bins. Bins with no supported readings stay missing. |
+| `A-3`, `A-4` | Hourly gridded or gauge rain to the radar grid by bounded carry within the source step. Gauge first extends the last reading through the remainder of its last source step and can drop caller-named years after resampling. |
+| `A-5` | Surge on the radar grid from the six-minute product to hourly by nearest row within half a target step; without an eligible reading the bin is missing. |
+| `A-6` | Radar rain to hourly means; event-indexed inputs are resampled separately per event. |
 
 For correspondence comparisons, pass the registered legacy callable where the API accepts a gauge marker handler, water-level fill, gauge end handler, or nearest matcher. These are explicit choices: the defaults do not silently fall back to zero markers, unbounded carry, an extra zero at the end, or unlimited-distance matches. The two product-calendar sides are also independently callable.
 
 ## Pre-selection and the pooling checkpoint
 
-Pre-selection computes product calendars on normalized readings before aligning them. It writes five-minute rain and surge series by product and joint covered dates to `pre_selection.json`, and radar status separately to `pre_selection_status.json`. `per_source_event_selection` reads the first document and writes `per_source_event_sets.json` with a candidate or selected entry per product.
+Pre-selection computes product calendars on normalized readings before aligning them. It writes rain and surge series by product and the joint, rainfall and water-level covered dates to `pre_selection.json`, and radar status separately to `pre_selection_status.json`. `per_source_event_selection` reads the first document and writes `per_source_event_sets.json` with a candidate or selected entry per product. Surge selection uses the joint calendar when its method calls for one.
+
+Pre-selection also writes `observed_tide.json`: one predicted-tide series in feet, choosing the highest-priority water-level product with a reading at each step and leaving unsupported steps null. [Timeseries synthesis](timeseries-synthesis.md) reads this as donor tide, separately from the storm residual read from `observed_record.json`.
 
 The parallel threshold sweep also reads `pre_selection.json`, not the licence or assembled record. It uses the run's event definitions to write `threshold_sweep.json` for the thresholds view, so this evidence is available even when the licence blocks the merge.
 
@@ -118,7 +128,7 @@ The checkpoint stops downstream targets for every rejected statistic whose rulin
 
 Assembly merges rain and surge separately in ascending configured priority rank. The current merge keeps events whole: a lower-priority event can replace overlapping retained events only if it contains a valid reading and none of those retained events does. A lower-priority event with no overlap is admitted. The output **series** follows a separate rule: each step uses the highest-priority product with a reading at that step.
 
-`observed_record.json` carries the merged series, upstream joint coverage dates, each variable's kept events and floor (or `null`) for fitting, and selected events and criteria where available. When both variables were selected upstream, it also carries their paired events whose members all survived the merge. `assembly_manifest.json` records product identities in priority order, declared alignment operations, the covered-date range, count and digest, licence verdicts, and applied `pool` rulings with writer and justification.
+`observed_record.json` carries the merged series, upstream joint, rainfall and water-level coverage dates, each variable's kept events and floor (or `null`) for fitting, and selected events and criteria where available. When both variables were selected upstream, it also carries their paired events whose members all survived the merge. `assembly_manifest.json` records product identities in priority order, declared alignment operations, the covered-date range, count and digest, licence verdicts, and applied `pool` rulings with writer and justification.
 
 ### Frequency-fit reader
 

@@ -5,12 +5,14 @@ description: Ordered tag and artifact gates, reproducible lock checks, release-s
 tags: [release, packaging, licensing, provenance]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-30T05:40:27.715Z
+    at: 2027-01-02T06:14:06.660Z
 sources:
   - id: openwiki-source-3c099d9af7cba6b30d6eaf07
     resource: repo://.gitattributes
   - id: openwiki-source-7b2091a91c9038dd8c234fcc
     resource: repo://.github/workflows/docs-corpus.yml
+  - id: openwiki-source-4b463a05e77f74e7ad649366
+    resource: repo://.github/workflows/install-check.yml
   - id: openwiki-source-f2608d0d515da097485b6ec5
     resource: repo://.github/workflows/publish.yml
   - id: openwiki-source-dea36368944d31a97e0bd9c9
@@ -45,8 +47,12 @@ sources:
     resource: repo://release_state.toml
   - id: openwiki-source-373640cd8a0886cee69db282
     resource: repo://requirements.txt
+  - id: openwiki-source-1cc5b1f698249f37f99bb631
+    resource: repo://scripts/check_install.py
   - id: openwiki-source-2e2bcdb6311fb5327581a802
     resource: repo://scripts/check_licences.py
+  - id: openwiki-source-19e3683870b174e0a31cfeac
+    resource: repo://scripts/check_public_api.py
   - id: openwiki-source-7e5fb20040f8993f9cc07e0c
     resource: repo://scripts/check_release_tag.py
   - id: openwiki-source-97fe59b532a6e13e48839292
@@ -77,7 +83,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
-generated: { by: "omp", at: "2026-12-30T05:40:27.715Z" }
+generated: { by: "omp", at: "2027-01-02T06:14:06.660Z" }
 ---
 
 # Release gates, distribution bytes, licensing, and identifiers
@@ -110,6 +116,8 @@ After admission, build creates wheel and sdist. `post-build-check` checks out th
 
 Each ordinary failed step stops later steps. Only then does TestPyPI upload run, followed by PyPI upload and creation of a GitHub Release. Release notes state the attached enumeration's SHA-256, so the later identifier job can verify the same byte record. This describes configured policy, not evidence that this checkout has passed a release.
 
+On ordinary branch and tag pushes, `install-check.yml` separately builds both distributions and runs clean-environment imports at the highest and lowest direct dependency resolutions. The install check compares each artifact's `Requires-Dist` with imports in the installed files: it skips project-extra markers but keeps mandatory requirements such as `snakemake[reports]`. The highest-resolution job also runs `check_public_api.py`, which inspects the built wheel without importing it and checks literal `__all__` entries against shipped modules and bindings. Neither check exercises callers' runtime behavior.
+
 ## Byte ownership and differing distributions
 
 `release_state.toml` declares classes owned by a named system, with path patterns and one of `released`, `excluded`, or `estate-resident`. Released rows carry a licence; overlaps and shipped excluded or estate-resident entries are refusal conditions. Unclassified entries are reported but do not fail the release; class coverage is not established by a pass.
@@ -122,7 +130,7 @@ The `documentation-and-examples` system declares `examples/**` released under `A
 | sdist | Built from a checkout; `.gitattributes` does not govern it. `MANIFEST.in` includes `pylock.toml` and `requirements.txt` and prunes `tests/`. Check enumeration for actual contents, rather than assuming every source-archive exclusion applies. |
 | Wheel | `pyproject.toml` declares the divergence ledger, method register, Snakefile, generator-validation results schema, `timeseries_synthesis/patterns/*`, `boundary_condition_output/*.toml`, the decision-view controller JavaScript and `interactive_decision_support/vendor/tabulator/*` as runtime package data. The worked-example installation instructions use a checkout, not the installed wheel. |
 
-The pattern glob covers the four NRCS 24-hour CSVs (Types I, IA, II, and III) and their `manifest.json`. At runtime the pattern loader reads these as package resources and checks a selected CSV's SHA-256 against the manifest before parsing it. The boundary-condition glob covers the attribute registry, artifact table, drift register and drift pin, plus the publication checks, reconciliation and label-table declarations. The packaged check table now also declares the `design_storm_catalog` gate; including that table is not evidence that the workflow's design publisher ran. These declarations describe intended inclusion; consult the post-build release enumeration for what a particular wheel actually contains.
+The pattern glob covers the four NRCS 24-hour CSVs (Types I, IA, II, and III) and their `manifest.json`. At runtime the pattern loader reads these as package resources and checks a selected CSV's SHA-256 against the manifest before parsing it. The boundary-condition glob covers the attribute registry, artifact table, drift register and drift pin, plus the publication checks, reconciliation and label-table declarations. The check table includes `design_storm_catalog`, whose workflow publisher now has a registered body. Shipping the table is not evidence that the workflow ran. Consult the post-build enumeration for what a particular wheel actually contains.
 
 ## Documentation and worked-example checks
 
@@ -139,6 +147,8 @@ The runtime declaration pins `pyvinecopulib==1.0.1` and `scipy==1.17.1` for depe
 Both committed runtime locks contain the three exact runtime pins, `lmoments3==1.0.8`, `xarray==2026.9.0`, `netCDF4==1.7.5.1.post1`, and an unconditional `zarr==3.4.2` within the Python 3.12+ resolution. Whole-suite CI explicitly fetches `legacy-corpus-1` for correspondence tests. It runs on Python 3.12 and installs hashed `requirements.txt`, installs the editable package without dependencies, then installs the test group separately. A whole-suite result is therefore not proof that the runtime locks match a fresh resolution; the release performs a separate lock comparison.
 
 Generator validation uses `jsonschema` to validate its results record against the packaged schema. The decision-view `apply` command uses `tomlkit` to preserve configuration comments and layout. Both are direct runtime dependencies, and both committed locks resolve them to `jsonschema==4.26.0` and `tomlkit==0.15.2`. The separate Conda development environment declares both and uses Python 3.12; it is not the hashed installation used by whole-suite CI.
+
+The runtime requires `snakemake[reports]==9.15.0` for the engine and reports; the executor plugin is in the `hpc` extra and the site tools are in the `docs` extra. The runtime also declares `joblib` and `threadpoolctl` for split row workers and numerical thread limits.
 
 A library installation can use the released distribution, but workflow execution requires an editable install from the declared clean checkout.
 

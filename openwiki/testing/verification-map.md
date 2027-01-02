@@ -5,7 +5,7 @@ description: Configured CI checks, pinned test environments, generated documenta
 tags: [testing, ci, environments, evidence]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-30T05:40:27.715Z
+    at: 2027-01-02T06:14:06.660Z
 sources:
   - id: openwiki-source-4cd1f7cdaad0608a7dcfb6b8
     resource: repo://.github/workflows/anonymization-guard.yml
@@ -17,6 +17,8 @@ sources:
     resource: repo://.github/workflows/state-check.yml
   - id: openwiki-source-a55b1eaa43892421d129f18d
     resource: repo://.github/workflows/whole-suite.yml
+  - id: openwiki-source-62954a60cb15e7e7e2d4111e
+    resource: repo://.github/workflows/worked-example.yml
   - id: openwiki-source-4d1645cb6317345817452838
     resource: repo://.pre-commit-config.yaml
   - id: openwiki-source-5fd879e8b1a9ca380f062f2d
@@ -29,6 +31,8 @@ sources:
     resource: repo://docs/tutorial.md
   - id: openwiki-source-790678b0228405d401f13444
     resource: repo://environment.yaml
+  - id: openwiki-source-84782f2e98883fb9e0290de3
+    resource: repo://examples/worked_example/check_complete.py
   - id: openwiki-source-06d6c722b8b86cdeb7a0d39c
     resource: repo://legacy_corpus_record.toml
   - id: openwiki-source-2ad8d46f963d4ae256e63884
@@ -41,14 +45,20 @@ sources:
     resource: repo://scripts/check_release_tag.py
   - id: openwiki-source-6c4154aa2df032b30d5f9a2f
     resource: repo://src/multidriver_swg/boundary_condition_output/catalog.py
+  - id: openwiki-source-6360d56876b4b5e5230474e3
+    resource: repo://src/multidriver_swg/boundary_condition_output/checks.toml
   - id: openwiki-source-24b0845566d5fdd0475e171a
     resource: repo://src/multidriver_swg/boundary_condition_output/zarr_store.py
   - id: openwiki-source-537855d51c8182373b454e4d
     resource: repo://src/multidriver_swg/event_frequency_assessment/checkpoint.py
+  - id: openwiki-source-610a14e4e1f44c5e57959f11
+    resource: repo://src/multidriver_swg/generator_validation/inputs.py
   - id: openwiki-source-5f121377ec661c6274c447dd
     resource: repo://src/multidriver_swg/generator_validation/record.py
   - id: openwiki-source-900b7bcace9a83f152c4a8db
     resource: repo://src/multidriver_swg/generator_validation/rule.py
+  - id: openwiki-source-1d3f9918f6fcdf5f3f6e47a8
+    resource: repo://src/multidriver_swg/marginal_distribution_fitting/candidate_fitting.py
   - id: openwiki-source-daf4751ab732654a5a7adc3d
     resource: repo://src/multidriver_swg/monte_carlo_design_storms/row.py
   - id: openwiki-source-4dc20ed7a6f2a2905d3d3aad
@@ -71,13 +81,15 @@ sources:
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-f0ef694cda92c207cdb31d2a
     resource: repo://src/multidriver_swg/workflow/pre_run.py
+  - id: openwiki-source-f7fecc3c318b95b47e7a0c53
+    resource: repo://src/multidriver_swg/workflow/row_work.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
   - id: openwiki-source-685829dfcc70e72379d29f44
     resource: repo://src/multidriver_swg/workflow/ruling_stop.py
   - id: openwiki-source-bf0baac1e6499a4b9ba451d5
     resource: repo://src/multidriver_swg/workflow/run_graph.py
-generated: { by: "omp", at: "2026-12-30T05:40:27.715Z" }
+generated: { by: "omp", at: "2027-01-02T06:14:06.660Z" }
 ---
 
 # Verification environments and available evidence
@@ -144,10 +156,10 @@ See [event-frequency assessment](../concepts/event-frequency-assessment.md), [ev
 | Area | Success and refusal boundaries |
 |---|---|
 | Run entry | Load the project-matched `run-entry:1` and compare it with an entry whose run definition or machine binding points at a different project. Composition refuses the mismatch before the revision declaration is read; the revision gate reads the declaration only from the bound project. |
-| Marginal fitting | `candidate_fitting_body` writes `candidate_marginals.json` before selection. `marginal_acceptance_body` uses the recorded selection and writes accepted marginals, copula input and lag supports; a missing or ambiguous passing fit or an unwritable selected lag support refuses all three outputs. |
+| Marginal fitting | `candidate_fitting_body` writes `candidate_marginals.json` without reading selection. `marginal_acceptance_body` uses the recorded selection and writes accepted marginals, copula input, lag supports and modelled statistics; a missing or ambiguous passing fit or an unwritable selected lag support refuses before any output is written. |
 | Synthesis acceptance | The linear candidate walk records skips without charging them against the attempt budget. It stops at the first passing composition or the budget limit, so a pass on the last allowed attempt differs from exhaustion. |
 | Zarr publication | Region commit marks staging as finalizing, then waits for admitted writers. It requires a completion record for every region before checking the assembled artifact, consolidating metadata and committing without clobbering. A writer timeout leaves staging intact for retry; a missing completion record after writers finish refuses and removes staging. |
-| Validation evidence | The graph declares observed record, event set and boundary conditions as inputs to the validation row. The validation rule composes per-cell evidence with seeded generators, validates the record before writing it, and hands figures to the caller; neither the writer nor a successful schema check issues a run verdict. |
+| Validation evidence | The validation row reads observed and simulated occurrence, synthesized series and statistics, simulated labels, commensurability, and observed evidence; it does not read the published boundary-condition file. The rule refuses missing inputs before composing seeded per-cell evidence, validates the record before writing, and delivers figures to the caller without issuing a run verdict. |
 
 ## Environment declaration
 
@@ -172,6 +184,7 @@ Whole suite also provisions Node 24 and installs Chromium with its system depend
 | `docs-corpus.yml` | `python -m pytest -p no:cacheprovider -ra -m docs_corpus` on branch and tag pushes, using the whole-suite install sequence | Configured selection for documentation checks; the test-tree collection hook and checks are absent here. |
 | `install-check.yml` | Build sdist/wheel; `check_install.py --dist dist` and `--resolution lowest-direct`; highest-resolution job also runs `check_public_api.py` on wheel | Distribution installation/import/declaration checks, not scientific-method verification. |
 | `anonymization-guard.yml` | Public control-file and machine-path checks, synthetic count-only self-test, private identity scan, secret count reporting | Working-tree/tracked-content policy, not Git history remediation. Missing carrier fails rather than skipping. |
+| `worked-example.yml` | Prepare the synthetic estate, run the local workflow, then call `check_complete.py` | Requires an identity for every graph row, no stub implementations, and a nonempty design catalog with at least one delivered event per target. A second start must leave the row identity-file timestamps unchanged; this is a no-rebuild check, not a cluster test. |
 
 Workflow comments describe branch protection policy, but local YAML does not verify remote ruleset settings. The release workflow explicitly depends on its own whole-suite call and admission gate regardless of those comments.
 
@@ -192,6 +205,10 @@ The release tag checker requires the result record to report `pass`, `complete`,
 ## Choosing a verification route
 
 For distribution usability, use the install checks against built artifacts. For a scientific, workflow or docs change, first establish that the corresponding executable checks and fixtures exist. For release admission, use the unfiltered whole-suite protocol only once its recorder and suite are available.
+
+For worker changes use the committed `tests/workflow/test_split_rows.py` (one vs four CPUs for marginal fitting and generated synthesis) and `tests/timeseries_synthesis/test_review_parallel.py` (ordered outcomes and failures). Marginal fitting maps independent fit units; generated synthesis maps admitted candidates and restores their order. Test equality of outputs or failure records, not simply that workers launched.
+
+For cluster attempt changes start with the committed `tests/workflow/test_attempt.py`: it stages concurrent starts, interruption between claim and launch, restart after a killed engine, and unanswered submission resolution on the owning host. Its scheduler shim tests the attempt protocol; for real scheduler evidence, use the committed `tests/workflow/real_cluster/` probe and acceptance tooling with estate-side logs and accounting. The presence of these harnesses establishes neither a live-cluster pass nor a performance result.
 
 ## Related pages
 

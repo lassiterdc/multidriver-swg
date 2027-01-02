@@ -5,7 +5,7 @@ description: Assemble and publish checked netCDF-4 or Zarr artifacts, compute st
 tags: [boundary-conditions, netcdf, identity, hhemt]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-30T05:40:27.715Z
+    at: 2027-01-02T06:14:06.660Z
 sources:
   - id: openwiki-source-a8cb4e7d8305f878b0a1a8f4
     resource: repo://src/multidriver_swg/boundary_condition_output/artifact_table.toml
@@ -27,6 +27,8 @@ sources:
     resource: repo://src/multidriver_swg/boundary_condition_output/drift_register.toml
   - id: openwiki-source-63b52b9e1a3aa31dd9fd7622
     resource: repo://src/multidriver_swg/boundary_condition_output/drift_report.py
+  - id: openwiki-source-f092f192e816e9c62b86b3d6
+    resource: repo://src/multidriver_swg/boundary_condition_output/event_layout.py
   - id: openwiki-source-17ab622b7c689af5a5c73d28
     resource: repo://src/multidriver_swg/boundary_condition_output/gate.py
   - id: openwiki-source-032771d5644a544086219fbf
@@ -55,22 +57,24 @@ sources:
     resource: repo://src/multidriver_swg/boundary_condition_output/zarr_store.py
   - id: openwiki-source-32de9fd94d381bb9c1c2ddea
     resource: repo://src/multidriver_swg/monte_carlo_design_storms/catalog_contract.py
+  - id: openwiki-source-722d10e1618f7e57844d8dad
+    resource: repo://src/multidriver_swg/workflow/bodies/boundary_condition_output.py
+  - id: openwiki-source-89aced4de5f8b49205b0af8b
+    resource: repo://src/multidriver_swg/workflow/bodies/design_storms.py
   - id: openwiki-source-b27a2f93c215033e37aa355a
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-7e6fcbe79be386d124a4a73d
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
-  - id: openwiki-source-de9274ba9e42deec3d3631b9
-    resource: repo://src/multidriver_swg/workflow/stubs.py
-generated: { by: "omp", at: "2026-12-30T05:40:27.715Z" }
+generated: { by: "omp", at: "2027-01-02T06:14:06.660Z" }
 ---
 
 # Publish and inspect boundary-condition artifacts
 
 ## Workflow integration and library boundary
 
-`boundary_condition_output` is a library for callers with an assembled xarray dataset and optional tabular data. In the Snakemake graph, the row of the same name still consumes `synthetic_forcing.json` and writes a `boundary_conditions.json` stub. It does not call `write_file` or produce a netCDF publication.
+The ordinary Snakemake row `boundary_condition_output` reads five files: `synthetic_forcing.nc`, `synthesis_statistics.nc`, `observed_occurrence.json`, `simulated_occurrence.json`, and `event_slots.json`. Its registered body builds a publication with an occurrence table, takes reconciliation tolerances and the conversion side from declared settings, lays out the events, and calls `gate.publish` with `NetCDF4Container` to write `boundary_conditions.nc`. The year count comes from simulated occurrence. The Zarr and region APIs below are separate library interfaces, not alternate storage selected by this row.
 
-The design branch is separate. Its real `monte_carlo_design_storms` sampler writes targets, attempt ledgers and modal vectors, but `timeseries_synthesis_design` and `boundary_condition_output_design` still use stub bodies. `design_storm_catalog.json` in run output is not a catalog produced by `publish_design_storm_catalog`.
+The configured design branch is separate: `monte_carlo_design_storms` writes targets, attempts and modal vectors; `timeseries_synthesis_design` composes the handed-on vectors; `boundary_condition_output_design` assembles a `DesignStormSet` from these files and publishes `design_storm_catalog.nc` through the catalog gate.
 
 The separate `event_frequency_labelling` row writes netCDF-4: `univariate_labels.nc` contains `tables/labels_univariate`, and `multivariate_labels.nc` contains `tables/labels_multivariate`. An inactive run writes two empty tables; an active run writes the multivariate rows returned by its selected assignment route and carries unlabelled and unresolved entries in root attributes. The shared contract keys the tables by `(event, statistic, duration)` and `(event, statistic_subset, kind)` respectively. The row builds one `label_tables` publication per file, takes nullable columns from the contract, and calls `write_file` with `NetCDF4Container` directly. This is workflow interchange, not a call to `gate.publish`; it does not get the gate's ordered checks or no-clobber commit. The labelling row checks its own coverage before writing active current-side univariate labels.
 
@@ -78,9 +82,11 @@ The labelling row also writes `univariate_target_intervals.json` as a separate o
 
 ## Assemble the publication
 
+For generated series, event order follows the slots, keyed by event type, year and event number. The layout puts all events on shared `event` and `timestep` dimensions and pads shorter series with NaN. It refuses missing or extra events, mixed forms or time steps, and missing units. It converts and encodes the laid-out data, adds statistics and slots, carries the year count, and computes the content ID last.
+
 The artifact table describes the roles: generated series and design-storm catalogs use the series contract; statistics, occurrence, slots and univariate/multivariate labels have named groups under `tables/`; the citation record is a root attribute. The observed-event dataset identifier is an `identify()` call, not a separate file the writer creates. The hhemt event-selection and window CSVs are explicitly not produced.
 
-- Use `to_published_units` with the registered conversion callable selected for the run. The current side multiplies feet by `0.3048`; the pre-refactor side divides by `3.28084`. For present `water_level`, `surge`, and `tide`, the helper sets units to `m` and records the source units and the conversion of one source unit. It refuses missing source units, repeat conversion, narrower floats, and casts that change values. Year and count names use `int64`; other numeric variables use `float64`.
+- Use `to_published_units` with the registered conversion callable selected for the run. The current side multiplies feet by `0.3048`; the pre-refactor side divides by `3.28084`. For present `water_level`, `surge`, `tide`, and `mean_sea_level_term`, the helper sets units to `m` and records the source units and the conversion of one source unit. It refuses missing source units, repeat conversion, narrower floats, and casts that change values. Year, event number and count names use `int64`; other numeric variables use `float64`.
 - Use `encode_time` for the `timestep` coordinate. It selects the coarsest exact unit among hours, minutes and seconds from the arbitrary epoch `2025-08-31`, with `int64` offsets and the proleptic Gregorian calendar. A missing datetime or subsecond offset is refused. An existing `year` gets units `1`.
 - Use `carry_year_count(publication, record)` to copy the occurrence record's `n_synthetic_years` to the root. A conflicting root value or table column is refused before the publication is changed; the count is not recomputed from the series.
 - The attribute registry declares allowed root and variable metadata by artifact kind. `check_attributes` collects undeclared, registry-only, and wall-clock/coverage attributes if present; it is an explicit check, not a pass that populates or completes metadata. `write_file` does not call the registry, conversion, time, or count helpers for the caller.
@@ -95,7 +101,7 @@ Use `gate.publish(publication, destination, container)`, not the unchecked `writ
 |---|---|
 | `generated_series` | Count, year count, reconciliation, identity, attributes |
 | `label_tables` | Label keys, identity, attributes |
-| `design_storm_catalog` | Design keys, counts and completeness, parentage, donor provenance, policy; then year count, identity, attributes |
+| `design_storm_catalog` | Design keys, counts and completeness, parentage, donor provenance, policy; then identity and attributes |
 
 Count checks that the series event keys and statistics rows each fill exactly the carried `tables/slots`. Reconciliation joins by event key and compares registered statistics recomputed from the series with the table values after the selected unit conversion. The run must supply a relative and absolute tolerance for each registered pair. The identity check requires a carried `id` that equals the computed identifier. Label checks require at least one declared label table and reject missing columns, null key values and repeated keys; `read_label_table` returns declared key columns first but does not rerun uniqueness checks.
 
@@ -103,7 +109,7 @@ The gate writes to a private sibling, then takes an exclusive `<destination>.loc
 
 ## Reconcile and publish a design-storm catalog
 
-Library callers pass a `DesignStormSet`, configuration, occurrence record, and scenario ID to `publish_design_storm_catalog`, along with the destination and container. `design_storm_publication` builds the tables, attaches a content identifier, and carries the design as nonstored gate input. Unlike a generated-series publication, the catalog has no root `n_synthetic_years`; target rows carry the text `not applicable` in `synthetic_years`, never zero or a count. The shared year-count check still reads the occurrence record without adding the count to the stored catalog.
+Library callers pass a `DesignStormSet`, destination and container to `publish_design_storm_catalog`. The builder creates the keyed tables, attaches a content identifier, and carries the set as nonstored gate input. Unlike a generated-series publication, the catalog does not read an occurrence record or store a scenario or root `n_synthetic_years`. Target rows carry the text `not applicable` in `synthetic_years`, never zero or a count.
 
 | Table | Key | Reconciliation |
 |---|---|---|
@@ -119,7 +125,7 @@ Parentage checks require a re-read record for every resolved input of each targe
 
 The low-level `write_file` projects the root and each table. With `NetCDF4Container` the root write replaces the file and the writer appends each table to `tables/<name>`; a failure during append can leave a partial file if called directly. A table is a DataFrame or a `Table` with column attributes. Columns become variables on `row`; a non-default DataFrame index is refused rather than silently discarded.
 
-The container uses xarray's `netcdf4` engine with `NETCDF4` format. Nonempty, nonscalar data variables use zlib level 5, shuffle, and one chunk of the variable's shape; floating data variables carry a NaN fill value. `project` applies CF encoding and normalizes text to one-dimensional strings. Missing text is refused unless its variable is declared nullable. For nullable text it writes empty text at masked positions plus a `uint8` `<column>_is_missing` variable; `read_table` consumes that mask and restores `None`, preserving real empty strings.
+The container uses xarray's netCDF-4 backend in `NETCDF4` format and defines all variables in a group before writing their values. Nonempty, nonscalar data variables use zlib level 5, shuffle, and one chunk of the variable's shape; floating data variables carry a NaN fill value. `project` applies CF encoding and normalizes text to one-dimensional strings. Missing text is refused unless its variable is declared nullable. For nullable text it writes empty text at masked positions plus a `uint8` `<column>_is_missing` variable; `read_table` consumes that mask and restores `None`, preserving real empty strings.
 
 ## Fill and commit a Zarr store by region
 

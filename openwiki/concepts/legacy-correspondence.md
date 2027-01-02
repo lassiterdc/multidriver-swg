@@ -5,7 +5,7 @@ description: How frozen stormy source relates to import-time implementation pair
 tags: [legacy, correspondence, provenance, divergence]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-30T05:40:27.715Z
+    at: 2027-01-02T06:14:06.660Z
 sources:
   - id: openwiki-source-191a678c740b0d4e6eb5b163
     resource: repo://.github/workflows/state-check.yml
@@ -19,6 +19,8 @@ sources:
     resource: repo://pyproject.toml
   - id: openwiki-source-23775c3de52f3ab95a13cb8b
     resource: repo://README.md
+  - id: openwiki-source-12c2b96a0dbe04845cef63d8
+    resource: repo://src/multidriver_swg/archive_form.py
   - id: openwiki-source-3cad5b5a455758e0582635bd
     resource: repo://src/multidriver_swg/combined_event_identification/predicates.py
   - id: openwiki-source-19ee173e8beea204d2daa418
@@ -43,9 +45,15 @@ sources:
     resource: repo://src/multidriver_swg/pairs.py
   - id: openwiki-source-121b7cb515f2d231a10b2fce
     resource: repo://src/multidriver_swg/side_record.py
+  - id: openwiki-source-eb68fdddbdee5c63e59e0862
+    resource: repo://src/multidriver_swg/workflow/bodies/event_occurrence.py
+  - id: openwiki-source-c8eae0b6ec2e047bdabbe7d0
+    resource: repo://src/multidriver_swg/workflow/bodies/legacy_typing.py
+  - id: openwiki-source-2083a4949749e43cc2acee7c
+    resource: repo://src/multidriver_swg/workflow/bodies/timeseries_synthesis.py
   - id: openwiki-source-0a1a55ae1a1203be303d69b5
     resource: repo://src/multidriver_swg/workflow/end_of_run.py
-generated: { by: "omp", at: "2026-12-30T05:40:27.715Z" }
+generated: { by: "omp", at: "2027-01-02T06:14:06.660Z" }
 ---
 
 # Legacy corpus, paired implementations, and deliberate divergence
@@ -77,6 +85,8 @@ A stable pair identifier associates a `pre_refactor` function with its `current`
 `EXPECTED_PAIR_COUNT` is **49**. The expected count is a coverage check against the registry and a static scan, not an equivalence result. Both sides are declared in source; the live registry contains only what has been imported.
 
 `SideSelection` defaults to `current`, with per-pair overrides copied into an immutable mapping. Side spellings are validated at construction; registry membership is checked later because imports populate the registry. `side_for()` only resolves policy. `function_for()` consults the live registry and returns the selected callable. Unknown requested pairs or overrides raise `UnknownPairError`; a missing selected side raises `UnregisteredSideError`. **There is no fallback to the other implementation.** `selected_sides()` validates every registered pair and returns choices sorted by identifier.
+
+Registration is not a promise that every workflow row can feed either side. The occurrence rows dispatch legacy count simulation, numbering, candidate typing, and candidate keeping. The legacy typing adapter requires exactly one statistic key per driver criterion before it can build the observed threshold tables. By contrast, the installed synthesis row refuses the legacy fill-and-extend and finalisation sides: those callables expect the legacy record and frames, not the row's published donor inputs.
 
 ## Capturing the run's choice
 
@@ -110,6 +120,12 @@ The two multivariate frequency pairs also diverge. The current assignment uses f
 The original study's saved joint models are a distinct replay path. `pre_refactor_models` resolves estate path keys to the original vine JSON files and fitted-CDF input files, rather than embedding machine paths. It compares refits against saved models leaf by leaf and also reports differences in draws made with the original literal seed `[24]`. These legacy files are not the current joint-model artifact schema. See [Dependence diagnostics](dependence-diagnostics.md) for the distinctions between current, legacy and manuscript checks.
 
 `load()` parses TOML; `validate()` reports schema findings, including unknown keys, malformed pointers, invalid kinds, and malformed `canon-ast:<version>:<64 lowercase hex>` labels. It does **not** establish that units or register keys exist, or recompute fingerprints against code. The module delegates semantic checks to detectors; the test-tree divergence detector compares recorded fingerprints with recomputed source closures. Neither schema validation nor the detector is an output-equivalence test.
+
+## Comparing published output with the archive
+
+`read_archive_form` reads the legacy annual-count CSV, event-summary CSV, and event-series NetCDF. `run_in_archive_form` reads a new `boundary_conditions.nc`, takes its simulated count rows, and uses the published forcing series to recompute the requested archive statistics rather than copying the run's fitted targets. Both return an in-memory `ArchiveForm`: annual counts by year, summaries by `(event_type, year, event_id)`, and aligned event series with an added `timestep` dimension. The old combined label is normalized to `combined` and the current event number is used as the archive-shaped event ID.
+
+The common layout makes counts, summaries, and forcing values comparable; it does not establish that the methods or their outputs agree. In particular, maxima can tie at different steps, so comparing a lag requires checking the tied maxima rather than accepting a blanket time-step difference.
 
 ## Reporting without overclaiming
 

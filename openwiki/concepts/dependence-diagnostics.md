@@ -5,7 +5,7 @@ description: Candidate-grid diagnostics, bootstrap calibration, model selection,
 tags: [dependence, diagnostics, validation, statistics]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-28T14:47:42.981Z
+    at: 2027-01-02T06:14:06.660Z
 sources:
   - id: openwiki-source-d3d1000fc9a1ee02f232a7ee
     resource: repo://src/multidriver_swg/dependence_modelling/cvm.py
@@ -25,6 +25,8 @@ sources:
     resource: repo://src/multidriver_swg/generator_validation/shared_tests.py
   - id: openwiki-source-37754ecf3cd0be506382ef8b
     resource: repo://src/multidriver_swg/interactive_decision_support/adapters/dependence.py
+  - id: openwiki-source-8ffbded8b1ae5fcc3419901f
+    resource: repo://src/multidriver_swg/workflow/bodies/generator_validation.py
   - id: openwiki-source-b27a2f93c215033e37aa355a
     resource: repo://src/multidriver_swg/workflow/graph.py
   - id: openwiki-source-f0ef694cda92c207cdb31d2a
@@ -33,7 +35,7 @@ sources:
     resource: repo://src/multidriver_swg/workflow/rule_bodies.py
   - id: openwiki-source-1d27f6195bd3e6ecb6f6a9b5
     resource: repo://src/multidriver_swg/workflow/Snakefile
-generated: { by: "omp", at: "2026-12-28T14:47:42.981Z" }
+generated: { by: "omp", at: "2027-01-02T06:14:06.660Z" }
 ---
 
 # Dependence diagnostics and generator validation
@@ -54,7 +56,9 @@ The registered `marginal_acceptance` body produces both diagnostics inputs. For 
 
 That joint count is distinct from reranking the simulated sample. The rank-route bootstrap draws $n$ rows per replicate and calls the vendored `event_frequency_assessment.empirical.empirical_cdf` separately for each column with `(alpha, beta) = (0, 0)` and `ties="average"`. This gives midranks divided by $n+1$ in the original row order; it does not replace the values with joint counts. The replicate refits with the same settings and scores its reranked table against that refit. The upper-tail p-value is $(1+\#\{T_b\ge T_{obs}\})/(B+1)$, with Monte Carlo standard error $\sqrt{p(1-p)/B}$. A result rejects at $p<\alpha$.
 
-Any failed or nonfinite replicate suppresses the p-value, standard error and verdict (`failed-calibration`), rather than silently dropping replicates. The fitted-marginal route cannot presently calibrate: the required replicate marginal fitting function is unavailable, and the code refuses to substitute ranks. Even successful calibration is approximate for one setting, not for selection among settings; the diagnostic explicitly notes low power in the joint upper tail.
+The fitted-marginal route instead maps each simulated column back to real space through its accepted marginal, refits the same family and transformation chain, and sends the sample through the new fit's CDF. It repeats the observed table's clipping policy before refitting the vine. Both the grid screen and automatic selection pass the accepted maps into this calibration. Missing accepted marginals cause failure, not substitution of ranks.
+
+Any failed or nonfinite replicate suppresses the p-value, standard error and verdict (`failed-calibration`), rather than silently dropping replicates. Even successful calibration is approximate for one setting, not for selection among settings; the diagnostic explicitly notes low power in the joint upper tail.
 
 The separate marginal screen is not applicable to rank pseudo-observations (uniform margins by construction). Otherwise it compares observed bootstrap rejection rates for each test and margin to null rejection rates generated under the fitted vine, using an upper-tail Monte Carlo probability. Rejection rate alone is not a verdict.
 
@@ -76,7 +80,7 @@ The legacy fit tests retain the legacy computation and seeding as paired pre-ref
 
 `source_comparison.compare_sources` uses the battery for each non-tag statistic of each copula source, bootstrapping both samples with replacement at the observed sample size, and also testing the full samples. It returns result tables and unsaved figures. `generator_validation.figures.pairwise_realspace_comparison` instead calls the shared pairwise test with a bootstrap of the simulated table, sends each named contour figure to a caller-provided save callback, and returns the test results. The callback owns the destination.
 
-The `generator_validation` graph row declares the observed record, event set and boundary conditions as inputs and `validation_results.json` as its output. It needs a complete selection but has no registered scientific body. See [Generator validation](../workflows/generator-validation.md) for library orchestration and the validation record contract.
+The registered `generator_validation` row needs complete selection and writes `validation_results.json`. Rather than rescreening the fit grid, it compares observed evidence with generated occurrence, candidates, synthesis series and statistics, and simulated event labels. It reads the synthesis files directly, not the published boundary conditions. See [Generator validation](../workflows/generator-validation.md) for orchestration and the validation record contract.
 
 ## Related pages
 
