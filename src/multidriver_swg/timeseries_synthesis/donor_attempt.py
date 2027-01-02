@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import functools
 import math
 from collections.abc import Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
 
 import numpy
@@ -39,7 +40,6 @@ __all__ = [
     "DonorSelections",
     "ObservedDonors",
     "donor_attempt",
-    "donor_slice",
     "driver_rescale",
     "lag_unit_of",
 ]
@@ -55,7 +55,11 @@ _EVIDENCE_ATOL = 1e-12
 
 @dataclass(frozen=True)
 class ObservedDonors:
-    """The observed series and donor spans a donor unit reads."""
+    """The observed series and donor spans a donor unit reads.
+
+    What a donor unit reads of the whole record (its step, its longest event, its tide record and each donor
+    event's slices and peaks) is worked out once and held here, because every unit of every candidate reads it.
+    """
 
     rain: pandas.Series
     residual: pandas.Series
@@ -63,6 +67,57 @@ class ObservedDonors:
     spans: Mapping[str, tuple[pandas.Timestamp, pandas.Timestamp]]
     rain_unit: str = "mm/h"
     water_level_unit: str = "ft"
+    _slices: dict[tuple[str, str], pandas.Series | None] = field(
+        default_factory=dict, init=False, repr=False, compare=False
+    )
+    _donor_events: dict[tuple[str, str], timing.DonorEvent] = field(
+        default_factory=dict, init=False, repr=False, compare=False
+    )
+
+    @functools.cached_property
+    def tide_record(self) -> tide.TideRecord:
+        """The predicted tide as the record the tide routes draw from, shared by every candidate."""
+        return tide.TideRecord(self.tide)
+
+    @functools.cached_property
+    def max_duration(self) -> pandas.Timedelta:
+        """The longest donor event's span, or one hour where no event spans more than an instant."""
+        longest = max((end - start for start, end in self.spans.values() if end >= start), default=pandas.Timedelta(0))
+        return longest if longest > pandas.Timedelta(0) else pandas.Timedelta(hours=1)
+
+    @functools.cached_property
+    def _steps(self) -> dict[str, pandas.Timedelta]:
+        return {"rain": _record_step(self.rain), "residual": _record_step(self.residual)}
+
+    def donor_slice(self, series: str, event_id: str | int) -> pandas.Series | None:
+        """The `rain` or `residual` series over one donor event's span.
+
+        None where the event has no span, or the span is not held whole, on the record step and without gaps.
+        """
+        key = (series, str(event_id))
+        if key not in self._slices:
+            span = self.spans.get(key[1])
+            record = self.rain if series == "rain" else self.residual
+            self._slices[key] = None if span is None else _whole_span(record, span, self._steps[series])
+        return self._slices[key]
+
+    def donor_event(self, event_id: str | int, label: str) -> timing.DonorEvent:
+        """One donor event's rain and NTR peaks under the peak definition `label`; refuse an event with no span."""
+        key = (str(event_id), label)
+        if key not in self._donor_events:
+            if key[0] not in self.spans:
+                raise ValueError(f"observed donor event {event_id!r} has no span or series")
+            route, hours = _peak_definition(label)
+            peaks = []
+            for name in ("rain", "residual"):
+                series = self.donor_slice(name, event_id)
+                if series is None:
+                    peaks.append(None)
+                    continue
+                times = numpy.arange(len(series), dtype=float) * (_record_step(series) / _HOUR)
+                peaks.append(timing.peak_time(times, series.to_numpy(dtype=float), route, hours))
+            self._donor_events[key] = timing.DonorEvent(key[0], {label: timing.EventPeaks(*peaks)})
+        return self._donor_events[key]
 
 
 @dataclass(frozen=True)
@@ -91,10 +146,11 @@ def _record_step(series: pandas.Series) -> pandas.Timedelta:
     return pandas.Timedelta(step)
 
 
-def donor_slice(series: pandas.Series, span: tuple[pandas.Timestamp, pandas.Timestamp]) -> pandas.Series | None:
-    """The series over one donor span, or None where the span is not held whole, on the record step and without gaps."""
+def _whole_span(
+    series: pandas.Series, span: tuple[pandas.Timestamp, pandas.Timestamp], step: pandas.Timedelta
+) -> pandas.Series | None:
+    """The series over `span`, or None where the span is not held whole, on `step` and without gaps."""
     start, end = span
-    step = _record_step(series)
     expected = int((end - start) // step) + 1
     if expected < 1:
         return None
@@ -105,14 +161,6 @@ def donor_slice(series: pandas.Series, span: tuple[pandas.Timestamp, pandas.Time
     if bool(chosen.isna().any()):
         return None
     return chosen
-
-
-def _max_observed_duration(observed: ObservedDonors) -> pandas.Timedelta:
-    lengths = [end - start for start, end in observed.spans.values() if end >= start]
-    if not lengths:
-        return pandas.Timedelta(hours=1)
-    longest = max(lengths)
-    return longest if longest > pandas.Timedelta(0) else pandas.Timedelta(hours=1)
 
 
 def _rain_targets(input: GateInput) -> dict[str, float]:  # noqa: A002
@@ -132,41 +180,15 @@ def _peak_definition(label: str) -> tuple[str, float | None]:
     return timing.INSTANTANEOUS_PEAK, None
 
 
-def _donor_event(event_id: str | int, observed: ObservedDonors, label: str) -> timing.DonorEvent | None:
-    span = observed.spans.get(str(event_id))
-    if span is None:
-        return None
-    route, hours = _peak_definition(label)
-    rain_slice = donor_slice(observed.rain, span)
-    residual_slice = donor_slice(observed.residual, span)
-    rain_peak = ntr_peak = None
-    if rain_slice is not None:
-        step_h = _record_step(rain_slice) / _HOUR
-        times = numpy.arange(len(rain_slice), dtype=float) * step_h
-        rain_peak = timing.peak_time(times, rain_slice.to_numpy(dtype=float), route, hours)
-    if residual_slice is not None:
-        step_h = _record_step(residual_slice) / _HOUR
-        times = numpy.arange(len(residual_slice), dtype=float) * step_h
-        ntr_peak = timing.peak_time(times, residual_slice.to_numpy(dtype=float), route, hours)
-    return timing.DonorEvent(str(event_id), {label: timing.EventPeaks(rain_peak, ntr_peak)})
-
-
 def lag_unit_of(
     unit: donors.DonorUnit, lag_key: str | None, peak_definition: str, observed: ObservedDonors
 ) -> timing.LagUnit:
     """The `LagUnit` of one donor unit: its lag key and both drivers' donor events."""
-
-    def donor_event(identity: str | int) -> timing.DonorEvent:
-        event = _donor_event(identity, observed, peak_definition)
-        if event is None:
-            raise ValueError(f"observed donor event {identity!r} has no span or series")
-        return event
-
     return timing.LagUnit(
         identity=f"{unit.rain}+{unit.ntr}",
         lag_key=lag_key,
-        rain_event=donor_event(unit.rain),
-        ntr_event=donor_event(unit.ntr),
+        rain_event=observed.donor_event(unit.rain, peak_definition),
+        ntr_event=observed.donor_event(unit.ntr, peak_definition),
     )
 
 
@@ -178,11 +200,8 @@ def driver_rescale(
     observed: ObservedDonors,
 ) -> donors.Attempt:
     """Judge one driver's donor alone: steps 1 to 3 of table T-donor."""
-    span = observed.spans.get(str(donor))
-    if span is None:
-        return donors.Attempt.INAPPLICABLE
     if driver == rain.DECISION or driver == "rain":
-        series = donor_slice(observed.rain, span)
+        series = observed.donor_slice("rain", donor)
         if series is None:
             return donors.Attempt.INAPPLICABLE
         try:
@@ -190,13 +209,13 @@ def driver_rescale(
                 selections.rainfall,
                 targets=_rain_targets(input),
                 observed=_rain_frame(series),
-                max_observed_duration=_max_observed_duration(observed),
+                max_observed_duration=observed.max_duration,
                 roles=selections.rain_roles,
             )
         except ntr.NtrError:
             return donors.Attempt.FAILED
         return donors.Attempt.FAILED if isinstance(scaled, RescalingNotConverged) else donors.Attempt.PASSED
-    series = donor_slice(observed.residual, span)
+    series = observed.donor_slice("residual", donor)
     if series is None:
         return donors.Attempt.INAPPLICABLE
     target = input.ntr_peak_target
@@ -280,10 +299,8 @@ def donor_attempt(
     tide_name = "tide" if legacy else "predicted_tide"
     outcomes = CompositionOutcomes() if outcomes is None else outcomes
 
-    rain_span = observed.spans.get(str(unit.rain))
-    ntr_span = observed.spans.get(str(unit.ntr))
-    rain_slice = None if rain_span is None else donor_slice(observed.rain, rain_span)
-    residual_slice = None if ntr_span is None else donor_slice(observed.residual, ntr_span)
+    rain_slice = observed.donor_slice("rain", unit.rain)
+    residual_slice = observed.donor_slice("residual", unit.ntr)
     missing = tuple(name for name, value in (("rain", rain_slice), ("ntr", residual_slice)) if value is None)
     if missing:
         return Skipped(missing)
@@ -293,7 +310,7 @@ def donor_attempt(
         selections.rainfall,
         targets=_rain_targets(input),
         observed=_rain_frame(rain_slice),
-        max_observed_duration=_max_observed_duration(observed),
+        max_observed_duration=observed.max_duration,
         roles=selections.rain_roles,
     )
     if isinstance(scaled, RescalingNotConverged):

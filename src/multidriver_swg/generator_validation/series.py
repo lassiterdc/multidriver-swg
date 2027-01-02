@@ -213,9 +213,9 @@ def _series_for_key(forcing: xr.Dataset, key: str, series: str) -> pd.Series | N
     name = _published_variable(forcing, key, series)
     if name is None:
         return None
-    variable = forcing[name]
-    dimension = variable.dims[0]
-    coordinate = forcing[dimension]
+    # `forcing.variables`, not `forcing[name]`: a DataArray built per event walks every coordinate of the dataset.
+    variable = forcing.variables[name]
+    coordinate = forcing.variables[variable.dims[0]]
     index = pd.TimedeltaIndex(pd.to_timedelta(coordinate.values), name="elapsed")
     values = pd.to_numeric(pd.Series(variable.values, dtype=float), errors="coerce").to_numpy(dtype=float)
     return pd.Series(values, index=index, name=key, dtype=float)

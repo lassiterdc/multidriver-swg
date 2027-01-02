@@ -1,5 +1,9 @@
 """Run the units of one row in worker processes and return their results in unit order.
 
+`map_forked(function, count, cpus)` is the same contract for a row whose units all read a large object the row's
+process already holds (the observed record): the workers are forked from that process and share its memory, so
+neither the function nor what it reads is pickled; only unit numbers go out and results come back.
+
 A row that a measured timing says benefits from splitting gets one call to `map_units(function, units,
 cpus)`: one function over the row's units of work (table T-units), using the CPUs the row was given. This
 module owns that one helper and nothing else, so every split row starts and limits its workers the same way.
@@ -38,13 +42,16 @@ gain from splitting (a measurement decides that, DR-18).
 
 from __future__ import annotations
 
+import gc
+import multiprocessing
 from collections.abc import Callable, Iterable
-from typing import cast
+from concurrent.futures import ProcessPoolExecutor
+from typing import Any, cast
 
 from joblib import Parallel, delayed, parallel_config
 from threadpoolctl import threadpool_limits
 
-from multidriver_swg.method_attribution.tag import record_identifiers, recording_scope
+from multidriver_swg.method_attribution.tag import forget_inherited_scope, record_identifiers, recording_scope
 
 
 def _run_recorded[T, R](function: Callable[[T], R], unit: T) -> tuple[R, tuple[str, ...]]:
@@ -76,3 +83,55 @@ def map_units[T, R](function: Callable[[T], R], units: Iterable[T], cpus: int) -
     for _, identifiers in recorded:
         record_identifiers(identifiers)
     return cast("list[R]", [result for result, _ in recorded])
+
+
+#: The function the forked workers of the open `map_forked` call run; they inherit it with the parent's memory.
+_FORKED: Callable[[int], Any] | None = None
+
+
+def _run_forked(index: int) -> tuple[bool, Any, tuple[str, ...]]:
+    """Run unit `index` of the inherited function; a failure is reported as a flag, since not every error pickles."""
+    assert _FORKED is not None
+    try:
+        with recording_scope() as scope:
+            result = _FORKED(index)
+    except Exception:
+        return False, None, ()
+    return True, result, scope.identifiers()
+
+
+def map_forked[R](function: Callable[[int], R], count: int, cpus: int) -> list[R]:
+    """Return `function(index)` for every index below `count`, in index order, over `cpus` forked workers.
+
+    With one CPU, or where the platform cannot fork, the function runs in the row's own process. `function` may be a
+    closure over anything: forked workers inherit it, and only its results must pickle. It must not change state the
+    caller reads afterwards, because a worker's changes stay in the worker. A unit that raised in a worker is run again
+    in the row's process, which raises the unit's own error there; the first such unit in index order ends the row.
+    """
+    global _FORKED
+    if isinstance(cpus, bool) or not isinstance(cpus, int) or cpus < 1:
+        raise ValueError(f"cpus is {cpus!r}: the CPUs of a row are a positive integer")
+    with threadpool_limits(limits=1):
+        if cpus == 1 or count < 2 or "fork" not in multiprocessing.get_all_start_methods():
+            return [function(index) for index in range(count)]
+        _FORKED = function
+        # Keep the collector from writing to, and so copying, every page a worker shares with this process.
+        gc.freeze()
+        try:
+            with ProcessPoolExecutor(
+                max_workers=min(cpus, count),
+                mp_context=multiprocessing.get_context("fork"),
+                initializer=forget_inherited_scope,
+            ) as pool:
+                results: list[R] = []
+                for index, (completed, result, identifiers) in enumerate(pool.map(_run_forked, range(count))):
+                    if not completed:
+                        pool.shutdown(cancel_futures=True)
+                        function(index)
+                        raise RuntimeError(f"unit {index} failed in a worker and not in the row's process")
+                    record_identifiers(identifiers)
+                    results.append(result)
+        finally:
+            gc.unfreeze()
+            _FORKED = None
+    return results

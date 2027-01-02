@@ -13,11 +13,15 @@ from __future__ import annotations
 #: a row's work that waits for no other part and can go to a worker process.
 SPLIT_ROWS: dict[str, str] = {
     "marginal_distribution_fitting": "one event type, statistic and candidate distribution",
+    "timeseries_synthesis": "one candidate event",
 }
 
 #: The measured one-CPU and four-CPU times of each split row on the worked example, in seconds.
 SPLIT_ROW_TIMINGS: dict[str, str] = {
     "marginal_distribution_fitting": ("worked example: 1 CPU 174.38 s, 4 CPUs 58.00 s (direct function call)"),
+    "timeseries_synthesis": (
+        "rehearsal input, 114 candidates: 1 CPU 41.6 s, 4 CPUs 14.9 s, 8 CPUs 13.2 s (direct synthesize call)"
+    ),
 }
 
 #: The rows that run in one process, keyed by row name, with the seconds the worked example measured and why
@@ -53,10 +57,6 @@ ONE_PROCESS_ROWS: dict[str, str] = {
         "more than the draw."
     ),
     "simulated_event_typing": "measured 0.09 s on the worked example; runs in one process.",
-    "timeseries_synthesis": (
-        "measured 27.43 s on the worked example; runs in one process: an earlier comparison, 11.15 s on 1 CPU "
-        "and 16.85 s on 4 CPUs, found that worker start-up exceeds the small example's compute."
-    ),
     "event_frequency_labelling": "measured 3.40 s on the worked example; runs in one process.",
     "boundary_condition_output": "measured 0.37 s on the worked example; runs in one process.",
     "generator_validation": (

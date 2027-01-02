@@ -137,7 +137,7 @@ def _elapsed(dataset: xarray.Dataset, dimension: str, raw_name: str, where: str)
             f"{where} carries {raw_name!r} on dimension {dimension!r} with no elapsed-time coordinate in field "
             f"'time__K'"
         )
-    values = dataset.coords[dimension].to_numpy()
+    values = dataset.variables[dimension].to_numpy()
     if values.dtype.kind != "m":
         raise SynthesisFileError(
             f"{where} carries the coordinate {dimension!r} of {raw_name!r} with dtype {values.dtype} in field "
@@ -170,9 +170,11 @@ def series_by_event(
     where = _where(path)
     grouped: dict[str, dict[str, tuple[pandas.TimedeltaIndex, numpy.ndarray]]] = {}
     elapsed_by_event: dict[str, tuple[str, pandas.TimedeltaIndex]] = {}
+    # `dataset.variables`, not `dataset[name]`: a DataArray built per name walks every coordinate of the dataset, which
+    # is quadratic in the number of events.
     for raw_name in dataset.data_vars:
         raw = str(raw_name)
-        variable = dataset[raw_name]
+        variable = dataset.variables[raw_name]
         key, name = _event_and_variable(raw, variable, where)
         if len(variable.dims) != 1:
             raise SynthesisFileError(

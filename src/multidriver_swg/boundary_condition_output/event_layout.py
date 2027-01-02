@@ -141,7 +141,7 @@ def _series_attributes(dataset: xr.Dataset) -> dict[tuple[str, str], dict[str, A
     """The attributes of each source series variable, keyed by `(event key, variable name)`."""
     attributes: dict[tuple[str, str], dict[str, Any]] = {}
     for raw_name in dataset.data_vars:
-        variable = dataset[raw_name]
+        variable = dataset.variables[raw_name]
         declared_key = variable.attrs.get("event_key")
         declared_variable = variable.attrs.get("variable")
         if isinstance(declared_key, str) and isinstance(declared_variable, str):

@@ -13,10 +13,13 @@ mask variable and an integer count has none.
 
 from __future__ import annotations
 
+from contextlib import closing
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol
 
 import numpy as np
+from xarray.backends import NetCDF4DataStore
+from xarray.backends.common import ArrayWriter
 
 if TYPE_CHECKING:
     import xarray as xr
@@ -38,13 +41,31 @@ class Container(Protocol):
     def write(self, dataset: xr.Dataset, path: Path, *, group: str | None = None) -> None: ...
 
 
+class _DataAfterDefinitions(ArrayWriter):
+    """Hold every variable's values back until all variables are defined.
+
+    netCDF-4 rewrites the file's metadata each time a write of values is followed by a definition, so writing each
+    variable as it is defined, as `to_netcdf` does, takes time quadratic in the number of variables: a series file
+    holds several variables and a dimension for every event.
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.deferred: list[tuple[Any, Any]] = []
+
+    def add(self, source: Any, target: Any, region: Any = None) -> None:
+        self.deferred.append((target, source))
+
+
 class NetCDF4Container:
     """One netCDF-4 file, written by the `netcdf4` engine in `NETCDF4` format."""
 
     def encoding(self, dataset: xr.Dataset) -> dict[str, dict[str, Any]]:
         """The encoding of each data variable of `dataset`, the same on every write."""
         encodings: dict[str, dict[str, Any]] = {}
-        for name, variable in dataset.data_vars.items():
+        # Read from `dataset.variables`: `data_vars.items()` builds a DataArray per name, quadratic in the coordinates.
+        for name in dataset.data_vars:
+            variable = dataset.variables[name]
             encoding: dict[str, Any] = {}
             # A scalar and an empty variable have no block to compress.
             if variable.ndim and all(size > 0 for size in variable.shape):
@@ -61,10 +82,9 @@ class NetCDF4Container:
 
     def write(self, dataset: xr.Dataset, path: Path, *, group: str | None = None) -> None:
         """Store `dataset` at `path`, as the root group or, with `group`, appended to the existing file."""
-        dataset.to_netcdf(
-            path,
-            mode="w" if group is None else "a",
-            format="NETCDF4",
-            engine="netcdf4",
-            group=group,
-        )
+        store = NetCDF4DataStore.open(path, mode="w" if group is None else "a", format="NETCDF4", group=group)
+        with closing(store):
+            writer = _DataAfterDefinitions()
+            dataset.dump_to_store(store, writer=writer)
+            for target, source in writer.deferred:
+                target[...] = source

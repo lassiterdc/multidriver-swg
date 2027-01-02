@@ -2,7 +2,7 @@
 
 The units recorded in the graph are checked against the approved table T-units; the rows that are split have
 already been timed on the worked example and are recorded in `SPLIT_ROWS`, while every other row carries its
-measured time and the reason it runs in one process. The two split rows are run through their owning system
+measured time and the reason it runs in one process. The split rows are run through their owning system
 functions with one CPU and with four, and their outputs are compared by value.
 """
 
@@ -11,12 +11,17 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pandas
+
 from multidriver_swg.dispatch import SideSelection
 from multidriver_swg.marginal_distribution_fitting.candidate_fitting import fit_candidates
 from multidriver_swg.run_configuration.main_configuration import MarginalDistributionFittingConfiguration
 from multidriver_swg.run_configuration.seed_propagation import seed_keyring
+from multidriver_swg.timeseries_synthesis.orchestrator import synthesize
+from multidriver_swg.timeseries_synthesis.run_inputs import build_run_inputs
 from multidriver_swg.workflow.graph import GRAPH
 from multidriver_swg.workflow.row_work import ONE_PROCESS_ROWS, SPLIT_ROWS
+from tests.timeseries_synthesis.test_run_inputs import _configuration, _write_published
 
 # Table T-units: the unit of work of each row that may be split.
 T_UNITS = {
@@ -73,3 +78,19 @@ def test_marginal_distribution_fitting_gives_equal_output_on_one_and_four_cpus(t
     four = fit_candidates(path, table, SideSelection(), four_keyring, cpus=4)
     assert one == four
     assert one_keyring.origin() == four_keyring.origin()
+
+
+def test_timeseries_synthesis_gives_equal_output_on_one_and_four_cpus(tmp_path: Path) -> None:
+    """Property: walking the candidates in one process or four returns the same series, statistics and seed origin."""
+    paths = _write_published(tmp_path)
+    configuration = _configuration()
+    results, origins = [], []
+    for cpus in (1, 4):
+        keyring = seed_keyring(7, "timeseries_synthesis", {})
+        inputs = build_run_inputs(paths, configuration, keyring)
+        results.append(synthesize(inputs, configuration, keyring, cpus=cpus))
+        origins.append(keyring.origin())
+    one, four = results
+    assert one.series.identical(four.series)
+    pandas.testing.assert_frame_equal(one.statistics, four.statistics, check_exact=True)
+    assert origins[0] == origins[1]

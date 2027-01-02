@@ -21,6 +21,7 @@ from multidriver_swg.workflow.row_work import ONE_PROCESS_ROWS, SPLIT_ROWS
 
 T_UNITS = {
     "marginal_distribution_fitting": "one event type, statistic and candidate distribution",
+    "timeseries_synthesis": "one candidate event",
 }
 
 
@@ -33,7 +34,6 @@ def test_split_rows_are_the_timed_rows_with_their_units_and_every_other_row_stat
         "event_frequency_fit",
         "dependence_diagnostics",
         "event_occurrence_candidates",
-        "timeseries_synthesis",
         "timeseries_synthesis_design",
         "event_frequency_labelling",
         "generator_validation",
