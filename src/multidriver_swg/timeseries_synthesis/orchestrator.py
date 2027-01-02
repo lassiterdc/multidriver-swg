@@ -96,6 +96,7 @@ from multidriver_swg.timeseries_synthesis.publisher import (
     publish,
 )
 from multidriver_swg.timeseries_synthesis.rain import RESCALING_NOT_CONVERGED
+from multidriver_swg.workers import map_forked
 
 if TYPE_CHECKING:
     from multidriver_swg.run_configuration import SeedKeyring
@@ -567,14 +568,13 @@ def _diagnostics(walk: _Walk) -> tuple[dict[str, Any], ...]:
     return tuple(entries)
 
 
-def _evaluate(
-    candidate: Candidate,
-    key_fields: Mapping[str, Any],
-    selections: Mapping[str, Any],
-    policy: AcceptancePolicy,
-    keyring: SeedKeyring,
-) -> _Evaluation:
-    """Admit a candidate, walk its unit sequence under the stop rule, and state its outcome, counts, token and statistics."""
+def _prepare(
+    candidate: Candidate, key_fields: Mapping[str, Any], selections: Mapping[str, Any], keyring: SeedKeyring
+) -> _Evaluation | numpy.random.Generator | None:
+    """Admit a candidate: the evaluation of a refused one, else the generator its walk draws donor orders from, if any.
+
+    Runs in the run's own process in candidate order, because the keyring records every stream it builds.
+    """
     admitted_input = (
         candidate.input
         if candidate.design_event_id is None
@@ -588,9 +588,22 @@ def _evaluate(
             candidate, key_fields, False, admitted.reason, None, {}, {}, _statistics(candidate, None), None, None, ()
         )
     assert isinstance(admitted, Admitted)
+    if not candidate.split:
+        return None
+    label = key_fields.get("design_event_id") or f"{key_fields['event_type']}:{key_fields['candidate_index']}"
+    return keyring.object_generator(f"donor_orders:{label}")
+
+
+def _evaluate_admitted(
+    candidate: Candidate,
+    key_fields: Mapping[str, Any],
+    generator: numpy.random.Generator | None,
+    policy: AcceptancePolicy,
+) -> _Evaluation:
+    """Walk an admitted candidate's unit sequence under the stop rule, and state its outcome, counts, token and statistics."""
     if candidate.split:
-        label = key_fields.get("design_event_id") or f"{key_fields['event_type']}:{key_fields['candidate_index']}"
-        walk = _walk_split(candidate, policy, keyring.object_generator(f"donor_orders:{label}"))
+        assert generator is not None
+        walk = _walk_split(candidate, policy, generator)
     else:
         walk = _walk_linear(candidate, policy)
     executed = walk.executed
@@ -619,6 +632,41 @@ def _evaluate(
         final if passed else None,
         _diagnostics(walk),
     )
+
+
+def _evaluate(
+    candidate: Candidate,
+    key_fields: Mapping[str, Any],
+    selections: Mapping[str, Any],
+    policy: AcceptancePolicy,
+    keyring: SeedKeyring,
+) -> _Evaluation:
+    """Admit and walk one candidate."""
+    made = _prepare(candidate, key_fields, selections, keyring)
+    return made if isinstance(made, _Evaluation) else _evaluate_admitted(candidate, key_fields, made, policy)
+
+
+def _evaluate_all(
+    items: Sequence[tuple[Candidate, Mapping[str, Any], Mapping[str, Any]]],
+    policy: AcceptancePolicy,
+    keyring: SeedKeyring,
+    cpus: int,
+) -> list[_Evaluation]:
+    """Evaluate each `(candidate, key_fields, selections)`, in order, walking the admitted ones over `cpus` processes."""
+    prepared = [_prepare(candidate, key_fields, selections, keyring) for candidate, key_fields, selections in items]
+    admitted = [index for index, made in enumerate(prepared) if not isinstance(made, _Evaluation)]
+
+    def walk(position: int) -> _Evaluation:
+        index = admitted[position]
+        candidate, key_fields, _ = items[index]
+        # The candidate holds closures over the observed record, which stay in the process that built them.
+        return dataclasses.replace(_evaluate_admitted(candidate, key_fields, prepared[index], policy), candidate=None)
+
+    walked = iter(map_forked(walk, len(admitted), cpus))
+    return [
+        made if isinstance(made, _Evaluation) else dataclasses.replace(next(walked), candidate=candidate)
+        for (candidate, _, _), made in zip(items, prepared, strict=True)
+    ]
 
 
 def _row(evaluation: _Evaluation, outcome: str, identity: str | None) -> CandidateRow:
@@ -669,9 +717,15 @@ def _failure_outcomes(evaluations: Sequence[_Evaluation]) -> tuple[CandidateOutc
 @pair_side(pair="timeseries-synthesis.fill_and_extend", side="current")
 @pair_side(pair="timeseries-synthesis.finalising_cell", side="current")
 def synthesize(
-    run_inputs: RunInputs, configuration: TimeseriesSynthesisConfiguration | None, keyring: SeedKeyring
+    run_inputs: RunInputs,
+    configuration: TimeseriesSynthesisConfiguration | None,
+    keyring: SeedKeyring,
+    *,
+    cpus: int = 1,
 ) -> SynthesisOutputs:
     """Run synthesis: preflight once, evaluate every candidate through the attempt loop, join the assignment, and publish.
+
+    `cpus` is how many processes the candidates are evaluated over; the outputs are the same for every count.
 
     Raises `admission.PreflightError` before any computation or draw when the configuration or inputs are refused, and
     `SynthesisRunFailure` for a reached pre-refactor snapshot guard or a candidate shortfall (nothing is published then).
@@ -725,16 +779,19 @@ def synthesize(
             raise ValueError(
                 f"type {group.event_type!r} holds {len(group.candidates)} candidates for a pool of {len(group.pool.vectors)}"
             )
-        results = [
-            _evaluate(
-                candidate,
-                {"event_type": group.event_type, "candidate_index": index},
-                selected(candidate, candidate.preflight or group.preflight),
-                policy,
-                keyring,
-            )
-            for index, candidate in enumerate(group.candidates)
-        ]
+        results = _evaluate_all(
+            [
+                (
+                    candidate,
+                    {"event_type": group.event_type, "candidate_index": index},
+                    selected(candidate, candidate.preflight or group.preflight),
+                )
+                for index, candidate in enumerate(group.candidates)
+            ],
+            policy,
+            keyring,
+            cpus,
+        )
         mask = [result.admissible for result in results]
         try:
             assigned = assign(group.pool, group.slots, mask)
@@ -752,16 +809,15 @@ def synthesize(
             else:
                 rows.append(_row(result, ADMISSIBLE_UNASSIGNED, None))
         evaluations.extend(results)
+    items = []
     for candidate in run_inputs.return_level:
         if candidate.design_event_id is None:
             raise ValueError("a return-level candidate is keyed by its design-event identifier")
-        result = _evaluate(
-            candidate,
-            {"design_event_id": candidate.design_event_id},
-            selected(candidate, candidate.preflight),
-            policy,
-            keyring,
+        items.append(
+            (candidate, {"design_event_id": candidate.design_event_id}, selected(candidate, candidate.preflight))
         )
+    for (candidate, _, _), result in zip(items, _evaluate_all(items, policy, keyring, cpus), strict=True):
+        assert candidate.design_event_id is not None
         evaluations.append(result)
         if result.admissible:
             rows.append(_row(result, EMITTED, candidate.design_event_id))

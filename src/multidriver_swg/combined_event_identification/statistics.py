@@ -61,6 +61,7 @@ from dataclasses import dataclass
 from functools import reduce
 from types import MappingProxyType
 
+import numpy
 import pandas as pd
 from matplotlib.figure import Figure
 
@@ -728,13 +729,15 @@ def _totals(grid: pd.Series, starts: range, width: int) -> list[tuple[float, int
     in another order hold exactly the same total and tie, and the depth one window reads beyond an event is `0.0` and
     not a residue of the order the additions grouped in.
     """
-    totals = []
-    for start in starts:
-        window = grid.iloc[start : start + width]
-        if bool(window.isna().any()):
-            return None
-        totals.append((math.fsum(window.to_numpy()), start))
-    return totals
+    if not starts:
+        return []
+    # One pass over an array of the steps the windows cover: slicing the series once per window costs far more than
+    # the sums do.
+    readings = grid.iloc[starts[0] : starts[-1] + width].to_numpy(dtype=float)
+    if bool(numpy.isnan(readings).any()):
+        return None
+    values = readings.tolist()
+    return [(math.fsum(values[start - starts[0] : start - starts[0] + width]), start) for start in starts]
 
 
 def _keys(variable: str, durations: Sequence[pd.Timedelta]) -> tuple[StatisticKey, ...]:

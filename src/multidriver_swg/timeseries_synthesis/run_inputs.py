@@ -42,7 +42,6 @@ from multidriver_swg.timeseries_synthesis.donor_attempt import (
     DonorSelections,
     ObservedDonors,
     donor_attempt,
-    donor_slice,
     driver_rescale,
     lag_unit_of,
 )
@@ -282,7 +281,7 @@ def donor_selections(
         lag_sequence=_lag_sequence(selections, supports, keyring.object_generator(f"lag:{label}")),
         tide_route=tide.TideRoute(
             tide_selection.entry.name,
-            tide.TideRecord(observed.tide),
+            observed.tide_record,
             tide_selection.parameters,
             keyring.object_generator(f"tide:{label}"),
         ),
@@ -482,10 +481,9 @@ def build_run_inputs(
                 if key in lag_cases:
                     continue
                 # A unit lacking a donor series is skipped before it reaches a lag.
-                spans_of_unit = (observed.spans.get(str(unit.rain)), observed.spans.get(str(unit.ntr)))
-                if any(
-                    span is None or donor_slice(series, span) is None
-                    for series, span in zip((observed.rain, observed.residual), spans_of_unit, strict=True)
+                if (
+                    observed.donor_slice("rain", unit.rain) is None
+                    or observed.donor_slice("residual", unit.ntr) is None
                 ):
                     continue
                 lag_unit = lag_unit_of(unit, event_type, composed_with.lag_sequence.peak_definition, observed)

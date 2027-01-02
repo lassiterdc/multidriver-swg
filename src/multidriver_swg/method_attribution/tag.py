@@ -143,6 +143,13 @@ def record_identifiers(identifiers: Iterable[str]) -> None:
         _record(identifier)
 
 
+def forget_inherited_scope() -> None:
+    """In a forked worker, drop the open scope and records copied from the parent, so the worker can open its own."""
+    global _OPEN
+    _RECORDED.clear()
+    _OPEN = False
+
+
 def _record(identifier: str) -> None:
     """Add `identifier` to the open scope; a call made with no scope open records nothing."""
     with _LOCK:

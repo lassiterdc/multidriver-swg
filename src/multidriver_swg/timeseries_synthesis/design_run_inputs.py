@@ -52,7 +52,7 @@ from multidriver_swg.timeseries_synthesis.design_storms import (
     DesignStormCatalog,
     DesignStormEntry,
 )
-from multidriver_swg.timeseries_synthesis.donor_attempt import ObservedDonors, donor_attempt, donor_slice, lag_unit_of
+from multidriver_swg.timeseries_synthesis.donor_attempt import ObservedDonors, donor_attempt, lag_unit_of
 from multidriver_swg.timeseries_synthesis.gate import NTR, RAIN, GateInput, StatisticTarget
 from multidriver_swg.timeseries_synthesis.orchestrator import Candidate, PreflightGroup, RunInputs
 from multidriver_swg.timeseries_synthesis.rain import RainRoles, rainfall_decision
@@ -389,11 +389,10 @@ def _rescaled_candidates(
         for unit in candidate.units:
             rain_event, surge_event = unit.donor("rain"), unit.donor("surge")
             # A unit lacking a donor series is skipped before it reaches a lag.
-            held = (
-                (observed.rain, observed.spans.get(rain_event)),
-                (observed.residual, observed.spans.get(surge_event)),
-            )
-            if any(span is None or donor_slice(series, span) is None for series, span in held):
+            if (
+                observed.donor_slice("rain", rain_event) is None
+                or observed.donor_slice("residual", surge_event) is None
+            ):
                 continue
             pair = donors.DonorUnit(rain_event, surge_event)
             lag_unit = lag_unit_of(pair, target.target_id, composed_with.lag_sequence.peak_definition, observed)

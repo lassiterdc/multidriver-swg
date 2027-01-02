@@ -9,13 +9,14 @@ from __future__ import annotations
 
 import os
 import random
+import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
 
-from multidriver_swg.workers import map_units
+from multidriver_swg.workers import map_forked, map_units
 from multidriver_swg.workflow import rule_bodies
 from multidriver_swg.workflow.graph import ENTRY_FILE, IDENTITY_FILE
 from multidriver_swg.workflow.requests import granted_scope
@@ -220,3 +221,18 @@ def test_rule_context_carries_the_cpus_the_row_was_given(tmp_path: Path, monkeyp
 
     assert seen == [1, 3]
     assert RuleContext("name", "system", (), (), None).cpus == 1  # type: ignore[arg-type]
+
+
+def test_forked_units_return_in_order_from_a_closure_that_cannot_pickle_and_raise_their_own_error() -> None:
+    """Property: workers inherit the function, so it need not pickle, and a unit's error reaches the caller with its type."""
+    held = threading.Lock()  # a lock cannot be pickled
+
+    def unit(index: int) -> int:
+        with held:
+            if index == 5:
+                raise KeyError(index)
+            return index * index
+
+    assert map_forked(unit, 5, 3) == [0, 1, 4, 9, 16]
+    with pytest.raises(KeyError, match="5"):
+        map_forked(unit, 8, 3)

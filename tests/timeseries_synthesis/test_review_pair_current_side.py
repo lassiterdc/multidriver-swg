@@ -69,7 +69,7 @@ def test_the_ledger_entry_names_the_functions_the_registry_holds(pair_id):
 def test_registering_the_run_leaves_its_signature_and_identity_unchanged():
     parameters = list(inspect.signature(orchestrator.synthesize).parameters)
 
-    assert parameters == ["run_inputs", "configuration", "keyring"]
+    assert parameters == ["run_inputs", "configuration", "keyring", "cpus"]
     assert orchestrator.synthesize.__module__ == "multidriver_swg.timeseries_synthesis.orchestrator"
     assert not hasattr(orchestrator.synthesize, "__wrapped__")
 

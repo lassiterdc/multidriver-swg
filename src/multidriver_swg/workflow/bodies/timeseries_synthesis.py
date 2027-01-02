@@ -64,7 +64,7 @@ def timeseries_synthesis_body(context: RuleContext) -> SeedOrigin | None:
     if not timing.lag_supports_reached(run.compute_system_tables) and LAG_SUPPORTS_FILE in inputs:
         inputs.pop(LAG_SUPPORTS_FILE)
     keyring = seed_keyring(settings.seed, context.rule_name, {})
-    result = synthesize(build_run_inputs(inputs, configuration, keyring), configuration, keyring)
+    result = synthesize(build_run_inputs(inputs, configuration, keyring), configuration, keyring, cpus=context.cpus)
     for path in outputs.values():
         path.parent.mkdir(parents=True, exist_ok=True)
     write_series(result.series, outputs[SYNTHETIC_FORCING_FILE])
